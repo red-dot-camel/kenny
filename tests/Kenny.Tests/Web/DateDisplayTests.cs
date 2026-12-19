@@ -7,7 +7,7 @@ namespace Kenny.Tests.Web;
 public sealed class DateDisplayTests
 {
     static DateDisplay Display(DisplayOptions display, TimeZoneInfo zone) =>
-        new(Options.Create(new KennyOptions { Display = display }), new ZoneTime(zone));
+        new(new FixedMonitor(new KennyOptions { Display = display }), new ZoneTime(zone));
 
     [Fact]
     public void Dates_are_shown_as_day_month_year_by_default()
@@ -30,6 +30,13 @@ public sealed class DateDisplayTests
         var moment = new DateTimeOffset(2026, 12, 25, 23, 30, 0, TimeSpan.Zero);
 
         Assert.Equal("2026-12-26 00:30:00", display.DateTime(moment));
+    }
+
+    sealed class FixedMonitor(KennyOptions value) : IOptionsMonitor<KennyOptions>
+    {
+        public KennyOptions CurrentValue => value;
+        public KennyOptions Get(string? name) => value;
+        public IDisposable? OnChange(Action<KennyOptions, string?> listener) => null;
     }
 
     sealed class ZoneTime(TimeZoneInfo zone) : TimeProvider

@@ -45,8 +45,8 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         if (ocr.TestDocumentsOnly && !paperless.TestTargets.Any(target => SameAddress(target, paperless.Url)))
             errors.Add("Kenny:Ocr:TestDocumentsOnly is set, so Kenny:Paperless:Url must be one of Kenny:Paperless:TestTargets (a development Paperless).");
 
-        if (options.Mistral.DailyLimitUsd < 0)
-            errors.Add("Kenny:Mistral:DailyLimitUsd must not be negative.");
+        if (options.Mistral.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
+            errors.Add($"Kenny:Mistral:DailyLimitUsd must be between 0 and {MaxDailyLimitUsd}.");
         if (options.Mistral.OcrPricePerPageUsd <= 0)
             errors.Add("Kenny:Mistral:OcrPricePerPageUsd must be positive, so the spending limits work.");
         if (!IsHttpUrl(options.Mistral.Url))
@@ -78,29 +78,38 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         foreach (var duplicate in options.Presets.GroupBy(p => p.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
             errors.Add($"Preset id '{duplicate.Key}' is used more than once.");
 
-        if (!ShowsWholeDate(options.Display.DateFormat))
+        if (!IsDateFormat(options.Display.DateFormat))
             errors.Add("Kenny:Display:DateFormat must be a .NET date format that shows day, month and year, such as dd.MM.yyyy.");
-        if (!IsFormat(options.Display.TimeFormat))
+        if (!IsTimeFormat(options.Display.TimeFormat))
             errors.Add("Kenny:Display:TimeFormat must be a .NET time format, such as HH:mm.");
 
         if (string.IsNullOrWhiteSpace(options.Jobs.Folder))
             errors.Add("Kenny:Jobs:Folder is required.");
         if (string.IsNullOrWhiteSpace(options.Jobs.Database))
             errors.Add("Kenny:Jobs:Database is required.");
-        if (options.Jobs.RetentionDays < 1)
-            errors.Add("Kenny:Jobs:RetentionDays must be at least 1.");
+        if (options.Jobs.RetentionDays is < 1 or > 365)
+            errors.Add("Kenny:Jobs:RetentionDays must be between 1 and 365.");
+        if (string.IsNullOrWhiteSpace(options.Settings.Database))
+            errors.Add("Kenny:Settings:Database is required: the settings changed in the UI live there.");
 
         return errors;
     }
 
-    // Sample dates have to survive formatting and parsing back. Parsing fills a missing year with the current one, so
-    // the samples lie in two other years; day and month differ, so a format that drops or swaps them fails too.
-    static bool ShowsWholeDate(string format) =>
-        IsFormat(format) && new[] { new DateTime(1999, 12, 26), new DateTime(2061, 3, 7) }.All(sample =>
+    /// <summary>A guard against a typo such as 1000 for 10.00; far above any day of scanning.</summary>
+    public const decimal MaxDailyLimitUsd = 1000;
+
+    /// <summary>
+    /// A .NET date format that shows day, month and year. Sample dates have to survive formatting and parsing back.
+    /// Parsing fills a missing year with the current one, so the samples lie in two other years; day and month differ,
+    /// so a format that drops or swaps them fails too.
+    /// </summary>
+    public static bool IsDateFormat(string format) =>
+        IsTimeFormat(format) && new[] { new DateTime(1999, 12, 26), new DateTime(2061, 3, 7) }.All(sample =>
             DateTime.TryParseExact(sample.ToString(format, CultureInfo.InvariantCulture), format, CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var back) && back.Date == sample);
 
-    static bool IsFormat(string format)
+    /// <summary>A .NET format that formats a time without an error.</summary>
+    public static bool IsTimeFormat(string format)
     {
         if (string.IsNullOrWhiteSpace(format))
             return false;
