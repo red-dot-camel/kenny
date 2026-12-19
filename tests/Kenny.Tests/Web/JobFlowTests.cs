@@ -79,6 +79,42 @@ public sealed partial class JobFlowTests
     }
 
     [Fact]
+    public async Task Review_shows_the_document_with_its_pages_and_texts_beside_the_form()
+    {
+        await using var scanner = new FakeScannerFactory();
+        await using var app = new KennyWebFactory(Settings, scanner);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var id = JobFolders.NewId();
+        var folders = app.Services.GetRequiredService<JobFolders>();
+        folders.Create(id);
+        await folders.WriteTextAsync(id, JobFolders.PagesJson,
+            """[{"Number":1,"SkewAngle":0,"Deskewed":false,"DarkShare":0.04,"Blank":false},{"Number":2,"SkewAngle":1.5,"Deskewed":true,"DarkShare":0.03,"Blank":false}]""", Ct);
+        await folders.WriteTextAsync(id, JobFolders.TesseractText, "Synthetischer Text", Ct);
+        await app.Services.GetRequiredService<JobStore>().AddAsync(new Job
+        {
+            Id = id,
+            User = "tester",
+            Scanner = "Test scanner",
+            Preset = "page-by-page",
+            State = JobState.Review,
+            Pages = 2,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+
+        var html = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
+
+        Assert.Contains("aria-label=\"Document\"", html, StringComparison.Ordinal);
+        Assert.Contains("Page 1 of 2", html, StringComparison.Ordinal);
+        Assert.Contains($"jobs/{id}/enhanced/2", html, StringComparison.Ordinal);
+        Assert.Contains(">Tesseract text", html, StringComparison.Ordinal);
+        // Without Mistral's text or an AI proposal, their tabs are left out rather than shown empty.
+        Assert.DoesNotContain(">Mistral text", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(">AI checks", html, StringComparison.Ordinal);
+        Assert.Contains("Upload to Paperless", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Job_start_without_antiforgery_token_is_refused()
     {
         await using var scanner = new FakeScannerFactory();

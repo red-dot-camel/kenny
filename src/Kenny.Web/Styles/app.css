@@ -176,13 +176,14 @@
         @apply transition-colors hover:bg-cream-50;
     }
 
-    /* The label column of the review form; stacks above its field on a narrow screen. */
+    /* The review form: labels beside the fields when its box is wide enough (a container query, because the form
+       shares the screen with the document), above them otherwise. The box needs the class @container. */
     .form-grid {
-        @apply grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-[12rem_1fr] md:gap-y-4;
+        @apply grid grid-cols-1 gap-x-5 gap-y-1 @lg:grid-cols-[8.5rem_1fr] @lg:gap-y-4;
     }
 
     .form-grid > .label {
-        @apply pt-3 font-medium text-ink-500 md:pt-2;
+        @apply pt-3 font-medium text-ink-500 @lg:pt-2;
     }
 
     /* A page thumbnail: the paper on a soft shadow. */
