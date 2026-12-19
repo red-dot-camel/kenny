@@ -1,5 +1,6 @@
 using Kenny.Core;
 using Kenny.Core.Configuration;
+using Kenny.Web;
 using Kenny.Web.Components;
 using Kenny.Web.Endpoints;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -36,6 +37,7 @@ builder.Services.AddOptions<KennyOptions>()
     .ValidateOnStart();
 
 builder.Services.AddKennyCore();
+builder.Services.AddSingleton<DateDisplay>();
 
 // Relative job and context paths (as in appsettings.Development.json) are relative to the project, not to the working
 // directory; a leading ~/ is the home folder.

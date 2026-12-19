@@ -67,6 +67,6 @@ app.MapDelete("/eSCL/ScanJobs/{id}", (string id, IOptionsSnapshot<FakeScannerPro
     return Results.Ok();
 });
 
-app.MapGet("/", () => "kenny fake eSCL scanner. Try /eSCL/ScannerCapabilities.");
+app.MapGet("/", () => "Kenny fake eSCL scanner. Try /eSCL/ScannerCapabilities.");
 
 await app.RunAsync().ConfigureAwait(false);

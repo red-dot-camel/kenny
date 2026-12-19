@@ -11,146 +11,190 @@
 @inject ArchiveContextProvider Contexts
 @inject IOptions<KennyOptions> Options
 @inject NavigationManager Navigation
+@inject DateDisplay Dates
 
-<PageTitle>kenny – job</PageTitle>
+<PageTitle>@(_job is null ? "Job" : PresetLabel) – Kenny</PageTitle>
 
 @if (_job is null)
 {
     <h1>Job</h1>
-    <p>@(_loaded ? Messages.For(JobCommandResult.NotFound) : "Loading…")</p>
-    <p><a href="">Back to the scanners</a></p>
+    <p class="muted mt-2">@(_loaded ? Messages.For(JobCommandResult.NotFound) : "Loading…")</p>
+    <p class="mt-4"><a href="">← Back to the scanners</a></p>
 }
 else
 {
-    <h1>@PresetLabel · @_job.Scanner</h1>
-    <p class="muted">
-        @Messages.For(_job.State) · @_job.Pages @(_job.Pages == 1 ? "page" : "pages")
-        · started @_job.Created.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
-    </p>
+    <p class="mb-2 text-sm"><a href="">← Scanners</a></p>
+    <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div>
+            <h1>@PresetLabel · @_job.Scanner</h1>
+            <p class="muted mt-1">
+                @_job.Pages @(_job.Pages == 1 ? "page" : "pages")
+                · started @Dates.DateTime(_job.Created)
+            </p>
+        </div>
+        @if (StepIndex is { } current)
+        {
+            <ol class="flex w-full flex-wrap items-center gap-x-1 gap-y-2 text-sm md:ml-auto md:w-auto" aria-label="Progress">
+                @for (var i = 0; i < Steps.Length; i++)
+                {
+                    var done = i < current;
+                    var active = i == current;
+                    <li class="flex items-center gap-1" aria-current="@(active ? "step" : null)">
+                        @if (i > 0)
+                        {
+                            <span class="h-0.5 w-4 rounded @(done || active ? "bg-lagoon-400" : "bg-cream-300") md:w-6" aria-hidden="true"></span>
+                        }
+                        <span class="flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold
+                                     @(active ? (_job.State == JobState.Failed ? "bg-brick-100 text-brick-700" : "bg-lagoon-600 text-white") : done ? "bg-lagoon-100 text-lagoon-700" : "bg-cream-200 text-ink-400")">
+                            @if (done)
+                            {
+                                <span aria-hidden="true">✓</span>
+                            }
+                            @Steps[i]
+                        </span>
+                    </li>
+                }
+            </ol>
+        }
+    </div>
 
-    @if (_job.Scanning)
-    {
-        <p class="status" role="status">Scanning… the page appears here as soon as the scanner delivers it.</p>
-    }
-    else if (_job.ScanProblem is { } scanProblem)
-    {
-        <p class="problem" role="alert">@Messages.For(scanProblem)</p>
-    }
-    @if (_commandProblem is { } commandProblem)
-    {
-        <p class="problem" role="alert">@Messages.For(commandProblem)</p>
-    }
+    <div class="mt-6 space-y-3">
+        @if (_job.Scanning)
+        {
+            <p class="alert alert-info flex items-center gap-3" role="status"><span class="spinner"></span> Scanning… the page appears here as soon as the scanner delivers it.</p>
+        }
+        else if (_job.ScanProblem is { } scanProblem)
+        {
+            <p class="alert alert-problem" role="alert">@Messages.For(scanProblem)</p>
+        }
+        @if (_commandProblem is { } commandProblem)
+        {
+            <p class="alert alert-problem" role="alert">@Messages.For(commandProblem)</p>
+        }
+    </div>
 
     @if (_job.State == JobState.Scanning)
     {
-        <div class="actions">
+        <div class="my-6 flex flex-wrap items-center gap-3">
             @if (_job.Mode == ScanMode.PageByPage)
             {
-                <button class="primary" disabled="@_job.Scanning" @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan page" : "Next page")</button>
-                <button disabled="@(_job.Scanning || _job.Pages == 0)" @onclick="() => ScanAsync(ScanAction.Rescan)">Rescan page @_job.Pages</button>
+                <button class="btn btn-primary" disabled="@_job.Scanning" @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan page" : "Next page")</button>
+                <button class="btn" disabled="@(_job.Scanning || _job.Pages == 0)" @onclick="() => ScanAsync(ScanAction.Rescan)">Rescan page @_job.Pages</button>
             }
             else
             {
-                <button class="primary" disabled="@_job.Scanning" @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan" : "Scan more sheets")</button>
+                <button class="btn btn-primary" disabled="@_job.Scanning" @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan" : "Scan more sheets")</button>
             }
-            <button disabled="@(_job.Scanning || _job.Pages == 0)" @onclick="FinishAsync">Done</button>
-            @if (_confirmCancel)
-            {
-                <span class="confirm">
-                    Discard this job@(_job.Pages > 0 ? $" and its {_job.Pages} pages" : "")?
-                    <button class="danger" @onclick="CancelAsync">Discard</button>
-                    <button @onclick="() => _confirmCancel = false">Keep</button>
-                </span>
-            }
-            else
-            {
-                <button class="danger" @onclick="() => _confirmCancel = true">Cancel job</button>
-            }
+            <button class="btn" disabled="@(_job.Scanning || _job.Pages == 0)" @onclick="FinishAsync">Done</button>
+            <span class="ml-auto">
+                @if (_confirmCancel)
+                {
+                    <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-brick-100 px-3 py-1.5 text-brick-700">
+                        Discard this job@(_job.Pages > 0 ? $" and its {_job.Pages} pages" : "")?
+                        <button class="btn btn-small btn-danger" @onclick="CancelAsync">Discard</button>
+                        <button class="btn btn-small" @onclick="() => _confirmCancel = false">Keep</button>
+                    </span>
+                }
+                else
+                {
+                    <button class="btn btn-danger" @onclick="() => _confirmCancel = true">Cancel job</button>
+                }
+            </span>
         </div>
     }
     else if (_job.State == JobState.Processing)
     {
-        <p class="status" role="status">@Messages.For(_job.Step ?? ProcessingStep.Waiting)</p>
-        <div class="actions">
-            <button class="danger" @onclick="CancelAsync">Cancel job</button>
+        <div class="card my-6 flex flex-wrap items-center gap-4">
+            <img src="@Assets["img/kenny-128.webp"]" alt="" width="56" height="56" class="size-14 motion-safe:animate-bounce rounded-full bg-lagoon-100 p-1 [animation-duration:2s]" />
+            <div>
+                <p class="font-display text-lg font-semibold" role="status">@Messages.For(_job.Step ?? ProcessingStep.Waiting)</p>
+                <p class="muted text-sm">Kenny is on it. You can close this page; the job keeps running.</p>
+            </div>
+            <button class="btn btn-danger ml-auto" @onclick="CancelAsync">Cancel job</button>
         </div>
     }
     else if (_job.State == JobState.Failed && _job.UploadProblem is { } uploadProblem)
     {
-        <p class="problem" role="alert">@Messages.For(uploadProblem) @_job.UploadDetail</p>
-        @if (_job.PaperlessDocumentId is { } documentId)
-        {
-            <p class="muted">Paperless document @documentId exists; Retry finishes it.</p>
-        }
-        <div class="actions">
-            <button class="primary" @onclick="RetryUploadAsync">Retry</button>
-            @if (_job.PaperlessTaskId is null && _job.PaperlessDocumentId is null)
+        <div class="my-6 space-y-3">
+            <p class="alert alert-problem" role="alert">@Messages.For(uploadProblem) @_job.UploadDetail</p>
+            @if (_job.PaperlessDocumentId is { } documentId)
             {
-                <button @onclick="BackToReviewAsync">Back to the review</button>
+                <p class="muted">Paperless document @documentId exists; Retry finishes it.</p>
             }
-            <button class="danger" @onclick="CancelAsync">Discard job</button>
+            <div class="flex flex-wrap items-center gap-3">
+                <button class="btn btn-primary" @onclick="RetryUploadAsync">Retry</button>
+                @if (_job.PaperlessTaskId is null && _job.PaperlessDocumentId is null)
+                {
+                    <button class="btn" @onclick="BackToReviewAsync">Back to the review</button>
+                }
+                <button class="btn btn-danger ml-auto" @onclick="CancelAsync">Discard job</button>
+            </div>
         </div>
     }
     else if (_job.State == JobState.Failed)
     {
-        @if (_job.ProcessingProblem is { } processingProblem)
-        {
-            <p class="problem" role="alert">@Messages.For(processingProblem)</p>
-        }
-        <div class="actions">
-            <button class="primary" @onclick="ProcessAgainAsync">Process again</button>
-            <button class="danger" @onclick="CancelAsync">Discard job</button>
+        <div class="my-6 space-y-3">
+            @if (_job.ProcessingProblem is { } processingProblem)
+            {
+                <p class="alert alert-problem" role="alert">@Messages.For(processingProblem)</p>
+            }
+            <div class="flex flex-wrap items-center gap-3">
+                <button class="btn btn-primary" @onclick="ProcessAgainAsync">Process again</button>
+                <button class="btn btn-danger ml-auto" @onclick="CancelAsync">Discard job</button>
+            </div>
         </div>
     }
     else if (_job.State == JobState.Review && _draft is { } draft)
     {
-        @if (!string.IsNullOrWhiteSpace(_proposal?.Reply.Decision))
-        {
-            <p class="decision" role="alert"><strong>Decision needed:</strong> @_proposal.Reply.Decision</p>
-        }
-        @if (_job.AnalysisProblem is { } analysisProblem)
-        {
-            <p class="problem" role="alert">@Messages.For(analysisProblem) Fill in the values by hand.</p>
-        }
-        @if (_job.MistralProblem is { } mistralProblem)
-        {
-            <p class="problem" role="alert">@Messages.For(mistralProblem) The AI read Tesseract's text.</p>
-        }
-        @if (_catalogProblem is { } catalogProblem)
-        {
-            <p class="problem" role="alert">@Messages.For(catalogProblem) Existing correspondents, types and tags cannot be shown; the upload checks them again.</p>
-        }
-        @if (_proposal?.Review is { Unreadable: true })
-        {
-            <p class="problem">The AI found the document unreadable or unknown.</p>
-        }
-        @if (_proposal?.Review?.Notes.Any(n => n.Kind == ReviewNoteKind.TitleHasDocumentNumber) == true)
-        {
-            <p class="problem">The AI's title may contain a document number.</p>
-        }
+        <div class="my-6 space-y-3">
+            @if (!string.IsNullOrWhiteSpace(_proposal?.Reply.Decision))
+            {
+                <p class="alert alert-warn" role="alert"><strong>Decision needed:</strong> @_proposal.Reply.Decision</p>
+            }
+            @if (_job.AnalysisProblem is { } analysisProblem)
+            {
+                <p class="alert alert-problem" role="alert">@Messages.For(analysisProblem) Fill in the values by hand.</p>
+            }
+            @if (_job.MistralProblem is { } mistralProblem)
+            {
+                <p class="alert alert-problem" role="alert">@Messages.For(mistralProblem) The AI read Tesseract's text.</p>
+            }
+            @if (_catalogProblem is { } catalogProblem)
+            {
+                <p class="alert alert-problem" role="alert">@Messages.For(catalogProblem) Existing correspondents, types and tags cannot be shown; the upload checks them again.</p>
+            }
+            @if (_proposal?.Review is { Unreadable: true })
+            {
+                <p class="alert alert-problem">The AI found the document unreadable or unknown.</p>
+            }
+            @if (_proposal?.Review?.Notes.Any(n => n.Kind == ReviewNoteKind.TitleHasDocumentNumber) == true)
+            {
+                <p class="alert alert-warn">The AI's title may contain a document number.</p>
+            }
+        </div>
 
-        <section class="review">
-            <h2>
+        <section class="card md:p-7">
+            <h2 class="flex flex-wrap items-center gap-3">
                 Review
                 @if (_proposal?.Review is { } verdict)
                 {
                     <span class="badge status-@verdict.Status">@Messages.For(verdict.Status)</span>
                 }
-                <a class="small" href="jobs/@_job.Id/document.pdf" target="_blank" rel="noopener">Open the PDF</a>
+                <a class="ml-auto font-sans text-sm font-semibold" href="jobs/@_job.Id/document.pdf" target="_blank" rel="noopener">Open the PDF ↗</a>
             </h2>
-            <div class="form">
-                <label for="title">Title</label>
-                <div>
-                    <input id="title" class="wide" maxlength="200" @bind="draft.Title" @bind:after="SaveDraftAsync" />
-                    <span class="muted @(draft.Title.Length > 128 ? "over" : null)">@draft.Title.Length / 128</span>
+            <div class="form-grid mt-5">
+                <label for="title" class="label">Title</label>
+                <div class="flex flex-wrap items-center gap-3">
+                    <input id="title" class="input w-full max-w-2xl" maxlength="200" @bind="draft.Title" @bind:after="SaveDraftAsync" />
+                    <span class="text-sm @(draft.Title.Length > 128 ? "font-semibold text-brick-700" : "text-ink-400")">@draft.Title.Length / 128</span>
                 </div>
 
-                <label for="date">Date</label>
-                <div><input id="date" type="date" value="@draft.Date" @onchange="SetDateAsync" /></div>
+                <label for="date" class="label">Date</label>
+                <div><input id="date" class="input" type="date" value="@draft.Date" @onchange="SetDateAsync" /></div>
 
-                <label for="correspondent">Correspondent</label>
-                <div>
-                    <input id="correspondent" class="wide" list="correspondents" @bind="draft.Correspondent" @bind:after="SaveDraftAsync" />
+                <label for="correspondent" class="label">Correspondent</label>
+                <div class="flex flex-wrap items-center gap-3">
+                    <input id="correspondent" class="input w-full max-w-2xl" list="correspondents" @bind="draft.Correspondent" @bind:after="SaveDraftAsync" />
                     @if (CorrespondentMatch is { } match)
                     {
                         <span class="badge match-@match.Kind">@Messages.For(match.Kind)@(match.Kind == PartnerMatchKind.Existing && match.Name != draft.Correspondent.Trim() ? $": {match.Name}" : "")</span>
@@ -163,9 +207,9 @@ else
                     </datalist>
                 </div>
 
-                <label for="type">Document type</label>
+                <label for="type" class="label">Document type</label>
                 <div>
-                    <input id="type" list="types" @bind="draft.DocumentType" @bind:after="SaveDraftAsync" />
+                    <input id="type" class="input w-full max-w-sm" list="types" @bind="draft.DocumentType" @bind:after="SaveDraftAsync" />
                     <datalist id="types">
                         @foreach (var name in DocumentTypes.All.Concat(_catalog?.DocumentTypes.Select(t => t.Name) ?? []).Distinct())
                         {
@@ -174,16 +218,24 @@ else
                     </datalist>
                 </div>
 
-                <label for="tag">Tags</label>
+                <label for="tag" class="label">Tags</label>
                 <div>
-                    <ul class="chips">
-                        @foreach (var tag in draft.Tags)
-                        {
-                            <li>@tag <button class="link" title="Remove @tag" @onclick="() => RemoveTagAsync(tag)">×</button></li>
-                        }
-                    </ul>
-                    <input id="tag" list="tags" placeholder="Add a tag" @bind="_newTag" @onkeydown="TagKeyAsync" />
-                    <button @onclick="AddTagAsync" disabled="@string.IsNullOrWhiteSpace(_newTag)">Add</button>
+                    @if (draft.Tags.Count > 0)
+                    {
+                        <ul class="mb-2 flex flex-wrap gap-2">
+                            @foreach (var tag in draft.Tags)
+                            {
+                                <li class="inline-flex items-center gap-1 rounded-full bg-lagoon-100 py-1 pr-1.5 pl-3 text-sm font-medium text-lagoon-800">
+                                    @tag
+                                    <button class="grid size-5 cursor-pointer place-items-center rounded-full text-lagoon-700 hover:bg-lagoon-200" title="Remove @tag" @onclick="() => RemoveTagAsync(tag)">×</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input id="tag" class="input w-full max-w-xs" list="tags" placeholder="Add a tag" @bind="_newTag" @onkeydown="TagKeyAsync" />
+                        <button class="btn btn-small" @onclick="AddTagAsync" disabled="@string.IsNullOrWhiteSpace(_newTag)">Add</button>
+                    </div>
                     <datalist id="tags">
                         @foreach (var name in TagVocabulary)
                         {
@@ -195,171 +247,199 @@ else
                 @foreach (var field in draft.Fields)
                 {
                     var id = "field-" + draft.Fields.IndexOf(field);
-                    <label for="@id">@field.Name</label>
+                    <label for="@id" class="label">@field.Name</label>
                     <div>
-                        <input id="@id" @bind="field.Value" @bind:after="SaveDraftAsync" placeholder="@FieldHint(field.Name)" />
+                        <input id="@id" class="input w-full max-w-sm" @bind="field.Value" @bind:after="SaveDraftAsync" placeholder="@FieldHint(field.Name)" />
                     </div>
                 }
 
-                <label for="summary">Summary</label>
+                <label for="summary" class="label">Summary</label>
                 <div>
-                    <textarea id="summary" rows="3" class="wide" @bind="draft.Summary" @bind:after="SaveDraftAsync"></textarea>
-                    <span class="muted">Becomes the note “KI · …” in Paperless.</span>
+                    <textarea id="summary" rows="3" class="input w-full max-w-2xl" @bind="draft.Summary" @bind:after="SaveDraftAsync"></textarea>
+                    <p class="mt-1 text-sm text-ink-400">Becomes the note “KI · …” in Paperless.</p>
                 </div>
 
                 <span class="label">Full text</span>
                 <div>
-                    <label class="choice"><input type="radio" name="fulltext" checked="@(draft.FullText == OcrEngine.Mistral)" disabled="@(_mistralText is null)" @onchange="() => SetFullTextAsync(OcrEngine.Mistral)" /> Mistral OCR</label>
-                    <label class="choice"><input type="radio" name="fulltext" checked="@(draft.FullText != OcrEngine.Mistral)" @onchange="() => SetFullTextAsync(OcrEngine.Tesseract)" /> Tesseract</label>
-                    <span class="muted">What Paperless searches. The PDF keeps Tesseract's text layer either way.</span>
+                    <div class="inline-flex rounded-xl border border-cream-300 bg-cream-50 p-1">
+                        <label class="cursor-pointer rounded-lg px-3 py-1.5 font-medium has-checked:bg-white has-checked:text-lagoon-700 has-checked:shadow-sm has-disabled:cursor-default has-disabled:opacity-50">
+                            <input type="radio" name="fulltext" class="sr-only" checked="@(draft.FullText == OcrEngine.Mistral)" disabled="@(_mistralText is null)" @onchange="() => SetFullTextAsync(OcrEngine.Mistral)" /> Mistral OCR
+                        </label>
+                        <label class="cursor-pointer rounded-lg px-3 py-1.5 font-medium has-checked:bg-white has-checked:text-lagoon-700 has-checked:shadow-sm">
+                            <input type="radio" name="fulltext" class="sr-only" checked="@(draft.FullText != OcrEngine.Mistral)" @onchange="() => SetFullTextAsync(OcrEngine.Tesseract)" /> Tesseract
+                        </label>
+                    </div>
+                    <p class="mt-1 text-sm text-ink-400">What Paperless searches. The PDF keeps Tesseract's text layer either way.</p>
                 </div>
             </div>
 
             @if (HeldBack.Count > 0)
             {
-                <h3>Held back by the checks</h3>
-                <p class="muted">Not filled in. If you can confirm a value in the document, take it over.</p>
-                <table class="checks">
-                    <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Reason</th><th></th></tr></thead>
-                    <tbody>
-                    @foreach (var check in HeldBack)
-                    {
-                        <tr>
-                            <td>@Messages.For(check.Target)</td>
-                            <td>@check.Value</td>
-                            <td class="quote">@check.Quote</td>
-                            <td>@(check.Reason is { } reason ? Messages.For(reason) : "")</td>
-                            <td><button @onclick="() => TakeOverAsync(check)">Use</button></td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
+                <div class="mt-8 rounded-xl bg-honey-100/60 p-4">
+                    <h3>Held back by the checks</h3>
+                    <p class="muted mb-3 text-sm">Not filled in. If you can confirm a value in the document, take it over.</p>
+                    <div class="overflow-x-auto">
+                        <table class="table">
+                            <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Reason</th><th></th></tr></thead>
+                            <tbody>
+                            @foreach (var check in HeldBack)
+                            {
+                                <tr>
+                                    <td>@Messages.For(check.Target)</td>
+                                    <td class="font-medium">@check.Value</td>
+                                    <td class="text-ink-500 italic">@check.Quote</td>
+                                    <td>@(check.Reason is { } reason ? Messages.For(reason) : "")</td>
+                                    <td class="text-right"><button class="btn btn-small" @onclick="() => TakeOverAsync(check)">Use</button></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             }
 
             @if (_draftProblems.Count > 0)
             {
-                <ul class="problems" role="alert">
+                <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
                     @foreach (var problem in _draftProblems)
                     {
                         <li>@Messages.For(problem)</li>
                     }
                 </ul>
             }
-            <div class="actions">
-                <button class="primary" disabled="@(_draftProblems.Count > 0)" @onclick="UploadAsync">Upload to Paperless</button>
+            <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-cream-200 pt-5">
+                <button class="btn btn-primary px-6" disabled="@(_draftProblems.Count > 0)" @onclick="UploadAsync">Upload to Paperless</button>
                 @if (_confirmAnalyse)
                 {
-                    <span class="confirm">
+                    <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-honey-100 px-3 py-1.5 text-honey-800">
                         Ask Mistral again? This is paid and replaces your changes.
-                        <button @onclick="AnalyseAgainAsync">Analyse again</button>
-                        <button @onclick="() => _confirmAnalyse = false">Keep</button>
+                        <button class="btn btn-small" @onclick="AnalyseAgainAsync">Analyse again</button>
+                        <button class="btn btn-small" @onclick="() => _confirmAnalyse = false">Keep</button>
                     </span>
                 }
                 else
                 {
-                    <button @onclick="() => _confirmAnalyse = true">Analyse again</button>
+                    <button class="btn" @onclick="() => _confirmAnalyse = true">Analyse again</button>
                 }
-                @if (_confirmCancel)
-                {
-                    <span class="confirm">
-                        Discard this job and its scan?
-                        <button class="danger" @onclick="CancelAsync">Discard</button>
-                        <button @onclick="() => _confirmCancel = false">Keep</button>
-                    </span>
-                }
-                else
-                {
-                    <button class="danger" @onclick="() => _confirmCancel = true">Discard job</button>
-                }
+                <span class="ml-auto">
+                    @if (_confirmCancel)
+                    {
+                        <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-brick-100 px-3 py-1.5 text-brick-700">
+                            Discard this job and its scan?
+                            <button class="btn btn-small btn-danger" @onclick="CancelAsync">Discard</button>
+                            <button class="btn btn-small" @onclick="() => _confirmCancel = false">Keep</button>
+                        </span>
+                    }
+                    else
+                    {
+                        <button class="btn btn-danger" @onclick="() => _confirmCancel = true">Discard job</button>
+                    }
+                </span>
             </div>
         </section>
     }
     else if (_job.State is JobState.Uploading or JobState.Finishing)
     {
-        <p class="status" role="status">@Messages.For(_job.UploadStep ?? UploadStep.Checking)</p>
+        <div class="card my-6 flex items-center gap-4">
+            <img src="@Assets["img/kenny-128.webp"]" alt="" width="56" height="56" class="size-14 motion-safe:animate-bounce rounded-full bg-lagoon-100 p-1 [animation-duration:2s]" />
+            <p class="font-display text-lg font-semibold" role="status">@Messages.For(_job.UploadStep ?? UploadStep.Checking)</p>
+        </div>
     }
     else if (_job.State == JobState.Done)
     {
-        <p>
-            Uploaded as Paperless document @_job.PaperlessDocumentId.
-            @if (_job.AlreadyInPaperless)
-            {
-                <text>Paperless already had this PDF; kenny finished the existing document.</text>
-            }
-            The scan has been deleted. <a href="">Back to the scanners</a>
-        </p>
+        <div class="card my-6 flex flex-col items-center gap-3 py-10 text-center">
+            <img src="@Assets["img/kenny-512.webp"]" alt="" width="128" height="128" class="size-32 rounded-full bg-lagoon-100 p-2" />
+            <h2 class="text-2xl">Fetched and filed. Good boy!</h2>
+            <p class="max-w-xl text-ink-700">
+                Uploaded as Paperless document @_job.PaperlessDocumentId.
+                @if (_job.AlreadyInPaperless)
+                {
+                    <text>Paperless already had this PDF; Kenny finished the existing document.</text>
+                }
+                The scan has been deleted.
+            </p>
+            <a href="" class="btn btn-primary mt-2 no-underline hover:no-underline">Fetch the next paper</a>
+        </div>
     }
     else if (_job.State == JobState.Cancelled)
     {
-        <p>This job was discarded. <a href="">Back to the scanners</a></p>
+        <div class="card my-6 flex flex-col items-center gap-3 py-8 text-center">
+            <p class="text-ink-700">This job was discarded.</p>
+            <a href="" class="btn no-underline hover:no-underline">Back to the scanners</a>
+        </div>
     }
 
     @if (_job.State is JobState.Review && _proposal is { } proposal)
     {
         var reply = proposal.Reply;
         var review = proposal.Review;
-        <details class="proposal">
-            <summary>What the AI proposed and how the checks graded it</summary>
-            <dl class="fields">
-                <dt>Title</dt>
+        <details class="card group mt-6">
+            <summary class="flex cursor-pointer list-none items-center gap-2 font-semibold text-ink-700 [&::-webkit-details-marker]:hidden">
+                <span class="text-lagoon-600 transition group-open:rotate-90" aria-hidden="true">▸</span>
+                What the AI proposed and how the checks graded it
+            </summary>
+            <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-[12rem_1fr] md:gap-y-2">
+                <dt class="text-ink-500">Title</dt>
                 <dd>@reply.Title</dd>
-                <dt>Summary</dt>
+                <dt class="text-ink-500">Summary</dt>
                 <dd>@reply.Summary</dd>
             </dl>
             @if (review is { Checks.Count: > 0 })
             {
-                <table class="checks">
-                    <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Result</th></tr></thead>
-                    <tbody>
-                    @foreach (var check in review.Checks)
-                    {
-                        <tr class="grade-@check.Grade">
-                            <td>@Messages.For(check.Target)</td>
-                            <td>@check.Value</td>
-                            <td class="quote">@check.Quote</td>
-                            <td>
-                                <span class="badge grade-@check.Grade">@Messages.For(check.Grade)</span>
-                                @if (check.Reason is { } reason)
-                                {
-                                    <span class="reason">@Messages.For(reason)</span>
-                                }
-                            </td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="table">
+                        <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Result</th></tr></thead>
+                        <tbody>
+                        @foreach (var check in review.Checks)
+                        {
+                            <tr class="grade-@check.Grade">
+                                <td>@Messages.For(check.Target)</td>
+                                <td class="font-medium">@check.Value</td>
+                                <td class="text-ink-500 italic">@check.Quote</td>
+                                <td>
+                                    <span class="badge grade-@check.Grade">@Messages.For(check.Grade)</span>
+                                    @if (check.Reason is { } reason)
+                                    {
+                                        <span class="mt-1 block text-sm text-ink-500">@Messages.For(reason)</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
             }
             @if (review is not null)
             {
                 var missing = review.Notes.Where(n => n.Kind == ReviewNoteKind.Missing).Select(n => n.Target).OfType<ReviewTarget>().Select(Messages.For).ToList();
                 @if (missing.Count > 0)
                 {
-                    <p class="muted">Not found in the document: @string.Join(", ", missing)</p>
+                    <p class="muted mt-3">Not found in the document: @string.Join(", ", missing)</p>
                 }
             }
             else
             {
-                <p class="muted">The checks need context.json; the proposal is shown unchecked.</p>
+                <p class="muted mt-3">The checks need context.json; the proposal is shown unchecked.</p>
             }
             @if (!string.IsNullOrWhiteSpace(reply.Uncertain))
             {
-                <p><strong>The AI's doubts:</strong> @reply.Uncertain</p>
+                <p class="mt-3"><strong>The AI's doubts:</strong> @reply.Uncertain</p>
             }
-            <p class="muted">@_job.ChatPromptTokens + @_job.ChatCompletionTokens tokens · @(_job.ChatMs / 1000.0) s · prompt version @_job.PromptVersion</p>
+            <p class="mt-3 text-sm text-ink-400">@_job.ChatPromptTokens + @_job.ChatCompletionTokens tokens · @(_job.ChatMs / 1000.0) s · prompt version @_job.PromptVersion</p>
         </details>
     }
 
     @if (_job.State is JobState.Review && _enhanced is { } enhanced)
     {
-        <h2>Enhanced pages</h2>
-        <ol class="pages">
+        <h2 class="mt-10 mb-4">Enhanced pages</h2>
+        <ol class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
             @foreach (var enhancedPage in enhanced)
             {
                 var source = $"jobs/{_job.Id}/enhanced/{enhancedPage.Number}?v={_job.Updated.UtcTicks}";
-                <li class="@(enhancedPage.Blank ? "blank" : null)">
-                    <a href="@source" target="_blank" rel="noopener"><img src="@source" alt="Enhanced page @enhancedPage.Number" loading="lazy" /></a>
+                <li class="flex flex-col items-center gap-2 text-center text-sm text-ink-500">
+                    <a href="@source" target="_blank" rel="noopener" class="w-full"><img src="@source" alt="Enhanced page @enhancedPage.Number" loading="lazy" class="page-thumb @(enhancedPage.Blank ? "opacity-35" : null)" /></a>
                     <span>
-                        Page @enhancedPage.Number
+                        <span class="@(enhancedPage.Blank ? "line-through" : null)">Page @enhancedPage.Number</span>
                         @if (enhancedPage.Blank)
                         {
                             <text> · blank, left out</text>
@@ -373,37 +453,37 @@ else
             }
         </ol>
 
-        <h2>OCR text</h2>
-        <p class="muted">
+        <h2 class="mt-10">OCR text</h2>
+        <p class="muted mt-1 mb-4">
             The AI reads the text of @Messages.For(_job.TextSource ?? OcrEngine.Tesseract).
             @if (_job.CostMicroUsd > 0)
             {
                 <text>Estimated cost of this job: @Messages.Usd(_job.CostMicroUsd / 1_000_000m).</text>
             }
         </p>
-        <div class="texts">
+        <div class="grid gap-5 lg:grid-cols-2">
             @if (_mistralText is not null)
             {
-                <section>
-                    <h3>Mistral OCR <span class="muted">@_job.MistralCharacters characters · @(_job.MistralMs / 1000.0) s</span></h3>
-                    <pre>@_mistralText</pre>
+                <section class="card">
+                    <h3 class="mb-3 flex flex-wrap items-baseline gap-2">Mistral OCR <span class="font-sans text-sm font-normal text-ink-400">@_job.MistralCharacters characters · @(_job.MistralMs / 1000.0) s</span></h3>
+                    <pre class="max-h-[40rem] overflow-auto font-mono text-sm leading-relaxed whitespace-pre-wrap">@_mistralText</pre>
                 </section>
             }
-            <section>
-                <h3>Tesseract <span class="muted">@_job.TesseractCharacters characters · @(_job.TesseractMs / 1000.0) s</span></h3>
-                <pre>@_tesseractText</pre>
+            <section class="card">
+                <h3 class="mb-3 flex flex-wrap items-baseline gap-2">Tesseract <span class="font-sans text-sm font-normal text-ink-400">@_job.TesseractCharacters characters · @(_job.TesseractMs / 1000.0) s</span></h3>
+                <pre class="max-h-[40rem] overflow-auto font-mono text-sm leading-relaxed whitespace-pre-wrap">@_tesseractText</pre>
             </section>
         </div>
     }
 
     @if (_job.Pages > 0 && _job.State is JobState.Scanning or JobState.Processing or JobState.Failed)
     {
-        <ol class="pages">
+        <ol class="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
             @for (var number = 1; number <= _job.Pages; number++)
             {
                 var source = $"jobs/{_job.Id}/pages/{number}?v={_job.Updated.UtcTicks}";
-                <li>
-                    <a href="@source" target="_blank" rel="noopener"><img src="@source" alt="Page @number" loading="lazy" /></a>
+                <li class="flex flex-col items-center gap-2 text-sm text-ink-500">
+                    <a href="@source" target="_blank" rel="noopener" class="w-full"><img src="@source" alt="Page @number" loading="lazy" class="page-thumb" /></a>
                     <span>Page @number</span>
                 </li>
             }
@@ -442,6 +522,20 @@ else
         (_context is null ? [] : _context.TagRuleNames.Concat(_context.Persons).Concat(_context.Households.Select(h => h.Name))
             .Concat(_context.Communities).Concat(_context.Properties.Select(p => p.Name)).Concat(_context.Vehicles.Select(v => v.Name)))
         .Concat(_catalog?.Tags.Select(t => t.Name) ?? []).Distinct().Order(StringComparer.CurrentCulture);
+
+    static readonly string[] Steps = ["Scan", "Process", "Review", "Upload", "Done"];
+
+    // Where the job stands in Steps; none for a discarded job. A failed upload fails at Upload, anything else at Process.
+    int? StepIndex => _job?.State switch
+    {
+        JobState.Scanning => 0,
+        JobState.Processing => 1,
+        JobState.Review => 2,
+        JobState.Uploading or JobState.Finishing => 3,
+        JobState.Failed => _job.UploadProblem is null ? 1 : 3,
+        JobState.Done => 4,
+        _ => null,
+    };
 
     string PresetLabel =>
         Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase))?.Label ?? _job?.Preset ?? "";

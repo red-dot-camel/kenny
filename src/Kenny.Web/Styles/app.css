@@ -1,0 +1,210 @@
+/*
+  Kenny's style sheet, built into wwwroot/app.css by Tailwind (Tailwind.targets). PC first (decision 4); narrow screens
+  stack and stay usable.
+
+  The palette complements Kenny's portrait rather than copying it: a deep teal (lagoon) as the complement of the cream
+  and tan fur, a warm cream background, a dark slate ink, and coral from the tongue for small, playful highlights.
+*/
+@import "tailwindcss" source(none);
+@source "../Components";
+
+@theme {
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --font-display: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    --color-lagoon-50: #eef8f7;
+    --color-lagoon-100: #d5eeec;
+    --color-lagoon-200: #abdcd8;
+    --color-lagoon-300: #77c2be;
+    --color-lagoon-400: #47a3a0;
+    --color-lagoon-500: #2d8784;
+    --color-lagoon-600: #226d6c;
+    --color-lagoon-700: #1d5858;
+    --color-lagoon-800: #1b4748;
+    --color-lagoon-900: #183b3c;
+
+    --color-cream-50: #fffcf8;
+    --color-cream-100: #fbf6ef;
+    --color-cream-200: #f4eadc;
+    --color-cream-300: #e9d9c3;
+    --color-cream-400: #d6bf9f;
+
+    --color-ink-400: #6b7682;
+    --color-ink-500: #5b6672;
+    --color-ink-700: #33404d;
+    --color-ink-900: #1e2a36;
+    --color-ink-950: #111820;
+
+    --color-coral-100: #fde6de;
+    --color-coral-400: #f28c6b;
+    --color-coral-600: #a3432c;
+
+    --color-sage-100: #e3f3e8;
+    --color-sage-700: #276b43;
+    --color-honey-100: #fff4d6;
+    --color-honey-400: #f4b740;
+    --color-honey-800: #7a4b00;
+    --color-brick-100: #fde7e4;
+    --color-brick-700: #b42318;
+}
+
+@layer base {
+    html {
+        @apply bg-cream-100 text-ink-900 antialiased;
+    }
+
+    h1, h2, h3 {
+        @apply font-display font-bold tracking-tight text-ink-900;
+    }
+
+    h1 { @apply text-2xl; }
+    h2 { @apply text-lg; }
+    h3 { @apply text-base; }
+
+    a {
+        @apply text-lagoon-600 underline-offset-2 hover:underline;
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-lagoon-400;
+    }
+
+    code {
+        @apply rounded bg-cream-200 px-1 py-0.5 text-sm;
+    }
+}
+
+@layer components {
+    .card {
+        @apply rounded-2xl border border-cream-200 bg-white p-5 shadow-sm shadow-cream-300/40;
+    }
+
+    .muted {
+        @apply text-ink-500;
+    }
+
+    /* Buttons: one primary action per screen, the rest quiet. */
+    .btn {
+        @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-cream-300 bg-white px-4 py-2
+            font-semibold text-ink-700 shadow-sm transition hover:border-lagoon-300 hover:bg-lagoon-50 active:translate-y-px
+            disabled:cursor-default disabled:opacity-50 disabled:hover:border-cream-300 disabled:hover:bg-white;
+    }
+
+    .btn-primary {
+        @apply border-lagoon-600 bg-lagoon-600 text-white hover:border-lagoon-700 hover:bg-lagoon-700
+            disabled:hover:border-lagoon-600 disabled:hover:bg-lagoon-600;
+    }
+
+    .btn-danger {
+        @apply text-brick-700 hover:border-brick-700/40 hover:bg-brick-100;
+    }
+
+    .btn-small {
+        @apply rounded-lg px-3 py-1 text-sm;
+    }
+
+    .input {
+        @apply rounded-lg border border-cream-300 bg-cream-50 px-3 py-1.5 text-ink-900 shadow-inner shadow-cream-200/60
+            transition placeholder:text-ink-400 focus:border-lagoon-400 focus:bg-white focus:outline-none focus:ring-3
+            focus:ring-lagoon-200;
+    }
+
+    /* Messages: a coloured bar on the left so they read at a glance. */
+    .alert {
+        @apply rounded-xl border-l-4 px-4 py-3;
+    }
+
+    .alert-problem {
+        @apply border-brick-700 bg-brick-100 text-brick-700;
+    }
+
+    .alert-warn {
+        @apply border-honey-400 bg-honey-100 text-honey-800;
+    }
+
+    .alert-info {
+        @apply border-lagoon-400 bg-lagoon-50 text-lagoon-800;
+    }
+
+    .badge {
+        @apply inline-flex items-center rounded-full bg-lagoon-100 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap
+            text-lagoon-700;
+    }
+
+    .badge.status-Proposal, .badge.grade-TextMatch, .badge.match-Existing {
+        @apply bg-sage-100 text-sage-700;
+    }
+
+    .badge.status-QuickReview, .badge.grade-Review {
+        @apply bg-honey-100 text-honey-800;
+    }
+
+    .badge.status-NeedsReview, .badge.grade-HeldBack, .badge.match-Unclear {
+        @apply bg-brick-100 text-brick-700;
+    }
+
+    .badge.match-New {
+        @apply bg-coral-100 text-coral-600;
+    }
+
+    .badge.job-Review {
+        @apply bg-coral-100 text-coral-600;
+    }
+
+    .badge.job-Failed {
+        @apply bg-brick-100 text-brick-700;
+    }
+
+    .badge.grade-Manual {
+        @apply bg-cream-200 text-ink-500;
+    }
+
+    /* Tables of values, quotations and grades. */
+    .table {
+        @apply w-full border-collapse text-left text-sm;
+    }
+
+    .table th {
+        @apply border-b border-cream-200 px-3 py-2 font-semibold text-ink-500;
+    }
+
+    .table td {
+        @apply border-b border-cream-100 px-3 py-2 align-top;
+    }
+
+    .table tbody tr {
+        @apply transition-colors hover:bg-cream-50;
+    }
+
+    /* The label column of the review form; stacks above its field on a narrow screen. */
+    .form-grid {
+        @apply grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-[12rem_1fr] md:gap-y-4;
+    }
+
+    .form-grid > .label {
+        @apply pt-3 font-medium text-ink-500 md:pt-2;
+    }
+
+    /* A page thumbnail: the paper on a soft shadow. */
+    .page-thumb {
+        @apply aspect-[210/297] w-full rounded-md bg-white object-contain shadow-md ring-1 ring-cream-300 transition
+            hover:-translate-y-0.5 hover:shadow-lg;
+    }
+
+    .spinner {
+        @apply inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent align-[-0.15em];
+    }
+}
+
+/* Blazor's own error bar. */
+#blazor-error-ui {
+    @apply fixed inset-x-0 bottom-0 z-50 hidden border-t-4 border-honey-400 bg-honey-100 px-8 py-3 text-honey-800 shadow-lg;
+}
+
+#blazor-error-ui .reload {
+    @apply ml-2 font-semibold;
+}
+
+#blazor-error-ui .dismiss {
+    @apply float-right cursor-pointer;
+}

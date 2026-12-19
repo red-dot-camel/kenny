@@ -1,22 +1,22 @@
-# kenny: instructions for coding agents and contributors
+# Kenny: instructions for coding agents and contributors
 
-kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral and uploads them to Paperless-ngx after a person has reviewed them. Read [docs/design.md](docs/design.md) before changing behaviour; it records the owner's decisions. [docs/scan-app-handover.md](docs/scan-app-handover.md) holds the background and the rules carried over from OmNom Intelligence (`~/git/omnom-intelligence`), whose `intelligence.sh` and `tests/test_offline.py` are the specification for the ported rules.
+Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral and uploads them to Paperless-ngx after a person has reviewed them. Read [docs/design.md](docs/design.md) before changing behaviour; it records the owner's decisions. [docs/scan-app-handover.md](docs/scan-app-handover.md) holds the background and the rules carried over from OmNom Intelligence (`~/git/omnom-intelligence`), whose `intelligence.sh` and `tests/test_offline.py` are the specification for the ported rules.
 
 ## Working rules
 
 - **Ask before every commit, push, pull request and merge.** The owner approves in one line. The repository is on Forgejo (`git.home.arpa/uwe/kenny`): use `fj`, never `gh`. Merge with `fj pr merge N -M merge`.
 - **Private data stays out.** No credentials, tokens, real documents, OCR text, model replies or the real `context.json` in Git, test fixtures, logs or the conversation. Only counts, IDs and field names may appear in chat. Never ask for a token; give commands that read it without echoing (`read -rs`). Test data is synthetic.
-- **No paid requests without the owner's go-ahead.** Develop against the fake scanner and mocked Mistral and Paperless APIs. Standing go-ahead (2026-12-19): Mistral OCR and chat on test documents only, against the development Paperless, once the pipeline works against the mocks. Live Mistral requests may be used during development from the start, up to 5 USD per development day (`Mistral:DailyLimitUsd` in `appsettings.Development.json`, enforced by kenny); raising it needs the owner.
+- **No paid requests without the owner's go-ahead.** Develop against the fake scanner and mocked Mistral and Paperless APIs. Standing go-ahead (2026-12-19): Mistral OCR and chat on test documents only, against the development Paperless, once the pipeline works against the mocks. Live Mistral requests may be used during development from the start, up to 5 USD per development day (`Mistral:DailyLimitUsd` in `appsettings.Development.json`, enforced by Kenny); raising it needs the owner.
 - **Paperless:** the development instance `https://dev.paperless.home.arpa` first; production only with the owner's go-ahead.
 - **The NAS:** the owner runs commands there in a short interactive SSH session (`admin-user@omnom`; `git` only in a login shell, `sudo` needs a terminal). Long tasks must run unattended. Commands for the owner print no secrets and are safe to repeat.
-- **Language:** English throughout: code, comments, docs, commit messages and the UI. More UI languages come later, not now. Two exceptions, because the archive is German: the metadata kenny writes to Paperless (titles, summaries, document types, tags, custom field names) and the Mistral prompt and JSON schema keys, as in OmNom.
+- **Language:** English throughout: code, comments, docs, commit messages and the UI. More UI languages come later, not now. Two exceptions, because the archive is German: the metadata Kenny writes to Paperless (titles, summaries, document types, tags, custom field names) and the Mistral prompt and JSON schema keys, as in OmNom.
 - Keep changes focused. Update `docs/design.md` and `README.md` when behaviour, configuration or deployment changes. Do not claim something works on the NAS or with a real scanner unless it was observed there.
 
 ## Development loop
 
-kenny builds, runs and is tested **locally**. The Docker image is built only on request and for deployment.
+Kenny builds, runs and is tested **locally**. The Docker image is built only on request and for deployment.
 
-Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesseract` with the `deu` and `eng` data, `ocrmypdf`, `ghostscript`.
+Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesseract` with the `deu` and `eng` data, `ocrmypdf`, `ghostscript`. The first build downloads the Tailwind CSS CLI (pinned by SHA-256 in `src/Kenny.Web/Tailwind.targets`).
 
 | Task | Command |
 | --- | --- |
@@ -24,12 +24,13 @@ Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesser
 | Test (Microsoft Testing Platform, set in `global.json`) | `dotnet test` |
 | Format check (must pass before a commit) | `dotnet format --verify-no-changes` |
 | Run the fake scanner | `dotnet run --project tools/Kenny.FakeScanner` |
-| Run kenny with hot reload | `dotnet watch --project src/Kenny.Web` |
-| Debug in VS Code | F5: *kenny*, or *kenny + fake scanner* (`.vscode/launch.json`) |
+| Run Kenny with hot reload | `dotnet watch --project src/Kenny.Web` |
+| Rebuild the CSS while editing markup | `dotnet msbuild src/Kenny.Web -t:TailwindWatch` |
+| Debug in VS Code | F5: *Kenny*, or *Kenny + fake scanner* (`.vscode/launch.json`) |
 | Build the container (on request) | `docker build -t kenny:dev .` |
 | Smoke-test the container's tools | `docker run --rm --entrypoint /app/smoke-test.sh kenny:dev` |
 
-`appsettings.Development.json` points kenny at the HP and the development Paperless `https://dev.paperless.home.arpa` with the token of its user `kenny` (the *kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Compare` (Tesseract and Mistral OCR). Local secrets (Mistral key, Paperless token) live in files outside the repository, such as `~/.config/kenny/mistral_key`; settings name the file, never the secret.
+`appsettings.Development.json` points Kenny at the HP and the development Paperless `https://dev.paperless.home.arpa` with the token of its user `kenny` (the *Kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Compare` (Tesseract and Mistral OCR). Local secrets (Mistral key, Paperless token) live in files outside the repository, such as `~/.config/kenny/mistral_key`; settings name the file, never the secret.
 
 ## Project layout
 
@@ -57,7 +58,7 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 - Classes `sealed` unless designed for inheritance. `record` for immutable data. Primary constructors for dependency injection are fine.
 - `async` all the way, `CancellationToken` as the last parameter and passed on. Never `.Result`, `.Wait()` or `async void` (Blazor event handlers aside).
 - HTTP through typed clients from `IHttpClientFactory`; never `new HttpClient()`. Timeouts and retries are explicit per client, following the design.
-- Configuration through the options pattern (`KennyOptions`), validated at start-up; kenny refuses to start with an invalid configuration rather than failing later.
+- Configuration through the options pattern (`KennyOptions`), validated at start-up; Kenny refuses to start with an invalid configuration rather than failing later.
 - Time through `TimeProvider`, randomness (retry jitter) through an injectable source, so tests are deterministic.
 - External tools (`ocrmypdf`, `tesseract`) through one process wrapper that uses `ProcessStartInfo.ArgumentList` (never a shell string), a timeout and cancellation, and captures stderr without logging document content.
 - Files: job folders with mode 700; write by temp file and rename, so a crash never leaves a half-written file.
@@ -72,6 +73,8 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 - Components are thin: they show state and call services in `Kenny.Core`. Long work runs in the job runner, never in a component or on the circuit.
 - UI text is plain English in the markup; no localisation layer until more languages are planned. Keep UI text out of `Kenny.Core`: services return codes or enums that the UI turns into messages, so a later localisation touches only `Kenny.Web`.
 - Layouts are designed for the PC first (decision 4). A phone is the exception: narrow screens must stay usable, with stacked sections, but get no separate design work.
+- Styling with Tailwind utility classes in the markup, using the theme in `src/Kenny.Web/Styles/app.css` (`lagoon`, `cream`, `ink`, `coral`, `sage`, `honey`, `brick`); no new scoped `.razor.css`. Repeated pieces use the component classes there (`btn`, `card`, `input`, `alert`, `badge`). A class name built at runtime (`badge status-@x`) is invisible to Tailwind and needs an explicit rule in that file. Text keeps 4.5:1 contrast.
+- The app's name in UI text and docs is *Kenny*; lowercase `kenny` only for technical names (the Paperless user, the group `kenny-users`, the hostname, paths, the cookie).
 
 **Domain**
 - C# identifiers are English. German JSON keys of the Mistral schema (`titel`, `kurz`, `felder`, …) are mapped with `[JsonPropertyName]`.

@@ -9,7 +9,7 @@ public sealed class FakeScannerProfile
 {
     public const string Section = "FakeScanner";
 
-    public string MakeAndModel { get; set; } = "kenny Fake Scanner";
+    public string MakeAndModel { get; set; } = "Kenny Fake Scanner";
     public bool Platen { get; set; } = true;
     public bool Adf { get; set; } = true;
     public bool Duplex { get; set; } = true;

@@ -37,7 +37,7 @@ public sealed class StartupTests
     }
 
     [Fact]
-    public async Task Home_page_shows_the_prototype_banner_and_the_presets_of_the_fake_scanner()
+    public async Task Home_page_shows_the_presets_of_the_fake_scanner()
     {
         await using var scanner = new FakeScannerFactory(new Dictionary<string, string?> { ["Platen"] = "false" });
         var settings = new Dictionary<string, string?>(Prototype)
@@ -50,8 +50,8 @@ public sealed class StartupTests
 
         var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
 
-        Assert.Contains("Prototype – scan test documents only", html, StringComparison.Ordinal);
-        Assert.Contains("kenny Fake Scanner", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Prototype – scan test documents only", html, StringComparison.Ordinal);
+        Assert.Contains("Kenny Fake Scanner", html, StringComparison.Ordinal);
         Assert.Contains("This scanner has no glass.", html, StringComparison.Ordinal);
         Assert.Contains(">Scan</button>", html, StringComparison.Ordinal);
     }

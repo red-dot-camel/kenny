@@ -1,30 +1,41 @@
 @inherits LayoutComponentBase
-@inject IOptions<KennyOptions> Options
 
-<header class="top">
-    <a class="brand" href="">kenny</a>
-    <AuthorizeView>
-        <Authorized>
-            <form method="post" action="sign-out" class="account">
-                <AntiforgeryToken />
-                <span>@KennyClaims.DisplayName(context.User)</span>
-                <button type="submit">Sign out</button>
-            </form>
-        </Authorized>
-    </AuthorizeView>
+<header class="bg-ink-950 text-white shadow-md">
+    <div class="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 md:px-8">
+        <a href="" class="group flex items-center gap-3 no-underline hover:no-underline" aria-label="Kenny, home">
+            <span class="grid size-12 place-items-center rounded-full bg-lagoon-100 ring-2 ring-lagoon-400/60 transition group-hover:rotate-[-6deg] group-hover:bg-lagoon-200">
+                <img src="@Assets["img/kenny-128.webp"]" alt="" width="40" height="40" class="size-10" />
+            </span>
+            <span class="leading-tight">
+                <span class="block font-display text-xl font-bold text-white">Kenny</span>
+                <span class="block text-sm text-lagoon-200">Fetch that paper</span>
+            </span>
+        </a>
+        <AuthorizeView>
+            <Authorized>
+                <form method="post" action="sign-out" class="ml-auto flex items-center gap-3">
+                    <AntiforgeryToken />
+                    <span class="hidden items-center gap-2 text-cream-200 sm:flex">
+                        <span class="grid size-8 place-items-center rounded-full bg-coral-100 text-sm font-bold text-coral-600" aria-hidden="true">@Initial(KennyClaims.DisplayName(context.User))</span>
+                        @KennyClaims.DisplayName(context.User)
+                    </span>
+                    <button type="submit" class="btn btn-small border-white/25 bg-transparent text-white shadow-none hover:border-white/50 hover:bg-white/10">Sign out</button>
+                </form>
+            </Authorized>
+        </AuthorizeView>
+    </div>
 </header>
 
-@if (Options.Value.Ocr.TestDocumentsOnly)
-{
-    <div class="banner" role="alert">Prototype – scan test documents only</div>
-}
-
-<main>
+<main class="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8">
     @Body
 </main>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
+    Something went wrong. Kenny dropped the ball.
     <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    <span class="dismiss" aria-label="Dismiss">✕</span>
 </div>
+
+@code {
+    static string Initial(string name) => name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
+}

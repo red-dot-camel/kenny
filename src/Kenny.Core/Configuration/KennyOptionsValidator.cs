@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Core.Configuration;
@@ -77,6 +78,11 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         foreach (var duplicate in options.Presets.GroupBy(p => p.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
             errors.Add($"Preset id '{duplicate.Key}' is used more than once.");
 
+        if (!ShowsWholeDate(options.Display.DateFormat))
+            errors.Add("Kenny:Display:DateFormat must be a .NET date format that shows day, month and year, such as dd.MM.yyyy.");
+        if (!IsFormat(options.Display.TimeFormat))
+            errors.Add("Kenny:Display:TimeFormat must be a .NET time format, such as HH:mm.");
+
         if (string.IsNullOrWhiteSpace(options.Jobs.Folder))
             errors.Add("Kenny:Jobs:Folder is required.");
         if (string.IsNullOrWhiteSpace(options.Jobs.Database))
@@ -85,6 +91,28 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
             errors.Add("Kenny:Jobs:RetentionDays must be at least 1.");
 
         return errors;
+    }
+
+    // Sample dates have to survive formatting and parsing back. Parsing fills a missing year with the current one, so
+    // the samples lie in two other years; day and month differ, so a format that drops or swaps them fails too.
+    static bool ShowsWholeDate(string format) =>
+        IsFormat(format) && new[] { new DateTime(1999, 12, 26), new DateTime(2061, 3, 7) }.All(sample =>
+            DateTime.TryParseExact(sample.ToString(format, CultureInfo.InvariantCulture), format, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var back) && back.Date == sample);
+
+    static bool IsFormat(string format)
+    {
+        if (string.IsNullOrWhiteSpace(format))
+            return false;
+        try
+        {
+            _ = DateTime.UnixEpoch.ToString(format, CultureInfo.InvariantCulture);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     static bool IsHttpUrl(string value) =>

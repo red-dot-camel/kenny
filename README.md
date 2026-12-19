@@ -1,8 +1,8 @@
-# kenny
+# Kenny
 
-Easy scanning for AirScan (eSCL) scanners: kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and uploads the document to Paperless-ngx after a person has reviewed it.
+Easy scanning for AirScan (eSCL) scanners: Kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and uploads the document to Paperless-ngx after a person has reviewed it.
 
-**Status:** early development (December 2026). kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. *Upload to Paperless* creates missing labels, uploads, finishes the document (owner, custom fields, marker, note, optionally Mistral's text as full text) and verifies it; so far it has run against an in-process fake Paperless and the development Paperless. Users sign in with their Paperless username and password; only members of the Paperless group `kenny-users` get in. Page editing follows.
+**Status:** early development (December 2026). Kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. *Upload to Paperless* creates missing labels, uploads, finishes the document (owner, custom fields, marker, note, optionally Mistral's text as full text) and verifies it; so far it has run against an in-process fake Paperless and the development Paperless. Users sign in with their Paperless username and password; only members of the Paperless group `kenny-users` get in. Page editing follows.
 
 | Document | Contents |
 | --- | --- |
@@ -14,6 +14,7 @@ Easy scanning for AirScan (eSCL) scanners: kenny scans, enhances the pages, runs
 
 - .NET 10 SDK (the version is pinned in `global.json`)
 - `tesseract` with the `deu` and `eng` language data, `ocrmypdf`, `ghostscript`
+- Internet access on the first build: it downloads the Tailwind CSS CLI (pinned by SHA-256) into `src/Kenny.Web/obj/`
 - Docker, only to build the container
 
 On CachyOS/Arch:
@@ -31,25 +32,31 @@ dotnet test                            # Microsoft Testing Platform with xUnit v
 dotnet format --verify-no-changes      # must pass before a commit
 ```
 
-Run the fake scanner and kenny in two terminals:
+Run the fake scanner and Kenny in two terminals:
 
 ```bash
 dotnet run --project tools/Kenny.FakeScanner     # http://localhost:5199
 dotnet watch --project src/Kenny.Web             # http://localhost:5080
 ```
 
+Every build turns `src/Kenny.Web/Styles/app.css` into `wwwroot/app.css` with Tailwind. Hot reload does not, so when you add Tailwind classes under `dotnet watch`, run the CSS watcher in a third terminal:
+
+```bash
+dotnet msbuild src/Kenny.Web -t:TailwindWatch
+```
+
 ### Debugging in VS Code
 
 Open the folder in VS Code with the C# Dev Kit and press **F5**. Two entries in *Run and Debug*:
 
-- **kenny**: builds, starts kenny with the debugger and opens http://localhost:5080. It shows the HP from `appsettings.Development.json`.
-- **kenny + fake scanner**: also starts the simulated scanner on port 5199 and adds it as a second scanner, with the debugger attached to both. Stopping one stops both.
+- **Kenny**: builds, starts Kenny with the debugger and opens http://localhost:5080. It shows the HP from `appsettings.Development.json`.
+- **Kenny + fake scanner**: also starts the simulated scanner on port 5199 and adds it as a second scanner, with the debugger attached to both. Stopping one stops both.
 
 VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check` and `watch kenny` (hot reload without the debugger).
 
-In development kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (banner *Prototype – scan test documents only*) and Tesseract for OCR. Jobs and the SQLite database go to `src/Kenny.Web/data/` (ignored by Git); delete it to start afresh.
+In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only, uploads to the development Paperless) and Tesseract for OCR. Jobs and the SQLite database go to `src/Kenny.Web/data/` (ignored by Git); delete it to start afresh.
 
-Development runs both OCR engines (`Ocr:Engine` `Compare`). Mistral OCR reads its key from `~/.config/kenny/mistral_key`; without the file kenny uses Tesseract's text and says so on the job page. To create the file without the key appearing on screen or in the shell history (works from fish too):
+Development runs both OCR engines (`Ocr:Engine` `Compare`). Mistral OCR reads its key from `~/.config/kenny/mistral_key`; without the file Kenny uses Tesseract's text and says so on the job page. To create the file without the key appearing on screen or in the shell history (works from fish too):
 
 ```bash
 bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "Mistral API key: " k; printf "%s" "$k" > ~/.config/kenny/mistral_key; echo'
@@ -61,13 +68,13 @@ The AI step reads the synthetic `examples/context.example.json` in development. 
 bash -c 'umask 077 && mkdir -p ~/.config/kenny && ssh admin-user@omnom "cat /var/services/homes/admin-user/omnom-dev/context.json" > ~/.config/kenny/context.json.tmp && python3 -I -c "import json,sys; c=json.load(open(sys.argv[1])); print(len(c[\"tagregeln\"]), \"tag rules\")" ~/.config/kenny/context.json.tmp && mv ~/.config/kenny/context.json.tmp ~/.config/kenny/context.json'
 ```
 
-Then point kenny at it in `src/Kenny.Web/appsettings.Local.json`, which Git ignores and only the Development environment reads:
+Then point Kenny at it in `src/Kenny.Web/appsettings.Local.json`, which Git ignores and only the Development environment reads:
 
 ```json
 { "Kenny": { "Context": { "File": "~/.config/kenny/context.json" } } }
 ```
 
-kenny refuses to start when the context file is missing or lacks a key, so copy it first. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md` next to the file.
+Kenny refuses to start when the context file is missing or lacks a key, so copy it first. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md` next to the file.
 
 Uploads go to the development Paperless `https://dev.paperless.home.arpa`, as its user `kenny`. Create the user once: copy the script to the NAS (on the workstation),
 
@@ -95,7 +102,7 @@ All three are safe to repeat. A check of the whole upload against the developmen
 KENNY_LIVE_PAPERLESS=1 dotnet test -- --filter-class Kenny.Tests.Live.LivePaperlessTests
 ```
 
-**Sign-in.** kenny asks for a Paperless username and password and lets in only members of the group `kenny-users` (`Kenny:Paperless:SignInGroup`). The script above gives `kenny` the permissions to read users and groups for that check and creates the group empty; after running it again, add your account to `kenny-users` in the Paperless interface (*Settings → Users & Groups*) and sign in at `http://localhost:5080/sign-in`. Sessions last 30 days; the cookie keys live in `src/Kenny.Web/data/keys`, which Git ignores.
+**Sign-in.** Kenny asks for a Paperless username and password and lets in only members of the group `kenny-users` (`Kenny:Paperless:SignInGroup`). The script above gives `kenny` the permissions to read users and groups for that check and creates the group empty; after running it again, add your account to `kenny-users` in the Paperless interface (*Settings → Users & Groups*) and sign in at `http://localhost:5080/sign-in`. Sessions last 30 days; the cookie keys live in `src/Kenny.Web/data/keys`, which Git ignores.
 
 Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD); the home page shows today's total. A paid end-to-end check (one synthetic page, about 0.004 USD) runs only on request:
 
@@ -113,7 +120,7 @@ dotnet watch --project src/Kenny.Web -- --Kenny:Scanners:1:Name=HP --Kenny:Scann
 
 ## Configuration
 
-All settings live under `Kenny` (see the table in [docs/design.md](docs/design.md#configuration)) and can be set in `appsettings*.json`, as environment variables (`Kenny__Ocr__Engine=Compare`) or on the command line. Secrets are only ever files whose paths are configured (`Kenny:Paperless:TokenFile`, `Kenny:Mistral:KeyFile`). kenny refuses to start with a configuration that breaks the owner's rules, for example Mistral OCR before retention is confirmed, or prototype mode against a Paperless that is not a test target.
+All settings live under `Kenny` (see the table in [docs/design.md](docs/design.md#configuration)) and can be set in `appsettings*.json`, as environment variables (`Kenny__Ocr__Engine=Compare`) or on the command line. Secrets are only ever files whose paths are configured (`Kenny:Paperless:TokenFile`, `Kenny:Mistral:KeyFile`). Kenny refuses to start with a configuration that breaks the owner's rules, for example Mistral OCR before retention is confirmed, or prototype mode against a Paperless that is not a test target.
 
 The real `context.json` is private and stays outside Git; [examples/context.example.json](examples/context.example.json) shows the format with synthetic data.
 

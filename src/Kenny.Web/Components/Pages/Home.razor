@@ -4,90 +4,126 @@
 @inject ScannerProbe Probe
 @inject JobStore Store
 @inject Spending Spending
+@inject DateDisplay Dates
 
-<PageTitle>kenny</PageTitle>
+<PageTitle>Kenny – fetch that paper</PageTitle>
+
+<div class="mb-8 flex items-center gap-5">
+    <img src="@Assets["img/kenny-128.webp"]" alt="" width="72" height="72" class="hidden size-18 rounded-full bg-lagoon-100 p-1.5 sm:block" />
+    <div>
+        <h1 class="text-3xl">What shall we fetch today?</h1>
+        <p class="muted mt-1">Pick a scanner and a preset. Kenny scans, reads and files the paper; you check it before it goes to Paperless.</p>
+    </div>
+</div>
 
 @if (_problem is { } problem)
 {
-    <p class="problem" role="alert">@Messages.For(problem)</p>
+    <p class="alert alert-problem mb-6" role="alert">@Messages.For(problem)</p>
 }
 
 @if (_jobs is { Count: > 0 })
 {
-    <h1>Open jobs</h1>
-    <table class="jobs">
-        <thead><tr><th>Started</th><th>Scanner</th><th>Preset</th><th>Pages</th><th>State</th></tr></thead>
-        <tbody>
-        @foreach (var job in _jobs)
-        {
-            <tr>
-                <td><a href="jobs/@job.Id">@job.Created.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</a></td>
-                <td>@job.Scanner</td>
-                <td>@PresetLabel(job.Preset)</td>
-                <td>@job.Pages</td>
-                <td>@Messages.For(job.State)</td>
-            </tr>
-        }
-        </tbody>
-    </table>
+    <section class="mb-10" aria-labelledby="open-jobs">
+        <h2 id="open-jobs" class="mb-3">Pick up where you left off</h2>
+        <ul class="card divide-y divide-cream-200 p-0">
+            @foreach (var job in _jobs)
+            {
+                <li>
+                    <a href="jobs/@job.Id" class="flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3.5 text-ink-900 no-underline transition hover:bg-lagoon-50 hover:no-underline">
+                        <span class="font-semibold">@PresetLabel(job.Preset)</span>
+                        <span class="text-ink-500">@job.Scanner</span>
+                        <span class="text-ink-500">@job.Pages @(job.Pages == 1 ? "page" : "pages")</span>
+                        <span class="text-ink-500">@Dates.DateTime(job.Created)</span>
+                        <span class="badge job-@job.State ml-auto">@Messages.For(job.State)</span>
+                        <span class="text-lagoon-600" aria-hidden="true">→</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
 }
 
-<h1>Scanners</h1>
+<section aria-labelledby="scanners">
+    <h2 id="scanners" class="mb-3">Scanners</h2>
 
-@if (_results is null)
-{
-    <p>Checking scanners…</p>
-}
-else if (_results.Count == 0)
-{
-    <p>No scanners configured. Add one under <code>Kenny:Scanners</code>.</p>
-}
-else
-{
-    <div class="cards">
-    @foreach (var result in _results)
+    @if (_results is null)
     {
-        <section class="card">
-            <h2>@result.Scanner.Name</h2>
-            @if (result.Failure is { } failure)
-            {
-                <p class="problem">@Messages.For(failure)</p>
-            }
-            else if (result is { Capabilities: { } capabilities, Status: { } status })
-            {
-                <p class="muted">@capabilities.MakeAndModel · @Messages.For(status)</p>
-                <ul class="presets">
-                    @foreach (var check in result.Presets)
-                    {
-                        <li>
-                            <span>@check.Preset.Label</span>
-                            @if (check.Problem is { } presetProblem)
-                            {
-                                <span class="problem">@Messages.For(presetProblem)</span>
-                            }
-                            else
-                            {
-                                <form method="post" action="jobs">
-                                    <AntiforgeryToken />
-                                    <input type="hidden" name="scanner" value="@result.Scanner.Name" />
-                                    <input type="hidden" name="preset" value="@check.Preset.Id" />
-                                    <button type="submit">Scan</button>
-                                </form>
-                            }
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
+        <p class="muted flex items-center gap-2" role="status"><span class="spinner text-lagoon-500"></span> Sniffing out the scanners…</p>
     }
-    </div>
-}
+    else if (_results.Count == 0)
+    {
+        <p class="alert alert-info">No scanners configured. Add one under <code>Kenny:Scanners</code>.</p>
+    }
+    else
+    {
+        <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        @foreach (var result in _results)
+        {
+            <section class="card flex flex-col">
+                <div class="flex items-start gap-3">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-lagoon-100 text-lagoon-700" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-6">
+                            <path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 17v4h10v-4" /><path d="M7 13h.01" />
+                        </svg>
+                    </span>
+                    <div class="min-w-0">
+                        <h3 class="truncate text-lg">@result.Scanner.Name</h3>
+                        @if (result is { Capabilities: { } capabilities, Status: { } status })
+                        {
+                            <p class="flex flex-wrap items-center gap-x-2 text-sm text-ink-500">
+                                <span>@capabilities.MakeAndModel</span>
+                                <span class="inline-flex items-center gap-1.5">
+                                    <span class="size-2 rounded-full @StatusDot(status.State)" aria-hidden="true"></span>
+                                    @Messages.For(status)
+                                </span>
+                            </p>
+                        }
+                    </div>
+                </div>
+
+                @if (result.Failure is { } failure)
+                {
+                    <p class="alert alert-problem mt-4">@Messages.For(failure)</p>
+                }
+                else if (result.Capabilities is not null)
+                {
+                    <ul class="mt-4 divide-y divide-cream-200 border-t border-cream-200">
+                        @foreach (var check in result.Presets)
+                        {
+                            <li class="flex items-center justify-between gap-4 py-3">
+                                <span class="font-medium">@check.Preset.Label</span>
+                                @if (check.Problem is { } presetProblem)
+                                {
+                                    <span class="text-right text-sm text-ink-500">@Messages.For(presetProblem)</span>
+                                }
+                                else
+                                {
+                                    <form method="post" action="jobs">
+                                        <AntiforgeryToken />
+                                        <input type="hidden" name="scanner" value="@result.Scanner.Name" />
+                                        <input type="hidden" name="preset" value="@check.Preset.Id" />
+                                        <button type="submit" class="btn btn-primary">Scan</button>
+                                    </form>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+        </div>
+    }
+</section>
 
 @if (_spending is { } spending)
 {
-    <p class="muted spending">
-        Estimated Mistral cost today: @Messages.Usd(spending.TodayUsd) of the daily limit of @Messages.Usd(spending.DailyLimitUsd)
-    </p>
+    var share = spending.DailyLimitUsd > 0 ? (int)Math.Clamp(spending.TodayUsd / spending.DailyLimitUsd * 100, 0, 100) : 0;
+    <section class="mt-10 max-w-md text-sm text-ink-500" aria-label="Mistral cost today">
+        <p>Estimated Mistral cost today: @Messages.Usd(spending.TodayUsd) of the daily limit of @Messages.Usd(spending.DailyLimitUsd)</p>
+        <div class="mt-2 h-2 overflow-hidden rounded-full bg-cream-200" aria-hidden="true">
+            <div class="h-full rounded-full @(share >= 80 ? "bg-coral-400" : "bg-lagoon-400")" style="width: @(share)%"></div>
+        </div>
+    </section>
 }
 
 @code {
@@ -108,6 +144,14 @@ else
         var probes = options.Scanners.Select(s => Probe.ProbeAsync(s, options.Presets, CancellationToken.None));
         _results = [.. await Task.WhenAll(probes)];
     }
+
+    static string StatusDot(ScannerState state) => state switch
+    {
+        ScannerState.Idle => "bg-sage-700",
+        ScannerState.Processing or ScannerState.Testing => "bg-honey-400",
+        ScannerState.Unknown => "bg-ink-400",
+        _ => "bg-brick-700",
+    };
 
     string PresetLabel(string id) =>
         Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))?.Label ?? id;
