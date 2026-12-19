@@ -133,16 +133,21 @@ public sealed partial class PaperlessClient(
             return PaperlessResult.Fail<PaperlessTask>(PaperlessProblem.InvalidResponse, result.Status);
         if (items.OfType<JsonObject>().FirstOrDefault() is not { } task)
             return PaperlessResult.Fail<PaperlessTask>(PaperlessProblem.NotFound, result.Status);
-        var status = Str(task["status"]) switch
+        // API version 10 (Paperless 3.5.1) writes the status in lower case and the document in result_data and
+        // related_document_ids; older versions used upper case and related_document. Both are read.
+        var status = Str(task["status"])?.ToUpperInvariant() switch
         {
             "SUCCESS" => PaperlessTaskStatus.Success,
             "FAILURE" or "REVOKED" => PaperlessTaskStatus.Failure,
             _ => PaperlessTaskStatus.Pending,
         };
+        var documentId = Int(task["result_data"]?["document_id"])
+            ?? (task["related_document_ids"] as JsonArray)?.Select(Int).FirstOrDefault(i => i is not null)
+            ?? Int(task["related_document"]);
         // Paperless words a refused duplicate as "… It is a duplicate of …"; only this marker is read, the text is not kept.
         var duplicate = status == PaperlessTaskStatus.Failure
-            && (Str(task["result"])?.Contains("duplicate", StringComparison.OrdinalIgnoreCase) ?? false);
-        return PaperlessResult.Ok(new PaperlessTask(status, Int(task["related_document"]), duplicate), result.Status);
+            && ((task["result"]?.ToJsonString() ?? "") + (task["result_data"]?.ToJsonString() ?? "")).Contains("duplicate", StringComparison.OrdinalIgnoreCase);
+        return PaperlessResult.Ok(new PaperlessTask(status, documentId, duplicate), result.Status);
     }
 
     public Task<PaperlessResult<PaperlessDocument>> DocumentAsync(int id, bool withContent, CancellationToken cancellationToken)

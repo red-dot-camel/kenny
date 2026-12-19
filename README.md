@@ -69,6 +69,32 @@ Then point kenny at it in `src/Kenny.Web/appsettings.Local.json`, which Git igno
 
 kenny refuses to start when the context file is missing or lacks a key, so copy it first. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md` next to the file.
 
+Uploads go to the development Paperless `https://dev.paperless.home.arpa`, as its user `kenny`. Create the user once: copy the script to the NAS (on the workstation),
+
+```bash
+ssh admin-user@omnom 'mkdir -p ~/kenny-dev && chmod 700 ~/kenny-dev && cat > ~/kenny-dev/kenny_user.py' < tools/paperless-dev/kenny_user.py
+```
+
+run it in the development Paperless (in an SSH session on the NAS; prints names and counts, writes the token to a private file; Django's shell may add a line of its own there, so the commands pick the token line),
+
+```bash
+( set -e; cd /volume1/docker/paperless-dev && [ "$PWD" = /volume1/docker/paperless-dev ]; umask 077
+  sudo docker compose exec -T webserver python3 manage.py shell < ~/kenny-dev/kenny_user.py > ~/kenny-dev/token.json
+  python3 -c 'import json,sys; t=[json.loads(l)["token"] for l in open(sys.argv[1]) if l.startswith("{")][-1]; print("token characters:", len(t))' ~/kenny-dev/token.json )
+```
+
+and fetch the token (on the workstation; prints only its length):
+
+```bash
+bash -c 'umask 077 && mkdir -p ~/.config/kenny && ssh admin-user@omnom "cat ~/kenny-dev/token.json" | python3 -I -c "import json,sys; sys.stdout.write([json.loads(l)[\"token\"] for l in sys.stdin if l.startswith(\"{\")][-1])" > ~/.config/kenny/paperless_token && wc -c < ~/.config/kenny/paperless_token'
+```
+
+All three are safe to repeat. A check of the whole upload against the development Paperless (free; leaves one synthetic document there):
+
+```bash
+KENNY_LIVE_PAPERLESS=1 dotnet test -- --filter-class Kenny.Tests.Live.LivePaperlessTests
+```
+
 Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD); the home page shows today's total. A paid end-to-end check (one synthetic page, about 0.004 USD) runs only on request:
 
 ```bash
