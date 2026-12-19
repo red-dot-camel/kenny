@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <None Include="../../examples/context.example.json" Link="examples/context.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/context.example.json" Link="docs/context.example.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

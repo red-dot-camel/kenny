@@ -3,9 +3,26 @@ using Kenny.Core.Configuration;
 using Kenny.Web.Components;
 using Kenny.Web.Endpoints;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Development: an optional, Git-ignored appsettings.Local.json holds this machine's settings, such as the path to the
+// owner's real context.json. It goes right after appsettings.Development.json, so environment variables and the
+// command line still override it.
+if (builder.Environment.IsDevelopment())
+{
+    var sources = builder.Configuration.Sources;
+    var after = sources.ToList().FindLastIndex(s => s is JsonConfigurationSource { Path: { } path } && path.StartsWith("appsettings", StringComparison.Ordinal));
+    sources.Insert(after + 1, new JsonConfigurationSource
+    {
+        Path = "appsettings.Local.json",
+        Optional = true,
+        ReloadOnChange = true,
+        FileProvider = builder.Environment.ContentRootFileProvider,
+    });
+}
 
 // Configuration: kenny refuses to start with settings that break the owner's rules (docs/design.md, decision 18).
 builder.Services.AddSingleton<IValidateOptions<KennyOptions>, KennyOptionsValidator>();
@@ -15,12 +32,13 @@ builder.Services.AddOptions<KennyOptions>()
 
 builder.Services.AddKennyCore();
 
-// Relative job and context paths (as in appsettings.Development.json) are relative to the project, not to the working directory.
+// Relative job and context paths (as in appsettings.Development.json) are relative to the project, not to the working
+// directory; a leading ~/ is the home folder.
 builder.Services.PostConfigure<KennyOptions>(options =>
 {
-    options.Jobs.Folder = Path.GetFullPath(options.Jobs.Folder, builder.Environment.ContentRootPath);
-    options.Jobs.Database = Path.GetFullPath(options.Jobs.Database, builder.Environment.ContentRootPath);
-    options.Context.File = Path.GetFullPath(options.Context.File, builder.Environment.ContentRootPath);
+    options.Jobs.Folder = Path.GetFullPath(HomePath.Expand(options.Jobs.Folder), builder.Environment.ContentRootPath);
+    options.Jobs.Database = Path.GetFullPath(HomePath.Expand(options.Jobs.Database), builder.Environment.ContentRootPath);
+    options.Context.File = Path.GetFullPath(HomePath.Expand(options.Context.File), builder.Environment.ContentRootPath);
 });
 
 builder.Services.AddHealthChecks();

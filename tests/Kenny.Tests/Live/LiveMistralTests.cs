@@ -20,7 +20,7 @@ public sealed class LiveMistralTests
     public async Task Mistral_ocr_and_the_ai_step_work_on_a_synthetic_page()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("KENNY_LIVE_MISTRAL") == "1", "Paid; set KENNY_LIVE_MISTRAL=1 to run.");
-        Assert.SkipUnless(File.Exists(MistralKey.Expand(KeyFile)), $"No key file at {KeyFile}.");
+        Assert.SkipUnless(File.Exists(HomePath.Expand(KeyFile)), $"No key file at {KeyFile}.");
         Tools.SkipUnlessOcrToolsAreInstalled();
         await using var kenny = await new JobHarness(null, o =>
         {

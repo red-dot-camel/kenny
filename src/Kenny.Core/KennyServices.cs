@@ -41,6 +41,7 @@ public static class KennyServices
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddSingleton<Spending>();
         services.AddSingleton<ArchiveContextProvider>();
+        services.AddHostedService<ArchiveContextCheck>();
         services.AddHttpClient<MistralChatClient>((provider, http) =>
         {
             http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Mistral.Url);

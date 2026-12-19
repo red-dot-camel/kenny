@@ -34,7 +34,7 @@ public sealed partial class ArchiveContextProvider(IOptionsMonitor<KennyOptions>
                 LogLoaded(path);
                 return context;
             }
-            catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or IOException)
+            catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
             {
                 // The message names keys, never values: the file is private.
                 LogInvalid(path, ex.GetType().Name);

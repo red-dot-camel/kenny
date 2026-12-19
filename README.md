@@ -55,11 +55,27 @@ Development runs both OCR engines (`Ocr:Engine` `Compare`). Mistral OCR reads it
 bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "Mistral API key: " k; printf "%s" "$k" > ~/.config/kenny/mistral_key; echo'
 ```
 
-The AI step reads the synthetic `examples/context.example.json` in development; the real `context.json` stays on the NAS. Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD); the home page shows today's total. A paid end-to-end check (one synthetic page, about 0.004 USD) runs only on request:
+The AI step reads the synthetic `examples/context.example.json` in development. To use the archive's vocabulary instead, copy OmNom's development context from the NAS. For now this is a snapshot: run the command again after the file changes on the NAS. It prints only the number of tag rules and is safe to repeat:
+
+```bash
+bash -c 'umask 077 && mkdir -p ~/.config/kenny && ssh admin-user@omnom "cat /var/services/homes/admin-user/omnom-dev/context.json" > ~/.config/kenny/context.json.tmp && python3 -I -c "import json,sys; c=json.load(open(sys.argv[1])); print(len(c[\"tagregeln\"]), \"tag rules\")" ~/.config/kenny/context.json.tmp && mv ~/.config/kenny/context.json.tmp ~/.config/kenny/context.json'
+```
+
+Then point kenny at it in `src/Kenny.Web/appsettings.Local.json`, which Git ignores and only the Development environment reads:
+
+```json
+{ "Kenny": { "Context": { "File": "~/.config/kenny/context.json" } } }
+```
+
+kenny refuses to start when the context file is missing or lacks a key, so copy it first. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md` next to the file.
+
+Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD); the home page shows today's total. A paid end-to-end check (one synthetic page, about 0.004 USD) runs only on request:
 
 ```bash
 KENNY_LIVE_MISTRAL=1 dotnet test -- --filter-class Kenny.Tests.Live.LiveMistralTests
-``` The fake scanner's behaviour is set under `FakeScanner` in its configuration, for example `dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:Platen=false` for a scanner without glass, `--FakeScanner:JamAfterPage=2` for a paper jam, `--FakeScanner:PagesInFeeder=0` for an empty feeder, `--FakeScanner:PageDelayMs=8000` for slow pages or `--FakeScanner:SettleMs=2000` for the HP's pause after each job.
+```
+
+The fake scanner's behaviour is set under `FakeScanner` in its configuration, for example `dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:Platen=false` for a scanner without glass, `--FakeScanner:JamAfterPage=2` for a paper jam, `--FakeScanner:PagesInFeeder=0` for an empty feeder, `--FakeScanner:PageDelayMs=8000` for slow pages or `--FakeScanner:SettleMs=2000` for the HP's pause after each job.
 
 To check a real scanner, add it for one run:
 

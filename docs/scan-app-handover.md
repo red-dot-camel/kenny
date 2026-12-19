@@ -22,7 +22,7 @@ New project: a web app that scans documents with AirScan, enhances them, extract
 
 Port them to C#. OmNom's offline tests (`tests/test_offline.py`) and the functions in `intelligence.sh` are the specification.
 
-- Domain context (own names, people, households, properties, vehicles, correspondent rules, tag rules, custom field definitions, title scheme) comes from a `context.json` in OmNom's format. The owner's real file is private (`~/omnom-v5/context.json` on the NAS) and stays outside Git; the repository gets a synthetic example only. OmNom passes only the parts relevant to a document (function `context`).
+- Domain context (own names, people, households, properties, vehicles, correspondent rules, tag rules, custom field definitions, title scheme) comes from OmNom's `context.json`, mounted read-only. See the section on the context file below.
 - Every value needs a short verbatim OCR quotation. Values without a confirmed quotation are not written (functions `evidence` and `review`). Tax and status tags are manual only.
 - Existing correspondents, types and tags are reused by name (function `match_partners`; names that differ only in legal form, case or punctuation are the same, different legal forms stay separate). New ones are created with `matching_algorithm: 0` and `owner: null`; otherwise users without superuser rights see them as "Privat". Custom fields have no owner.
 - Titles follow the scheme from `context.json` without the counterparty: drop a last title part that names the correspondent (function `without_party`). Paperless title and text fields hold at most 128 characters; list longer values, never cut them. No document numbers in titles. Amounts as `EUR123.45`, dates as `YYYY-MM-DD`.
@@ -30,6 +30,39 @@ Port them to C#. OmNom's offline tests (`tests/test_offline.py`) and the functio
 - All 531 existing documents have an owner. Decide which owner uploaded documents get: the uploading user becomes the owner by default, and other family members then cannot see them.
 - Mark every uploaded document (for example a custom field `Quelle: Scan-App`), so that OmNom's `replan`/`start` does not count it as new and analyse it again. Adding that skip to OmNom is a separate, small change there.
 - The Paperless API accepts `Host: localhost` when reached inside the Docker network (`http://webserver:8000`), also when `PAPERLESS_URL` limits host names.
+
+## The context file (`context.json`)
+
+The app reads the same `context.json` as OmNom, so both tools use one vocabulary for people, properties, vehicles, tags and custom fields. Don't keep a second copy or a converted version that has to be kept in step by hand.
+
+**Delivery.** The real file stays on the NAS. It is never in Git, the image or the conversation. Compose mounts it read-only, and the app treats it as configuration that it doesn't change:
+
+```yaml
+volumes:
+  - /var/services/homes/admin-user/omnom-v5/context.json:/config/context.json:ro   # production
+  # development: /var/services/homes/admin-user/omnom-dev/context.json
+```
+
+The file is readable by `admin-user` only, so run the container with that user's UID and GID (`id -u`, `id -g` on the NAS). The path comes from configuration (`Context__Path`, default `/config/context.json`). On startup, the app checks that every key below exists and has the right type. If one is missing, it refuses to start and names the key, never a value. Reload the file when it changes, or on restart, which is enough. To see the vocabulary in readable form, run OmNom's `tools/tag_list.py`. It writes `tags.md` next to the file.
+
+**Format.** [`context.example.json`](context.example.json) is a synthetic example; copy it into the new repository as the test fixture. Every key is required:
+
+| Key | Type | Used for |
+|---|---|---|
+| `eigene_namen` | list of strings | The owner's own side. Never the correspondent; for letters the family wrote, the recipient is the correspondent |
+| `personenregel`, `immobilienregel`, `fahrzeugregel` | string | Rule texts that go to the model with every document |
+| `personen` | short name → full name | Person tags (tag name = short name). Sent only if the short name appears in the text |
+| `haushalte` | household → list of short names | Household tags, set together with the affected person |
+| `gemeinschaften` | name → description | Tags for communities such as owners' associations. Only when the community is explicitly involved |
+| `immobilien` | name → `{adresse: "Street No, Town", mieter: {unit: name}, frueher: [names], eigentuemer or rolle}` | Property tags. Sent if the town, street or a tenant's surname appears in the text |
+| `fahrzeuge` | name → `{modell, kennzeichen}` | Vehicle tags. Sent if the plate (ignoring spaces and hyphens) or the name appears in the text |
+| `korrespondenten.regel` | string | Correspondent rule for the model |
+| `korrespondenten.bankhinweise` | bank → list of aliases | Marks bank statements so the model checks who issued them |
+| `zielbetrieb.titel` | string | Title scheme |
+| `tagregeln` | tag name → rule text | The other allowed tags. `JJJJ` in a name stands for the year. `Nebenkosten JJJJ` is always allowed |
+| `zusatzfelder` | field name → type or rule | Custom fields. `Geldbetrag` becomes Paperless `monetary`, `Datum` becomes `date`, anything else `string` (at most 128 characters). OmNom adds `Zahlungsbetrag` (Geldbetrag) and `Ablesefrist` (Datum) at runtime |
+
+The model never gets the whole file. It gets only the parts that match the text (OmNom's function `context`), plus the rules, tag rules, custom fields and title scheme (see the system prompt below). A tag the model returns counts only if its name is in `tagregeln`, `personen`, `haushalte`, `gemeinschaften`, `immobilien` or `fahrzeuge`, or matches `Nebenkosten JJJJ`. Anything else is held back for review.
 
 ## Mistral: settings and lessons
 

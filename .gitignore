@@ -482,6 +482,7 @@ $RECYCLE.BIN/
 *.swp
 
 # kenny: private runtime data, never in Git
+appsettings.Local.json
 context.json
 !examples/context.example.json
 *.token
