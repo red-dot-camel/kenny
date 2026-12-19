@@ -1,0 +1,72 @@
+{
+  // F5 starts the selected configuration. "kenny" alone shows the HP (appsettings.Development.json);
+  // "kenny + fake scanner" also starts the simulated scanner. Both stop together.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "kenny",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/src/Kenny.Web/bin/Debug/net10.0/Kenny.Web.dll",
+      "cwd": "${workspaceFolder}/src/Kenny.Web",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5080"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+      }
+    },
+    {
+      "name": "Fake scanner",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/tools/Kenny.FakeScanner/bin/Debug/net10.0/Kenny.FakeScanner.dll",
+      "cwd": "${workspaceFolder}/tools/Kenny.FakeScanner",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5199"
+      }
+    },
+    // The compound builds once, so its parts run without their own build task.
+    {
+      "name": "kenny (in compound)",
+      "type": "coreclr",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/Kenny.Web/bin/Debug/net10.0/Kenny.Web.dll",
+      "cwd": "${workspaceFolder}/src/Kenny.Web",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5080"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+      },
+      "presentation": { "hidden": true }
+    },
+    {
+      "name": "Fake scanner (in compound)",
+      "type": "coreclr",
+      "request": "launch",
+      "program": "${workspaceFolder}/tools/Kenny.FakeScanner/bin/Debug/net10.0/Kenny.FakeScanner.dll",
+      "cwd": "${workspaceFolder}/tools/Kenny.FakeScanner",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5199"
+      },
+      "presentation": { "hidden": true }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "kenny + fake scanner",
+      "configurations": ["Fake scanner (in compound)", "kenny (in compound)"],
+      "preLaunchTask": "build",
+      "stopAll": true
+    }
+  ]
+}

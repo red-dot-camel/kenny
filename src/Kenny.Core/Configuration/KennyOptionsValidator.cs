@@ -1,0 +1,85 @@
+using Microsoft.Extensions.Options;
+
+namespace Kenny.Core.Configuration;
+
+/// <summary>
+/// Refuses a configuration that breaks the owner's rules, so that kenny does not start with it.
+/// The OCR rules follow decision 18 in docs/design.md: Mistral OCR before retention is confirmed
+/// only with test documents and only against a development Paperless.
+/// </summary>
+public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
+{
+    public ValidateOptionsResult Validate(string? name, KennyOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var errors = Check(options);
+        return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+
+    public static IReadOnlyList<string> Check(KennyOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var errors = new List<string>();
+        var paperless = options.Paperless;
+        var ocr = options.Ocr;
+
+        if (string.IsNullOrWhiteSpace(paperless.SignInGroup))
+            errors.Add("Kenny:Paperless:SignInGroup is required: only members of this Paperless group may sign in.");
+
+        if (!IsHttpUrl(paperless.Url))
+            errors.Add("Kenny:Paperless:Url must be an absolute http or https address.");
+
+        if (ocr.Engine == OcrEngine.Mistral && !ocr.MistralRetentionConfirmed)
+            errors.Add("Kenny:Ocr:Engine 'Mistral' needs Kenny:Ocr:MistralRetentionConfirmed=true. Use 'Compare' with test documents until Mistral has confirmed retention for OCR.");
+
+        if (ocr.Engine == OcrEngine.Compare && !ocr.MistralRetentionConfirmed && !ocr.TestDocumentsOnly)
+            errors.Add("Kenny:Ocr:Engine 'Compare' without confirmed retention needs Kenny:Ocr:TestDocumentsOnly=true.");
+
+        if (ocr.TestDocumentsOnly && !paperless.TestTargets.Any(target => SameAddress(target, paperless.Url)))
+            errors.Add("Kenny:Ocr:TestDocumentsOnly is set, so Kenny:Paperless:Url must be one of Kenny:Paperless:TestTargets (a development Paperless).");
+
+        if (options.Mistral.DailyLimitUsd < 0)
+            errors.Add("Kenny:Mistral:DailyLimitUsd must not be negative.");
+
+        foreach (var scanner in options.Scanners)
+        {
+            if (string.IsNullOrWhiteSpace(scanner.Name))
+                errors.Add("Every entry of Kenny:Scanners needs a Name.");
+            if (!IsHttpUrl(scanner.Url))
+                errors.Add($"Scanner '{scanner.Name}': Url must be an absolute http or https address.");
+        }
+        foreach (var duplicate in options.Scanners.GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            errors.Add($"Scanner name '{duplicate.Key}' is used more than once.");
+
+        if (options.Presets.Count == 0)
+            errors.Add("Kenny:Presets needs at least one preset.");
+        foreach (var preset in options.Presets)
+        {
+            if (string.IsNullOrWhiteSpace(preset.Id))
+                errors.Add("Every entry of Kenny:Presets needs an Id.");
+            if (preset.Resolution is < 75 or > 1200)
+                errors.Add($"Preset '{preset.Id}': resolution {preset.Resolution} is outside 75–1200 dpi.");
+            if (!string.Equals(preset.Size, "A4", StringComparison.OrdinalIgnoreCase))
+                errors.Add($"Preset '{preset.Id}': only the size A4 is supported.");
+        }
+        foreach (var duplicate in options.Presets.GroupBy(p => p.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            errors.Add($"Preset id '{duplicate.Key}' is used more than once.");
+
+        if (options.Jobs.RetentionDays < 1)
+            errors.Add("Kenny:Jobs:RetentionDays must be at least 1.");
+
+        return errors;
+    }
+
+    static bool IsHttpUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    // Scheme, host, port and path, ignoring case and a trailing slash.
+    static bool SameAddress(string a, string b) =>
+        Uri.TryCreate(a, UriKind.Absolute, out var x)
+        && Uri.TryCreate(b, UriKind.Absolute, out var y)
+        && string.Equals(Normalise(x), Normalise(y), StringComparison.OrdinalIgnoreCase);
+
+    static string Normalise(Uri uri) =>
+        uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.Unescaped) + uri.AbsolutePath.TrimEnd('/');
+}
