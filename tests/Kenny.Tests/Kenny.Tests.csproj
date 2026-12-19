@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <None Include="Escl/Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Rules/Parity/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

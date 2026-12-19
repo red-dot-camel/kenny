@@ -29,7 +29,7 @@ Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesser
 | Build the container (on request) | `docker build -t kenny:dev .` |
 | Smoke-test the container's tools | `docker run --rm --entrypoint /app/smoke-test.sh kenny:dev` |
 
-`appsettings.Development.json` points kenny at the HP, the local fake scanner and a mocked Paperless, with `Ocr:Engine` `Tesseract`. Local secrets (Mistral key, Paperless token) live in files outside the repository, referenced through user secrets or environment variables, never in `appsettings*.json`.
+`appsettings.Development.json` points kenny at the HP and a mocked Paperless (the *kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Tesseract`. Local secrets (Mistral key, Paperless token) live in files outside the repository, referenced through user secrets or environment variables, never in `appsettings*.json`.
 
 ## Project layout
 
@@ -84,7 +84,7 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 - Unit tests do not touch the network or real services: the fake scanner (in-process), WireMock.Net for Mistral and Paperless, temporary folders for jobs.
 - Tests that need `ocrmypdf` or `tesseract` skip with a clear message when the tool is missing; the container smoke test covers them in the image.
 - Every bug fix comes with a test that fails without it.
-- Synthetic data only. Parity fixtures for the OmNom rules are generated from OmNom's functions by a script in `tools/`.
+- Synthetic data only. Parity fixtures for the OmNom rules are generated from OmNom's functions: `python3 -I tools/omnom-parity/generate.py` (needs `~/git/omnom-intelligence`). Add a case to `tests/Kenny.Tests/Rules/Parity/cases.json` for every rule change, regenerate, and commit `expected.json` with it.
 
 ## Git
 

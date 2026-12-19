@@ -220,7 +220,26 @@ OmNom's `intelligence.sh` and `tests/test_offline.py` are the specification. Por
 | `amount`, `field_value` | Paperless value formats (`EUR123.45`, `YYYY-MM-DD`, 128 characters) |
 | `UNREAD` | Titles saying unreadable or unknown are flagged |
 
-Hard-coded special cases in OmNom that name the owner's vehicles or vendors move into `context.json` as configuration, so the repository contains no private names. Tax and status tags (`Steuer JJJJ`, `Steuerrelevant`, `Bezahlt`, `ToDo`) are never proposed; the user can set them by hand in the review.
+Tax and status tags (`Steuer JJJJ`, `Steuerrelevant`, `Bezahlt`, `ToDo`) are never proposed; the user can set them by hand in the review.
+
+**Status in kenny.** One complete pass with `entscheidung` and `nicht_vorhanden` is OmNom's second pass without a draft, so the status follows OmNom's `priority_checked` with no changes: `Prüfen` when correspondent or type is missing (and the model did not say the document lacks it), `entscheidung` is set, or values conflict; `Kurz prüfen` when the date is missing or correspondent or type are shown without a confirmed quotation; otherwise `Vorschlag`. A title flagged as unreadable always gives `Prüfen`. In the code the statuses and reasons are English enums; the comments give OmNom's German wording, and the UI words them.
+
+**Special cases become configuration.** OmNom has three special cases in code that name the owner's vehicles and a vendor. kenny reads them from optional keys in `context.json`, which OmNom ignores, so the owner's file can carry them for both:
+
+| Key | Replaces in OmNom | Meaning |
+| --- | --- | --- |
+| `fahrzeuge.<name>.stichworte` | a model word that selects two vehicles in `context` | Words that also point to the vehicle; a word anywhere in the text selects it |
+| `fahrzeugkonflikte` | the pair of vehicles in `review` | Lists of vehicles that exclude each other: tagging both, or one while the other's plate is in the text, holds the tags back |
+| `korrespondenten.schreibweisen` | the fixed spelling of one vendor | Prefix → spelling: an accepted correspondent that starts with the prefix is written with the spelling |
+
+Without these keys kenny behaves like OmNom minus those special cases. To keep OmNom's behaviour, the owner adds the three entries to the private file.
+
+**Parity with OmNom.** `tools/omnom-parity/generate.py` runs OmNom's own functions, loaded from `intelligence.sh` as OmNom's tests load them, on the synthetic cases in `tests/Kenny.Tests/Rules/Parity/cases.json` with a synthetic `context.json`, and writes `expected.json` with the OmNom commit it came from. The C# tests compare every case, including all examples from OmNom's own rule tests. When OmNom's rules change, regenerate the fixture and fix any difference in kenny. Deliberate differences, all at the edges of malformed input:
+
+- Dates: `YYYY-MM-DD` and `YYYYMMDD`; Python also reads ISO week dates.
+- An address in `context.json` that does not split into exactly street and city at `, ` makes OmNom fail; kenny treats the whole address as the street.
+- Reply values that are lists or objects instead of text count as missing; OmNom would turn some of them into text.
+- `str.casefold()` is reproduced for the characters that occur in German text (ß, ligatures, long s), not for every script.
 
 ### Costs
 
