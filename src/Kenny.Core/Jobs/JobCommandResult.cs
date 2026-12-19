@@ -18,4 +18,7 @@ public enum JobCommandResult
 
     /// <summary>Rescan needs a page to replace and the page-by-page mode.</summary>
     NothingToRescan,
+
+    /// <summary>The review draft has problems that stop the upload; the review screen lists them.</summary>
+    InvalidDraft,
 }

@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Kenny.Core.Jobs;
 using Kenny.Tests.Escl;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kenny.Tests.Web;
 
@@ -42,6 +44,36 @@ public sealed partial class JobFlowTests
         using var image = await WaitForPageAsync(client, jobPage + "/pages/1");
         Assert.Equal("image/jpeg", image.Content.Headers.ContentType?.MediaType);
         Assert.Contains("no-store", image.Headers.CacheControl?.ToString() ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Review_page_shows_the_draft_for_editing_even_without_paperless()
+    {
+        await using var scanner = new FakeScannerFactory();
+        await using var app = new KennyWebFactory(Settings, scanner);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var id = JobFolders.NewId();
+        app.Services.GetRequiredService<JobFolders>().Create(id);
+        await app.Services.GetRequiredService<JobStore>().AddAsync(new Job
+        {
+            Id = id,
+            User = "tester",
+            Scanner = "Test scanner",
+            Preset = "page-by-page",
+            State = JobState.Review,
+            Pages = 1,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+        await app.Services.GetRequiredService<ReviewDrafts>().SaveAsync(id, new ReviewDraft { Title = "Rechnung Stuhl", Tags = { "Versicherung" } }, Ct);
+
+        var html = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
+
+        Assert.Contains("value=\"Rechnung Stuhl\"", html, StringComparison.Ordinal);
+        Assert.Contains("Versicherung", html, StringComparison.Ordinal);
+        Assert.Contains("Upload to Paperless", html, StringComparison.Ordinal);
+        // No token file in the test: the page says so instead of waiting for Paperless.
+        Assert.Contains("No Paperless API token", html, StringComparison.Ordinal);
     }
 
     [Fact]

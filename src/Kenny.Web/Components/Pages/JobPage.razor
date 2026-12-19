@@ -6,6 +6,9 @@
 @inject JobProcessor Processor
 @inject JobFolders Folders
 @inject JobEvents Events
+@inject ReviewDrafts Drafts
+@inject PaperlessCatalogCache Catalogs
+@inject ArchiveContextProvider Contexts
 @inject IOptions<KennyOptions> Options
 @inject NavigationManager Navigation
 
@@ -72,6 +75,22 @@ else
             <button class="danger" @onclick="CancelAsync">Cancel job</button>
         </div>
     }
+    else if (_job.State == JobState.Failed && _job.UploadProblem is { } uploadProblem)
+    {
+        <p class="problem" role="alert">@Messages.For(uploadProblem) @_job.UploadDetail</p>
+        @if (_job.PaperlessDocumentId is { } documentId)
+        {
+            <p class="muted">Paperless document @documentId exists; Retry finishes it.</p>
+        }
+        <div class="actions">
+            <button class="primary" @onclick="RetryUploadAsync">Retry</button>
+            @if (_job.PaperlessTaskId is null && _job.PaperlessDocumentId is null)
+            {
+                <button @onclick="BackToReviewAsync">Back to the review</button>
+            }
+            <button class="danger" @onclick="CancelAsync">Discard job</button>
+        </div>
+    }
     else if (_job.State == JobState.Failed)
     {
         @if (_job.ProcessingProblem is { } processingProblem)
@@ -83,23 +102,192 @@ else
             <button class="danger" @onclick="CancelAsync">Discard job</button>
         </div>
     }
-    else if (_job.State == JobState.Review)
+    else if (_job.State == JobState.Review && _draft is { } draft)
     {
-        <p>
-            Ready for review. Editing and the upload come in a later version of kenny.
-            <a href="jobs/@_job.Id/document.pdf" target="_blank" rel="noopener">Open the PDF</a>
-        </p>
+        @if (!string.IsNullOrWhiteSpace(_proposal?.Reply.Decision))
+        {
+            <p class="decision" role="alert"><strong>Decision needed:</strong> @_proposal.Reply.Decision</p>
+        }
         @if (_job.AnalysisProblem is { } analysisProblem)
         {
-            <p class="problem" role="alert">@Messages.For(analysisProblem)</p>
+            <p class="problem" role="alert">@Messages.For(analysisProblem) Fill in the values by hand.</p>
         }
         @if (_job.MistralProblem is { } mistralProblem)
         {
-            <p class="problem" role="alert">@Messages.For(mistralProblem) The AI reads Tesseract's text.</p>
+            <p class="problem" role="alert">@Messages.For(mistralProblem) The AI read Tesseract's text.</p>
         }
-        <div class="actions">
-            <button class="danger" @onclick="CancelAsync">Discard job</button>
-        </div>
+        @if (_catalogProblem is { } catalogProblem)
+        {
+            <p class="problem" role="alert">@Messages.For(catalogProblem) Existing correspondents, types and tags cannot be shown; the upload checks them again.</p>
+        }
+        @if (_proposal?.Review is { Unreadable: true })
+        {
+            <p class="problem">The AI found the document unreadable or unknown.</p>
+        }
+        @if (_proposal?.Review?.Notes.Any(n => n.Kind == ReviewNoteKind.TitleHasDocumentNumber) == true)
+        {
+            <p class="problem">The AI's title may contain a document number.</p>
+        }
+
+        <section class="review">
+            <h2>
+                Review
+                @if (_proposal?.Review is { } verdict)
+                {
+                    <span class="badge status-@verdict.Status">@Messages.For(verdict.Status)</span>
+                }
+                <a class="small" href="jobs/@_job.Id/document.pdf" target="_blank" rel="noopener">Open the PDF</a>
+            </h2>
+            <div class="form">
+                <label for="title">Title</label>
+                <div>
+                    <input id="title" class="wide" maxlength="200" @bind="draft.Title" @bind:after="SaveDraftAsync" />
+                    <span class="muted @(draft.Title.Length > 128 ? "over" : null)">@draft.Title.Length / 128</span>
+                </div>
+
+                <label for="date">Date</label>
+                <div><input id="date" type="date" value="@draft.Date" @onchange="SetDateAsync" /></div>
+
+                <label for="correspondent">Correspondent</label>
+                <div>
+                    <input id="correspondent" class="wide" list="correspondents" @bind="draft.Correspondent" @bind:after="SaveDraftAsync" />
+                    @if (CorrespondentMatch is { } match)
+                    {
+                        <span class="badge match-@match.Kind">@Messages.For(match.Kind)@(match.Kind == PartnerMatchKind.Existing && match.Name != draft.Correspondent.Trim() ? $": {match.Name}" : "")</span>
+                    }
+                    <datalist id="correspondents">
+                        @foreach (var name in _catalog?.Correspondents.Select(c => c.Name) ?? [])
+                        {
+                            <option value="@name"></option>
+                        }
+                    </datalist>
+                </div>
+
+                <label for="type">Document type</label>
+                <div>
+                    <input id="type" list="types" @bind="draft.DocumentType" @bind:after="SaveDraftAsync" />
+                    <datalist id="types">
+                        @foreach (var name in DocumentTypes.All.Concat(_catalog?.DocumentTypes.Select(t => t.Name) ?? []).Distinct())
+                        {
+                            <option value="@name"></option>
+                        }
+                    </datalist>
+                </div>
+
+                <label for="tag">Tags</label>
+                <div>
+                    <ul class="chips">
+                        @foreach (var tag in draft.Tags)
+                        {
+                            <li>@tag <button class="link" title="Remove @tag" @onclick="() => RemoveTagAsync(tag)">×</button></li>
+                        }
+                    </ul>
+                    <input id="tag" list="tags" placeholder="Add a tag" @bind="_newTag" @onkeydown="TagKeyAsync" />
+                    <button @onclick="AddTagAsync" disabled="@string.IsNullOrWhiteSpace(_newTag)">Add</button>
+                    <datalist id="tags">
+                        @foreach (var name in TagVocabulary)
+                        {
+                            <option value="@name"></option>
+                        }
+                    </datalist>
+                </div>
+
+                @foreach (var field in draft.Fields)
+                {
+                    var id = "field-" + draft.Fields.IndexOf(field);
+                    <label for="@id">@field.Name</label>
+                    <div>
+                        <input id="@id" @bind="field.Value" @bind:after="SaveDraftAsync" placeholder="@FieldHint(field.Name)" />
+                    </div>
+                }
+
+                <label for="summary">Summary</label>
+                <div>
+                    <textarea id="summary" rows="3" class="wide" @bind="draft.Summary" @bind:after="SaveDraftAsync"></textarea>
+                    <span class="muted">Becomes the note “KI · …” in Paperless.</span>
+                </div>
+
+                <span class="label">Full text</span>
+                <div>
+                    <label class="choice"><input type="radio" name="fulltext" checked="@(draft.FullText == OcrEngine.Mistral)" disabled="@(_mistralText is null)" @onchange="() => SetFullTextAsync(OcrEngine.Mistral)" /> Mistral OCR</label>
+                    <label class="choice"><input type="radio" name="fulltext" checked="@(draft.FullText != OcrEngine.Mistral)" @onchange="() => SetFullTextAsync(OcrEngine.Tesseract)" /> Tesseract</label>
+                    <span class="muted">What Paperless searches. The PDF keeps Tesseract's text layer either way.</span>
+                </div>
+            </div>
+
+            @if (HeldBack.Count > 0)
+            {
+                <h3>Held back by the checks</h3>
+                <p class="muted">Not filled in. If you can confirm a value in the document, take it over.</p>
+                <table class="checks">
+                    <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Reason</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var check in HeldBack)
+                    {
+                        <tr>
+                            <td>@Messages.For(check.Target)</td>
+                            <td>@check.Value</td>
+                            <td class="quote">@check.Quote</td>
+                            <td>@(check.Reason is { } reason ? Messages.For(reason) : "")</td>
+                            <td><button @onclick="() => TakeOverAsync(check)">Use</button></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+
+            @if (_draftProblems.Count > 0)
+            {
+                <ul class="problems" role="alert">
+                    @foreach (var problem in _draftProblems)
+                    {
+                        <li>@Messages.For(problem)</li>
+                    }
+                </ul>
+            }
+            <div class="actions">
+                <button class="primary" disabled="@(_draftProblems.Count > 0)" @onclick="UploadAsync">Upload to Paperless</button>
+                @if (_confirmAnalyse)
+                {
+                    <span class="confirm">
+                        Ask Mistral again? This is paid and replaces your changes.
+                        <button @onclick="AnalyseAgainAsync">Analyse again</button>
+                        <button @onclick="() => _confirmAnalyse = false">Keep</button>
+                    </span>
+                }
+                else
+                {
+                    <button @onclick="() => _confirmAnalyse = true">Analyse again</button>
+                }
+                @if (_confirmCancel)
+                {
+                    <span class="confirm">
+                        Discard this job and its scan?
+                        <button class="danger" @onclick="CancelAsync">Discard</button>
+                        <button @onclick="() => _confirmCancel = false">Keep</button>
+                    </span>
+                }
+                else
+                {
+                    <button class="danger" @onclick="() => _confirmCancel = true">Discard job</button>
+                }
+            </div>
+        </section>
+    }
+    else if (_job.State is JobState.Uploading or JobState.Finishing)
+    {
+        <p class="status" role="status">@Messages.For(_job.UploadStep ?? UploadStep.Checking)</p>
+    }
+    else if (_job.State == JobState.Done)
+    {
+        <p>
+            Uploaded as Paperless document @_job.PaperlessDocumentId.
+            @if (_job.AlreadyInPaperless)
+            {
+                <text>Paperless already had this PDF; kenny finished the existing document.</text>
+            }
+            The scan has been deleted. <a href="">Back to the scanners</a>
+        </p>
     }
     else if (_job.State == JobState.Cancelled)
     {
@@ -110,44 +298,16 @@ else
     {
         var reply = proposal.Reply;
         var review = proposal.Review;
-        <section class="proposal">
-            <h2>
-                AI proposal
-                @if (review is not null)
-                {
-                    <span class="badge status-@review.Status">@Messages.For(review.Status)</span>
-                }
-            </h2>
-            @if (!string.IsNullOrWhiteSpace(reply.Decision))
-            {
-                <p class="decision" role="alert"><strong>Decision needed:</strong> @reply.Decision</p>
-            }
+        <details class="proposal">
+            <summary>What the AI proposed and how the checks graded it</summary>
             <dl class="fields">
                 <dt>Title</dt>
-                <dd>@reply.Title <span class="muted">@reply.Title.Length / 128</span></dd>
+                <dd>@reply.Title</dd>
                 <dt>Summary</dt>
                 <dd>@reply.Summary</dd>
-                @if (review is not null)
-                {
-                    <dt>Date</dt>
-                    <dd>@(review.Proposed.Date ?? "–")</dd>
-                    <dt>Correspondent</dt>
-                    <dd>@(review.Proposed.Correspondent ?? "–")</dd>
-                    <dt>Document type</dt>
-                    <dd>@(review.Proposed.DocumentType ?? "–")</dd>
-                    <dt>Tags</dt>
-                    <dd>@(review.Proposed.Tags.Count > 0 ? string.Join(", ", review.Proposed.Tags) : "–")</dd>
-                    @foreach (var field in review.Proposed.Fields)
-                    {
-                        <dt>@field.Key</dt>
-                        <dd>@field.Value</dd>
-                    }
-                }
             </dl>
-
             @if (review is { Checks.Count: > 0 })
             {
-                <h3>Checks</h3>
                 <table class="checks">
                     <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Result</th></tr></thead>
                     <tbody>
@@ -169,21 +329,12 @@ else
                     </tbody>
                 </table>
             }
-
             @if (review is not null)
             {
                 var missing = review.Notes.Where(n => n.Kind == ReviewNoteKind.Missing).Select(n => n.Target).OfType<ReviewTarget>().Select(Messages.For).ToList();
                 @if (missing.Count > 0)
                 {
                     <p class="muted">Not found in the document: @string.Join(", ", missing)</p>
-                }
-                @if (review.Notes.Any(n => n.Kind == ReviewNoteKind.TitleHasDocumentNumber))
-                {
-                    <p class="problem">The title may contain a document number.</p>
-                }
-                @if (review.Unreadable)
-                {
-                    <p class="problem">The AI found the document unreadable or unknown.</p>
                 }
             }
             else
@@ -195,7 +346,7 @@ else
                 <p><strong>The AI's doubts:</strong> @reply.Uncertain</p>
             }
             <p class="muted">@_job.ChatPromptTokens + @_job.ChatCompletionTokens tokens · @(_job.ChatMs / 1000.0) s · prompt version @_job.PromptVersion</p>
-        </section>
+        </details>
     }
 
     @if (_job.State is JobState.Review && _enhanced is { } enhanced)
@@ -272,6 +423,25 @@ else
     string? _tesseractText;
     string? _mistralText;
     Proposal? _proposal;
+    ReviewDraft? _draft;
+    PaperlessCatalog? _catalog;
+    PaperlessProblem? _catalogProblem;
+    ArchiveContext? _context;
+    IReadOnlyList<DraftProblem> _draftProblems = [];
+    string? _newTag;
+    bool _confirmAnalyse;
+
+    PartnerMatch? CorrespondentMatch =>
+        _catalog is not null && _draft is { } d && d.Correspondent.Trim().Length > 0 ? ReviewDrafts.CorrespondentMatch(d.Correspondent, _catalog) : null;
+
+    IReadOnlyList<ValueCheck> HeldBack =>
+        _proposal?.Review?.Checks.Where(c => c.Grade == ValueGrade.HeldBack).ToList() ?? [];
+
+    // The names the checks accept as tags (context.json), and the tags Paperless already has.
+    IEnumerable<string> TagVocabulary =>
+        (_context is null ? [] : _context.TagRuleNames.Concat(_context.Persons).Concat(_context.Households.Select(h => h.Name))
+            .Concat(_context.Communities).Concat(_context.Properties.Select(p => p.Name)).Concat(_context.Vehicles.Select(v => v.Name)))
+        .Concat(_catalog?.Tags.Select(t => t.Name) ?? []).Distinct().Order(StringComparer.CurrentCulture);
 
     string PresetLabel =>
         Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase))?.Label ?? _job?.Preset ?? "";
@@ -287,14 +457,137 @@ else
     {
         _job = JobFolders.IsValidId(Id) ? await Store.GetAsync(Id, CancellationToken.None) : null;
         _loaded = true;
-        if (_job is { State: JobState.Review } && _enhanced is null)
+        if (_job is { State: JobState.Review } && _draft is null)
         {
             _enhanced = await Processor.PagesAsync(Id, CancellationToken.None);
             _tesseractText = await Folders.ReadTextAsync(Id, JobFolders.TesseractText, CancellationToken.None);
             _mistralText = await Folders.ReadTextAsync(Id, JobFolders.MistralText, CancellationToken.None);
             _proposal = await Processor.ProposalAsync(Id, CancellationToken.None);
+            _context = Contexts.Get();
+            var catalog = await Catalogs.GetAsync(fresh: false, CancellationToken.None);
+            _catalog = catalog.Value;
+            _catalogProblem = catalog.Problem;
+            _draft = await Drafts.GetOrCreateAsync(Id, CancellationToken.None);
+            Check();
+        }
+        else if (_job is not { State: JobState.Review })
+        {
+            // Analyse again or a failed upload brings the job back with a new draft.
+            _draft = null;
         }
     }
+
+    void Check() =>
+        _draftProblems = _draft is null ? [] : ReviewDrafts.Validate(_draft, _context, _catalog, Options.Value.Marker);
+
+    async Task SaveDraftAsync()
+    {
+        if (_draft is null)
+            return;
+        await Drafts.SaveAsync(Id, _draft, CancellationToken.None);
+        Check();
+    }
+
+    string FieldHint(string name) => ReviewDrafts.FieldType(name, _context, _catalog) switch
+    {
+        "monetary" => "123,45 EUR",
+        "date" => "YYYY-MM-DD",
+        _ => "",
+    };
+
+    async Task AddTagAsync()
+    {
+        var tag = _newTag?.Trim();
+        _newTag = null;
+        if (_draft is null || string.IsNullOrEmpty(tag) || _draft.Tags.Contains(tag))
+            return;
+        _draft.Tags.Add(tag);
+        await SaveDraftAsync();
+    }
+
+    async Task TagKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await AddTagAsync();
+    }
+
+    async Task RemoveTagAsync(string tag)
+    {
+        _draft?.Tags.Remove(tag);
+        await SaveDraftAsync();
+    }
+
+    // The browser's date picker gives YYYY-MM-DD, or an empty string when cleared.
+    async Task SetDateAsync(ChangeEventArgs e)
+    {
+        if (_draft is null)
+            return;
+        _draft.Date = e.Value?.ToString() ?? "";
+        await SaveDraftAsync();
+    }
+
+    async Task SetFullTextAsync(OcrEngine engine)
+    {
+        if (_draft is null)
+            return;
+        _draft.FullText = engine;
+        await SaveDraftAsync();
+    }
+
+    // The person reviewing is the evidence (docs/design.md, "Review screen").
+    async Task TakeOverAsync(ValueCheck check)
+    {
+        if (_draft is null)
+            return;
+        switch (check.Target.Kind)
+        {
+            case TargetKind.Date:
+                _draft.Date = check.Value;
+                break;
+            case TargetKind.Correspondent:
+                _draft.Correspondent = check.Value;
+                break;
+            case TargetKind.DocumentType:
+                _draft.DocumentType = check.Value;
+                break;
+            case TargetKind.Tag:
+                if (!_draft.Tags.Contains(check.Value))
+                    _draft.Tags.Add(check.Value);
+                break;
+            default:
+                var field = _draft.Fields.FirstOrDefault(f => f.Name == check.Target.Name);
+                if (field is null)
+                    _draft.Fields.Add(new DraftField { Name = check.Target.Name, Value = check.Value });
+                else
+                    field.Value = check.Value;
+                break;
+        }
+        await SaveDraftAsync();
+    }
+
+    async Task UploadAsync()
+    {
+        if (_draft is null)
+            return;
+        await Drafts.SaveAsync(Id, _draft, CancellationToken.None);
+        Check();
+        if (_draftProblems.Count > 0)
+        {
+            Show(JobCommandResult.InvalidDraft);
+            return;
+        }
+        Show(await Runner.UploadAsync(Id, CancellationToken.None));
+    }
+
+    async Task AnalyseAgainAsync()
+    {
+        _confirmAnalyse = false;
+        Show(await Runner.AnalyseAgainAsync(Id, CancellationToken.None));
+    }
+
+    async Task RetryUploadAsync() => Show(await Runner.RetryUploadAsync(Id, CancellationToken.None));
+
+    async Task BackToReviewAsync() => Show(await Runner.BackToReviewAsync(Id, CancellationToken.None));
 
     // Raised on the job runner's thread; the component re-renders on its own dispatcher.
     void OnJobChanged(object? sender, string jobId)

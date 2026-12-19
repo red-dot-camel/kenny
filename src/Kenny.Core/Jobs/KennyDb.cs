@@ -12,7 +12,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     /// Raised whenever the model changes. Until EF Core migrations exist (before the first deployment), a database with another
     /// version is recreated at start, which discards its jobs.
     /// </summary>
-    public const int SchemaVersion = 3;
+    public const int SchemaVersion = 4;
 
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<Cost> Costs => Set<Cost>();
@@ -30,6 +30,8 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<Ocr.MistralOcrProblem>().HaveConversion<string>();
         configurationBuilder.Properties<CostKind>().HaveConversion<string>();
         configurationBuilder.Properties<AnalysisProblem>().HaveConversion<string>();
+        configurationBuilder.Properties<UploadStep>().HaveConversion<string>();
+        configurationBuilder.Properties<Paperless.PaperlessProblem>().HaveConversion<string>();
         // SQLite has no DateTimeOffset type; UTC ticks sort and compare correctly.
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<long>();
     }

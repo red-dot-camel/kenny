@@ -110,8 +110,9 @@ public sealed class ArchiveContext
             Check(key, raw[key], IsString, "a string");
         Check("personen", raw["personen"], n => IsMap(n, IsString), "an object of strings");
         Check("haushalte", raw["haushalte"], n => IsMap(n, IsStringList), "an object of string lists");
-        // The handover describes a description per community, OmNom's own tests use a member list; OmNom reads only the names.
-        Check("gemeinschaften", raw["gemeinschaften"], n => IsMap(n, v => IsString(v) || IsStringList(v)), "an object of strings or string lists");
+        // The handover describes a description per community, OmNom's tests use a member list, the owner's file an object;
+        // OmNom reads only the names, so any value is accepted.
+        Check("gemeinschaften", raw["gemeinschaften"], n => n is JsonObject, "an object");
         Check("immobilien", raw["immobilien"], n => IsMap(n, v => v is JsonObject), "an object of objects");
         Check("fahrzeuge", raw["fahrzeuge"], n => IsMap(n, v => v is JsonObject), "an object of objects");
         Check("tagregeln", raw["tagregeln"], n => IsMap(n, IsString), "an object of strings");
@@ -140,7 +141,8 @@ public sealed class ArchiveContext
             {
                 if (t["titel"] is null)
                     problems.Add("missing key: zielbetrieb.titel");
-                Check("zielbetrieb.titel", t["titel"], IsString, "a string");
+                // A text or, as in the owner's file, an object (schema, example, rule); it goes to the model unchanged, as in OmNom.
+                Check("zielbetrieb.titel", t["titel"], n => IsString(n) || n is JsonObject, "a string or an object");
             }
             else
             {

@@ -69,6 +69,20 @@ public sealed class ExampleContextTests
     }
 
     [Fact]
+    public void Communities_as_objects_and_a_title_scheme_as_object_are_accepted()
+    {
+        // The shapes of the owner's file (synthetic values): it failed the first version of the check.
+        var raw = Raw();
+        raw["gemeinschaften"] = JsonNode.Parse("""{"WEG Beispielstraße":{"beschreibung":"Eigentümergemeinschaft","mitglieder":["Max","Erika"]}}""");
+        raw["zielbetrieb"] = JsonNode.Parse("""{"titel":{"schema":"Typ – Gegenstand","beispiel":"Rechnung – Bürostuhl","regel":"ohne Gegenpartei","freigabe":"immer"}}""");
+
+        var context = ArchiveContext.Parse(raw.ToJsonString());
+
+        Assert.Contains("WEG Beispielstraße", context.Communities);
+        Assert.Contains("\"schema\":\"Typ – Gegenstand\"", MetadataPrompt.System(context, "Rechnung"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Startup_check_accepts_a_valid_context()
     {
         await Check(HandoverExample).StartAsync(Ct);

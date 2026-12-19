@@ -19,6 +19,7 @@ public sealed partial class JobRunner(
     EsclClientFactory clients,
     ScanOperation scans,
     JobProcessor processor,
+    Paperless.DocumentUploader uploader,
     ScanTimings timings,
     IOptionsMonitor<KennyOptions> options,
     TimeProvider time,
@@ -28,6 +29,7 @@ public sealed partial class JobRunner(
 
     readonly ConcurrentDictionary<string, RunningWork> _running = new();
     readonly SemaphoreSlim _processing = new(1, 1);
+    readonly SemaphoreSlim _uploading = new(1, 1);
     readonly ConcurrentDictionary<string, SemaphoreSlim> _scannerLocks = new(StringComparer.OrdinalIgnoreCase);
     readonly CancellationTokenSource _stopping = new();
     Task _retention = Task.CompletedTask;
@@ -144,9 +146,144 @@ public sealed partial class JobRunner(
             j.TextSource = null;
             j.AnalysisProblem = null;
             j.PromptVersion = null;
+            j.UploadProblem = null;
+            j.UploadDetail = null;
         }, cancellationToken).ConfigureAwait(false);
         StartProcessing(jobId);
         return JobCommandResult.Accepted;
+    }
+
+    /// <summary>
+    /// Approves a job in review and uploads it in the background (docs/design.md, "Upload to Paperless").
+    /// The caller has saved the draft and checked it; this only refuses a job without one.
+    /// </summary>
+    public async Task<JobCommandResult> UploadAsync(string jobId, CancellationToken cancellationToken)
+    {
+        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        if (job is null)
+            return JobCommandResult.NotFound;
+        if (job.State != JobState.Review || _running.ContainsKey(jobId))
+            return JobCommandResult.WrongState;
+        if (!folders.Exists(jobId, JobFolders.ReviewDraft))
+            return JobCommandResult.InvalidDraft;
+        await store.UpdateAsync(jobId, j =>
+        {
+            j.State = JobState.Uploading;
+            j.UploadStep = UploadStep.Checking;
+            j.UploadProblem = null;
+            j.UploadDetail = null;
+        }, cancellationToken).ConfigureAwait(false);
+        LogUploadStarted(jobId);
+        StartUpload(jobId);
+        return JobCommandResult.Accepted;
+    }
+
+    /// <summary>Retries a failed upload where it stopped: it asks for a known task again and finishes a known document, never uploading twice.</summary>
+    public async Task<JobCommandResult> RetryUploadAsync(string jobId, CancellationToken cancellationToken)
+    {
+        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        if (job is null)
+            return JobCommandResult.NotFound;
+        if (job.State != JobState.Failed || job.UploadProblem is null || _running.ContainsKey(jobId))
+            return JobCommandResult.WrongState;
+        var now = time.GetUtcNow();
+        await store.UpdateAsync(jobId, j =>
+        {
+            j.State = j.PaperlessDocumentId is null ? JobState.Uploading : JobState.Finishing;
+            j.UploadProblem = null;
+            j.UploadDetail = null;
+            // The wait for a pending task starts again.
+            if (j.PaperlessTaskId is not null)
+                j.PaperlessTaskSince = now;
+        }, cancellationToken).ConfigureAwait(false);
+        StartUpload(jobId);
+        return JobCommandResult.Accepted;
+    }
+
+    /// <summary>Returns a failed upload to the review, to change values before the next try. Not after Paperless created the document.</summary>
+    public async Task<JobCommandResult> BackToReviewAsync(string jobId, CancellationToken cancellationToken)
+    {
+        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        if (job is null)
+            return JobCommandResult.NotFound;
+        if (job.State != JobState.Failed || job.UploadProblem is null || job.PaperlessTaskId is not null
+            || job.PaperlessDocumentId is not null || _running.ContainsKey(jobId))
+            return JobCommandResult.WrongState;
+        await store.UpdateAsync(jobId, j =>
+        {
+            j.State = JobState.Review;
+            j.UploadProblem = null;
+            j.UploadDetail = null;
+        }, cancellationToken).ConfigureAwait(false);
+        return JobCommandResult.Accepted;
+    }
+
+    /// <summary>Runs the AI step again on a job in review (paid); the OCR results are kept, the draft starts over.</summary>
+    public async Task<JobCommandResult> AnalyseAgainAsync(string jobId, CancellationToken cancellationToken)
+    {
+        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        if (job is null)
+            return JobCommandResult.NotFound;
+        if (job.State != JobState.Review || _running.ContainsKey(jobId))
+            return JobCommandResult.WrongState;
+        folders.Remove(jobId, JobFolders.AiReply);
+        folders.Remove(jobId, JobFolders.ReviewDraft);
+        await store.UpdateAsync(jobId, j =>
+        {
+            j.State = JobState.Processing;
+            j.Step = ProcessingStep.Waiting;
+            j.AnalysisProblem = null;
+            j.PromptVersion = null;
+        }, cancellationToken).ConfigureAwait(false);
+        StartProcessing(jobId);
+        return JobCommandResult.Accepted;
+    }
+
+    void StartUpload(string jobId)
+    {
+        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token));
+        if (!_running.TryAdd(jobId, run))
+        {
+            run.Dispose();
+            return;
+        }
+        run.Task = Task.Run(() => RunUploadAsync(jobId, run.Cancellation.Token), CancellationToken.None);
+    }
+
+    async Task RunUploadAsync(string jobId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _uploading.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await uploader.UploadAsync(jobId, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _uploading.Release();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A stop of kenny; the upload resumes at the next start where it stopped.
+        }
+        catch (Exception ex)
+        {
+            // The upload runs detached from any request, so this is the last place to record the failure.
+            LogUploadError(ex, jobId);
+            await store.UpdateAsync(jobId, j =>
+            {
+                j.State = JobState.Failed;
+                j.UploadStep = null;
+                j.UploadProblem = Paperless.PaperlessProblem.InvalidResponse;
+            }, CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (_running.TryRemove(jobId, out var run))
+                run.Dispose();
+        }
     }
 
     void StartProcessing(string jobId)
@@ -313,6 +450,12 @@ public sealed partial class JobRunner(
             StartProcessing(job.Id);
         }
 
+        foreach (var job in await store.FindAsync(j => j.State == JobState.Uploading || j.State == JobState.Finishing, cancellationToken).ConfigureAwait(false))
+        {
+            LogUploadResumed(job.Id);
+            StartUpload(job.Id);
+        }
+
         await DeleteExpiredAsync(cancellationToken).ConfigureAwait(false);
         _retention = RetentionLoopAsync(_stopping.Token);
     }
@@ -356,6 +499,7 @@ public sealed partial class JobRunner(
     {
         _stopping.Dispose();
         _processing.Dispose();
+        _uploading.Dispose();
         foreach (var gate in _scannerLocks.Values)
             gate.Dispose();
     }
@@ -387,6 +531,15 @@ public sealed partial class JobRunner(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: processing failed unexpectedly")]
     partial void LogProcessingError(Exception exception, string jobId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: approved, upload started")]
+    partial void LogUploadStarted(string jobId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: upload resumed after a restart")]
+    partial void LogUploadResumed(string jobId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: upload failed unexpectedly")]
+    partial void LogUploadError(Exception exception, string jobId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: processing resumed after a restart")]
     partial void LogResumed(string jobId);
