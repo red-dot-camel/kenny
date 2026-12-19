@@ -1,0 +1,256 @@
+@* The document half of the review (docs/design.md, "Review screen"): the pages, the OCR texts and what the AI proposed,
+   as tabs, so the form beside it stays short. Shows state only; it changes nothing in the job. *@
+
+<section class="@Class flex flex-col rounded-2xl border border-cream-200 bg-white shadow-sm shadow-cream-300/40" aria-label="Document">
+    <div class="flex flex-wrap items-center gap-1 border-b border-cream-200 px-3 pt-3" role="tablist" aria-label="Document views">
+        @foreach (var tab in Tabs)
+        {
+            var selected = tab == _tab;
+            <button type="button" role="tab" id="tab-@tab" aria-selected="@(selected ? "true" : "false")" aria-controls="panel-@tab"
+                    tabindex="@(selected ? 0 : -1)" @onclick="() => _tab = tab" @onkeydown="TabKey"
+                    class="-mb-px cursor-pointer rounded-t-lg border-b-2 px-3 py-2 text-sm font-semibold transition
+                           @(selected ? "border-lagoon-600 text-lagoon-700" : "border-transparent text-ink-500 hover:text-ink-900")">
+                @TabLabel(tab)
+            </button>
+        }
+        <a class="ml-auto px-2 py-2 text-sm font-semibold" href="jobs/@Job.Id/document.pdf" target="_blank" rel="noopener">PDF ↗</a>
+    </div>
+
+    <div id="panel-@_tab" role="tabpanel" aria-labelledby="tab-@_tab" class="flex min-h-0 flex-1 flex-col">
+        @switch (_tab)
+        {
+            case DocumentTab.Pages:
+                @PagesView()
+                break;
+            case DocumentTab.Mistral:
+                @TextView("Mistral OCR", MistralText, Job.MistralCharacters, Job.MistralMs, OcrEngine.Mistral)
+                break;
+            case DocumentTab.Tesseract:
+                @TextView("Tesseract", TesseractText, Job.TesseractCharacters, Job.TesseractMs, OcrEngine.Tesseract)
+                break;
+            case DocumentTab.Checks:
+                @ChecksView()
+                break;
+        }
+    </div>
+</section>
+
+@code {
+    /// <summary>The job under review; gives the ID, the OCR figures and the AI's token counts.</summary>
+    [Parameter, EditorRequired]
+    public Job Job { get; set; } = default!;
+
+    /// <summary>The enhanced pages, in order; blank ones are shown dimmed.</summary>
+    [Parameter]
+    public IReadOnlyList<EnhancedPage> Pages { get; set; } = [];
+
+    [Parameter]
+    public string? MistralText { get; set; }
+
+    [Parameter]
+    public string? TesseractText { get; set; }
+
+    [Parameter]
+    public Proposal? Proposal { get; set; }
+
+    /// <summary>Extra classes for the outer box, such as the layout's sticky positioning.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+
+    enum DocumentTab { Pages, Mistral, Tesseract, Checks }
+
+    DocumentTab _tab = DocumentTab.Pages;
+    int _page;
+    bool _fitWidth;
+
+    // Mistral's text and the AI's proposal may be missing; their tabs are left out rather than shown empty.
+    List<DocumentTab> Tabs
+    {
+        get
+        {
+            var tabs = new List<DocumentTab> { DocumentTab.Pages };
+            if (MistralText is not null)
+                tabs.Add(DocumentTab.Mistral);
+            tabs.Add(DocumentTab.Tesseract);
+            if (Proposal is not null)
+                tabs.Add(DocumentTab.Checks);
+            return tabs;
+        }
+    }
+
+    static string TabLabel(DocumentTab tab) => tab switch
+    {
+        DocumentTab.Pages => "Pages",
+        DocumentTab.Mistral => "Mistral text",
+        DocumentTab.Tesseract => "Tesseract text",
+        _ => "AI checks",
+    };
+
+    protected override void OnParametersSet()
+    {
+        // A job analysed again may come back with fewer pages or without a proposal.
+        _page = Math.Clamp(_page, 0, Math.Max(0, Pages.Count - 1));
+        if (!Tabs.Contains(_tab))
+            _tab = DocumentTab.Pages;
+    }
+
+    string Source(EnhancedPage page) => $"jobs/{Job.Id}/enhanced/{page.Number}?v={Job.Updated.UtcTicks}";
+
+    void Show(int index) => _page = Math.Clamp(index, 0, Pages.Count - 1);
+
+    // Arrow keys move between tabs, as the ARIA tabs pattern expects.
+    void TabKey(KeyboardEventArgs e)
+    {
+        var tabs = Tabs;
+        var index = tabs.IndexOf(_tab);
+        if (e.Key == "ArrowRight")
+            _tab = tabs[(index + 1) % tabs.Count];
+        else if (e.Key == "ArrowLeft")
+            _tab = tabs[(index + tabs.Count - 1) % tabs.Count];
+    }
+
+    void PageKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowRight" || e.Key == "PageDown")
+            Show(_page + 1);
+        else if (e.Key == "ArrowLeft" || e.Key == "PageUp")
+            Show(_page - 1);
+    }
+
+    RenderFragment PagesView() => __builder =>
+    {
+        if (Pages.Count == 0)
+        {
+            <p class="muted p-5">No enhanced pages.</p>
+            return;
+        }
+        var shown = Pages[_page];
+        <div class="flex flex-wrap items-center gap-2 border-b border-cream-100 px-4 py-2 text-sm">
+            <button type="button" class="btn btn-small" disabled="@(_page == 0)" @onclick="() => Show(_page - 1)" aria-label="Previous page">←</button>
+            <span class="min-w-24 text-center font-medium text-ink-700" aria-live="polite">Page @shown.Number of @Pages.Count</span>
+            <button type="button" class="btn btn-small" disabled="@(_page == Pages.Count - 1)" @onclick="() => Show(_page + 1)" aria-label="Next page">→</button>
+            <span class="text-ink-500">
+                @if (shown.Blank)
+                {
+                    <text>Blank, left out</text>
+                }
+                @if (shown.Blank && shown.Deskewed)
+                {
+                    <text> · </text>
+                }
+                @if (shown.Deskewed)
+                {
+                    <text>Straightened by @shown.SkewAngle.ToString("0.0", CultureInfo.InvariantCulture)°</text>
+                }
+            </span>
+            <span class="ml-auto flex items-center gap-2">
+                <button type="button" class="btn btn-small" aria-pressed="@(_fitWidth ? "true" : "false")" @onclick="() => _fitWidth = !_fitWidth">
+                    @(_fitWidth ? "Fit page" : "Fit width")
+                </button>
+                <a class="font-semibold" href="@Source(shown)" target="_blank" rel="noopener">Open ↗</a>
+            </span>
+        </div>
+
+        <div class="min-h-0 flex-1 bg-cream-100/70 p-3 outline-none @(_fitWidth ? "overflow-auto" : "flex items-center justify-center overflow-hidden")"
+             tabindex="0" @onkeydown="PageKey" aria-label="Page @shown.Number; arrow keys change the page">
+            <img src="@Source(shown)" alt="Page @shown.Number" @onclick="() => _fitWidth = !_fitWidth"
+                 class="cursor-zoom-in rounded bg-white shadow-md ring-1 ring-cream-300
+                        @(_fitWidth ? "w-full cursor-zoom-out" : "max-h-[70vh] max-w-full object-contain lg:max-h-full")
+                        @(shown.Blank ? "opacity-35" : null)" />
+        </div>
+
+        @if (Pages.Count > 1)
+        {
+            <ol class="flex gap-2 overflow-x-auto border-t border-cream-100 px-3 py-2" aria-label="All pages">
+                @for (var i = 0; i < Pages.Count; i++)
+                {
+                    var index = i;
+                    var thumb = Pages[i];
+                    <li class="shrink-0">
+                        <button type="button" @onclick="() => Show(index)" aria-current="@(index == _page ? "true" : null)"
+                                class="block cursor-pointer rounded p-0.5 transition @(index == _page ? "ring-2 ring-lagoon-500" : "ring-1 ring-cream-300 hover:ring-lagoon-300")">
+                            <img src="@Source(thumb)" alt="Page @thumb.Number" loading="lazy"
+                                 class="h-16 w-12 bg-white object-contain @(thumb.Blank ? "opacity-35" : null)" />
+                        </button>
+                    </li>
+                }
+            </ol>
+        }
+    };
+
+    RenderFragment TextView(string name, string? text, int characters, long milliseconds, OcrEngine engine) => __builder =>
+    {
+        <p class="flex flex-wrap items-center gap-2 border-b border-cream-100 px-4 py-2 text-sm text-ink-500">
+            <span>@characters characters · @(milliseconds / 1000.0) s</span>
+            @if ((Job.TextSource ?? OcrEngine.Tesseract) == engine)
+            {
+                <span class="badge">The AI read this text</span>
+            }
+        </p>
+        <pre class="min-h-0 flex-1 overflow-auto p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap" aria-label="@name text">@text</pre>
+    };
+
+    RenderFragment ChecksView() => __builder =>
+    {
+        if (Proposal is not { } proposal)
+            return;
+        var reply = proposal.Reply;
+        var review = proposal.Review;
+        <div class="min-h-0 flex-1 space-y-4 overflow-auto p-5">
+            <dl class="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-[8rem_1fr] md:gap-y-2">
+                <dt class="text-ink-500">Title</dt>
+                <dd>@reply.Title</dd>
+                <dt class="text-ink-500">Summary</dt>
+                <dd>@reply.Summary</dd>
+            </dl>
+            @if (review is { Checks.Count: > 0 })
+            {
+                <div class="overflow-x-auto">
+                    <table class="table">
+                        <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Result</th></tr></thead>
+                        <tbody>
+                        @foreach (var check in review.Checks)
+                        {
+                            <tr>
+                                <td>@Messages.For(check.Target)</td>
+                                <td class="font-medium">@check.Value</td>
+                                <td class="text-ink-500 italic">@check.Quote</td>
+                                <td>
+                                    <span class="badge grade-@check.Grade">@Messages.For(check.Grade)</span>
+                                    @if (check.Reason is { } reason)
+                                    {
+                                        <span class="mt-1 block text-sm text-ink-500">@Messages.For(reason)</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (review is not null)
+            {
+                var missing = review.Notes.Where(n => n.Kind == ReviewNoteKind.Missing).Select(n => n.Target).OfType<ReviewTarget>().Select(Messages.For).ToList();
+                if (missing.Count > 0)
+                {
+                    <p class="muted">Not found in the document: @string.Join(", ", missing)</p>
+                }
+            }
+            else
+            {
+                <p class="muted">The checks need context.json; the proposal is shown unchecked.</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(reply.Uncertain))
+            {
+                <p><strong>The AI's doubts:</strong> @reply.Uncertain</p>
+            }
+            <p class="text-sm text-ink-400">
+                @Job.ChatPromptTokens + @Job.ChatCompletionTokens tokens · @(Job.ChatMs / 1000.0) s · prompt version @Job.PromptVersion
+                @if (Job.CostMicroUsd > 0)
+                {
+                    <text> · estimated cost of this job @Messages.Usd(Job.CostMicroUsd / 1_000_000m)</text>
+                }
+            </p>
+        </div>
+    };
+}

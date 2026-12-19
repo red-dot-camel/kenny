@@ -13,7 +13,9 @@ The redesign (decision 21, [design.md](design.md#look-and-feel)) gave Kenny his 
 
 ## Steps
 
-### 1. Review side by side (largest gain)
+### 1. Review side by side (largest gain) — done
+
+Implemented as described below; the tab for the proposal is called *AI checks*, and it also holds the tokens and cost. Details in [design.md](design.md#review-screen).
 
 - On a PC, the review gets two columns: page preview on the left (large thumbnail, page switcher, zoom on click), fields on the right, both scrolling independently. On a phone they stack, fields first.
 - The OCR texts and the AI's proposal move into tabs under the preview (*Pages*, *Mistral text*, *Tesseract text*, *AI proposal*) instead of a long page.
