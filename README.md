@@ -2,7 +2,7 @@
 
 Easy scanning for AirScan (eSCL) scanners: kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and uploads the document to Paperless-ngx after a person has reviewed it.
 
-**Status:** skeleton (December 2026). kenny starts, validates its configuration, reads scanner capabilities and status over eSCL, and shows which presets each scanner can run. Scanning, OCR, AI metadata, review and upload follow. Nothing touches Paperless or Mistral yet.
+**Status:** early development (December 2026). kenny starts, validates its configuration, reads scanner capabilities and status over eSCL, and shows which presets each scanner can run. OmNom's rules (quotation checks, domain checks, correspondent names, title and value formats) are ported and checked against OmNom's own functions. Scanning, OCR, the AI request, the review screen and the upload follow. Nothing touches Paperless or Mistral yet.
 
 | Document | Contents |
 | --- | --- |
@@ -43,11 +43,11 @@ dotnet watch --project src/Kenny.Web             # http://localhost:5080
 Open the folder in VS Code with the C# Dev Kit and press **F5**. Two entries in *Run and Debug*:
 
 - **kenny**: builds, starts kenny with the debugger and opens http://localhost:5080. It shows the HP from `appsettings.Development.json`.
-- **kenny + fake scanner**: also starts the simulated scanner on port 5199, with the debugger attached to both. Stopping one stops both.
+- **kenny + fake scanner**: also starts the simulated scanner on port 5199 and adds it as a second scanner, with the debugger attached to both. Stopping one stops both.
 
 VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check` and `watch kenny` (hot reload without the debugger).
 
-In development kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, the fake scanner, prototype mode (banner *Prototype – scan test documents only*) and Tesseract for OCR. The fake scanner's behaviour is set under `FakeScanner` in its configuration, for example `dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:Platen=false` for a scanner without glass.
+In development kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (banner *Prototype – scan test documents only*) and Tesseract for OCR. The fake scanner's behaviour is set under `FakeScanner` in its configuration, for example `dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:Platen=false` for a scanner without glass.
 
 To check a real scanner, add it for one run:
 
@@ -82,8 +82,9 @@ Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-n
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server) |
-| `src/Kenny.Core` | Configuration, eSCL client, and later the job runner, imaging, OCR, AI, rules and Paperless client |
+| `src/Kenny.Core` | Configuration, eSCL client, the rules ported from OmNom, and later the job runner, imaging, OCR, AI and Paperless client |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner |
+| `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tests/Kenny.Tests` | Tests |
 | `deploy/` | Compose template and the container smoke test |
 | `examples/` | Synthetic examples |

@@ -1,11 +1,12 @@
 {
-  // F5 starts the selected configuration. "kenny" alone shows the HP (appsettings.Development.json);
-  // "kenny + fake scanner" also starts the simulated scanner. Both stop together.
+  // F5 starts the selected configuration. "kenny" shows the HP (appsettings.Development.json);
+  // "kenny + fake scanner" also starts the simulated scanner and adds it as a second scanner. Both stop together.
   "version": "0.2.0",
   "configurations": [
     {
       "name": "kenny",
       "type": "coreclr",
+      "logging": { "moduleLoad": false },
       "request": "launch",
       "preLaunchTask": "build",
       "program": "${workspaceFolder}/src/Kenny.Web/bin/Debug/net10.0/Kenny.Web.dll",
@@ -22,6 +23,7 @@
     {
       "name": "Fake scanner",
       "type": "coreclr",
+      "logging": { "moduleLoad": false },
       "request": "launch",
       "preLaunchTask": "build",
       "program": "${workspaceFolder}/tools/Kenny.FakeScanner/bin/Debug/net10.0/Kenny.FakeScanner.dll",
@@ -35,12 +37,15 @@
     {
       "name": "kenny (in compound)",
       "type": "coreclr",
+      "logging": { "moduleLoad": false },
       "request": "launch",
       "program": "${workspaceFolder}/src/Kenny.Web/bin/Debug/net10.0/Kenny.Web.dll",
       "cwd": "${workspaceFolder}/src/Kenny.Web",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ASPNETCORE_URLS": "http://localhost:5080"
+        "ASPNETCORE_URLS": "http://localhost:5080",
+        "Kenny__Scanners__1__Name": "Fake scanner",
+        "Kenny__Scanners__1__Url": "http://localhost:5199"
       },
       "serverReadyAction": {
         "action": "openExternally",
@@ -51,6 +56,7 @@
     {
       "name": "Fake scanner (in compound)",
       "type": "coreclr",
+      "logging": { "moduleLoad": false },
       "request": "launch",
       "program": "${workspaceFolder}/tools/Kenny.FakeScanner/bin/Debug/net10.0/Kenny.FakeScanner.dll",
       "cwd": "${workspaceFolder}/tools/Kenny.FakeScanner",
