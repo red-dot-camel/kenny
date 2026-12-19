@@ -81,6 +81,9 @@ public sealed partial class JobFlowTests
     [Theory]
     [InlineData("/jobs/not-a-job/pages/1")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef/pages/1")]
+    [InlineData("/jobs/0123456789abcdef0123456789abcdef/enhanced/1")]
+    [InlineData("/jobs/0123456789abcdef0123456789abcdef/document.pdf")]
+    [InlineData("/jobs/..%2F..%2Fetc/document.pdf")]
     public async Task Page_image_of_an_unknown_job_is_not_found(string path)
     {
         await using var app = new KennyWebFactory(Settings);

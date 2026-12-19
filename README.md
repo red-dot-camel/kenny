@@ -47,7 +47,19 @@ Open the folder in VS Code with the C# Dev Kit and press **F5**. Two entries in 
 
 VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check` and `watch kenny` (hot reload without the debugger).
 
-In development kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (banner *Prototype – scan test documents only*) and Tesseract for OCR. Jobs and the SQLite database go to `src/Kenny.Web/data/` (ignored by Git); delete it to start afresh. The fake scanner's behaviour is set under `FakeScanner` in its configuration, for example `dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:Platen=false` for a scanner without glass, `--FakeScanner:JamAfterPage=2` for a paper jam, `--FakeScanner:PagesInFeeder=0` for an empty feeder, `--FakeScanner:PageDelayMs=8000` for slow pages or `--FakeScanner:SettleMs=2000` for the HP's pause after each job.
+In development kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (banner *Prototype – scan test documents only*) and Tesseract for OCR. Jobs and the SQLite database go to `src/Kenny.Web/data/` (ignored by Git); delete it to start afresh.
+
+Development runs both OCR engines (`Ocr:Engine` `Compare`). Mistral OCR reads its key from `~/.config/kenny/mistral_key`; without the file kenny uses Tesseract's text and says so on the job page. To create the file without the key appearing on screen or in the shell history (works from fish too):
+
+```bash
+bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "Mistral API key: " k; printf "%s" "$k" > ~/.config/kenny/mistral_key; echo'
+```
+
+Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD); the home page shows today's total. A paid end-to-end check (one synthetic page, about 0.004 USD) runs only on request:
+
+```bash
+KENNY_LIVE_MISTRAL=1 dotnet test -- --filter-class Kenny.Tests.Live.LiveMistralTests
+``` The fake scanner's behaviour is set under `FakeScanner` in its configuration, for example `dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:Platen=false` for a scanner without glass, `--FakeScanner:JamAfterPage=2` for a paper jam, `--FakeScanner:PagesInFeeder=0` for an empty feeder, `--FakeScanner:PageDelayMs=8000` for slow pages or `--FakeScanner:SettleMs=2000` for the HP's pause after each job.
 
 To check a real scanner, add it for one run:
 

@@ -26,10 +26,10 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
         var folder = PathOf(jobId);
         var target = Path.Combine(folder, $"page-{number:000}{Extension(contentType)}");
         var temp = Path.Combine(folder, $".tmp-{Guid.NewGuid():N}");
-        await File.WriteAllBytesAsync(temp, data, cancellationToken).ConfigureAwait(false);
+        await System.IO.File.WriteAllBytesAsync(temp, data, cancellationToken).ConfigureAwait(false);
         foreach (var old in PageFiles(folder).Where(f => PageNumber(f) == number && f != target))
-            File.Delete(old);
-        File.Move(temp, target, overwrite: true);
+            System.IO.File.Delete(old);
+        System.IO.File.Move(temp, target, overwrite: true);
     }
 
     /// <summary>The page files of a job in page order.</summary>
@@ -41,6 +41,68 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
 
     /// <summary>The file of page <paramref name="number"/>, or null.</summary>
     public string? Page(string jobId, int number) => Pages(jobId).FirstOrDefault(f => PageNumber(f) == number);
+
+    /// <summary>A file of the job other than a scanned page, such as <see cref="DocumentPdf"/> or an enhanced page.</summary>
+    public string File(string jobId, string name)
+    {
+        if (!FileName().IsMatch(name))
+            throw new ArgumentException("Not a job file name.", nameof(name));
+        return Path.Combine(PathOf(jobId), name);
+    }
+
+    public bool Exists(string jobId, string name) => System.IO.File.Exists(File(jobId, name));
+
+    /// <summary>Writes a job file by temporary file and rename.</summary>
+    public async Task WriteAsync(string jobId, string name, byte[] data, CancellationToken cancellationToken)
+    {
+        var target = File(jobId, name);
+        var folder = Path.GetDirectoryName(target) ?? PathOf(jobId);
+        CreatePrivate(folder);
+        var temp = Path.Combine(folder, $".tmp-{Guid.NewGuid():N}");
+        await System.IO.File.WriteAllBytesAsync(temp, data, cancellationToken).ConfigureAwait(false);
+        System.IO.File.Move(temp, target, overwrite: true);
+    }
+
+    /// <summary>A text file of the job, or null when it does not exist.</summary>
+    public async Task<string?> ReadTextAsync(string jobId, string name, CancellationToken cancellationToken) =>
+        Exists(jobId, name) ? await System.IO.File.ReadAllTextAsync(File(jobId, name), cancellationToken).ConfigureAwait(false) : null;
+
+    public Task WriteTextAsync(string jobId, string name, string text, CancellationToken cancellationToken) =>
+        WriteAsync(jobId, name, System.Text.Encoding.UTF8.GetBytes(text), cancellationToken);
+
+    /// <summary>Moves a finished file (written under a temporary name by a tool) into place.</summary>
+    public void MoveInto(string jobId, string source, string name)
+    {
+        var target = File(jobId, name);
+        CreatePrivate(Path.GetDirectoryName(target) ?? PathOf(jobId));
+        System.IO.File.Move(source, target, overwrite: true);
+    }
+
+    /// <summary>A temporary path inside the job folder, for tools that write their own output.</summary>
+    public string TemporaryFile(string jobId, string extension) => Path.Combine(PathOf(jobId), $".tmp-{Guid.NewGuid():N}{extension}");
+
+    /// <summary>Removes the products of processing, so it can run again from the scanned pages.</summary>
+    public void DeleteProcessingFiles(string jobId)
+    {
+        var folder = PathOf(jobId);
+        foreach (var name in new[] { PagesJson, DocumentPdf, TesseractText, MistralText })
+        {
+            var file = Path.Combine(folder, name);
+            if (System.IO.File.Exists(file))
+                System.IO.File.Delete(file);
+        }
+        var enhanced = Path.Combine(folder, EnhancedFolder);
+        if (Directory.Exists(enhanced))
+            Directory.Delete(enhanced, recursive: true);
+    }
+
+    public const string EnhancedFolder = "enhanced";
+    public const string PagesJson = "pages.json";
+    public const string DocumentPdf = "document.pdf";
+    public const string TesseractText = "ocr-tesseract.txt";
+    public const string MistralText = "ocr-mistral.txt";
+
+    public static string EnhancedPage(int number) => $"{EnhancedFolder}/page-{number:000}.jpg";
 
     public void Delete(string jobId)
     {
@@ -55,8 +117,8 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
         var folder = PathOf(jobId);
         if (!Directory.Exists(folder))
             return;
-        foreach (var temp in Directory.EnumerateFiles(folder, ".tmp-*"))
-            File.Delete(temp);
+        foreach (var temp in Directory.EnumerateFiles(folder, ".tmp-*", SearchOption.AllDirectories))
+            System.IO.File.Delete(temp);
     }
 
     /// <summary>A new job ID.</summary>
@@ -99,6 +161,9 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
 
     [GeneratedRegex("^[0-9a-f]{32}$")]
     private static partial Regex IdPattern();
+
+    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|ocr-(tesseract|mistral)\.txt)$")]
+    private static partial Regex FileName();
 
     [GeneratedRegex(@"^page-(\d{3,})\.(jpg|png|pdf|bin)$")]
     private static partial Regex PageName();

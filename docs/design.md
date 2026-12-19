@@ -28,6 +28,7 @@ kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 17 | Hostname | `kenny.home.arpa` |
 | 18 | OCR in the prototype | Both engines on every job, to compare them, with test documents only while the owner checks retention for Mistral OCR |
 | 19 | HP presets | The HP runs *Page by page* on the glass only; no feeder preset. Duplex waits for a duplex scanner |
+| 20 | Live Mistral during development | Real Mistral requests during development, not only mocks, up to 5 USD per development day (`Mistral:DailyLimitUsd` in the development settings; production keeps decision 16). Still test documents only, until retention for OCR is confirmed |
 
 ## Architecture
 
@@ -98,7 +99,9 @@ stateDiagram-v2
 
 Every step records its result before the next one starts, so a container restart resumes a job where it stopped.
 
-**Implemented so far: scanning.** A job's row (SQLite, `Jobs:Database`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* moves the job to `Processing`, where it waits until the enhancement and OCR steps exist. Open jobs untouched for `Jobs:RetentionDays` are discarded (checked at start and every 6 hours). The schema is created with `EnsureCreated`; EF Core migrations replace that before the first deployment. `Done` deletes the job folder and keeps only a metadata row (job ID, user, page count, Paperless document ID, token counts, estimated cost, timings), with no document content.
+**Implemented so far: scanning.** A job's row (SQLite, `Jobs:Database`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* moves the job to `Processing`.
+
+**Implemented so far: processing.** One job at a time runs enhancement, `ocrmypdf` and Mistral OCR; the job page shows the step. Each step writes its result to the job folder (`enhanced/page-001.jpg`, `pages.json`, `document.pdf`, `ocr-tesseract.txt`, `ocr-mistral.txt`) and is skipped when it exists, so a restart resumes processing. A job then waits in `Review`, which for now shows the enhanced pages, the PDF and both OCR texts; the AI step and the upload come next. A failure (`ocrmypdf` missing or failing, a page format kenny cannot read) puts the job in `Failed` with *Process again* and *Discard*. Until migrations exist, a database with an older schema version (`PRAGMA user_version`) is recreated at start and the job folders of its jobs are removed. Open jobs untouched for `Jobs:RetentionDays` are discarded (checked at start and every 6 hours). The schema is created with `EnsureCreated`; EF Core migrations replace that before the first deployment. `Done` deletes the job folder and keeps only a metadata row (job ID, user, page count, Paperless document ID, token counts, estimated cost, timings), with no document content.
 
 ## Scanning (eSCL)
 
@@ -151,11 +154,11 @@ The defaults follow decision 11 and live in the configuration, so they can chang
 
 Per page, with Magick.NET, in this order:
 
-1. **Deskew** (threshold around 40 %), only if the detected angle is between 0.3° and 10°.
-2. **Crop** the scanner background with a fuzzy trim, never closer than a few millimetres to content, and never below 80 % of A4 unless the content clearly is smaller (receipts).
-3. **Blank-page detection** (duplex preset): a page whose share of dark pixels after thresholding stays below a configured limit is marked blank. Blank pages are removed, but shown struck through in the review, where they can be restored.
-4. **Contrast:** normalise levels (auto-level with clipped extremes). Colour stays colour.
-5. **Orientation:** left to `ocrmypdf --rotate-pages` (Tesseract OSD); the review lets the user rotate a page by hand.
+1. **Deskew** (threshold 40 %), only if the detected angle is between 0.3° and 10°; the page keeps its scanned size.
+2. **No automatic crop.** The HP's lid is white, so the paper's edge cannot be told from the lid: a trim finds only the text and would cut a short letter down to it, while a receipt and a short letter look alike. A crop by hand in the review may come later.
+3. **Blank-page detection** (presets with `RemoveBlankPages`, the duplex preset): a page whose share of dark pixels (below 50 % grey, without a 2 % border) stays below `Enhancement:BlankDarkShare` (0.5 %; a typed letter page has about 4 %) is left out of the PDF and shown struck through in the review. A job whose pages are all blank keeps them all. Restoring a page in the review comes later.
+4. **Contrast:** contrast stretch with 0.5 % clipped at both ends. Colour stays colour.
+5. **Orientation:** left to `ocrmypdf --rotate-pages` (Tesseract OSD); the review lets the user rotate a page by hand (later).
 
 The originals stay in the job folder until the job ends, so enhancement can be redone or switched off per page in the review.
 
@@ -163,9 +166,9 @@ The originals stay in the job folder until the job ends, so enhancement can be r
 
 Two products come out of OCR: the **PDF with a text layer** that goes to Paperless, and the **OCR text** that the AI reads and that the evidence checks compare against.
 
-- **PDF:** always `ocrmypdf` with Tesseract (`-l deu+eng --rotate-pages --output-type pdfa --optimize 1`), locally and free. Mistral OCR returns text without word positions, so it cannot place a text layer.
-- **OCR text, default (decision 8):** Mistral OCR (`POST https://api.mistral.ai/v1/ocr`, model `mistral-ocr-latest`, the enhanced PDF as a base64 data URI). Its text is usually better than Tesseract's on difficult scans.
-- **OCR text, fallback:** Tesseract's text from the same `ocrmypdf` run.
+- **PDF:** the enhanced pages (blank ones left out) become a PDF with Magick.NET, then always `ocrmypdf` with Tesseract (`-l deu+eng --rotate-pages --output-type pdfa --optimize 1 --sidecar …`), locally and free, at most 10 minutes. Mistral OCR returns text without word positions, so it cannot place a text layer.
+- **OCR text, default (decision 8):** Mistral OCR (`POST https://api.mistral.ai/v1/ocr`, model `mistral-ocr-latest`, the PDF from `ocrmypdf` as a base64 data URI, so pages are already upright). The pages' Markdown, joined in page order, is the text. Rate limits (`429`), server errors and timeouts are retried: 3 attempts, waits of 2 s doubling plus jitter, or the `Retry-After` header up to 30 s, and 3 minutes per attempt. The key is read from `Mistral:KeyFile` at each use and never logged.
+- **OCR text, fallback:** Tesseract's text from the same `ocrmypdf` run (the sidecar file).
 
 **Prototype: both engines (decision 18).** With `Ocr:Engine` set to `Compare`, every job runs Tesseract and Mistral OCR on the same enhanced PDF. The AI reads the Mistral text, and the review shows both texts so the owner can judge what Mistral OCR adds (see [Review screen](#review-screen)). Per job, kenny logs counts only for each engine: pages, characters, duration, cost, and how many of the AI's quotations are found in that engine's text, by grade. The comparison is a page of these figures over all prototype jobs, without any text.
 
@@ -175,7 +178,7 @@ Two products come out of OCR: the **PDF with a text layer** that goes to Paperle
 - In that state kenny uploads only to the development Paperless: it refuses to start when `Paperless:Url` is not on the list `Paperless:TestTargets`.
 - `Mistral` alone, and `Compare` against production, need `Ocr:MistralRetentionConfirmed=true`. If Mistral does not confirm retention, kenny falls back to `Tesseract`.
 
-Development starts against a mock; the first real Mistral OCR requests use test documents only, as the owner allowed on 2026-12-19.
+The owner allowed live Mistral OCR during development on 2026-12-19 (decision 20), on test documents only and within 5 USD per development day.
 
 If Mistral OCR fails (HTTP error after retries, empty text), the job continues with Tesseract's text and the review shows which engine fed the AI. OCR pages and cost per job are logged; content never is.
 
@@ -245,7 +248,11 @@ Without these keys kenny behaves like OmNom minus those special cases. To keep O
 
 ### Costs
 
-Tokens and estimated cost are logged per job: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), Mistral OCR per page at a configured price. A daily limit of 2 USD (decision 16, configurable) stops paid requests for the rest of the day; jobs then fall back to Tesseract and manual filing. The review shows the job's estimated cost. *Re-analyse* asks for confirmation, because it is paid again.
+Tokens and estimated cost are logged per job: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), Mistral OCR per page at `Mistral:OcrPricePerPageUsd` (0.004 USD, Mistral's list price of 4 USD per 1000 pages in December 2026). Every paid request goes into a ledger in the job store (job ID, kind, time, pages or tokens, estimated cost; no content) and is checked before it is sent, with its estimate, against one limit:
+
+- a **daily limit** for all paid requests, per local day (`Mistral:DailyLimitUsd`): 2 USD in production (decision 16), 5 USD on a development day (decision 20). Raising it is the owner's decision.
+
+A request that does not fit is not sent: the job falls back to Tesseract (later also manual filing for the AI step), and the review says why. The home page shows today's estimate against the limit. The review shows the job's estimated cost. *Re-analyse* asks for confirmation, because it is paid again.
 
 ## Review screen
 
@@ -311,9 +318,12 @@ Decision 5: users sign in with their Paperless username and password.
 | `Paperless:Url` / `Paperless:HostHeader` | `http://webserver:8000` / `localhost` | |
 | `Paperless:TokenFile` | `/run/secrets/paperless_token` | Private file on the NAS |
 | `Paperless:SignInGroup` | `kenny-users` | Required; sign-in is refused when unset |
-| `Mistral:KeyFile` | `/run/secrets/mistral_key` | |
+| `Mistral:KeyFile` | `/run/secrets/mistral_key` | A leading `~/` means the home folder (development: `~/.config/kenny/mistral_key`) |
 | `Mistral:Model` | `mistral-large-4-0` | |
-| `Mistral:DailyLimitUsd` | `2` | |
+| `Mistral:DailyLimitUsd` | `2` (development: `5`) | All paid requests, per local day (decisions 16 and 20) |
+| `Mistral:OcrPricePerPageUsd` | `0.004` | |
+| `Mistral:Url` | `https://api.mistral.ai/` | Changed only for tests |
+| `Enhancement:BlankDarkShare` | `0.005` | Below this share of dark pixels a page is blank |
 | `Ocr:Engine` | `Tesseract` \| `Mistral` \| `Compare` | `Compare` (prototype default) needs `Ocr:TestDocumentsOnly=true` or `Ocr:MistralRetentionConfirmed=true`; `Mistral` needs the confirmation |
 | `Ocr:TestDocumentsOnly` | `true` | Banner on, uploads only to `Paperless:TestTargets` |
 | `Paperless:TestTargets` | `["http://paperless-dev-webserver-1:8000"]` | Development Paperless addresses. Use the container name, not the service name `webserver`, because both Compose projects call their service `webserver` and only the container names differ (to be checked with `docker ps` on the NAS) |
@@ -339,7 +349,7 @@ Development runs against fakes first, then the development Paperless, and produc
 - **Fake eSCL scanner** (`tools/Kenny.FakeScanner`): an ASP.NET Core app that serves capabilities, status, jobs and synthetic A4 pages with a little German text (Magick.NET), and simulates an empty feeder (`PagesInFeeder=0`), a paper jam after page N (`JamAfterPage`), a busy scanner (`Busy`), cancellation, slow pages (`PageDelayMs`) and the HP's short `Processing` after a job (`SettleMs`). PDF-only devices are still to come. Used in-process by tests and standalone for UI work.
 - **Mistral and Paperless** mocked with WireMock.Net: string vs block content, `<think>` and fences, invalid JSON, missing keys, `finish_reason: length`, 401/402/429/5xx; Paperless tasks succeeding, failing, duplicate, pending; `PATCH` list replacement; read-back mismatch.
 - **OmNom parity:** a small Python script in `tools/` runs OmNom's functions (`evidence`, `review`, `match_partners`, `without_party`, `amount`, `date_matches`, `period_matches`) on synthetic inputs and writes their results as JSON fixtures; the C# tests must produce the same output. The fixtures are regenerated when OmNom's rules change.
-- **Pipeline:** enhancement on synthetic test images (skewed, blank, low contrast), `ocrmypdf` in the container image, a job surviving a restart in every state.
+- **Pipeline:** enhancement on synthetic test images (straight, skewed, blank with noise), the external-tool wrapper (arguments without a shell, exit codes, timeouts, missing tools), Mistral OCR against WireMock (answers, retries, errors, missing key), the spending limits, and processing end to end with `ocrmypdf` (skipped when it is not installed), including the fallback to Tesseract, the daily limit and a restart during processing. `ocrmypdf` in the container image is covered by the smoke test. One paid test (`Kenny.Tests.Live`) sends a synthetic page through the whole pipeline to the real Mistral OCR; it runs only with `KENNY_LIVE_MISTRAL=1` and the key file, and passed on 2026-12-19.
 - **UI:** bUnit tests for the review components.
 - **Development Paperless:** with a synthetic PDF and a `kenny` user there, check `post_document` fields, `owner: null`, the marker, the note, duplicate handling and the Basic-auth sign-in, before any use against production.
 

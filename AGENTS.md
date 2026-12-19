@@ -6,7 +6,7 @@ kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes met
 
 - **Ask before every commit, push, pull request and merge.** The owner approves in one line. The repository is on Forgejo (`git.home.arpa/uwe/kenny`): use `fj`, never `gh`. Merge with `fj pr merge N -M merge`.
 - **Private data stays out.** No credentials, tokens, real documents, OCR text, model replies or the real `context.json` in Git, test fixtures, logs or the conversation. Only counts, IDs and field names may appear in chat. Never ask for a token; give commands that read it without echoing (`read -rs`). Test data is synthetic.
-- **No paid requests without the owner's go-ahead.** Develop against the fake scanner and mocked Mistral and Paperless APIs. Standing go-ahead (2026-12-19): Mistral OCR and chat on test documents only, against the development Paperless, once the pipeline works against the mocks.
+- **No paid requests without the owner's go-ahead.** Develop against the fake scanner and mocked Mistral and Paperless APIs. Standing go-ahead (2026-12-19): Mistral OCR and chat on test documents only, against the development Paperless, once the pipeline works against the mocks. Live Mistral requests may be used during development from the start, up to 5 USD per development day (`Mistral:DailyLimitUsd` in `appsettings.Development.json`, enforced by kenny); raising it needs the owner.
 - **Paperless:** the development instance `https://dev.paperless.home.arpa` first; production only with the owner's go-ahead.
 - **The NAS:** the owner runs commands there in a short interactive SSH session (`admin-user@omnom`; `git` only in a login shell, `sudo` needs a terminal). Long tasks must run unattended. Commands for the owner print no secrets and are safe to repeat.
 - **Language:** English throughout: code, comments, docs, commit messages and the UI. More UI languages come later, not now. Two exceptions, because the archive is German: the metadata kenny writes to Paperless (titles, summaries, document types, tags, custom field names) and the Mistral prompt and JSON schema keys, as in OmNom.
@@ -29,7 +29,7 @@ Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesser
 | Build the container (on request) | `docker build -t kenny:dev .` |
 | Smoke-test the container's tools | `docker run --rm --entrypoint /app/smoke-test.sh kenny:dev` |
 
-`appsettings.Development.json` points kenny at the HP and a mocked Paperless (the *kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Tesseract`. Local secrets (Mistral key, Paperless token) live in files outside the repository, referenced through user secrets or environment variables, never in `appsettings*.json`.
+`appsettings.Development.json` points kenny at the HP and a mocked Paperless (the *kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Compare` (Tesseract and Mistral OCR). Local secrets (Mistral key, Paperless token) live in files outside the repository, such as `~/.config/kenny/mistral_key`; settings name the file, never the secret.
 
 ## Project layout
 

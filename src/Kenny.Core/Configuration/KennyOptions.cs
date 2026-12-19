@@ -8,6 +8,7 @@ public sealed class KennyOptions
     public PaperlessOptions Paperless { get; set; } = new();
     public MistralOptions Mistral { get; set; } = new();
     public OcrOptions Ocr { get; set; } = new();
+    public EnhancementOptions Enhancement { get; set; } = new();
     public ContextOptions Context { get; set; } = new();
     public IList<ScannerOptions> Scanners { get; init; } = [];
     public IList<PresetOptions> Presets { get; init; } = [];

@@ -40,7 +40,22 @@ public static class JobEndpoints
             return Results.File(file, ContentType(file));
         });
 
+        app.MapGet("/jobs/{id}/enhanced/{number:int}", (string id, int number, JobFolders folders, HttpContext context) =>
+            JobFile(folders, context, id, JobFolders.EnhancedPage(number)));
+
+        app.MapGet("/jobs/{id}/document.pdf", (string id, JobFolders folders, HttpContext context) =>
+            JobFile(folders, context, id, JobFolders.DocumentPdf));
+
         return app;
+    }
+
+    static IResult JobFile(JobFolders folders, HttpContext context, string id, string name)
+    {
+        if (!JobFolders.IsValidId(id) || !folders.Exists(id, name))
+            return Results.NotFound();
+        context.Response.Headers.CacheControl = "private, no-store";
+        var file = folders.File(id, name);
+        return Results.File(file, ContentType(file));
     }
 
     static string ContentType(string file) => Path.GetExtension(file) switch

@@ -1,3 +1,4 @@
+using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,14 @@ namespace Kenny.Core.Jobs;
 /// <summary>The SQLite job store.</summary>
 public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(options)
 {
+    /// <summary>
+    /// Raised whenever the model changes. Until EF Core migrations exist (before the first deployment), a database with another
+    /// version is recreated at start, which discards its jobs.
+    /// </summary>
+    public const int SchemaVersion = 2;
+
     public DbSet<Job> Jobs => Set<Job>();
+    public DbSet<Cost> Costs => Set<Cost>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -16,6 +24,11 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<JobState>().HaveConversion<string>();
         configurationBuilder.Properties<ScanMode>().HaveConversion<string>();
         configurationBuilder.Properties<ScanProblem>().HaveConversion<string>();
+        configurationBuilder.Properties<ProcessingStep>().HaveConversion<string>();
+        configurationBuilder.Properties<ProcessingProblem>().HaveConversion<string>();
+        configurationBuilder.Properties<OcrEngine>().HaveConversion<string>();
+        configurationBuilder.Properties<Ocr.MistralOcrProblem>().HaveConversion<string>();
+        configurationBuilder.Properties<CostKind>().HaveConversion<string>();
         // SQLite has no DateTimeOffset type; UTC ticks sort and compare correctly.
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<long>();
     }
@@ -28,6 +41,11 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
             job.HasKey(j => j.Id);
             job.Property(j => j.Id).HasMaxLength(32);
             job.HasIndex(j => j.State);
+        });
+        modelBuilder.Entity<Cost>(cost =>
+        {
+            cost.HasKey(c => c.Id);
+            cost.Property(c => c.JobId).HasMaxLength(32);
         });
     }
 }
