@@ -142,6 +142,8 @@ public sealed partial class JobRunner(
             j.ProcessingProblem = null;
             j.MistralProblem = null;
             j.TextSource = null;
+            j.AnalysisProblem = null;
+            j.PromptVersion = null;
         }, cancellationToken).ConfigureAwait(false);
         StartProcessing(jobId);
         return JobCommandResult.Accepted;

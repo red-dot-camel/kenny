@@ -1,7 +1,9 @@
+using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
+using Kenny.Core.Rules;
 
 namespace Kenny.Web;
 
@@ -140,4 +142,82 @@ public static class Messages
         amount is > 0 and < 0.01m
             ? "$" + amount.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
             : "$" + amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static string For(AnalysisProblem problem) => problem switch
+    {
+        AnalysisProblem.NoText => "The OCR found no text, so there is no AI proposal.",
+        AnalysisProblem.NoContext => "context.json is missing or invalid, so the AI step was skipped.",
+        AnalysisProblem.NoKey => "No Mistral API key: the key file is missing or empty.",
+        AnalysisProblem.Unauthorized => "Mistral refused the API key; the AI is unavailable.",
+        AnalysisProblem.PaymentRequired => "The Mistral account has no credit; the AI is unavailable.",
+        AnalysisProblem.ModelNotFound => "Mistral does not know the configured model; the AI is unavailable.",
+        AnalysisProblem.RateLimited => "Mistral's rate limit was hit. Try again later.",
+        AnalysisProblem.ServerError => "Mistral had a server error, even after retries.",
+        AnalysisProblem.Refused => "Mistral refused the request.",
+        AnalysisProblem.Unreachable => "Mistral could not be reached.",
+        AnalysisProblem.InvalidReply => "The AI's reply broke the format three times.",
+        AnalysisProblem.TokenLimit => "The AI's reply was cut off, even with the larger limit.",
+        AnalysisProblem.DailyLimit => "Today's spending limit for Mistral is reached.",
+        _ => problem.ToString(),
+    };
+
+    public static string For(ReviewStatus status) => status switch
+    {
+        ReviewStatus.Proposal => "No remarks",
+        ReviewStatus.QuickReview => "Quick look",
+        ReviewStatus.NeedsReview => "Needs review",
+        _ => status.ToString(),
+    };
+
+    public static string For(ValueGrade grade) => grade switch
+    {
+        ValueGrade.TextMatch => "Found in text",
+        ValueGrade.Review => "Check",
+        ValueGrade.HeldBack => "Held back",
+        ValueGrade.Manual => "Manual only",
+        _ => grade.ToString(),
+    };
+
+    public static string For(ReviewReason reason) => reason switch
+    {
+        ReviewReason.OutsideRules => "Not an allowed value under the rules.",
+        ReviewReason.MultipleValues => "Proposed with different values.",
+        ReviewReason.MultipleDocuments => "Several invoice or contract numbers; values may mix documents.",
+        ReviewReason.OwnSide => "This is one of your own names, not the other party.",
+        ReviewReason.CheckIssuer => "No word of the name is in its quotation; check the issuer.",
+        ReviewReason.CheckDateReference => "The quotation does not contain the date.",
+        ReviewReason.CutOffInsteadOfPeriod => "A cut-off date where a period was expected.",
+        ReviewReason.DateFormat => "Not a date in the form YYYY-MM-DD.",
+        ReviewReason.CheckAmount => "The amount's digits are not in the quotation.",
+        ReviewReason.CheckNumber => "The number is not in the quotation.",
+        ReviewReason.NoClearCustomerNumber => "No customer number label next to the value.",
+        ReviewReason.NoProductReference => "A bank or payment where a product was expected.",
+        ReviewReason.CheckDepotNumber => "A depot number proposed as contract number.",
+        ReviewReason.CheckPaymentDate => "The quotation does not mention a payment.",
+        ReviewReason.NoTextMatch => "The quotation is not in the OCR text.",
+        ReviewReason.NotAnInvoice => "An invoice field on a document that is not an invoice.",
+        ReviewReason.ManualOnly => "Tax and status tags are set by hand only.",
+        ReviewReason.InheritanceNotEvidenced => "No evidence of an inheritance.",
+        ReviewReason.TypeMismatch => "The tag does not fit the document type.",
+        ReviewReason.VehicleConflict => "Tags of vehicles that exclude each other.",
+        ReviewReason.NameOnlyInText => "The name is in the text, but not in its quotation.",
+        ReviewReason.TypeWithoutQuote => "Allowed type, but its quotation is not in the text.",
+        ReviewReason.PeriodDerived => "Period derived from a month or year.",
+        ReviewReason.LabelOnlyInText => "The customer number label is only in the surrounding text.",
+        _ => reason.ToString(),
+    };
+
+    /// <summary>The label of a checked value. Field and tag names are the archive's German names.</summary>
+    public static string For(ReviewTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return target.Kind switch
+        {
+            TargetKind.Date => "Date",
+            TargetKind.Correspondent => "Correspondent",
+            TargetKind.DocumentType => "Document type",
+            TargetKind.Tag => "Tag " + target.Name,
+            _ => target.Name,
+        };
+    }
 }

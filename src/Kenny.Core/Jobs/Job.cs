@@ -47,6 +47,16 @@ public sealed class Job
     public int MistralPages { get; set; }
     public long MistralMs { get; set; }
 
+    /// <summary>Why there is no metadata proposal; null when there is one or the step has not run.</summary>
+    public Ai.AnalysisProblem? AnalysisProblem { get; set; }
+
+    /// <summary><see cref="Ai.MetadataPrompt.Version"/> of the prompt the proposal came from.</summary>
+    public int? PromptVersion { get; set; }
+
+    public int ChatPromptTokens { get; set; }
+    public int ChatCompletionTokens { get; set; }
+    public long ChatMs { get; set; }
+
     /// <summary>Estimated Mistral cost of this job in millionths of a US dollar.</summary>
     public long CostMicroUsd { get; set; }
     public DateTimeOffset Created { get; init; }

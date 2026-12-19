@@ -20,6 +20,8 @@ public sealed partial class JobProcessor(
     PageEnhancer enhancer,
     OcrMyPdf ocrmypdf,
     MistralOcrClient mistral,
+    MetadataAnalyzer analyzer,
+    ArchiveContextProvider contexts,
     Spending spending,
     IOptionsMonitor<KennyOptions> options,
     ILogger<JobProcessor> logger)
@@ -40,6 +42,7 @@ public sealed partial class JobProcessor(
             if (!await TesseractAsync(job, pages, cancellationToken).ConfigureAwait(false))
                 return;
             await MistralAsync(job, cancellationToken).ConfigureAwait(false);
+            await AnalyseAsync(job, cancellationToken).ConfigureAwait(false);
             await store.UpdateAsync(jobId, j =>
             {
                 j.State = JobState.Review;
@@ -72,6 +75,23 @@ public sealed partial class JobProcessor(
             return null;
         await using var stream = File.OpenRead(folders.File(jobId, JobFolders.PagesJson));
         return await JsonSerializer.DeserializeAsync<List<EnhancedPage>>(stream, Json, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The metadata proposal of a job with the local checks run on it (docs/design.md, "Local checks"), or null without one.
+    /// The checks are cheap and run again on each read, so a corrected <c>context.json</c> applies at once.
+    /// </summary>
+    public async Task<Proposal?> ProposalAsync(string jobId, CancellationToken cancellationToken)
+    {
+        var json = await folders.ReadTextAsync(jobId, JobFolders.AiReply, cancellationToken).ConfigureAwait(false);
+        if (json is null)
+            return null;
+        var reply = ModelReply.Parse(json);
+        var text = await folders.ReadTextAsync(jobId, JobFolders.MistralText, cancellationToken).ConfigureAwait(false)
+            ?? await folders.ReadTextAsync(jobId, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false)
+            ?? "";
+        var context = contexts.Get();
+        return new Proposal(reply, context is null ? null : Rules.Reviewer.Review(reply, text, context));
     }
 
     async Task<IReadOnlyList<EnhancedPage>?> EnhanceAsync(Job job, CancellationToken cancellationToken)
@@ -192,6 +212,34 @@ public sealed partial class JobProcessor(
             j.TextSource = result.Text is null ? OcrEngine.Tesseract : OcrEngine.Mistral;
         }, cancellationToken).ConfigureAwait(false);
         LogMistral(job.Id, result.Pages, result.Text?.Length ?? 0, elapsed, cost, result.Problem);
+    }
+
+    // The AI reads Mistral's text when there is one, otherwise Tesseract's (decision 18).
+    async Task AnalyseAsync(Job job, CancellationToken cancellationToken)
+    {
+        if (folders.Exists(job.Id, JobFolders.AiReply))
+            return;
+        var current = await store.GetAsync(job.Id, cancellationToken).ConfigureAwait(false);
+        if (current?.AnalysisProblem is not null)
+            return;
+        await SetStepAsync(job.Id, ProcessingStep.Analysing, cancellationToken).ConfigureAwait(false);
+        var text = await folders.ReadTextAsync(job.Id, JobFolders.MistralText, cancellationToken).ConfigureAwait(false)
+            ?? await folders.ReadTextAsync(job.Id, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false)
+            ?? "";
+        var started = Stopwatch.GetTimestamp();
+        var result = await analyzer.AnalyseAsync(job.Id, text, cancellationToken).ConfigureAwait(false);
+        var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        if (result.ReplyJson is { } reply)
+            await folders.WriteTextAsync(job.Id, JobFolders.AiReply, reply, cancellationToken).ConfigureAwait(false);
+        await store.UpdateAsync(job.Id, j =>
+        {
+            j.AnalysisProblem = result.Problem;
+            j.PromptVersion = MetadataPrompt.Version;
+            j.ChatPromptTokens += result.Usage.PromptTokens;
+            j.ChatCompletionTokens += result.Usage.CompletionTokens;
+            j.ChatMs += elapsed;
+            j.CostMicroUsd += (long)Math.Ceiling(result.CostUsd * 1_000_000m);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     Task<Job?> SetStepAsync(string jobId, ProcessingStep step, CancellationToken cancellationToken) =>

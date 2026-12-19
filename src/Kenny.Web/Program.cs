@@ -15,11 +15,12 @@ builder.Services.AddOptions<KennyOptions>()
 
 builder.Services.AddKennyCore();
 
-// Relative job paths (as in appsettings.Development.json) are relative to the project, not to the working directory.
+// Relative job and context paths (as in appsettings.Development.json) are relative to the project, not to the working directory.
 builder.Services.PostConfigure<KennyOptions>(options =>
 {
     options.Jobs.Folder = Path.GetFullPath(options.Jobs.Folder, builder.Environment.ContentRootPath);
     options.Jobs.Database = Path.GetFullPath(options.Jobs.Database, builder.Environment.ContentRootPath);
+    options.Context.File = Path.GetFullPath(options.Context.File, builder.Environment.ContentRootPath);
 });
 
 builder.Services.AddHealthChecks();

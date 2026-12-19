@@ -30,4 +30,8 @@
     <ProjectReference Include="..\..\tools\Kenny.FakeScanner\Kenny.FakeScanner.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../../examples/context.example.json" Link="examples/context.example.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
