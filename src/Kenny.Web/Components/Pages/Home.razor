@@ -1,0 +1,63 @@
+@page "/"
+@attribute [StreamRendering]
+@inject IOptions<KennyOptions> Options
+@inject ScannerProbe Probe
+
+<PageTitle>kenny</PageTitle>
+
+<h1>Scanners</h1>
+
+@if (_results is null)
+{
+    <p>Checking scanners…</p>
+}
+else if (_results.Count == 0)
+{
+    <p>No scanners configured. Add one under <code>Kenny:Scanners</code>.</p>
+}
+else
+{
+    <div class="cards">
+    @foreach (var result in _results)
+    {
+        <section class="card">
+            <h2>@result.Scanner.Name</h2>
+            @if (result.Failure is { } failure)
+            {
+                <p class="problem">@Messages.For(failure)</p>
+            }
+            else if (result is { Capabilities: { } capabilities, Status: { } status })
+            {
+                <p class="muted">@capabilities.MakeAndModel · @Messages.For(status)</p>
+                <ul class="presets">
+                    @foreach (var check in result.Presets)
+                    {
+                        <li>
+                            <span>@check.Preset.Label</span>
+                            @if (check.Problem is { } problem)
+                            {
+                                <span class="problem">@Messages.For(problem)</span>
+                            }
+                            else
+                            {
+                                <span class="ok">Available</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+    </div>
+}
+
+@code {
+    List<ScannerProbeResult>? _results;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var options = Options.Value;
+        var probes = options.Scanners.Select(s => Probe.ProbeAsync(s, options.Presets, CancellationToken.None));
+        _results = [.. await Task.WhenAll(probes)];
+    }
+}

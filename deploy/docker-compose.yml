@@ -1,0 +1,29 @@
+# Template for /volume1/docker/kenny on the NAS (docs/design.md, "Deployment on the NAS").
+# Secrets are files next to this one with mode 600; they are never part of the image or of Git.
+services:
+  kenny:
+    image: kenny:latest
+    container_name: kenny
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8020:8080"   # reached only through the DSM reverse proxy
+    environment:
+      Kenny__Paperless__Url: "http://webserver:8000"
+      Kenny__Paperless__TokenFile: /run/secrets/paperless_token
+      Kenny__Mistral__KeyFile: /run/secrets/mistral_key
+      Kenny__Context__File: /config/context.json
+      Kenny__Scanners__0__Name: "HP LaserJet Pro MFP 3102fdw"
+      Kenny__Scanners__0__Url: "http://192.168.178.XX"
+    volumes:
+      - ./data:/data
+      - ./context.json:/config/context.json:ro
+      - ./paperless_token:/run/secrets/paperless_token:ro
+      - ./mistral_key:/run/secrets/mistral_key:ro
+    networks:
+      - paperless
+    mem_limit: 2g
+
+networks:
+  paperless:
+    external: true
+    name: paperless_default   # for the development Paperless: paperless-dev_default

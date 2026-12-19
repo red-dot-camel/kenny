@@ -1,3 +1,84 @@
 # kenny
 
-Easy scanning app for AirScan that enhances documents with AI and uploads them into paperless-ngx
+Easy scanning for AirScan (eSCL) scanners: kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and uploads the document to Paperless-ngx after a person has reviewed it.
+
+**Status:** skeleton (December 2026). kenny starts, validates its configuration, reads scanner capabilities and status over eSCL, and shows which presets each scanner can run. Scanning, OCR, AI metadata, review and upload follow. Nothing touches Paperless or Mistral yet.
+
+| Document | Contents |
+| --- | --- |
+| [docs/design.md](docs/design.md) | Design and the owner's decisions |
+| [AGENTS.md](AGENTS.md) | Working rules and coding conventions, for people and coding agents |
+| [docs/scan-app-handover.md](docs/scan-app-handover.md) | Background and rules carried over from OmNom Intelligence |
+
+## Prerequisites
+
+- .NET 10 SDK (the version is pinned in `global.json`)
+- `tesseract` with the `deu` and `eng` language data, `ocrmypdf`, `ghostscript`
+- Docker, only to build the container
+
+On CachyOS/Arch:
+
+```bash
+sudo pacman -S tesseract tesseract-data-deu tesseract-data-eng ghostscript
+uv tool install ocrmypdf
+```
+
+## Build, test, run
+
+```bash
+dotnet build
+dotnet test                            # Microsoft Testing Platform with xUnit v3
+dotnet format --verify-no-changes      # must pass before a commit
+```
+
+Run the fake scanner and kenny in two terminals:
+
+```bash
+dotnet run --project tools/Kenny.FakeScanner     # http://localhost:5199
+dotnet watch --project src/Kenny.Web             # http://localhost:5080
+```
+
+In development kenny uses `src/Kenny.Web/appsettings.Development.json`: the fake scanner, prototype mode (banner *Prototype – scan test documents only*) and Tesseract for OCR. The fake scanner's behaviour is set under `FakeScanner` in its configuration, for example `dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:Platen=false` for a scanner without glass.
+
+To check a real scanner, add it for one run:
+
+```bash
+dotnet watch --project src/Kenny.Web -- --Kenny:Scanners:1:Name=HP --Kenny:Scanners:1:Url=http://<scanner-ip>
+```
+
+## Configuration
+
+All settings live under `Kenny` (see the table in [docs/design.md](docs/design.md#configuration)) and can be set in `appsettings*.json`, as environment variables (`Kenny__Ocr__Engine=Compare`) or on the command line. Secrets are only ever files whose paths are configured (`Kenny:Paperless:TokenFile`, `Kenny:Mistral:KeyFile`). kenny refuses to start with a configuration that breaks the owner's rules, for example Mistral OCR before retention is confirmed, or prototype mode against a Paperless that is not a test target.
+
+The real `context.json` is private and stays outside Git; [examples/context.example.json](examples/context.example.json) shows the format with synthetic data.
+
+## Container
+
+Built on request only:
+
+```bash
+docker build -t kenny:dev .
+docker run --rm --entrypoint /app/smoke-test.sh kenny:dev    # checks the OCR tools in the image
+docker run --rm -p 127.0.0.1:8080:8080 kenny:dev             # http://localhost:8080/healthz
+```
+
+The image is based on `mcr.microsoft.com/dotnet/aspnet:10.0` (Ubuntu 24.04), runs as a non-root user, listens on port 8080 and keeps its data in `/data`. The Dockerfile avoids BuildKit-only features, so it also builds with the Docker on the NAS.
+
+## Deployment on the NAS
+
+Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-nas): a Compose project in `/volume1/docker/kenny` based on [deploy/docker-compose.yml](deploy/docker-compose.yml), joined to the Paperless network, behind the DSM reverse proxy as `kenny.home.arpa` with a certificate from the existing mkcert CA. The exact commands will be added here, written so that they print no secrets, can be repeated safely and run unattended.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `src/Kenny.Web` | Blazor Web App (interactive server) |
+| `src/Kenny.Core` | Configuration, eSCL client, and later the job runner, imaging, OCR, AI, rules and Paperless client |
+| `tools/Kenny.FakeScanner` | Simulated eSCL scanner |
+| `tests/Kenny.Tests` | Tests |
+| `deploy/` | Compose template and the container smoke test |
+| `examples/` | Synthetic examples |
+
+## Licence
+
+See [LICENSE](LICENSE).
