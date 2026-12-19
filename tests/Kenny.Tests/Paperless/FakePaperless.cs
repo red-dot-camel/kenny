@@ -163,7 +163,7 @@ public sealed class FakePaperless : HttpMessageHandler
     HttpResponseMessage TaskAnswer(string taskId)
     {
         if (!Tasks.TryGetValue(taskId, out var task))
-            return Json(HttpStatusCode.OK, new JsonArray());
+            return Page([]);
         task.Polls++;
         if (task.Result is null && Outcome != TaskOutcome.Pending && task.Polls >= PollsUntilConsumed)
         {
@@ -195,14 +195,17 @@ public sealed class FakePaperless : HttpMessageHandler
                     break;
             }
         }
+        // The shape of API version 10 (Paperless 3.5.1, observed on the development instance): a page, the status in
+        // lower case, the document in result_data and related_document_ids.
         var (status, related, result) = task.Result ?? ("PENDING", null, null);
-        return Json(HttpStatusCode.OK, new JsonArray(new JsonObject
+        return Page([new JsonObject
         {
             ["task_id"] = task.Id,
-            ["status"] = status,
-            ["result"] = result,
-            ["related_document"] = related?.ToString(CultureInfo.InvariantCulture),
-        }));
+            ["task_type"] = "consume_file",
+            ["status"] = status.ToLowerInvariant(),
+            ["result_data"] = related is { } id ? new JsonObject { ["document_id"] = id } : result is null ? null : new JsonObject { ["error"] = result },
+            ["related_document_ids"] = new JsonArray(related is { } d ? [(JsonNode)d] : []),
+        }]);
     }
 
     HttpResponseMessage Patch(Document document, JsonObject patch)

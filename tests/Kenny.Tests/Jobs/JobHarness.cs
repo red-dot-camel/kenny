@@ -36,7 +36,9 @@ public sealed class JobHarness : IAsyncDisposable
         services.AddSingleton(live ? new MistralTimings() : new MistralTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(30), ChatRetryStep = TimeSpan.FromMilliseconds(10), ChatTimeout = TimeSpan.FromSeconds(30) });
         // Jitter of up to a second per retry would slow the tests; a fixed source that returns 0 keeps them fast and deterministic.
         services.AddSingleton<Random>(new ZeroRandom());
-        services.AddSingleton(new PaperlessTimings
+        // Against a real Paperless (the live tests) the real timings apply, and the fake stays out.
+        var livePaperless = probe.Paperless.Url != new PaperlessOptions().Url;
+        services.AddSingleton(livePaperless ? new PaperlessTimings() : new PaperlessTimings
         {
             RetryDelay = TimeSpan.FromMilliseconds(10),
             RequestTimeout = TimeSpan.FromSeconds(10),
@@ -60,7 +62,8 @@ public sealed class JobHarness : IAsyncDisposable
         File.WriteAllText(System.IO.Path.Combine(_data.Path, "paperless_token"), FakePaperless.Token);
         services.AddKennyCore();
         services.AddHttpClient(EsclClientFactory.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Scanner.Server.CreateHandler());
-        services.AddHttpClient<PaperlessClient>().ConfigurePrimaryHttpMessageHandler(() => Paperless);
+        if (!livePaperless)
+            services.AddHttpClient<PaperlessClient>().ConfigurePrimaryHttpMessageHandler(() => Paperless);
         _provider = services.BuildServiceProvider();
     }
 
@@ -163,17 +166,20 @@ public sealed class JobHarness : IAsyncDisposable
     public static byte[] SyntheticPdf(string seed) => System.Text.Encoding.UTF8.GetBytes("%PDF-1.7 synthetic " + seed);
 
     /// <summary>Waits until the job leaves <see cref="JobState.Uploading"/> and <see cref="JobState.Finishing"/> and returns it.</summary>
-    public async Task<Job> WaitForUploadAsync(string jobId)
+    /// <param name="jobId">The job.</param>
+    /// <param name="timeout">How long to wait; 30 s by default, enough for the fake Paperless. A real one runs its own OCR.</param>
+    public async Task<Job> WaitForUploadAsync(string jobId, TimeSpan? timeout = null)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(30));
+        Job? job = null;
         while (DateTime.UtcNow < deadline)
         {
-            var job = await Store.GetAsync(jobId, Ct);
+            job = await Store.GetAsync(jobId, Ct);
             if (job is { State: not (JobState.Uploading or JobState.Finishing) })
                 return job;
             await Task.Delay(20, Ct);
         }
-        throw new TimeoutException("The upload did not end.");
+        throw new TimeoutException($"The upload did not end; it was at {job?.UploadStep?.ToString() ?? "no step"}.");
     }
 
     public async Task<string> StartJobAsync(string preset = PageByPage)

@@ -29,7 +29,7 @@ Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesser
 | Build the container (on request) | `docker build -t kenny:dev .` |
 | Smoke-test the container's tools | `docker run --rm --entrypoint /app/smoke-test.sh kenny:dev` |
 
-`appsettings.Development.json` points kenny at the HP and a mocked Paperless (the *kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Compare` (Tesseract and Mistral OCR). Local secrets (Mistral key, Paperless token) live in files outside the repository, such as `~/.config/kenny/mistral_key`; settings name the file, never the secret.
+`appsettings.Development.json` points kenny at the HP and the development Paperless `https://dev.paperless.home.arpa` with the token of its user `kenny` (the *kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Compare` (Tesseract and Mistral OCR). Local secrets (Mistral key, Paperless token) live in files outside the repository, such as `~/.config/kenny/mistral_key`; settings name the file, never the secret.
 
 ## Project layout
 
