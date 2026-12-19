@@ -15,4 +15,5 @@ public sealed class KennyOptions
     public JobsOptions Jobs { get; set; } = new();
     public MarkerOptions Marker { get; set; } = new();
     public SignInOptions SignIn { get; set; } = new();
+    public DisplayOptions Display { get; set; } = new();
 }

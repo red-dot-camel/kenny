@@ -128,7 +128,7 @@ public sealed partial class AccessTests
 
         using var response = await SignInAsync(client, "max", "auch-richtig");
 
-        Assert.Contains("not allowed to use kenny", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Contains("not allowed to use Kenny", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
 
     [Theory]

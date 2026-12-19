@@ -1,10 +1,10 @@
 {
-  // F5 starts the selected configuration. "kenny" shows the HP (appsettings.Development.json);
-  // "kenny + fake scanner" also starts the simulated scanner and adds it as a second scanner. Both stop together.
+  // F5 starts the selected configuration. "Kenny" shows the HP (appsettings.Development.json);
+  // "Kenny + fake scanner" also starts the simulated scanner and adds it as a second scanner. Both stop together.
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "kenny",
+      "name": "Kenny",
       "type": "coreclr",
       "logging": { "moduleLoad": false },
       "request": "launch",
@@ -35,7 +35,7 @@
     },
     // The compound builds once, so its parts run without their own build task.
     {
-      "name": "kenny (in compound)",
+      "name": "Kenny (in compound)",
       "type": "coreclr",
       "logging": { "moduleLoad": false },
       "request": "launch",
@@ -69,8 +69,8 @@
   ],
   "compounds": [
     {
-      "name": "kenny + fake scanner",
-      "configurations": ["Fake scanner (in compound)", "kenny (in compound)"],
+      "name": "Kenny + fake scanner",
+      "configurations": ["Fake scanner (in compound)", "Kenny (in compound)"],
       "preLaunchTask": "build",
       "stopAll": true
     }

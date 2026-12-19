@@ -8,4 +8,6 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
+  <Import Project="Tailwind.targets" />
+
 </Project>

@@ -489,3 +489,6 @@ context.json
 secrets/
 data/
 jobs/
+
+# Built from src/Kenny.Web/Styles/app.css by Tailwind on every build
+src/Kenny.Web/wwwroot/app.css

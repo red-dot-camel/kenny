@@ -21,9 +21,9 @@ public static class Messages
         SignInOutcome.Incomplete => "Enter your username and password.",
         SignInOutcome.WrongCredentials => "Paperless did not accept this username and password.",
         SignInOutcome.TooManyAttempts => "Too many failed attempts. Try again in 15 minutes.",
-        SignInOutcome.NotInGroup => "Your Paperless account is not allowed to use kenny. Ask the administrator to add you to the kenny group in Paperless.",
-        SignInOutcome.GroupMissing => "kenny's sign-in group does not exist in Paperless yet. Ask the administrator to create it.",
-        SignInOutcome.ServiceNotAllowed => "kenny cannot check group membership: its Paperless token is missing or may not read users and groups. Ask the administrator.",
+        SignInOutcome.NotInGroup => "Your Paperless account is not allowed to use Kenny. Ask the administrator to add you to Kenny's group in Paperless.",
+        SignInOutcome.GroupMissing => "Kenny's sign-in group does not exist in Paperless yet. Ask the administrator to create it.",
+        SignInOutcome.ServiceNotAllowed => "Kenny cannot check group membership: its Paperless token is missing or may not read users and groups. Ask the administrator.",
         _ => "Paperless is not reachable at the moment. Try again shortly.",
     };
 
@@ -31,7 +31,7 @@ public static class Messages
     {
         ProbeFailure.Unreachable => "Scanner not reachable.",
         ProbeFailure.Timeout => "Scanner did not answer in time.",
-        ProbeFailure.InvalidResponse => "Scanner sent an answer kenny cannot read.",
+        ProbeFailure.InvalidResponse => "Scanner sent an answer Kenny cannot read.",
         _ => failure.ToString(),
     };
 
@@ -78,10 +78,10 @@ public static class Messages
         ScanProblem.PageTimeout => "No page arrived in time; the scan was stopped. The pages so far are kept.",
         ScanProblem.NoPage => "The scanner delivered no page.",
         ScanProblem.Refused => "The scanner refused the scan settings.",
-        ScanProblem.InvalidResponse => "Scanner sent an answer kenny cannot read.",
+        ScanProblem.InvalidResponse => "Scanner sent an answer Kenny cannot read.",
         ScanProblem.Cancelled => "Scan cancelled.",
-        ScanProblem.Interrupted => "kenny restarted during the scan. The pages so far are kept.",
-        ScanProblem.Error => "Something went wrong in kenny. The log has the details.",
+        ScanProblem.Interrupted => "Kenny restarted during the scan. The pages so far are kept.",
+        ScanProblem.Error => "Something went wrong in Kenny. The log has the details.",
         _ => problem.ToString(),
     };
 
@@ -126,8 +126,8 @@ public static class Messages
     {
         ProcessingProblem.ToolMissing => "ocrmypdf is not installed on the server.",
         ProcessingProblem.TesseractFailed => "ocrmypdf could not build the PDF. The log has the exit code.",
-        ProcessingProblem.UnsupportedPageFormat => "The scanner delivered pages in a format kenny cannot process yet.",
-        ProcessingProblem.Error => "Something went wrong in kenny. The log has the details.",
+        ProcessingProblem.UnsupportedPageFormat => "The scanner delivered pages in a format Kenny cannot process yet.",
+        ProcessingProblem.Error => "Something went wrong in Kenny. The log has the details.",
         _ => problem.ToString(),
     };
 
@@ -139,7 +139,7 @@ public static class Messages
         MistralOcrProblem.RateLimited => "Mistral's rate limit was hit, even after retries.",
         MistralOcrProblem.ServerError => "Mistral had a server error, even after retries.",
         MistralOcrProblem.Unreachable => "Mistral could not be reached.",
-        MistralOcrProblem.InvalidResponse => "Mistral sent an answer kenny cannot read.",
+        MistralOcrProblem.InvalidResponse => "Mistral sent an answer Kenny cannot read.",
         MistralOcrProblem.EmptyText => "Mistral OCR found no text.",
         MistralOcrProblem.DailyLimit => "Today's spending limit for Mistral is reached.",
         _ => problem.ToString(),
@@ -253,16 +253,16 @@ public static class Messages
         PaperlessProblem.NoToken => "No Paperless API token: the token file of the user kenny is missing or empty.",
         PaperlessProblem.Unauthorized => "Paperless refused the token of the user kenny. An administrator needs to check it.",
         PaperlessProblem.Forbidden => "The Paperless user kenny lacks a permission. An administrator needs to check its permissions.",
-        PaperlessProblem.NotFound => "Paperless does not know the document or address kenny asked for.",
+        PaperlessProblem.NotFound => "Paperless does not know the document or address Kenny asked for.",
         PaperlessProblem.Rejected => "Paperless refused the request. The log has the status code.",
         PaperlessProblem.ServerError => "Paperless had an internal error. Try again later.",
         PaperlessProblem.Unreachable => "Paperless did not answer.",
-        PaperlessProblem.InvalidResponse => "Paperless gave an answer kenny cannot read.",
+        PaperlessProblem.InvalidResponse => "Paperless gave an answer Kenny cannot read.",
         PaperlessProblem.ConsumptionFailed => "Paperless could not process the PDF. You can try again or discard the job.",
         PaperlessProblem.StillProcessing => "Paperless is still processing the document. Retry asks again; it does not upload twice.",
-        PaperlessProblem.MissingCustomField => "A custom field does not exist in Paperless; kenny never creates one. An administrator needs to add it:",
+        PaperlessProblem.MissingCustomField => "A custom field does not exist in Paperless; Kenny never creates one. An administrator needs to add it:",
         PaperlessProblem.InvalidDraft => "Some values cannot be written. Go back to the review and fix:",
-        PaperlessProblem.Mismatch => "The document is in Paperless, but these values differ from what kenny wrote; Retry writes them again:",
+        PaperlessProblem.Mismatch => "The document is in Paperless, but these values differ from what Kenny wrote; Retry writes them again:",
         _ => problem.ToString(),
     };
 
@@ -287,7 +287,7 @@ public static class Messages
         FieldValueProblem.AmountOrCurrencyUnclear => "amount or currency unclear (for example 123,45 EUR)",
         FieldValueProblem.DateFormat => "not a date (YYYY-MM-DD)",
         FieldValueProblem.TooLong => "longer than 128 characters",
-        FieldValueProblem.UnsupportedType => "kenny cannot write this field type",
+        FieldValueProblem.UnsupportedType => "Kenny cannot write this field type",
         _ => problem.ToString(),
     };
 

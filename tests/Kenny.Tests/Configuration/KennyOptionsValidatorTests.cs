@@ -18,6 +18,31 @@ public sealed class KennyOptionsValidatorTests
         Assert.Empty(KennyOptionsValidator.Check(Valid()));
     }
 
+    [Theory]
+    [InlineData("dd.MM.yyyy")]
+    [InlineData("yyyy-MM-dd")]
+    [InlineData("d. MMMM yyyy")]
+    public void Date_formats_that_show_day_month_and_year_are_accepted(string format)
+    {
+        var options = Valid();
+        options.Display.DateFormat = format;
+
+        Assert.Empty(KennyOptionsValidator.Check(options));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("MM.yyyy")]
+    [InlineData("dd.MM.")]
+    [InlineData("%")]
+    public void Date_formats_that_lose_part_of_the_date_are_refused(string format)
+    {
+        var options = Valid();
+        options.Display.DateFormat = format;
+
+        Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("Kenny:Display:DateFormat", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Mistral_ocr_alone_is_refused_until_retention_is_confirmed()
     {

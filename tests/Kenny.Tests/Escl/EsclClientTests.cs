@@ -13,7 +13,7 @@ public sealed class EsclClientTests
 
         var caps = await client.GetCapabilitiesAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal("kenny Fake Scanner", caps.MakeAndModel);
+        Assert.Equal("Kenny Fake Scanner", caps.MakeAndModel);
         Assert.NotNull(caps.Platen);
         Assert.NotNull(caps.AdfSimplex);
         Assert.NotNull(caps.AdfDuplex);

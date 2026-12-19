@@ -1,8 +1,8 @@
-# kenny: design
+# Kenny: design
 
 Status: draft for the owner's approval, 2026-12-19. Open points from the first draft answered the same day. No code yet.
 
-kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral, lets a person review the proposal and uploads the result to Paperless-ngx. Paperless stays a plain archive with no plugins, workflows or post-consumption hooks. The decisions and lessons carried over from OmNom Intelligence are in [scan-app-handover.md](scan-app-handover.md).
+Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral, lets a person review the proposal and uploads the result to Paperless-ngx. Paperless stays a plain archive with no plugins, workflows or post-consumption hooks. The decisions and lessons carried over from OmNom Intelligence are in [scan-app-handover.md](scan-app-handover.md).
 
 ## Owner decisions (2026-12-19)
 
@@ -20,7 +20,7 @@ kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 9 | Scanners | Generic eSCL, capabilities read at runtime. HP checked on 2026-12-19 (see [Scanners and capabilities](#scanners-and-capabilities)); no replacement chosen yet |
 | 10 | Scan storage | Deleted as soon as Paperless confirms the upload |
 | 11 | Presets | A4, 300 dpi, colour. Two modes: manual page by page (default) and duplex |
-| 12 | Uploader | Recorded only in kenny's job log, not in Paperless |
+| 12 | Uploader | Recorded only in Kenny's job log, not in Paperless |
 | 13 | Paperless full text | Chosen per job in the review: Mistral's text (the default when Mistral OCR ran) is written as the document's `content`, or Paperless keeps the Tesseract text layer. The PDF keeps Tesseract's text layer either way (changed on 2026-12-19 from Tesseract only, after Mistral read umlauts better) |
 | 14 | Sign-in group | Only members of one Paperless group may sign in |
 | 15 | Page by page | From the glass (platen) |
@@ -29,6 +29,7 @@ kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 18 | OCR in the prototype | Both engines on every job, to compare them, with test documents only while the owner checks retention for Mistral OCR |
 | 19 | HP presets | The HP runs *Page by page* on the glass only; no feeder preset. Duplex waits for a duplex scanner |
 | 20 | Live Mistral during development | Real Mistral requests during development, not only mocks, up to 5 USD per development day (`Mistral:DailyLimitUsd` in the development settings; production keeps decision 16). Still test documents only, until retention for OCR is confirmed |
+| 21 | Name and look | The app is *Kenny* (capital K), after a friend's fluffy dog, with the tagline *Kenny – fetch that paper* His portrait is the logo. The UI uses Tailwind CSS with a palette that complements the portrait |
 
 ## Architecture
 
@@ -58,6 +59,7 @@ One ASP.NET Core process in one Docker container on the NAS:
 | Image processing | Magick.NET | Deskew, trim, level and blank detection in one managed package; OpenCvSharp brings heavier native dependencies for no gain here |
 | Local OCR and PDF | `ocrmypdf` with Tesseract (`deu`, `eng`) as command-line tools in the image | Produces PDF/A with a text layer; also the OCR fallback |
 | HTTP | `HttpClient` via `IHttpClientFactory`, typed clients for eSCL, Mistral and Paperless | Testable against fakes |
+| Styling | Tailwind CSS v4 through its standalone CLI, run by MSBuild before each build | Decision 21. No Node in the build: the CLI is one binary, pinned by version and SHA-256 |
 | Persistence | SQLite through EF Core | One file, no extra container |
 | Tests | xUnit v3, WireMock.Net for Mistral and Paperless, an in-process fake eSCL scanner, bUnit for components | See [Tests](#tests) |
 
@@ -100,15 +102,15 @@ stateDiagram-v2
 
 Every step records its result before the next one starts, so a container restart resumes a job where it stopped.
 
-**Implemented so far: scanning.** A job's row (SQLite, `Jobs:Database`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* moves the job to `Processing`.
+**Implemented so far: scanning.** A job's row (SQLite, `Jobs:Database`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If Kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* moves the job to `Processing`.
 
-**Implemented so far: processing.** One job at a time runs enhancement, `ocrmypdf`, Mistral OCR and the AI step; the job page shows the step. Each step writes its result to the job folder (`enhanced/page-001.jpg`, `pages.json`, `document.pdf`, `ocr-tesseract.txt`, `ocr-mistral.txt`, `ai-reply.json`) and is skipped when it exists, so a restart resumes processing. A job then waits in `Review` (see [Review screen](#review-screen)). The checks run again each time the page loads, so a corrected `context.json` applies at once. A failure (`ocrmypdf` missing or failing, a page format kenny cannot read) puts the job in `Failed` with *Process again* and *Discard*. Until migrations exist, a database with an older schema version (`PRAGMA user_version`) is recreated at start and the job folders of its jobs are removed. Open jobs untouched for `Jobs:RetentionDays` are discarded (checked at start and every 6 hours). The schema is created with `EnsureCreated`; EF Core migrations replace that before the first deployment. `Done` deletes the job folder and keeps only a metadata row (job ID, user, page count, Paperless document ID, token counts, estimated cost, timings), with no document content.
+**Implemented so far: processing.** One job at a time runs enhancement, `ocrmypdf`, Mistral OCR and the AI step; the job page shows the step. Each step writes its result to the job folder (`enhanced/page-001.jpg`, `pages.json`, `document.pdf`, `ocr-tesseract.txt`, `ocr-mistral.txt`, `ai-reply.json`) and is skipped when it exists, so a restart resumes processing. A job then waits in `Review` (see [Review screen](#review-screen)). The checks run again each time the page loads, so a corrected `context.json` applies at once. A failure (`ocrmypdf` missing or failing, a page format Kenny cannot read) puts the job in `Failed` with *Process again* and *Discard*. Until migrations exist, a database with an older schema version (`PRAGMA user_version`) is recreated at start and the job folders of its jobs are removed. Open jobs untouched for `Jobs:RetentionDays` are discarded (checked at start and every 6 hours). The schema is created with `EnsureCreated`; EF Core migrations replace that before the first deployment. `Done` deletes the job folder and keeps only a metadata row (job ID, user, page count, Paperless document ID, token counts, estimated cost, timings), with no document content.
 
 ## Scanning (eSCL)
 
 ### Scanners and capabilities
 
-Scanners are configured by address (`http://<ip>` plus the eSCL root, normally `/eSCL`). On start and on demand kenny reads `GET /eSCL/ScannerCapabilities` and caches it: input sources (platen, ADF simplex, ADF duplex), colour modes, resolutions, document formats, maximum scan area. A preset that a scanner cannot do is shown as unavailable with the reason. mDNS discovery (`_uscan._tcp`) is optional and off by default, because it needs host networking on Synology Docker.
+Scanners are configured by address (`http://<ip>` plus the eSCL root, normally `/eSCL`). On start and on demand Kenny reads `GET /eSCL/ScannerCapabilities` and caches it: input sources (platen, ADF simplex, ADF duplex), colour modes, resolutions, document formats, maximum scan area. A preset that a scanner cannot do is shown as unavailable with the reason. mDNS discovery (`_uscan._tcp`) is optional and off by default, because it needs host networking on Synology Docker.
 
 To confirm the HP and a candidate replacement (run on any machine in the home network; prints the capability document, no secrets):
 
@@ -116,9 +118,9 @@ To confirm the HP and a candidate replacement (run on any machine in the home ne
 curl -s http://<scanner-ip>/eSCL/ScannerCapabilities | xmllint --format - | grep -E 'Platen|Adf|Duplex|ColorMode>|XResolution|DocumentFormatExt'
 ```
 
-**Checked devices.** HP LaserJet Pro MFP 3102fdw at `192.168.178.152` (mDNS `HP6C0B5EE993F2.local`, eSCL also on port 8080), checked on 2026-12-19: eSCL 2.63; glass 75–1200 dpi, feeder 75–300 dpi, one-sided only (50 sheets, no duplex capabilities and no duplex option); black and white, grey and colour; JPEG and PDF. kenny shows *Page by page* as available and *Duplex* as unavailable there. A manual test scan on 2026-12-19 (glass, A4, 300 dpi, colour, JPEG) followed the flow below: `POST ScanJobs` answered `201` in 1.4 s with an absolute `Location`; the first `NextDocument` returned the page after 5.7 s (2480 × 3508 px, 300 dpi, sRGB, 0.48 MB), the second `404`. Right after the job the scanner still reported `Processing`, then `Idle`, so the next page-by-page scan waits for `Idle`. Through kenny itself (2026-12-19, glass, page by page) the first page took 7.1 s from the click to the stored file; a second job started at once waited for `Idle` and took 5.9 s; both pages were identical in format to the manual scan. Tesseract read the test page with a mean word confidence of 88; `ocrmypdf` took 2.2 s on the workstation, so expect several times that on the NAS. The answer, with serial number, UUID and URIs removed, is a test fixture. The HP should keep its address through a DHCP reservation. The workstation and the NAS are both in `192.168.178.0/24`, so the container reaches the HP over the Docker bridge without host networking.
+**Checked devices.** HP LaserJet Pro MFP 3102fdw at `192.168.178.152` (mDNS `HP6C0B5EE993F2.local`, eSCL also on port 8080), checked on 2026-12-19: eSCL 2.63; glass 75–1200 dpi, feeder 75–300 dpi, one-sided only (50 sheets, no duplex capabilities and no duplex option); black and white, grey and colour; JPEG and PDF. Kenny shows *Page by page* as available and *Duplex* as unavailable there. A manual test scan on 2026-12-19 (glass, A4, 300 dpi, colour, JPEG) followed the flow below: `POST ScanJobs` answered `201` in 1.4 s with an absolute `Location`; the first `NextDocument` returned the page after 5.7 s (2480 × 3508 px, 300 dpi, sRGB, 0.48 MB), the second `404`. Right after the job the scanner still reported `Processing`, then `Idle`, so the next page-by-page scan waits for `Idle`. Through Kenny itself (2026-12-19, glass, page by page) the first page took 7.1 s from the click to the stored file; a second job started at once waited for `Idle` and took 5.9 s; both pages were identical in format to the manual scan. Tesseract read the test page with a mean word confidence of 88; `ocrmypdf` took 2.2 s on the workstation, so expect several times that on the NAS. The answer, with serial number, UUID and URIs removed, is a test fixture. The HP should keep its address through a DHCP reservation. The workstation and the NAS are both in `192.168.178.0/24`, so the container reaches the HP over the Docker bridge without host networking.
 
-Some devices serve eSCL only over HTTPS with a self-signed certificate. kenny does not turn off certificate validation: a scanner on HTTPS gets its certificate fingerprint pinned in the configuration.
+Some devices serve eSCL only over HTTPS with a self-signed certificate. Kenny does not turn off certificate validation: a scanner on HTTPS gets its certificate fingerprint pinned in the configuration.
 
 ### Presets
 
@@ -136,14 +138,14 @@ The defaults follow decision 11 and live in the configuration, so they can chang
 1. `GET /eSCL/ScannerStatus`. Refuse to start when the scanner is not `Idle`, or for duplex when `AdfState` is `ScannerAdfEmpty`, `ScannerAdfJam` or `ScannerAdfDoorOpen`, with a clear message.
 2. `POST /eSCL/ScanJobs` with `ScanSettings` (A4 region in 1/300 inch, `InputSource`, `Duplex`, `ColorMode`, `XResolution`/`YResolution`, `Intent` `Document`, `DocumentFormatExt` `image/jpeg`). The `Location` header is the job URI.
 3. `GET <job>/NextDocument` repeatedly: `200` is one page (stored at once); `404` means the job is finished; `503` means not ready yet, so wait and retry with backoff (0.5 s doubling to 2 s). The HP holds this request open until the page is read, so it gets 90 s; status, capabilities, starting and cancelling get 10 s. A `Location` on another host than the configured scanner is not followed.
-4. If a scanner offers only `application/pdf`, kenny requests that and rasterises the pages for enhancement.
+4. If a scanner offers only `application/pdf`, Kenny requests that and rasterises the pages for enhancement.
 
 ### Error cases
 
 | Situation | Detection | Behaviour |
 | --- | --- | --- |
 | Scanner unreachable | Connection error or timeout on status | Message, job not created |
-| Scanner busy | `503` on `ScanJobs`, or state `Processing`, or another kenny job on the same scanner | Retry for up to 30 s, then message *Scanner busy* |
+| Scanner busy | `503` on `ScanJobs`, or state `Processing`, or another Kenny job on the same scanner | Retry for up to 30 s, then message *Scanner busy* |
 | Empty feeder | `AdfState` before start, or `404` on the first `NextDocument` with no pages | Message *Feeder empty*, job stays open for a new attempt |
 | Paper jam mid-job | `NextDocument` fails, `ScannerStatus` shows `ScannerAdfJam` or job state `Aborted` | Pages received so far are kept. The user clears the jam and chooses to continue (scan the remaining sheets as a new batch appended to the job) or discard |
 | Cancelled job | User presses *Cancel* | `DELETE <job>`, pages kept or discarded as the user chooses |
@@ -171,13 +173,13 @@ Two products come out of OCR: the **PDF with a text layer** that goes to Paperle
 - **OCR text, default (decision 8):** Mistral OCR (`POST https://api.mistral.ai/v1/ocr`, model `mistral-ocr-latest`, the PDF from `ocrmypdf` as a base64 data URI, so pages are already upright). The pages' Markdown, joined in page order, is the text. Rate limits (`429`), server errors and timeouts are retried: 3 attempts, waits of 2 s doubling plus jitter, or the `Retry-After` header up to 30 s, and 3 minutes per attempt. The key is read from `Mistral:KeyFile` at each use and never logged.
 - **OCR text, fallback:** Tesseract's text from the same `ocrmypdf` run (the sidecar file).
 
-**Prototype: both engines (decision 18).** With `Ocr:Engine` set to `Compare`, every job runs Tesseract and Mistral OCR on the same enhanced PDF. The AI reads the Mistral text, and the review shows both texts so the owner can judge what Mistral OCR adds (see [Review screen](#review-screen)). Per job, kenny logs counts only for each engine: pages, characters, duration, cost, and how many of the AI's quotations are found in that engine's text, by grade. The comparison is a page of these figures over all prototype jobs, without any text.
+**Prototype: both engines (decision 18).** With `Ocr:Engine` set to `Compare`, every job runs Tesseract and Mistral OCR on the same enhanced PDF. The AI reads the Mistral text, and the review shows both texts so the owner can judge what Mistral OCR adds (see [Review screen](#review-screen)). Per job, Kenny logs counts only for each engine: pages, characters, duration, cost, and how many of the AI's quotations are found in that engine's text, by grade. The comparison is a page of these figures over all prototype jobs, without any text.
 
 **Retention gate.** The owner's organisation has Zero Data Retention confirmed for stateless chat completions only. The OCR endpoint is a different service and is not covered until Mistral confirms it; the owner is checking this during development. Until then:
 
-- Only test documents are scanned. `Compare` without the confirmation requires `Ocr:TestDocumentsOnly=true`, and kenny then shows a banner *Prototype – scan test documents only* on the scan and review screens.
-- In that state kenny uploads only to the development Paperless: it refuses to start when `Paperless:Url` is not on the list `Paperless:TestTargets`.
-- `Mistral` alone, and `Compare` against production, need `Ocr:MistralRetentionConfirmed=true`. If Mistral does not confirm retention, kenny falls back to `Tesseract`.
+- Only test documents are scanned. `Compare` without the confirmation requires `Ocr:TestDocumentsOnly=true`. Kenny showed a banner *Prototype – scan test documents only* until 2026-12-19; the owner removed it, because the owner is the only one scanning and scans test documents anyway.
+- In that state Kenny uploads only to the development Paperless: it refuses to start when `Paperless:Url` is not on the list `Paperless:TestTargets`.
+- `Mistral` alone, and `Compare` against production, need `Ocr:MistralRetentionConfirmed=true`. If Mistral does not confirm retention, Kenny falls back to `Tesseract`.
 
 The owner allowed live Mistral OCR during development on 2026-12-19 (decision 20), on test documents only and within 5 USD per development day.
 
@@ -202,7 +204,7 @@ Zusätzliche Pflichtschlüssel: "nicht_vorhanden":[] mit den Namen aus datum, ko
 entscheidung nur ausfüllen, wenn Datum, Korrespondent, Typ oder ein Betrag trotz vollständigem OCR mehrdeutig bleibt oder der Scan mehrere eigenständige Dokumente enthält und ein Mensch zwischen konkreten Möglichkeiten wählen muss. Dann als eine kurze Frage mit den Möglichkeiten formulieren, sonst leer lassen. Alle übrigen Bemerkungen, etwa zu fehlenden Angaben, Anlagen, Lesefehlern, Tags, Steuer oder Zahlungsstatus, gehören nur unter unsicher.
 ```
 
-The prompts are kept in resource files under version control (`src/Kenny.Core/Ai/Prompts`: `first-pass.txt`, `single-pass.txt`) with a prompt version number (`MetadataPrompt.Version`), which is stored with each job. A parity group (`request`) captures the request OmNom's first pass would send for synthetic texts and checks that kenny's prompt head, rules JSON and user message are identical, except for the empty `Titel bisher` that kenny leaves out.
+The prompts are kept in resource files under version control (`src/Kenny.Core/Ai/Prompts`: `first-pass.txt`, `single-pass.txt`) with a prompt version number (`MetadataPrompt.Version`), which is stored with each job. A parity group (`request`) captures the request OmNom's first pass would send for synthetic texts and checks that Kenny's prompt head, rules JSON and user message are identical, except for the empty `Titel bisher` that Kenny leaves out.
 
 The AI reads Mistral's OCR text when there is one, otherwise Tesseract's. Before each request the daily limit is checked with an estimate (about three characters per token in, the whole token limit out); afterwards the request's real tokens go into the ledger at the chat prices. The validated reply is stored as `ai-reply.json` in the job folder; its content never reaches the log. A first live run on a synthetic page (2026-12-19) took 39 s with 1,023 prompt and 4,289 completion tokens, about 0.01 USD, and all five values were found in the text.
 
@@ -211,13 +213,13 @@ The AI reads Mistral's OCR text when there is one, otherwise Tesseract's. Before
 - `message.content` may be a string or a list of `thinking` and `text` blocks: keep only `text`, never store or log reasoning. Strip a leading `<think>…</think>` and a surrounding ```` ```json ```` fence.
 - Validate: a JSON object with all keys; `titel` and `kurz` non-empty strings; `tags` and `felder` arrays of objects; `entscheidung` a string. On a schema or JSON error, retry up to three times with `Korrigiere folgenden Formatfehler beim neuen Versuch: <error> . Halte das JSON-Schema exakt ein.` appended, waiting 5 × attempt seconds plus jitter.
 - HTTP: stop at once on 401, 402, 403, 404 (key, billing, model) and show the user that the AI is unavailable; retry 408, 429, 500, 502, 503, 504. A persistent 429 fails the job's analysis step with *Try again later*.
-- If analysis fails, the job still reaches the review screen with empty fields, so the user can file the document by hand. kenny refuses to start when `context.json` is missing, unreadable, or lacks a key or has one of the wrong type (handover, "The context file"); the message names the path and the keys, never a value. If the file breaks while kenny runs, the AI step is skipped and the review says so.
+- If analysis fails, the job still reaches the review screen with empty fields, so the user can file the document by hand. Kenny refuses to start when `context.json` is missing, unreadable, or lacks a key or has one of the wrong type (handover, "The context file"); the message names the path and the keys, never a value. If the file breaks while Kenny runs, the AI step is skipped and the review says so.
 
 ### Local checks (port of OmNom)
 
 OmNom's `intelligence.sh` and `tests/test_offline.py` are the specification. Ported to `Kenny.Core/Rules`:
 
-| OmNom function | Purpose in kenny |
+| OmNom function | Purpose in Kenny |
 | --- | --- |
 | `context` | Select the parts of `context.json` relevant to this OCR text |
 | `evidence` | Grade each quotation: `Wörtlich`, `Normalisiert`, `Fragmente`, `Offen` |
@@ -232,7 +234,7 @@ Tax and status tags (`Steuer JJJJ`, `Steuerrelevant`, `Bezahlt`, `ToDo`) are nev
 
 **Status in kenny.** One complete pass with `entscheidung` and `nicht_vorhanden` is OmNom's second pass without a draft, so the status follows OmNom's `priority_checked` with no changes: `Prüfen` when correspondent or type is missing (and the model did not say the document lacks it), `entscheidung` is set, or values conflict; `Kurz prüfen` when the date is missing or correspondent or type are shown without a confirmed quotation; otherwise `Vorschlag`. A title flagged as unreadable always gives `Prüfen`. In the code the statuses and reasons are English enums; the comments give OmNom's German wording, and the UI words them.
 
-**Special cases become configuration.** OmNom has three special cases in code that name the owner's vehicles and a vendor. kenny reads them from optional keys in `context.json`, which OmNom ignores, so the owner's file can carry them for both:
+**Special cases become configuration.** OmNom has three special cases in code that name the owner's vehicles and a vendor. Kenny reads them from optional keys in `context.json`, which OmNom ignores, so the owner's file can carry them for both:
 
 | Key | Replaces in OmNom | Meaning |
 | --- | --- | --- |
@@ -240,12 +242,12 @@ Tax and status tags (`Steuer JJJJ`, `Steuerrelevant`, `Bezahlt`, `ToDo`) are nev
 | `fahrzeugkonflikte` | the pair of vehicles in `review` | Lists of vehicles that exclude each other: tagging both, or one while the other's plate is in the text, holds the tags back |
 | `korrespondenten.schreibweisen` | the fixed spelling of one vendor | Prefix → spelling: an accepted correspondent that starts with the prefix is written with the spelling |
 
-Without these keys kenny behaves like OmNom minus those special cases. To keep OmNom's behaviour, the owner adds the three entries to the private file.
+Without these keys Kenny behaves like OmNom minus those special cases. To keep OmNom's behaviour, the owner adds the three entries to the private file.
 
 **Parity with OmNom.** `tools/omnom-parity/generate.py` runs OmNom's own functions, loaded from `intelligence.sh` as OmNom's tests load them, on the synthetic cases in `tests/Kenny.Tests/Rules/Parity/cases.json` with a synthetic `context.json`, and writes `expected.json` with the OmNom commit it came from. The C# tests compare every case, including all examples from OmNom's own rule tests. When OmNom's rules change, regenerate the fixture and fix any difference in kenny. Deliberate differences, all at the edges of malformed input:
 
 - Dates: `YYYY-MM-DD` and `YYYYMMDD`; Python also reads ISO week dates.
-- An address in `context.json` that does not split into exactly street and city at `, ` makes OmNom fail; kenny treats the whole address as the street.
+- An address in `context.json` that does not split into exactly street and city at `, ` makes OmNom fail; Kenny treats the whole address as the street.
 - Reply values that are lists or objects instead of text count as missing; OmNom would turn some of them into text.
 - `str.casefold()` is reproduced for the characters that occur in German text (ß, ligatures, long s), not for every script.
 
@@ -256,6 +258,20 @@ Tokens and estimated cost are logged per job: chat at 0.70 USD per million input
 - a **daily limit** for all paid requests, per local day (`Mistral:DailyLimitUsd`): 2 USD in production (decision 16), 5 USD on a development day (decision 20). Raising it is the owner's decision.
 
 A request that does not fit is not sent: the job falls back to Tesseract (later also manual filing for the AI step), and the review says why. The home page shows today's estimate against the limit. The review shows the job's estimated cost. *Re-analyse* asks for confirmation, because it is paid again.
+
+## Look and feel
+
+Decision 21. Kenny's portrait (master: [assets/kenny-portrait.png](assets/kenny-portrait.png); web sizes in `src/Kenny.Web/wwwroot/img`) appears in the header, on the sign-in page, while a job is processed and when it is done, and as the favicon. The palette complements the cream and tan fur instead of copying it:
+
+| Name | Role | Main tone |
+| --- | --- | --- |
+| lagoon | Primary actions, links, the circle behind the portrait | `#226d6c` (white text 6:1) |
+| cream | Page background, borders, input fields | `#fbf6ef` |
+| ink | Text; `ink-500` for secondary text; `ink-950` for the header, with white text | `#1e2a36`, header `#111820` |
+| coral | Small, playful highlights (*Ready for review*, new correspondent, the user's initial) | `#a3432c` on `#fde6de` |
+| sage, honey, brick | Success, warning, problem | `#276b43`, `#7a4b00`, `#b42318` on light tints |
+
+Text pairs meet WCAG AA (4.5:1). Each screen has one primary (lagoon) button; destructive buttons are quiet until confirmed. The job page shows the job's progress as steps: Scan, Process, Review, Upload, Done. The theme and the shared component classes (`btn`, `card`, `input`, `alert`, `badge`) are in `src/Kenny.Web/Styles/app.css`; badges keep explicit CSS classes because their names are built at runtime (`status-…`, `grade-…`, `match-…`, `job-…`), which Tailwind's scanner cannot see. The plan for making the UI friendlier is in [ui-plan.md](ui-plan.md).
 
 ## Review screen
 
@@ -274,14 +290,14 @@ Decision 2: every document stops here. Designed for a PC screen: pages and field
 
 ### Access
 
-kenny uses its own Paperless user `kenny` (decision 6), neither superuser nor staff, with the permissions: documents view, add and change; correspondents, document types, tags and custom fields view and add; notes as in OmNom; users and groups view only, for the sign-in group check (see [Sign-in and access](#sign-in-and-access)). It needs no permissions on existing documents. Its API token is a file on the NAS with private permissions, mounted into the container; never in Git or the image.
+Kenny uses its own Paperless user `kenny` (decision 6), neither superuser nor staff, with the permissions: documents view, add and change; correspondents, document types, tags and custom fields view and add; notes as in OmNom; users and groups view only, for the sign-in group check (see [Sign-in and access](#sign-in-and-access)). It needs no permissions on existing documents. Its API token is a file on the NAS with private permissions, mounted into the container; never in Git or the image.
 
-Inside the Docker network kenny reaches `http://webserver:8000` with `Host: localhost`, which Paperless accepts even when `PAPERLESS_URL` limits host names.
+Inside the Docker network Kenny reaches `http://webserver:8000` with `Host: localhost`, which Paperless accepts even when `PAPERLESS_URL` limits host names.
 
 ### Steps
 
 1. **Duplicate check.** Compute the PDF's MD5 checksum (Paperless stores MD5) and look for an existing document with `GET /api/documents/?checksum__iexact=<md5>`. If one exists, the job links to it and goes to step 4 instead of uploading again.
-2. **Labels.** Create missing correspondents, types and tags just before the upload, by name after `match_partners`, with `matching_algorithm: 0` and `owner: null`. Custom fields are never created by kenny; a missing field definition is a configuration error shown in the review.
+2. **Labels.** Create missing correspondents, types and tags just before the upload, by name after `match_partners`, with `matching_algorithm: 0` and `owner: null`. Custom fields are never created by Kenny; a missing field definition is a configuration error shown in the review.
 3. **Upload.** `POST /api/documents/post_document/` with the file and every field `post_document` accepts in v3.5.1 (title, created, correspondent, document_type, tags and possibly custom fields; to be confirmed in the v3.5.1 source). The response is a task UUID, stored at once. Then poll `GET /api/tasks/?task_id=<uuid>` until `SUCCESS` (gives the document ID) or `FAILURE`.
 4. **Finish** with one `PATCH /api/documents/<id>/`, sending the complete lists (a `PATCH` with `tags` or `custom_fields` replaces the whole list):
    - `owner: null` (decision 5). The upload makes `kenny` the owner, so this needs no extra permission; to be confirmed on the development instance.
@@ -291,7 +307,7 @@ Inside the Docker network kenny reaches `http://webserver:8000` with `Host: loca
 
 Each step checks before it acts (existing label, existing note, value already set), so a retry after any failure repeats nothing twice.
 
-**As implemented.** Every step records its result in the job (task UUID, document ID, step) before the next starts, so a restart resumes an upload where it stopped. Step 3 sends title, `created` (`YYYY-MM-DD`), correspondent, document type and tags with the file, then polls `GET /api/tasks/?task_id=…` every 2 s; it reads both task formats, version 10's (lower-case status, `result_data.document_id`, `related_document_ids`) and the older one (upper case, `related_document`), so a Paperless update does not leave a job waiting. Step 4 sends one `PATCH` with complete values: title, `created`, correspondent and type (only when the draft has one: an empty value leaves whatever Paperless assigned on its own), the tags as the union of the document's tags and kenny's (Paperless's own matching may add tags), the custom fields as the document's other fields plus kenny's values and the marker, `owner: null` while the document has an owner, and with *Mistral* chosen, `content` set to Mistral's text. The same `PATCH` finishes a document Paperless already had (step 1 or a refused duplicate), so its values become the reviewed ones. Step 5 compares title, `created`, correspondent, type, that kenny's tags are present, the owner, every custom field kenny wrote, the note and the content. Requests send the token as `Authorization: Token …`, `Accept: application/json; version=10` as OmNom does, and `Host` from `Paperless:HostHeader` when it is set (leave it empty for an HTTPS address such as the development instance's). Reads and the `PATCH` are retried six times over about a minute on 5xx and timeouts; requests that create something (labels, the upload, the note) are sent once, because a lost answer is resolved by the next check instead.
+**As implemented.** Every step records its result in the job (task UUID, document ID, step) before the next starts, so a restart resumes an upload where it stopped. Step 3 sends title, `created` (`YYYY-MM-DD`), correspondent, document type and tags with the file, then polls `GET /api/tasks/?task_id=…` every 2 s; it reads both task formats, version 10's (lower-case status, `result_data.document_id`, `related_document_ids`) and the older one (upper case, `related_document`), so a Paperless update does not leave a job waiting. Step 4 sends one `PATCH` with complete values: title, `created`, correspondent and type (only when the draft has one: an empty value leaves whatever Paperless assigned on its own), the tags as the union of the document's tags and Kenny's (Paperless's own matching may add tags), the custom fields as the document's other fields plus Kenny's values and the marker, `owner: null` while the document has an owner, and with *Mistral* chosen, `content` set to Mistral's text. The same `PATCH` finishes a document Paperless already had (step 1 or a refused duplicate), so its values become the reviewed ones. Step 5 compares title, `created`, correspondent, type, that Kenny's tags are present, the owner, every custom field Kenny wrote, the note and the content. Requests send the token as `Authorization: Token …`, `Accept: application/json; version=10` as OmNom does, and `Host` from `Paperless:HostHeader` when it is set (leave it empty for an HTTPS address such as the development instance's). Reads and the `PATCH` are retried six times over about a minute on 5xx and timeouts; requests that create something (labels, the upload, the note) are sent once, because a lost answer is resolved by the next check instead.
 
 ### Failures
 
@@ -313,12 +329,12 @@ Jobs left in `Failed` or `Review` are deleted after 14 days (decision 16, config
 
 Decision 5: users sign in with their Paperless username and password.
 
-- kenny checks the credentials with one `GET /api/profile/` using HTTP Basic authentication against Paperless. This has no side effects (`POST /api/token/` would create a token for the user). The development instance answers wrong credentials with 401 (checked 2026-12-19); kenny treats 401 and 403 as a wrong password. Usernames are compared case-sensitively, as Paperless does. The password is never stored or logged and is not written back into the page after a failed attempt; kenny keeps only the username, user ID and display name (first and last name from the profile, else the username) in an encrypted authentication cookie (ASP.NET Core data protection, keys in `SignIn:KeyFolder` on the volume, mode 700).
-- Only members of the configured Paperless group (default `kenny-users`) may sign in (decision 14), with no exception for superusers. A user's own profile does not list their groups (checked on the development instance, 2026-12-19), so kenny looks them up with its own token: `GET /api/users/?username__iexact=…` (the exact username, its `groups` and `is_active`) and `GET /api/groups/?name__iexact=…`. This needs `view_user` and `view_group` for the user `kenny`. Others are refused with a clear message; a missing group refuses everyone; a token without these permissions is reported as such. Changes to the group take effect at the next sign-in. The sign-in requests are sent once, without retries, because a person is waiting.
+- Kenny checks the credentials with one `GET /api/profile/` using HTTP Basic authentication against Paperless. This has no side effects (`POST /api/token/` would create a token for the user). The development instance answers wrong credentials with 401 (checked 2026-12-19); Kenny treats 401 and 403 as a wrong password. Usernames are compared case-sensitively, as Paperless does. The password is never stored or logged and is not written back into the page after a failed attempt; Kenny keeps only the username, user ID and display name (first and last name from the profile, else the username) in an encrypted authentication cookie (ASP.NET Core data protection, keys in `SignIn:KeyFolder` on the volume, mode 700).
+- Only members of the configured Paperless group (default `kenny-users`) may sign in (decision 14), with no exception for superusers. A user's own profile does not list their groups (checked on the development instance, 2026-12-19), so Kenny looks them up with its own token: `GET /api/users/?username__iexact=…` (the exact username, its `groups` and `is_active`) and `GET /api/groups/?name__iexact=…`. This needs `view_user` and `view_group` for the user `kenny`. Others are refused with a clear message; a missing group refuses everyone; a token without these permissions is reported as such. Changes to the group take effect at the next sign-in. The sign-in requests are sent once, without retries, because a person is waiting.
 - Sign-in attempts are rate-limited in memory: after 5 failed attempts for a username (case ignored) or 20 from one client address within 15 minutes, further attempts are refused without asking Paperless until the oldest failure is 15 minutes old. A successful sign-in clears the username's count. A restart forgets the counts.
 - The session lasts `SignIn:SessionDays` (30) days after the last visit on a device (sliding expiration) and ends with *Sign out*, a form post with antiforgery token. The cookie `kenny.session` is HttpOnly, SameSite=Lax and Secure behind the HTTPS proxy.
-- Every page, the job endpoints and the page images and PDF need a signed-in user (a fallback authorization policy); only `/sign-in`, `/healthz`, static assets and the error pages are open. A job records the signed-in username. After sign-in kenny returns to the page asked for, and only to an address on kenny itself.
-- All Paperless writes use the `kenny` service token, never the user's credentials. The signed-in user is recorded in kenny's job log only, not in Paperless (decision 12).
+- Every page, the job endpoints and the page images and PDF need a signed-in user (a fallback authorization policy); only `/sign-in`, `/healthz`, static assets and the error pages are open. A job records the signed-in username. After sign-in Kenny returns to the page asked for, and only to an address on Kenny itself.
+- All Paperless writes use the `kenny` service token, never the user's credentials. The signed-in user is recorded in Kenny's job log only, not in Paperless (decision 12).
 - Paperless accounts with two-factor authentication: Basic authentication against the API may bypass or fail on it; to be checked on the development instance.
 
 ## Configuration
@@ -332,6 +348,8 @@ Decision 5: users sign in with their Paperless username and password.
 | `Paperless:SignInGroup` | `kenny-users` | Required; sign-in is refused when unset |
 | `SignIn:KeyFolder` | `/data/keys` | Data protection keys for the sign-in cookie, on the volume so sessions survive a new container (development: `data/keys`) |
 | `SignIn:SessionDays` | `30` | Sliding: counted from the last visit; 1 to 365 |
+| `Display:DateFormat` | `dd.MM.yyyy` | How the UI shows dates (26.12.2026), a .NET custom format that must show day, month and year. Values written to Paperless stay `YYYY-MM-DD` |
+| `Display:TimeFormat` | `HH:mm` | How the UI shows a time after the date |
 | `Mistral:KeyFile` | `/run/secrets/mistral_key` | A leading `~/` means the home folder (development: `~/.config/kenny/mistral_key`) |
 | `Mistral:Model` | `mistral-large-4-0` | |
 | `Mistral:DailyLimitUsd` | `2` (development: `5`) | All paid requests, per local day (decisions 16 and 20) |
@@ -339,16 +357,16 @@ Decision 5: users sign in with their Paperless username and password.
 | `Mistral:Url` | `https://api.mistral.ai/` | Changed only for tests |
 | `Enhancement:BlankDarkShare` | `0.005` | Below this share of dark pixels a page is blank |
 | `Ocr:Engine` | `Tesseract` \| `Mistral` \| `Compare` | `Compare` (prototype default) needs `Ocr:TestDocumentsOnly=true` or `Ocr:MistralRetentionConfirmed=true`; `Mistral` needs the confirmation |
-| `Ocr:TestDocumentsOnly` | `true` | Banner on, uploads only to `Paperless:TestTargets` |
+| `Ocr:TestDocumentsOnly` | `true` | Uploads only to `Paperless:TestTargets` |
 | `Paperless:TestTargets` | `["http://paperless-dev-webserver-1:8000"]` | Development Paperless addresses. Use the container name, not the service name `webserver`, because both Compose projects call their service `webserver` and only the container names differ (to be checked with `docker ps` on the NAS) |
-| `Context:File` | `/config/context.json` | OmNom's `context.json`, read-only mount, reread when it changes, checked at start. The handover calls the setting `Context__Path`; kenny keeps all settings under `Kenny`, so it is `Kenny__Context__File`. Development: the synthetic `examples/context.example.json`, unless the Git-ignored `src/Kenny.Web/appsettings.Local.json` names another file (for now a copy of the development context in `~/.config/kenny/`). A leading `~/` is the home folder |
+| `Context:File` | `/config/context.json` | OmNom's `context.json`, read-only mount, reread when it changes, checked at start. The handover calls the setting `Context__Path`; Kenny keeps all settings under `Kenny`, so it is `Kenny__Context__File`. Development: the synthetic `examples/context.example.json`, unless the Git-ignored `src/Kenny.Web/appsettings.Local.json` names another file (for now a copy of the development context in `~/.config/kenny/`). A leading `~/` is the home folder |
 | `Mistral:ChatInputPricePerMillionUsd` / `Mistral:ChatOutputPricePerMillionUsd` | `0.70` / `2.10` | OmNom's estimate |
 | `Scanners` | list of `{ name, url, certificateSha256? }` | |
 | `Presets` | list as in [Presets](#presets) | |
 | `Jobs:Folder` / `Jobs:Database` / `Jobs:RetentionDays` | `/data/jobs` / `/data/kenny.db` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web` |
 | `Marker:Field` / `Marker:Value` | `Quelle` / `Scan-App` | |
 
-The owner's real `context.json` stays on the NAS and is never in Git, the image or the conversation; kenny and OmNom read the same file, and there is no second copy (handover, "The context file"). Production mounts `/var/services/homes/admin-user/omnom-v5/context.json`, development on the NAS `…/omnom-dev/context.json`, read-only at `/config/context.json`; only `admin-user` can read it, so the container runs with that user's UID and GID. On the workstation, for now, the development context is a snapshot copied from the NAS over SSH to `~/.config/kenny/context.json` (mode 600), a deliberate, temporary exception to "no second copy": the NAS offers no SFTP for an `sshfs` mount yet, and a shared folder replaces the copy later. The copy is named in `appsettings.Local.json`, which only the Development environment reads, after `appsettings.Development.json`, so environment variables and the command line still win. The repository holds two synthetic examples: `docs/context.example.json` from the handover (the format reference) and `examples/context.example.json` (development and tests, with kenny's optional keys). Both are checked by tests. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md`.
+The owner's real `context.json` stays on the NAS and is never in Git, the image or the conversation; Kenny and OmNom read the same file, and there is no second copy (handover, "The context file"). Production mounts `/var/services/homes/admin-user/omnom-v5/context.json`, development on the NAS `…/omnom-dev/context.json`, read-only at `/config/context.json`; only `admin-user` can read it, so the container runs with that user's UID and GID. On the workstation, for now, the development context is a snapshot copied from the NAS over SSH to `~/.config/kenny/context.json` (mode 600), a deliberate, temporary exception to "no second copy": the NAS offers no SFTP for an `sshfs` mount yet, and a shared folder replaces the copy later. The copy is named in `appsettings.Local.json`, which only the Development environment reads, after `appsettings.Development.json`, so environment variables and the command line still win. The repository holds two synthetic examples: `docs/context.example.json` from the handover (the format reference) and `examples/context.example.json` (development and tests, with Kenny's optional keys). Both are checked by tests. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md`.
 
 **Context check.** Every key from the handover's table must exist, with its type: `eigene_namen` a list of strings; the three rule texts strings; `personen`, `tagregeln` and `zusatzfelder` objects of strings; `haushalte` and `korrespondenten.bankhinweise` objects of string lists; `immobilien` and `fahrzeuge` objects of objects; `korrespondenten.regel` a string. Two keys are looser than the handover's table, because the owner's file differs from it and OmNom accepts both: `zielbetrieb.titel` may be a string or an object (the owner's has schema, example, rule and approval), which goes to the model unchanged as in OmNom; `gemeinschaften` must be an object, with any values (a description in the handover, a member list in OmNom's tests, an object in the owner's file), because OmNom reads only the names.
 
@@ -357,7 +375,7 @@ The owner's real `context.json` stays on the NAS and is never in Git, the image 
 - Document images, OCR text, AI replies, the review draft (`review.json`: titles, values, summaries) exist only in the job folder (mode 700) and in the review UI for signed-in users. They are deleted when the job is done or expires.
 - Logs contain job IDs, user names, page counts, durations, HTTP status codes, token counts and estimated costs, never content, quotations, reasoning or secrets.
 - Mistral receives the OCR text (chat) and, with `Mistral` or `Compare`, the enhanced PDF (OCR). Before retention for OCR is confirmed, only test documents are scanned. Paperless receives the final PDF and metadata, and with *Mistral* chosen as full text, Mistral's OCR text. Nothing else leaves the NAS.
-- kenny is reachable only in the home network through the DSM reverse proxy with HTTPS; it is never exposed publicly.
+- Kenny is reachable only in the home network through the DSM reverse proxy with HTTPS; it is never exposed publicly.
 
 ## Tests
 
@@ -368,7 +386,7 @@ Development runs against fakes first, then the development Paperless, and produc
 - **Paperless** as an in-process fake with state (`tests/Kenny.Tests/Paperless/FakePaperless.cs`): labels, custom fields, documents, tasks and notes. The upload checks before it acts and verifies what Paperless stored, which needs a Paperless that remembers, so request/answer pairs (WireMock) are not enough here. Covered: a full upload (labels created without matching and owner, `post_document` once, `PATCH` with owner, fields, marker and Paperless's own tag kept, note, verification, scan deleted), an existing correspondent in another spelling, Mistral's text as content, a PDF already in Paperless, a refused duplicate, a failed consumption with *Back to the review*, a wrong token, a missing marker field, a task still pending with a retry that does not upload twice, a difference after finishing with a retry that adds no second note, and a restart during finishing. The draft: values from the proposal, the title without correspondent, every custom field, the full-text default, and every validation rule.
 - **Sign-in** against the same fake Paperless, with users, groups and Basic authentication (`tests/Kenny.Tests/Access`, `tests/Kenny.Tests/Web/AccessTests.cs`): a member signs in, returns to the page asked for and signs out; a wrong password (the password is not written back), a different case in the username, a user outside the group, a missing group, a token without `view_user`, the throttle per username and per client; pages, job endpoints, page images and the PDF redirect to the sign-in, while the health check, the sign-in page and its assets stay open; no redirect to another site. Other web tests sign in as a synthetic test user.
 - **OmNom parity:** a small Python script in `tools/` runs OmNom's functions (`evidence`, `review`, `match_partners`, `without_party`, `amount`, `date_matches`, `period_matches`) on synthetic inputs and writes their results as JSON fixtures; the C# tests must produce the same output. The fixtures are regenerated when OmNom's rules change.
-- **Pipeline:** enhancement on synthetic test images (straight, skewed, blank with noise), the external-tool wrapper (arguments without a shell, exit codes, timeouts, missing tools), Mistral OCR against WireMock (answers, retries, errors, missing key), the spending limits, and processing end to end with `ocrmypdf` (skipped when it is not installed), including the fallback to Tesseract, the daily limit and a restart during processing. `ocrmypdf` in the container image is covered by the smoke test. The AI step against WireMock: OmNom's settings, reasoning blocks and fences dropped, format errors fed back, the larger token limit after `length`, stops on 401/402/404, retries on 429/5xx, no request without context or over the daily limit, and processing that still reaches the review when the AI fails. The context check: both synthetic examples pass, a missing key or a key of the wrong type is named without its value, and kenny does not start with a missing or broken file. One paid test (`Kenny.Tests.Live`) sends a synthetic page through the whole pipeline to the real Mistral OCR and chat; it runs only with `KENNY_LIVE_MISTRAL=1` and the key file, and passed on 2026-12-19.
+- **Pipeline:** enhancement on synthetic test images (straight, skewed, blank with noise), the external-tool wrapper (arguments without a shell, exit codes, timeouts, missing tools), Mistral OCR against WireMock (answers, retries, errors, missing key), the spending limits, and processing end to end with `ocrmypdf` (skipped when it is not installed), including the fallback to Tesseract, the daily limit and a restart during processing. `ocrmypdf` in the container image is covered by the smoke test. The AI step against WireMock: OmNom's settings, reasoning blocks and fences dropped, format errors fed back, the larger token limit after `length`, stops on 401/402/404, retries on 429/5xx, no request without context or over the daily limit, and processing that still reaches the review when the AI fails. The context check: both synthetic examples pass, a missing key or a key of the wrong type is named without its value, and Kenny does not start with a missing or broken file. One paid test (`Kenny.Tests.Live`) sends a synthetic page through the whole pipeline to the real Mistral OCR and chat; it runs only with `KENNY_LIVE_MISTRAL=1` and the key file, and passed on 2026-12-19.
 - **UI:** the review page renders the saved draft for editing and reports a Paperless it cannot reach (prerendered HTML). bUnit tests for the components may follow.
 - **Development Paperless:** with a synthetic PDF and a `kenny` user there, check `post_document` fields, `owner: null`, the marker, the note, duplicate handling and the Basic-auth sign-in, before any use against production. `Kenny.Tests.Live.LivePaperlessTests` uploads a page of the fake scanner (Tesseract only, no Mistral cost) with a new correspondent, a new tag, Mistral-style full text and a note, and runs the whole verification; it runs only with `KENNY_LIVE_PAPERLESS=1` and the token file, and leaves one synthetic document (its ID is in the output), the correspondent `kenny Testfirma` and the tag `kenny-Test` behind.
 
@@ -378,7 +396,7 @@ Development uploads go to `https://dev.paperless.home.arpa` (OmNom's development
 
 ## Development loop
 
-Decided by the owner on 2026-12-19: kenny is built, run and tested locally on the workstation (`dotnet watch`, `dotnet test`), with `tesseract` and `ocrmypdf` installed there. The Docker image is built only on request and for deployment; a smoke test checks the tools inside it. Commands and conventions are in [AGENTS.md](../AGENTS.md).
+Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation (`dotnet watch`, `dotnet test`), with `tesseract` and `ocrmypdf` installed there. The Docker image is built only on request and for deployment; a smoke test checks the tools inside it. Commands and conventions are in [AGENTS.md](../AGENTS.md).
 
 ## Deployment on the NAS
 
