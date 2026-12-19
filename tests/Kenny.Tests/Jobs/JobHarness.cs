@@ -111,6 +111,7 @@ public sealed class JobHarness : IAsyncDisposable
 
     public Kenny.Core.Ai.Spending Spending => _provider.GetRequiredService<Kenny.Core.Ai.Spending>();
     public JobProcessor Processor => _provider.GetRequiredService<JobProcessor>();
+    public Kenny.Core.Access.SignInService SignIn => _provider.GetRequiredService<Kenny.Core.Access.SignInService>();
 
     /// <summary>Waits until the job leaves <see cref="JobState.Processing"/> and returns it.</summary>
     public async Task<Job> WaitForProcessingAsync(string jobId)

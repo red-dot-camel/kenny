@@ -2,6 +2,11 @@ using Kenny.Core;
 using Kenny.Core.Configuration;
 using Kenny.Web.Components;
 using Kenny.Web.Endpoints;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Options;
@@ -39,7 +44,38 @@ builder.Services.PostConfigure<KennyOptions>(options =>
     options.Jobs.Folder = Path.GetFullPath(HomePath.Expand(options.Jobs.Folder), builder.Environment.ContentRootPath);
     options.Jobs.Database = Path.GetFullPath(HomePath.Expand(options.Jobs.Database), builder.Environment.ContentRootPath);
     options.Context.File = Path.GetFullPath(HomePath.Expand(options.Context.File), builder.Environment.ContentRootPath);
+    options.SignIn.KeyFolder = Path.GetFullPath(HomePath.Expand(options.SignIn.KeyFolder), builder.Environment.ContentRootPath);
 });
+
+// Sign-in (docs/design.md, "Sign-in and access"): an encrypted cookie whose keys live in a private folder on the
+// volume, so a new container keeps the sessions. Every page needs a signed-in user unless it allows anonymous access.
+builder.Services.AddDataProtection().SetApplicationName("kenny");
+builder.Services.AddOptions<KeyManagementOptions>().Configure<IOptions<KennyOptions>, ILoggerFactory>((keys, kenny, logs) =>
+{
+    var folder = kenny.Value.SignIn.KeyFolder;
+    if (OperatingSystem.IsWindows())
+        Directory.CreateDirectory(folder);
+    else
+        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    keys.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(folder), logs);
+});
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
+builder.Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
+    .Configure<IOptions<KennyOptions>>((cookie, kenny) =>
+    {
+        cookie.LoginPath = "/sign-in";
+        cookie.AccessDeniedPath = "/sign-in";
+        cookie.ExpireTimeSpan = TimeSpan.FromDays(kenny.Value.SignIn.SessionDays);
+        cookie.SlidingExpiration = true;
+        cookie.Cookie.Name = "kenny.session";
+        cookie.Cookie.HttpOnly = true;
+        cookie.Cookie.SameSite = SameSiteMode.Lax;
+        // HTTPS behind the DSM proxy (forwarded headers make the request secure); plain HTTP on the workstation.
+        cookie.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    });
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddCascadingAuthenticationState();
 
 builder.Services.AddHealthChecks();
 builder.Services.AddRazorComponents()
@@ -60,11 +96,14 @@ app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapHealthChecks("/healthz");
+app.MapHealthChecks("/healthz").AllowAnonymous();
+app.MapAccessEndpoints();
 app.MapJobEndpoints();
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

@@ -4,12 +4,12 @@ using Microsoft.AspNetCore.Diagnostics;
 
 namespace Kenny.Web.Endpoints;
 
-/// <summary>HTTP endpoints for jobs: starting one from the home page, and serving page images to the job page.</summary>
+/// <summary>
+/// HTTP endpoints for jobs: starting one from the home page, and serving page images to the job page.
+/// All need a signed-in user (the fallback policy in Program.cs); the job records the Paperless username.
+/// </summary>
 public static class JobEndpoints
 {
-    // Until sign-in exists (docs/design.md, "Sign-in and access"), jobs record this user.
-    const string NoUser = "unknown";
-
     public static IEndpointRouteBuilder MapJobEndpoints(this IEndpointRouteBuilder app)
     {
         // A plain form post keeps the home page static. The antiforgery middleware validates the token; a bad one
@@ -23,8 +23,9 @@ public static class JobEndpoints
                     statusCodePages.Enabled = false;
                 return Results.BadRequest();
             }
+            if (context.User.Identity?.Name is not { Length: > 0 } user)
+                return Results.Unauthorized();
             var form = await context.Request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
-            var user = context.User.Identity?.Name ?? NoUser;
             var start = await runner.StartAsync(user, form["scanner"].ToString(), form["preset"].ToString(), cancellationToken).ConfigureAwait(false);
             return start.JobId is { } id
                 ? Results.Redirect($"/jobs/{id}")

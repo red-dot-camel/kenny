@@ -2,7 +2,7 @@
 
 Easy scanning for AirScan (eSCL) scanners: kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and uploads the document to Paperless-ngx after a person has reviewed it.
 
-**Status:** early development (December 2026). kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. *Upload to Paperless* creates missing labels, uploads, finishes the document (owner, custom fields, marker, note, optionally Mistral's text as full text) and verifies it; so far it has run against an in-process fake Paperless only, not a real one. Sign-in and page editing follow.
+**Status:** early development (December 2026). kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. *Upload to Paperless* creates missing labels, uploads, finishes the document (owner, custom fields, marker, note, optionally Mistral's text as full text) and verifies it; so far it has run against an in-process fake Paperless and the development Paperless. Users sign in with their Paperless username and password; only members of the Paperless group `kenny-users` get in. Page editing follows.
 
 | Document | Contents |
 | --- | --- |
@@ -95,6 +95,8 @@ All three are safe to repeat. A check of the whole upload against the developmen
 KENNY_LIVE_PAPERLESS=1 dotnet test -- --filter-class Kenny.Tests.Live.LivePaperlessTests
 ```
 
+**Sign-in.** kenny asks for a Paperless username and password and lets in only members of the group `kenny-users` (`Kenny:Paperless:SignInGroup`). The script above gives `kenny` the permissions to read users and groups for that check and creates the group empty; after running it again, add your account to `kenny-users` in the Paperless interface (*Settings → Users & Groups*) and sign in at `http://localhost:5080/sign-in`. Sessions last 30 days; the cookie keys live in `src/Kenny.Web/data/keys`, which Git ignores.
+
 Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD); the home page shows today's total. A paid end-to-end check (one synthetic page, about 0.004 USD) runs only on request:
 
 ```bash
@@ -136,7 +138,7 @@ Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-n
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server) |
-| `src/Kenny.Core` | Configuration, eSCL client, jobs, imaging, OCR, the AI step, the rules ported from OmNom, and the Paperless client and upload |
+| `src/Kenny.Core` | Configuration, eSCL client, jobs, imaging, OCR, the AI step, the rules ported from OmNom, the Paperless client and upload, and the sign-in check |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner |
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tests/Kenny.Tests` | Tests |

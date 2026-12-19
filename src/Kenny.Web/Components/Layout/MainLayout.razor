@@ -3,6 +3,15 @@
 
 <header class="top">
     <a class="brand" href="">kenny</a>
+    <AuthorizeView>
+        <Authorized>
+            <form method="post" action="sign-out" class="account">
+                <AntiforgeryToken />
+                <span>@KennyClaims.DisplayName(context.User)</span>
+                <button type="submit">Sign out</button>
+            </form>
+        </Authorized>
+    </AuthorizeView>
 </header>
 
 @if (Options.Value.Ocr.TestDocumentsOnly)

@@ -46,6 +46,28 @@ public sealed class FakePaperless : HttpMessageHandler
     /// <summary>The token Paperless accepts.</summary>
     public string AcceptedToken { get; set; } = Token;
 
+    /// <summary>People who may sign in with Basic authentication; synthetic.</summary>
+    public List<User> Users { get; } = [];
+
+    public List<Label> Groups { get; } = [];
+
+    /// <summary>Whether kenny's token has <c>view_user</c> and <c>view_group</c>.</summary>
+    public bool ServiceMayReadUsers { get; set; } = true;
+
+    public User AddUser(string username, string password, params int[] groups)
+    {
+        var user = new User(NextId(), username, password, groups) { FirstName = "Erika", LastName = "Muster" };
+        Users.Add(user);
+        return user;
+    }
+
+    public Label AddGroup(string name)
+    {
+        var group = new Label(NextId(), name, null, null);
+        Groups.Add(group);
+        return group;
+    }
+
     public int Count(string request) => Requests.Count(r => r == request);
 
     public Label AddLabel(List<Label> list, string name)
@@ -97,6 +119,8 @@ public sealed class FakePaperless : HttpMessageHandler
         lock (_lock)
         {
             Requests.Add($"{request.Method.Method} {path}");
+            if (request.Headers.Authorization is { Scheme: "Basic", Parameter: { } basic })
+                return path == "api/profile" ? Profile(basic) : Json(HttpStatusCode.Forbidden, new JsonObject());
             if (request.Headers.Authorization?.ToString() != "Token " + AcceptedToken)
                 return Json(HttpStatusCode.Unauthorized, new JsonObject { ["detail"] = "Invalid token." });
             return Handle(request.Method, path, query, body, formValues);
@@ -118,6 +142,25 @@ public sealed class FakePaperless : HttpMessageHandler
             var label = new Label(NextId(), name, (int?)data["matching_algorithm"], data.ContainsKey("owner") ? (int?)data["owner"] : KennyUserId);
             list.Add(label);
             return Json(HttpStatusCode.Created, new JsonObject { ["id"] = label.Id, ["name"] = label.Name });
+        }
+        if (method == HttpMethod.Get && parts is ["api", "users" or "groups"])
+        {
+            if (!ServiceMayReadUsers)
+                return Json(HttpStatusCode.Forbidden, new JsonObject { ["detail"] = "You do not have permission to perform this action." });
+            if (parts[1] == "users")
+            {
+                var name = query["username__iexact"] ?? "";
+                return Page(Users.Where(u => string.Equals(u.Username, name, StringComparison.OrdinalIgnoreCase)).Select(u => new JsonObject
+                {
+                    ["id"] = u.Id,
+                    ["username"] = u.Username,
+                    ["is_active"] = u.IsActive,
+                    ["groups"] = new JsonArray(u.Groups.Select(g => (JsonNode)g).ToArray()),
+                }));
+            }
+            var group = query["name__iexact"] ?? "";
+            return Page(Groups.Where(g => string.Equals(g.Name, group, StringComparison.OrdinalIgnoreCase))
+                .Select(g => new JsonObject { ["id"] = g.Id, ["name"] = g.Name }));
         }
         if (method == HttpMethod.Get && parts is ["api", "custom_fields"])
             return Page(CustomFields.Select(f => new JsonObject { ["id"] = f.Id, ["name"] = f.Name, ["data_type"] = f.DataType }));
@@ -151,6 +194,17 @@ public sealed class FakePaperless : HttpMessageHandler
             return Json(HttpStatusCode.OK, new JsonArray(noted.Notes.Select((n, i) => (JsonNode)new JsonObject { ["id"] = i + 1, ["note"] = n }).ToArray()));
         }
         return Json(HttpStatusCode.NotFound, new JsonObject { ["detail"] = "Not found." });
+    }
+
+    HttpResponseMessage Profile(string basic)
+    {
+        var pair = Encoding.UTF8.GetString(Convert.FromBase64String(basic));
+        var colon = pair.IndexOf(':', StringComparison.Ordinal);
+        var user = Users.FirstOrDefault(u => u.IsActive && u.Username == pair[..colon] && u.Password == pair[(colon + 1)..]);
+        // Paperless 3.5.1 answers a wrong Basic login with 401 (observed on the development instance, 2026-12-19).
+        return user is null
+            ? Json(HttpStatusCode.Unauthorized, new JsonObject { ["detail"] = "Invalid username/password." })
+            : Json(HttpStatusCode.OK, new JsonObject { ["email"] = "", ["first_name"] = user.FirstName, ["last_name"] = user.LastName });
     }
 
     HttpResponseMessage PostDocument(Form form)
@@ -289,6 +343,13 @@ public sealed class FakePaperless : HttpMessageHandler
     }
 
     public sealed record Label(int Id, string Name, int? MatchingAlgorithm, int? Owner);
+
+    public sealed record User(int Id, string Username, string Password, int[] Groups)
+    {
+        public string FirstName { get; init; } = "";
+        public string LastName { get; init; } = "";
+        public bool IsActive { get; init; } = true;
+    }
 
     public sealed record CustomField(int Id, string Name, string DataType);
 
