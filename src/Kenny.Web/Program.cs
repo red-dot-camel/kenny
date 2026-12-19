@@ -1,6 +1,7 @@
+using Kenny.Core;
 using Kenny.Core.Configuration;
-using Kenny.Core.Escl;
 using Kenny.Web.Components;
+using Kenny.Web.Endpoints;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 
@@ -12,9 +13,14 @@ builder.Services.AddOptions<KennyOptions>()
     .Bind(builder.Configuration.GetSection(KennyOptions.Section))
     .ValidateOnStart();
 
-builder.Services.AddHttpClient(EsclClientFactory.HttpClientName, http => http.Timeout = TimeSpan.FromSeconds(10));
-builder.Services.AddSingleton<EsclClientFactory>();
-builder.Services.AddSingleton<ScannerProbe>();
+builder.Services.AddKennyCore();
+
+// Relative job paths (as in appsettings.Development.json) are relative to the project, not to the working directory.
+builder.Services.PostConfigure<KennyOptions>(options =>
+{
+    options.Jobs.Folder = Path.GetFullPath(options.Jobs.Folder, builder.Environment.ContentRootPath);
+    options.Jobs.Database = Path.GetFullPath(options.Jobs.Database, builder.Environment.ContentRootPath);
+});
 
 builder.Services.AddHealthChecks();
 builder.Services.AddRazorComponents()
@@ -38,6 +44,7 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseAntiforgery();
 
 app.MapHealthChecks("/healthz");
+app.MapJobEndpoints();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

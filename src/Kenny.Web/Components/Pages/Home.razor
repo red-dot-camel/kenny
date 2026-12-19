@@ -2,8 +2,34 @@
 @attribute [StreamRendering]
 @inject IOptions<KennyOptions> Options
 @inject ScannerProbe Probe
+@inject JobStore Store
 
 <PageTitle>kenny</PageTitle>
+
+@if (_problem is { } problem)
+{
+    <p class="problem" role="alert">@Messages.For(problem)</p>
+}
+
+@if (_jobs is { Count: > 0 })
+{
+    <h1>Open jobs</h1>
+    <table class="jobs">
+        <thead><tr><th>Started</th><th>Scanner</th><th>Preset</th><th>Pages</th><th>State</th></tr></thead>
+        <tbody>
+        @foreach (var job in _jobs)
+        {
+            <tr>
+                <td><a href="jobs/@job.Id">@job.Created.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</a></td>
+                <td>@job.Scanner</td>
+                <td>@PresetLabel(job.Preset)</td>
+                <td>@job.Pages</td>
+                <td>@Messages.For(job.State)</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
 
 <h1>Scanners</h1>
 
@@ -34,13 +60,18 @@ else
                     {
                         <li>
                             <span>@check.Preset.Label</span>
-                            @if (check.Problem is { } problem)
+                            @if (check.Problem is { } presetProblem)
                             {
-                                <span class="problem">@Messages.For(problem)</span>
+                                <span class="problem">@Messages.For(presetProblem)</span>
                             }
                             else
                             {
-                                <span class="ok">Available</span>
+                                <form method="post" action="jobs">
+                                    <AntiforgeryToken />
+                                    <input type="hidden" name="scanner" value="@result.Scanner.Name" />
+                                    <input type="hidden" name="preset" value="@check.Preset.Id" />
+                                    <button type="submit">Scan</button>
+                                </form>
                             }
                         </li>
                     }
@@ -52,12 +83,22 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "problem")]
+    string? Problem { get; set; }
+
+    JobCommandResult? _problem;
+    List<Job>? _jobs;
     List<ScannerProbeResult>? _results;
 
     protected override async Task OnInitializedAsync()
     {
+        _problem = Enum.TryParse<JobCommandResult>(Problem, out var p) && p != JobCommandResult.Accepted ? p : null;
+        _jobs = [.. await Store.ListOpenAsync(CancellationToken.None)];
         var options = Options.Value;
         var probes = options.Scanners.Select(s => Probe.ProbeAsync(s, options.Presets, CancellationToken.None));
         _results = [.. await Task.WhenAll(probes)];
     }
+
+    string PresetLabel(string id) =>
+        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))?.Label ?? id;
 }

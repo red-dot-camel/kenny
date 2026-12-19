@@ -1,0 +1,21 @@
+namespace Kenny.Core.Jobs;
+
+/// <summary>The answer to a command on a job. The UI turns these into messages.</summary>
+public enum JobCommandResult
+{
+    Accepted,
+    NotFound,
+    UnknownScanner,
+    UnknownPreset,
+
+    /// <summary>A scan of this job is already running.</summary>
+    ScanRunning,
+
+    /// <summary>The job is not in a state that allows this command.</summary>
+    WrongState,
+
+    NoPages,
+
+    /// <summary>Rescan needs a page to replace and the page-by-page mode.</summary>
+    NothingToRescan,
+}

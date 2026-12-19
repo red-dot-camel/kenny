@@ -1,0 +1,109 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Kenny.Tests.Escl;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace Kenny.Tests.Web;
+
+public sealed partial class JobFlowTests
+{
+    static readonly Dictionary<string, string?> Settings = new()
+    {
+        ["Kenny:Paperless:Url"] = "http://paperless-dev-webserver-1:8000",
+        ["Kenny:Paperless:TestTargets:0"] = "http://paperless-dev-webserver-1:8000",
+        ["Kenny:Ocr:TestDocumentsOnly"] = "true",
+        ["Kenny:Scanners:0:Name"] = "Test scanner",
+        ["Kenny:Scanners:0:Url"] = "http://fake-scanner",
+    };
+
+    static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Scan_button_starts_a_job_whose_page_is_served_as_an_image()
+    {
+        await using var scanner = new FakeScannerFactory();
+        await using var app = new KennyWebFactory(Settings, scanner);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var token = AntiforgeryField().Match(home).Groups[1].Value;
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token),
+            ["scanner"] = "Test scanner",
+            ["preset"] = "page-by-page",
+        });
+        using var started = await client.PostAsync(new Uri("/jobs", UriKind.Relative), form, Ct);
+
+        Assert.Equal(HttpStatusCode.Redirect, started.StatusCode);
+        var jobPage = started.Headers.Location?.OriginalString ?? "";
+        Assert.Matches("^/jobs/[0-9a-f]{32}$", jobPage);
+
+        using var image = await WaitForPageAsync(client, jobPage + "/pages/1");
+        Assert.Equal("image/jpeg", image.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("no-store", image.Headers.CacheControl?.ToString() ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Job_start_without_antiforgery_token_is_refused()
+    {
+        await using var scanner = new FakeScannerFactory();
+        await using var app = new KennyWebFactory(Settings, scanner);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string> { ["scanner"] = "Test scanner", ["preset"] = "page-by-page" });
+
+        using var response = await client.PostAsync(new Uri("/jobs", UriKind.Relative), form, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Unknown_scanner_returns_to_the_home_page_with_the_problem()
+    {
+        await using var scanner = new FakeScannerFactory();
+        await using var app = new KennyWebFactory(Settings, scanner);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(AntiforgeryField().Match(home).Groups[1].Value),
+            ["scanner"] = "Gone scanner",
+            ["preset"] = "page-by-page",
+        });
+
+        using var response = await client.PostAsync(new Uri("/jobs", UriKind.Relative), form, Ct);
+
+        Assert.Equal("/?problem=UnknownScanner", response.Headers.Location?.OriginalString);
+        var html = await client.GetStringAsync(response.Headers.Location, Ct);
+        Assert.Contains("This scanner is no longer configured.", html, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/jobs/not-a-job/pages/1")]
+    [InlineData("/jobs/0123456789abcdef0123456789abcdef/pages/1")]
+    public async Task Page_image_of_an_unknown_job_is_not_found(string path)
+    {
+        await using var app = new KennyWebFactory(Settings);
+        using var client = app.CreateClient();
+
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    static async Task<HttpResponseMessage> WaitForPageAsync(HttpClient client, string path)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (true)
+        {
+            var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
+            if (response.StatusCode == HttpStatusCode.OK || DateTime.UtcNow > deadline)
+                return response;
+            response.Dispose();
+            await Task.Delay(50, Ct);
+        }
+    }
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
+    private static partial Regex AntiforgeryField();
+}

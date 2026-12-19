@@ -53,7 +53,7 @@ public sealed class StartupTests
         Assert.Contains("Prototype – scan test documents only", html, StringComparison.Ordinal);
         Assert.Contains("kenny Fake Scanner", html, StringComparison.Ordinal);
         Assert.Contains("This scanner has no glass.", html, StringComparison.Ordinal);
-        Assert.Contains("Available", html, StringComparison.Ordinal);
+        Assert.Contains(">Scan</button>", html, StringComparison.Ordinal);
     }
 
     [Fact]
