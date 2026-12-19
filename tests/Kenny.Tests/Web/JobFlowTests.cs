@@ -40,6 +40,8 @@ public sealed partial class JobFlowTests
         Assert.Equal(HttpStatusCode.Redirect, started.StatusCode);
         var jobPage = started.Headers.Location?.OriginalString ?? "";
         Assert.Matches("^/jobs/[0-9a-f]{32}$", jobPage);
+        var job = await app.Services.GetRequiredService<JobStore>().GetAsync(jobPage["/jobs/".Length..], Ct);
+        Assert.Equal(TestUser.Username, job?.User);
 
         using var image = await WaitForPageAsync(client, jobPage + "/pages/1");
         Assert.Equal("image/jpeg", image.Content.Headers.ContentType?.MediaType);

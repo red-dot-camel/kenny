@@ -1,0 +1,65 @@
+@page "/sign-in"
+@attribute [AllowAnonymous]
+@inject SignInService Access
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in – kenny</PageTitle>
+
+<section class="sign-in card">
+    <h1>Sign in</h1>
+    <p class="muted">With your Paperless username and password.</p>
+
+    @if (_outcome is { } outcome)
+    {
+        <p class="problem" role="alert">@Messages.For(outcome)</p>
+    }
+
+    <EditForm Model="Form" FormName="sign-in" OnSubmit="SignInAsync">
+        <label for="username">Username</label>
+        <InputText id="username" @bind-Value="Form.Username" autocomplete="username" required autofocus />
+        <label for="password">Password</label>
+        <InputText id="password" type="password" @bind-Value="Form.Password" autocomplete="current-password" required />
+        <button type="submit" class="primary">Sign in</button>
+    </EditForm>
+</section>
+
+@code {
+    // A static page: the form is posted, the cookie set and the browser redirected in one request.
+    [CascadingParameter]
+    HttpContext? HttpContext { get; set; }
+
+    // Posted fields are named after the bound expressions (Form.Username), hence Name = "Form".
+    [SupplyParameterFromForm(FormName = "sign-in", Name = "Form")]
+    SignInForm? Posted { get; set; }
+
+    [SupplyParameterFromQuery]
+    string? ReturnUrl { get; set; }
+
+    SignInOutcome? _outcome;
+
+    // Null on the first visit, filled from the post otherwise.
+    SignInForm Form => Posted ??= new();
+
+    async Task SignInAsync()
+    {
+        var context = HttpContext ?? throw new InvalidOperationException("The sign-in page renders on the server only.");
+        var client = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var result = await Access.SignInAsync(Form.Username, Form.Password, client, context.RequestAborted);
+        // The password is never written back into the page.
+        Form.Password = null;
+        if (result.User is not { } user)
+        {
+            _outcome = result.Outcome;
+            return;
+        }
+        await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, KennyClaims.Principal(user),
+            new AuthenticationProperties { IsPersistent = true });
+        Navigation.NavigateTo(KennyClaims.LocalReturnUrl(ReturnUrl), forceLoad: true);
+    }
+
+    sealed class SignInForm
+    {
+        public string? Username { get; set; }
+        public string? Password { get; set; }
+    }
+}

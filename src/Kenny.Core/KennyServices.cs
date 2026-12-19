@@ -1,3 +1,4 @@
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
@@ -63,6 +64,8 @@ public static class KennyServices
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddSingleton<PaperlessCatalogCache>();
         services.AddSingleton<DocumentUploader>();
+        services.AddSingleton<SignInThrottle>();
+        services.AddSingleton<SignInService>();
 
         services.AddDbContextFactory<KennyDb>((provider, db) =>
             db.UseSqlite($"Data Source={Path.GetFullPath(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Jobs.Database)}"));

@@ -26,6 +26,12 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         if (string.IsNullOrWhiteSpace(paperless.SignInGroup))
             errors.Add("Kenny:Paperless:SignInGroup is required: only members of this Paperless group may sign in.");
 
+        if (string.IsNullOrWhiteSpace(options.SignIn.KeyFolder))
+            errors.Add("Kenny:SignIn:KeyFolder is required: the keys that encrypt the sign-in cookie live there.");
+
+        if (options.SignIn.SessionDays is < 1 or > 365)
+            errors.Add("Kenny:SignIn:SessionDays must be between 1 and 365.");
+
         if (!IsHttpUrl(paperless.Url))
             errors.Add("Kenny:Paperless:Url must be an absolute http or https address.");
 

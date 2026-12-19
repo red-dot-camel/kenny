@@ -36,7 +36,7 @@ Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesser
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server): pages, sign-in, endpoints, hosting. No business logic |
-| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules`, `Paperless` |
+| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules`, `Paperless`, `Access` (sign-in) |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
 | `tests/Kenny.Tests` | All tests |
 | `examples/` | Synthetic examples, such as `context.example.json` |

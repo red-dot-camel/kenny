@@ -44,3 +44,9 @@ public sealed record PaperlessDocument(
 
 /// <summary>What <c>post_document</c> receives besides the file.</summary>
 public sealed record PaperlessUpload(string Title, string? Created, int? Correspondent, int? DocumentType, IReadOnlyList<int> Tags);
+
+/// <summary>A user's own profile, read with their credentials at sign-in.</summary>
+public sealed record PaperlessProfile(string FirstName, string LastName);
+
+/// <summary>A Paperless user as the service token sees it: ID, exact username, group IDs.</summary>
+public sealed record PaperlessUser(int Id, string Username, IReadOnlyList<int> Groups, bool IsActive);

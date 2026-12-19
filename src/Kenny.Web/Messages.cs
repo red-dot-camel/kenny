@@ -1,3 +1,4 @@
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
@@ -14,6 +15,18 @@ namespace Kenny.Web;
 /// </summary>
 public static class Messages
 {
+    public static string For(SignInOutcome outcome) => outcome switch
+    {
+        SignInOutcome.SignedIn => "Signed in.",
+        SignInOutcome.Incomplete => "Enter your username and password.",
+        SignInOutcome.WrongCredentials => "Paperless did not accept this username and password.",
+        SignInOutcome.TooManyAttempts => "Too many failed attempts. Try again in 15 minutes.",
+        SignInOutcome.NotInGroup => "Your Paperless account is not allowed to use kenny. Ask the administrator to add you to the kenny group in Paperless.",
+        SignInOutcome.GroupMissing => "kenny's sign-in group does not exist in Paperless yet. Ask the administrator to create it.",
+        SignInOutcome.ServiceNotAllowed => "kenny cannot check group membership: its Paperless token is missing or may not read users and groups. Ask the administrator.",
+        _ => "Paperless is not reachable at the moment. Try again shortly.",
+    };
+
     public static string For(ProbeFailure failure) => failure switch
     {
         ProbeFailure.Unreachable => "Scanner not reachable.",

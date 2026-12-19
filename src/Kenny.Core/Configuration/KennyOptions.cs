@@ -14,4 +14,5 @@ public sealed class KennyOptions
     public IList<PresetOptions> Presets { get; init; } = [];
     public JobsOptions Jobs { get; set; } = new();
     public MarkerOptions Marker { get; set; } = new();
+    public SignInOptions SignIn { get; set; } = new();
 }
