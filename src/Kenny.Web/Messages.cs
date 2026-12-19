@@ -1,5 +1,7 @@
+using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
+using Kenny.Core.Ocr;
 
 namespace Kenny.Web;
 
@@ -92,4 +94,50 @@ public static class Messages
         JobState.Cancelled => "Cancelled",
         _ => state.ToString(),
     };
+
+    public static string For(ProcessingStep step) => step switch
+    {
+        ProcessingStep.Waiting => "Waiting for another job to finish processing…",
+        ProcessingStep.Enhancing => "Enhancing the pages…",
+        ProcessingStep.Tesseract => "Building the PDF and reading it with Tesseract…",
+        ProcessingStep.MistralOcr => "Reading the PDF with Mistral OCR…",
+        _ => step.ToString(),
+    };
+
+    public static string For(ProcessingProblem problem) => problem switch
+    {
+        ProcessingProblem.ToolMissing => "ocrmypdf is not installed on the server.",
+        ProcessingProblem.TesseractFailed => "ocrmypdf could not build the PDF. The log has the exit code.",
+        ProcessingProblem.UnsupportedPageFormat => "The scanner delivered pages in a format kenny cannot process yet.",
+        ProcessingProblem.Error => "Something went wrong in kenny. The log has the details.",
+        _ => problem.ToString(),
+    };
+
+    public static string For(MistralOcrProblem problem) => problem switch
+    {
+        MistralOcrProblem.NoKey => "No Mistral API key: the key file is missing or empty.",
+        MistralOcrProblem.Unauthorized => "Mistral refused the API key.",
+        MistralOcrProblem.PaymentRequired => "The Mistral account has no credit.",
+        MistralOcrProblem.RateLimited => "Mistral's rate limit was hit, even after retries.",
+        MistralOcrProblem.ServerError => "Mistral had a server error, even after retries.",
+        MistralOcrProblem.Unreachable => "Mistral could not be reached.",
+        MistralOcrProblem.InvalidResponse => "Mistral sent an answer kenny cannot read.",
+        MistralOcrProblem.EmptyText => "Mistral OCR found no text.",
+        MistralOcrProblem.DailyLimit => "Today's spending limit for Mistral is reached.",
+        _ => problem.ToString(),
+    };
+
+    public static string For(OcrEngine engine) => engine switch
+    {
+        OcrEngine.Tesseract => "Tesseract",
+        OcrEngine.Mistral => "Mistral OCR",
+        OcrEngine.Compare => "both engines",
+        _ => engine.ToString(),
+    };
+
+    /// <summary>US dollars as the UI shows estimates: always with a dollar sign and cents, more digits below a cent.</summary>
+    public static string Usd(decimal amount) =>
+        amount is > 0 and < 0.01m
+            ? "$" + amount.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
+            : "$" + amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 }

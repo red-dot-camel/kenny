@@ -2,6 +2,7 @@ using Kenny.Core;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
+using Kenny.Core.Ocr;
 using Kenny.Tests.Escl;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,12 +21,14 @@ public sealed class JobHarness : IAsyncDisposable
     readonly ServiceProvider _provider;
     bool _started;
 
-    public JobHarness(ScanTimings? timings = null, params (string Key, string Value)[] scannerSettings)
+    public JobHarness(ScanTimings? timings = null, Action<KennyOptions>? configure = null, params (string Key, string Value)[] scannerSettings)
     {
         Scanner = new FakeScannerFactory(scannerSettings.ToDictionary(s => s.Key, s => (string?)s.Value));
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(timings ?? Fast);
+        services.AddSingleton(new MistralTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(30) });
+        services.AddSingleton(new Random(1));
         services.AddOptions<KennyOptions>().Configure(o =>
         {
             o.Scanners.Add(new ScannerOptions { Name = ScannerName, Url = "http://localhost" });
@@ -33,7 +36,10 @@ public sealed class JobHarness : IAsyncDisposable
             o.Presets.Add(new PresetOptions { Id = Duplex, Label = "Duplex", Mode = ScanMode.Duplex });
             o.Jobs.Folder = System.IO.Path.Combine(_data.Path, "jobs");
             o.Jobs.Database = System.IO.Path.Combine(_data.Path, "kenny.db");
+            o.Mistral.KeyFile = System.IO.Path.Combine(_data.Path, "mistral_key");
+            configure?.Invoke(o);
         });
+        File.WriteAllText(System.IO.Path.Combine(_data.Path, "mistral_key"), "test-key");
         services.AddKennyCore();
         services.AddHttpClient(EsclClientFactory.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Scanner.Server.CreateHandler());
         _provider = services.BuildServiceProvider();
@@ -69,6 +75,32 @@ public sealed class JobHarness : IAsyncDisposable
     {
         Folders.EnsureRoot();
         await Store.EnsureCreatedAsync(Ct);
+    }
+
+    public Kenny.Core.Ai.Spending Spending => _provider.GetRequiredService<Kenny.Core.Ai.Spending>();
+    public JobProcessor Processor => _provider.GetRequiredService<JobProcessor>();
+
+    /// <summary>Waits until the job leaves <see cref="JobState.Processing"/> and returns it.</summary>
+    public async Task<Job> WaitForProcessingAsync(string jobId)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(120);
+        while (DateTime.UtcNow < deadline)
+        {
+            var job = await Store.GetAsync(jobId, Ct);
+            if (job is { State: not JobState.Processing })
+                return job;
+            await Task.Delay(50, Ct);
+        }
+        throw new TimeoutException("Processing did not end.");
+    }
+
+    /// <summary>Scans with the given preset, presses Done and waits for processing.</summary>
+    public async Task<Job> ScanAndProcessAsync(string preset = PageByPage)
+    {
+        var id = await StartJobAsync(preset);
+        await WaitForScanAsync(id);
+        Assert.Equal(JobCommandResult.Accepted, await Runner.FinishScanningAsync(id, Ct));
+        return await WaitForProcessingAsync(id);
     }
 
     /// <summary>Waits until no scan of the job is running and returns it.</summary>

@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q8-AnyCPU" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="WireMock.Net" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 

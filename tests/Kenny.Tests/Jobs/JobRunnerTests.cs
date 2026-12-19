@@ -31,7 +31,7 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Duplex_job_stores_both_sides_of_every_sheet()
     {
-        await using var kenny = await new JobHarness(null, ("PagesInFeeder", "2")).StartAsync();
+        await using var kenny = await new JobHarness(null, null, ("PagesInFeeder", "2")).StartAsync();
 
         var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Duplex));
 
@@ -52,7 +52,7 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Empty_feeder_leaves_the_job_open_without_pages()
     {
-        await using var kenny = await new JobHarness(null, ("PagesInFeeder", "0")).StartAsync();
+        await using var kenny = await new JobHarness(null, null, ("PagesInFeeder", "0")).StartAsync();
 
         var id = await kenny.StartJobAsync(JobHarness.Duplex);
         var job = await kenny.WaitForScanAsync(id);
@@ -65,7 +65,7 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Paper_jam_keeps_the_pages_received_so_far()
     {
-        await using var kenny = await new JobHarness(null, ("JamAfterPage", "1")).StartAsync();
+        await using var kenny = await new JobHarness(null, null, ("JamAfterPage", "1")).StartAsync();
 
         var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Duplex));
 
@@ -76,7 +76,7 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Busy_scanner_is_reported_after_the_busy_wait()
     {
-        await using var kenny = await new JobHarness(null, ("Busy", "true")).StartAsync();
+        await using var kenny = await new JobHarness(null, null, ("Busy", "true")).StartAsync();
 
         var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync());
 
@@ -86,7 +86,7 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Stopped_scanner_is_not_ready()
     {
-        await using var kenny = await new JobHarness(null, ("State", "Stopped")).StartAsync();
+        await using var kenny = await new JobHarness(null, null, ("State", "Stopped")).StartAsync();
 
         var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync());
 
@@ -97,7 +97,7 @@ public sealed class JobRunnerTests
     public async Task Stalled_page_cancels_the_scanner_job()
     {
         var timings = JobHarness.Fast with { StallTimeout = TimeSpan.FromMilliseconds(200) };
-        await using var kenny = await new JobHarness(timings, ("PageDelayMs", "60000")).StartAsync();
+        await using var kenny = await new JobHarness(timings, null, ("PageDelayMs", "60000")).StartAsync();
 
         var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync());
 
@@ -108,7 +108,7 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Cancel_stops_a_running_scan_and_deletes_the_job_folder()
     {
-        await using var kenny = await new JobHarness(null, ("PageDelayMs", "60000")).StartAsync();
+        await using var kenny = await new JobHarness(null, null, ("PageDelayMs", "60000")).StartAsync();
         var id = await kenny.StartJobAsync();
         Assert.Equal(JobCommandResult.ScanRunning, await kenny.Runner.ScanAsync(id, ScanAction.Next, Ct));
 
@@ -122,14 +122,14 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
-    public async Task Finishing_moves_the_job_to_processing_once()
+    public async Task Finishing_ends_scanning_once()
     {
         await using var kenny = await new JobHarness().StartAsync();
         var id = await kenny.StartJobAsync();
         await kenny.WaitForScanAsync(id);
 
         Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.FinishScanningAsync(id, Ct));
-        Assert.Equal(JobState.Processing, (await kenny.Store.GetAsync(id, Ct))?.State);
+        Assert.NotEqual(JobState.Scanning, (await kenny.Store.GetAsync(id, Ct))?.State);
         Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.FinishScanningAsync(id, Ct));
         Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.ScanAsync(id, ScanAction.Next, Ct));
     }

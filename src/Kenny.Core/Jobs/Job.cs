@@ -24,6 +24,31 @@ public sealed class Job
     public ScanProblem? ScanProblem { get; set; }
 
     public int Pages { get; set; }
+
+    /// <summary>Where processing is; null outside <see cref="JobState.Processing"/>.</summary>
+    public ProcessingStep? Step { get; set; }
+
+    /// <summary>Why processing failed; set with <see cref="JobState.Failed"/>.</summary>
+    public ProcessingProblem? ProcessingProblem { get; set; }
+
+    /// <summary>Pages the enhancement found blank and left out of the PDF.</summary>
+    public int BlankPages { get; set; }
+
+    /// <summary>The engine whose text the AI reads: Mistral when it delivered, otherwise Tesseract.</summary>
+    public OcrEngine? TextSource { get; set; }
+
+    /// <summary>Why Mistral OCR gave no text; null when it was not asked or delivered.</summary>
+    public Ocr.MistralOcrProblem? MistralProblem { get; set; }
+
+    // Counts for the comparison of the engines (decision 18); no text.
+    public int TesseractCharacters { get; set; }
+    public long TesseractMs { get; set; }
+    public int MistralCharacters { get; set; }
+    public int MistralPages { get; set; }
+    public long MistralMs { get; set; }
+
+    /// <summary>Estimated Mistral cost of this job in millionths of a US dollar.</summary>
+    public long CostMicroUsd { get; set; }
     public DateTimeOffset Created { get; init; }
     public DateTimeOffset Updated { get; set; }
 

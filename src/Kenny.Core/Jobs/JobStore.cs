@@ -8,10 +8,46 @@ public sealed class JobStore(IDbContextFactory<KennyDb> databases, JobEvents eve
     // SQLite allows one writer; serialising here avoids "database is locked" under concurrent jobs.
     readonly SemaphoreSlim _write = new(1, 1);
 
-    public async Task EnsureCreatedAsync(CancellationToken cancellationToken)
+    /// <summary>Creates the database. Returns true when an existing one had another schema version and was recreated empty.</summary>
+    public async Task<bool> EnsureCreatedAsync(CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        await db.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
+        var recreate = false;
+        if (await db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var tables = await ScalarAsync(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table'", cancellationToken).ConfigureAwait(false);
+            var version = await ScalarAsync(db, "PRAGMA user_version", cancellationToken).ConfigureAwait(false);
+            recreate = tables > 0 && version != KennyDb.SchemaVersion;
+        }
+        if (recreate)
+            await db.Database.EnsureDeletedAsync(cancellationToken).ConfigureAwait(false);
+        if (await db.Database.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // The version is a constant, not input; PRAGMA takes no parameters.
+#pragma warning disable EF1002
+            await db.Database.ExecuteSqlRawAsync($"PRAGMA user_version = {KennyDb.SchemaVersion}", cancellationToken).ConfigureAwait(false);
+#pragma warning restore EF1002
+        }
+        return recreate;
+    }
+
+    static async Task<long> ScalarAsync(KennyDb db, string sql, CancellationToken cancellationToken)
+    {
+        var connection = db.Database.GetDbConnection();
+        var opened = connection.State != System.Data.ConnectionState.Open;
+        if (opened)
+            await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+        }
+        finally
+        {
+            if (opened)
+                await connection.CloseAsync().ConfigureAwait(false);
+        }
     }
 
     public async Task<Job> AddAsync(Job job, CancellationToken cancellationToken)

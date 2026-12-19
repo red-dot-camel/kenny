@@ -1,0 +1,231 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Kenny.Core.Ai;
+using Kenny.Core.Configuration;
+using Kenny.Core.Imaging;
+using Kenny.Core.Ocr;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Kenny.Core.Jobs;
+
+/// <summary>
+/// Turns a job's scanned pages into the PDF for Paperless and the OCR text for the AI: enhancement, <c>ocrmypdf</c> with
+/// Tesseract, then Mistral OCR if the engine asks for it and the spending limits allow (docs/design.md, "OCR").
+/// Each step writes its result before the next starts and is skipped when that result exists, so a restart resumes.
+/// </summary>
+public sealed partial class JobProcessor(
+    JobStore store,
+    JobFolders folders,
+    PageEnhancer enhancer,
+    OcrMyPdf ocrmypdf,
+    MistralOcrClient mistral,
+    Spending spending,
+    IOptionsMonitor<KennyOptions> options,
+    ILogger<JobProcessor> logger)
+{
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    /// <summary>Processes a job in <see cref="JobState.Processing"/>; it ends in <see cref="JobState.Review"/> or <see cref="JobState.Failed"/>.</summary>
+    public async Task ProcessAsync(string jobId, CancellationToken cancellationToken)
+    {
+        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        if (job is not { State: JobState.Processing })
+            return;
+        try
+        {
+            var pages = await EnhanceAsync(job, cancellationToken).ConfigureAwait(false);
+            if (pages is null)
+                return;
+            if (!await TesseractAsync(job, pages, cancellationToken).ConfigureAwait(false))
+                return;
+            await MistralAsync(job, cancellationToken).ConfigureAwait(false);
+            await store.UpdateAsync(jobId, j =>
+            {
+                j.State = JobState.Review;
+                j.Step = null;
+            }, cancellationToken).ConfigureAwait(false);
+            var blank = pages.Count(p => p.Blank);
+            LogReady(jobId, pages.Count - blank, blank);
+        }
+        catch (ToolMissingException ex)
+        {
+            LogToolMissing(jobId, ex.Tool);
+            await FailAsync(jobId, ProcessingProblem.ToolMissing).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Processing runs detached from any request, so this is the last place to record the failure.
+            LogError(ex, jobId);
+            await FailAsync(jobId, ProcessingProblem.Error).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The enhancement record of a job, or null before enhancement.</summary>
+    public async Task<IReadOnlyList<EnhancedPage>?> PagesAsync(string jobId, CancellationToken cancellationToken)
+    {
+        if (!folders.Exists(jobId, JobFolders.PagesJson))
+            return null;
+        await using var stream = File.OpenRead(folders.File(jobId, JobFolders.PagesJson));
+        return await JsonSerializer.DeserializeAsync<List<EnhancedPage>>(stream, Json, cancellationToken).ConfigureAwait(false);
+    }
+
+    async Task<IReadOnlyList<EnhancedPage>?> EnhanceAsync(Job job, CancellationToken cancellationToken)
+    {
+        if (await PagesAsync(job.Id, cancellationToken).ConfigureAwait(false) is { } done)
+            return done;
+        await SetStepAsync(job.Id, ProcessingStep.Enhancing, cancellationToken).ConfigureAwait(false);
+        var scans = folders.Pages(job.Id);
+        if (scans.Any(f => Path.GetExtension(f) is not (".jpg" or ".png")))
+        {
+            await FailAsync(job.Id, ProcessingProblem.UnsupportedPageFormat).ConfigureAwait(false);
+            return null;
+        }
+        var removeBlank = options.CurrentValue.Presets
+            .FirstOrDefault(p => string.Equals(p.Id, job.Preset, StringComparison.OrdinalIgnoreCase))?.RemoveBlankPages ?? false;
+        var started = Stopwatch.GetTimestamp();
+        var pages = new List<EnhancedPage>();
+        for (var i = 0; i < scans.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var temp = folders.TemporaryFile(job.Id, ".jpg");
+            var page = enhancer.Enhance(scans[i], temp, i + 1);
+            folders.MoveInto(job.Id, temp, JobFolders.EnhancedPage(i + 1));
+            pages.Add(removeBlank ? page : page with { Blank = false });
+        }
+        // A job of blank pages only keeps them all: an empty PDF helps no one.
+        if (pages.All(p => p.Blank))
+            pages = [.. pages.Select(p => p with { Blank = false })];
+        await folders.WriteAsync(job.Id, JobFolders.PagesJson, JsonSerializer.SerializeToUtf8Bytes(pages, Json), cancellationToken).ConfigureAwait(false);
+        var blank = pages.Count(p => p.Blank);
+        await store.UpdateAsync(job.Id, j => j.BlankPages = blank, cancellationToken).ConfigureAwait(false);
+        var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        var deskewed = pages.Count(p => p.Deskewed);
+        LogEnhanced(job.Id, pages.Count, deskewed, blank, elapsed);
+        return pages;
+    }
+
+    async Task<bool> TesseractAsync(Job job, IReadOnlyList<EnhancedPage> pages, CancellationToken cancellationToken)
+    {
+        if (folders.Exists(job.Id, JobFolders.DocumentPdf) && folders.Exists(job.Id, JobFolders.TesseractText))
+            return true;
+        await SetStepAsync(job.Id, ProcessingStep.Tesseract, cancellationToken).ConfigureAwait(false);
+        var images = pages.Where(p => !p.Blank).Select(p => folders.File(job.Id, JobFolders.EnhancedPage(p.Number))).ToList();
+        var input = folders.TemporaryFile(job.Id, ".pdf");
+        var output = folders.TemporaryFile(job.Id, ".pdf");
+        var sidecar = folders.TemporaryFile(job.Id, ".txt");
+        try
+        {
+            var started = Stopwatch.GetTimestamp();
+            OcrMyPdf.BuildImagePdf(images, input);
+            var result = await ocrmypdf.RunAsync(input, output, sidecar, cancellationToken).ConfigureAwait(false);
+            if (!result.Succeeded)
+            {
+                LogTesseractFailed(job.Id, result.ExitCode, result.TimedOut);
+                await FailAsync(job.Id, ProcessingProblem.TesseractFailed).ConfigureAwait(false);
+                return false;
+            }
+            var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            // Tesseract marks page breaks with form feeds; they mean nothing to the AI or the review.
+            var text = (await File.ReadAllTextAsync(sidecar, cancellationToken).ConfigureAwait(false)).Replace('\f', '\n').Trim();
+            await folders.WriteTextAsync(job.Id, JobFolders.TesseractText, text, cancellationToken).ConfigureAwait(false);
+            folders.MoveInto(job.Id, output, JobFolders.DocumentPdf);
+            await store.UpdateAsync(job.Id, j =>
+            {
+                j.TesseractCharacters = text.Length;
+                j.TesseractMs = elapsed;
+                j.TextSource = OcrEngine.Tesseract;
+            }, cancellationToken).ConfigureAwait(false);
+            LogTesseract(job.Id, images.Count, text.Length, elapsed);
+            return true;
+        }
+        finally
+        {
+            foreach (var temp in new[] { input, output, sidecar })
+            {
+                if (File.Exists(temp))
+                    File.Delete(temp);
+            }
+        }
+    }
+
+    async Task MistralAsync(Job job, CancellationToken cancellationToken)
+    {
+        var settings = options.CurrentValue;
+        if (settings.Ocr.Engine == OcrEngine.Tesseract || folders.Exists(job.Id, JobFolders.MistralText))
+            return;
+        var current = await store.GetAsync(job.Id, cancellationToken).ConfigureAwait(false);
+        if (current?.MistralProblem is not null)
+            return;
+
+        await SetStepAsync(job.Id, ProcessingStep.MistralOcr, cancellationToken).ConfigureAwait(false);
+        var pdf = await File.ReadAllBytesAsync(folders.File(job.Id, JobFolders.DocumentPdf), cancellationToken).ConfigureAwait(false);
+        var pages = job.Pages - (current?.BlankPages ?? 0);
+        var estimate = pages * settings.Mistral.OcrPricePerPageUsd;
+        if (!await spending.FitsAsync(estimate, cancellationToken).ConfigureAwait(false))
+        {
+            LogLimit(job.Id, estimate);
+            await store.UpdateAsync(job.Id, j => j.MistralProblem = MistralOcrProblem.DailyLimit, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var started = Stopwatch.GetTimestamp();
+        var result = await mistral.ReadAsync(pdf, cancellationToken).ConfigureAwait(false);
+        var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        var cost = result.Pages * settings.Mistral.OcrPricePerPageUsd;
+        // Recorded before the text is written: a crash in between counts the pages twice, never not at all.
+        if (result.Pages > 0)
+            await spending.RecordAsync(job.Id, CostKind.Ocr, result.Pages, cost, cancellationToken).ConfigureAwait(false);
+        if (result.Text is { } text)
+            await folders.WriteTextAsync(job.Id, JobFolders.MistralText, text, cancellationToken).ConfigureAwait(false);
+        await store.UpdateAsync(job.Id, j =>
+        {
+            j.MistralPages = result.Pages;
+            j.MistralMs = elapsed;
+            j.MistralCharacters = result.Text?.Length ?? 0;
+            j.CostMicroUsd += (long)Math.Ceiling(cost * 1_000_000m);
+            j.MistralProblem = result.Problem;
+            j.TextSource = result.Text is null ? OcrEngine.Tesseract : OcrEngine.Mistral;
+        }, cancellationToken).ConfigureAwait(false);
+        LogMistral(job.Id, result.Pages, result.Text?.Length ?? 0, elapsed, cost, result.Problem);
+    }
+
+    Task<Job?> SetStepAsync(string jobId, ProcessingStep step, CancellationToken cancellationToken) =>
+        store.UpdateAsync(jobId, j => j.Step = step, cancellationToken);
+
+    Task<Job?> FailAsync(string jobId, ProcessingProblem problem) =>
+        store.UpdateAsync(jobId, j =>
+        {
+            j.State = JobState.Failed;
+            j.Step = null;
+            j.ProcessingProblem = problem;
+        }, CancellationToken.None);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: enhanced {Pages} pages ({Deskewed} deskewed, {Blank} blank) in {ElapsedMs} ms")]
+    partial void LogEnhanced(string jobId, int pages, int deskewed, int blank, long elapsedMs);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: Tesseract read {Pages} pages, {Characters} characters, in {ElapsedMs} ms")]
+    partial void LogTesseract(string jobId, int pages, int characters, long elapsedMs);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: ocrmypdf failed with exit code {ExitCode}, timed out {TimedOut}")]
+    partial void LogTesseractFailed(string jobId, int exitCode, bool timedOut);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: Mistral OCR read {Pages} pages, {Characters} characters, in {ElapsedMs} ms, estimated {CostUsd} USD, problem {Problem}")]
+    partial void LogMistral(string jobId, int pages, int characters, long elapsedMs, decimal costUsd, MistralOcrProblem? problem);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: Mistral OCR skipped, an estimate of {EstimateUsd} USD does not fit under today's limit")]
+    partial void LogLimit(string jobId, decimal estimateUsd);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: ready for review with {Pages} pages, {Blank} blank pages left out")]
+    partial void LogReady(string jobId, int pages, int blank);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: required tool {Tool} is missing")]
+    partial void LogToolMissing(string jobId, string tool);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: processing failed unexpectedly")]
+    partial void LogError(Exception exception, string jobId);
+}

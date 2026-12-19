@@ -9,7 +9,8 @@ namespace Kenny.Core.Jobs;
 
 /// <summary>
 /// Runs jobs on the server, independent of any browser circuit (docs/design.md, "Architecture").
-/// Each scanner runs one scan at a time; each job has at most one running scan, which <see cref="CancelAsync"/> stops.
+/// Each scanner runs one scan at a time; each job has at most one running scan or processing run, which <see cref="CancelAsync"/> stops.
+/// Processing (enhancement, OCR) runs one job at a time, because it is heavy on the NAS's CPU.
 /// On start it recovers jobs that a restart interrupted and deletes abandoned ones after the retention period.
 /// </summary>
 public sealed partial class JobRunner(
@@ -17,6 +18,7 @@ public sealed partial class JobRunner(
     JobFolders folders,
     EsclClientFactory clients,
     ScanOperation scans,
+    JobProcessor processor,
     ScanTimings timings,
     IOptionsMonitor<KennyOptions> options,
     TimeProvider time,
@@ -24,7 +26,8 @@ public sealed partial class JobRunner(
 {
     static readonly TimeSpan RetentionCheck = TimeSpan.FromHours(6);
 
-    readonly ConcurrentDictionary<string, RunningScan> _running = new();
+    readonly ConcurrentDictionary<string, RunningWork> _running = new();
+    readonly SemaphoreSlim _processing = new(1, 1);
     readonly ConcurrentDictionary<string, SemaphoreSlim> _scannerLocks = new(StringComparer.OrdinalIgnoreCase);
     readonly CancellationTokenSource _stopping = new();
     Task _retention = Task.CompletedTask;
@@ -77,7 +80,7 @@ public sealed partial class JobRunner(
         if (preset is null)
             return JobCommandResult.UnknownPreset;
 
-        var run = new RunningScan(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token));
+        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token));
         if (!_running.TryAdd(jobId, run))
         {
             run.Dispose();
@@ -113,9 +116,75 @@ public sealed partial class JobRunner(
             return JobCommandResult.ScanRunning;
         if (folders.Pages(jobId).Count == 0)
             return JobCommandResult.NoPages;
-        await store.UpdateAsync(jobId, j => j.State = JobState.Processing, cancellationToken).ConfigureAwait(false);
+        await store.UpdateAsync(jobId, j =>
+        {
+            j.State = JobState.Processing;
+            j.Step = ProcessingStep.Waiting;
+        }, cancellationToken).ConfigureAwait(false);
         LogFinished(jobId, job.Pages);
+        StartProcessing(jobId);
         return JobCommandResult.Accepted;
+    }
+
+    /// <summary>Runs processing again for a failed job, from the scanned pages.</summary>
+    public async Task<JobCommandResult> ProcessAgainAsync(string jobId, CancellationToken cancellationToken)
+    {
+        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        if (job is null)
+            return JobCommandResult.NotFound;
+        if (job.State != JobState.Failed || _running.ContainsKey(jobId))
+            return JobCommandResult.WrongState;
+        folders.DeleteProcessingFiles(jobId);
+        await store.UpdateAsync(jobId, j =>
+        {
+            j.State = JobState.Processing;
+            j.Step = ProcessingStep.Waiting;
+            j.ProcessingProblem = null;
+            j.MistralProblem = null;
+            j.TextSource = null;
+        }, cancellationToken).ConfigureAwait(false);
+        StartProcessing(jobId);
+        return JobCommandResult.Accepted;
+    }
+
+    void StartProcessing(string jobId)
+    {
+        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token));
+        if (!_running.TryAdd(jobId, run))
+        {
+            run.Dispose();
+            return;
+        }
+        run.Task = Task.Run(() => RunProcessingAsync(jobId, run.Cancellation.Token), CancellationToken.None);
+    }
+
+    async Task RunProcessingAsync(string jobId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _processing.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await processor.ProcessAsync(jobId, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _processing.Release();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Cancelled by the user or by a stop of kenny; a stop resumes the job at the next start.
+        }
+        catch (Exception ex)
+        {
+            LogProcessingError(ex, jobId);
+        }
+        finally
+        {
+            if (_running.TryRemove(jobId, out var run))
+                run.Dispose();
+        }
     }
 
     /// <summary>Discards a job: stops its scan (the eSCL job is cancelled too) and deletes its folder.</summary>
@@ -214,7 +283,13 @@ public sealed partial class JobRunner(
         var database = Path.GetDirectoryName(Path.GetFullPath(options.CurrentValue.Jobs.Database));
         if (database is not null)
             Directory.CreateDirectory(database);
-        await store.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false);
+        if (await store.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // The jobs of the old database are gone, so their folders are orphans.
+            foreach (var folder in Directory.EnumerateDirectories(folders.Root).Where(f => JobFolders.IsValidId(Path.GetFileName(f))))
+                Directory.Delete(folder, recursive: true);
+            LogSchemaRecreated(KennyDb.SchemaVersion);
+        }
 
         foreach (var job in await store.FindAsync(j => j.Scanning, cancellationToken).ConfigureAwait(false))
         {
@@ -227,6 +302,13 @@ public sealed partial class JobRunner(
                 j.Pages = pages;
             }, cancellationToken).ConfigureAwait(false);
             LogRecovered(job.Id, pages);
+        }
+
+        foreach (var job in await store.FindAsync(j => j.State == JobState.Processing, cancellationToken).ConfigureAwait(false))
+        {
+            folders.RemoveTemporaryFiles(job.Id);
+            LogResumed(job.Id);
+            StartProcessing(job.Id);
         }
 
         await DeleteExpiredAsync(cancellationToken).ConfigureAwait(false);
@@ -258,7 +340,7 @@ public sealed partial class JobRunner(
     async Task DeleteExpiredAsync(CancellationToken cancellationToken)
     {
         var cutoff = time.GetUtcNow().AddDays(-options.CurrentValue.Jobs.RetentionDays);
-        var expired = await store.FindAsync(j => j.State != JobState.Done && j.State != JobState.Cancelled
+        var expired = await store.FindAsync(j => j.State != JobState.Done && j.State != JobState.Cancelled && j.State != JobState.Processing
             && j.State != JobState.Uploading && j.State != JobState.Finishing && !j.Scanning, cancellationToken).ConfigureAwait(false);
         foreach (var job in expired.Where(j => j.Updated < cutoff))
         {
@@ -271,11 +353,12 @@ public sealed partial class JobRunner(
     public void Dispose()
     {
         _stopping.Dispose();
+        _processing.Dispose();
         foreach (var gate in _scannerLocks.Values)
             gate.Dispose();
     }
 
-    sealed class RunningScan(CancellationTokenSource cancellation) : IDisposable
+    sealed class RunningWork(CancellationTokenSource cancellation) : IDisposable
     {
         public CancellationTokenSource Cancellation { get; } = cancellation;
         public Task Task { get; set; } = Task.CompletedTask;
@@ -299,6 +382,15 @@ public sealed partial class JobRunner(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: scan interrupted by a restart, {Pages} pages kept")]
     partial void LogRecovered(string jobId, int pages);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: processing failed unexpectedly")]
+    partial void LogProcessingError(Exception exception, string jobId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: processing resumed after a restart")]
+    partial void LogResumed(string jobId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Job store schema changed to version {Version}: database recreated, old jobs discarded (until migrations exist)")]
+    partial void LogSchemaRecreated(int version);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} deleted after the retention period, {Pages} pages")]
     partial void LogExpired(string jobId, int pages);

@@ -3,6 +3,7 @@
 @inject IOptions<KennyOptions> Options
 @inject ScannerProbe Probe
 @inject JobStore Store
+@inject Spending Spending
 
 <PageTitle>kenny</PageTitle>
 
@@ -82,6 +83,13 @@ else
     </div>
 }
 
+@if (_spending is { } spending)
+{
+    <p class="muted spending">
+        Estimated Mistral cost today: @Messages.Usd(spending.TodayUsd) of the daily limit of @Messages.Usd(spending.DailyLimitUsd)
+    </p>
+}
+
 @code {
     [SupplyParameterFromQuery(Name = "problem")]
     string? Problem { get; set; }
@@ -89,11 +97,13 @@ else
     JobCommandResult? _problem;
     List<Job>? _jobs;
     List<ScannerProbeResult>? _results;
+    SpendingSummary? _spending;
 
     protected override async Task OnInitializedAsync()
     {
         _problem = Enum.TryParse<JobCommandResult>(Problem, out var p) && p != JobCommandResult.Accepted ? p : null;
         _jobs = [.. await Store.ListOpenAsync(CancellationToken.None)];
+        _spending = await Spending.SummaryAsync(CancellationToken.None);
         var options = Options.Value;
         var probes = options.Scanners.Select(s => Probe.ProbeAsync(s, options.Presets, CancellationToken.None));
         _results = [.. await Task.WhenAll(probes)];

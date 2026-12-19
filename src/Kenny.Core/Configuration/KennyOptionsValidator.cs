@@ -40,6 +40,12 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
 
         if (options.Mistral.DailyLimitUsd < 0)
             errors.Add("Kenny:Mistral:DailyLimitUsd must not be negative.");
+        if (options.Mistral.OcrPricePerPageUsd <= 0)
+            errors.Add("Kenny:Mistral:OcrPricePerPageUsd must be positive, so the spending limits work.");
+        if (!IsHttpUrl(options.Mistral.Url))
+            errors.Add("Kenny:Mistral:Url must be an absolute http or https address.");
+        if (options.Enhancement.BlankDarkShare is < 0 or >= 1)
+            errors.Add("Kenny:Enhancement:BlankDarkShare must be at least 0 and below 1.");
 
         foreach (var scanner in options.Scanners)
         {

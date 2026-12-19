@@ -3,6 +3,8 @@
 @implements IDisposable
 @inject JobStore Store
 @inject JobRunner Runner
+@inject JobProcessor Processor
+@inject JobFolders Folders
 @inject JobEvents Events
 @inject IOptions<KennyOptions> Options
 @inject NavigationManager Navigation
@@ -65,14 +67,89 @@ else
     }
     else if (_job.State == JobState.Processing)
     {
-        <p class="status">Scanning finished. Enhancement, OCR and the review come in a later version of kenny.</p>
+        <p class="status" role="status">@Messages.For(_job.Step ?? ProcessingStep.Waiting)</p>
+        <div class="actions">
+            <button class="danger" @onclick="CancelAsync">Cancel job</button>
+        </div>
+    }
+    else if (_job.State == JobState.Failed)
+    {
+        @if (_job.ProcessingProblem is { } processingProblem)
+        {
+            <p class="problem" role="alert">@Messages.For(processingProblem)</p>
+        }
+        <div class="actions">
+            <button class="primary" @onclick="ProcessAgainAsync">Process again</button>
+            <button class="danger" @onclick="CancelAsync">Discard job</button>
+        </div>
+    }
+    else if (_job.State == JobState.Review)
+    {
+        <p>
+            Ready. The AI proposal and the upload come in a later version of kenny.
+            <a href="jobs/@_job.Id/document.pdf" target="_blank" rel="noopener">Open the PDF</a>
+        </p>
+        @if (_job.MistralProblem is { } mistralProblem)
+        {
+            <p class="problem" role="alert">@Messages.For(mistralProblem) The AI reads Tesseract's text.</p>
+        }
+        <div class="actions">
+            <button class="danger" @onclick="CancelAsync">Discard job</button>
+        </div>
     }
     else if (_job.State == JobState.Cancelled)
     {
         <p>This job was discarded. <a href="">Back to the scanners</a></p>
     }
 
-    @if (_job.Pages > 0 && _job.State != JobState.Cancelled)
+    @if (_job.State is JobState.Review && _enhanced is { } enhanced)
+    {
+        <h2>Enhanced pages</h2>
+        <ol class="pages">
+            @foreach (var enhancedPage in enhanced)
+            {
+                var source = $"jobs/{_job.Id}/enhanced/{enhancedPage.Number}?v={_job.Updated.UtcTicks}";
+                <li class="@(enhancedPage.Blank ? "blank" : null)">
+                    <a href="@source" target="_blank" rel="noopener"><img src="@source" alt="Enhanced page @enhancedPage.Number" loading="lazy" /></a>
+                    <span>
+                        Page @enhancedPage.Number
+                        @if (enhancedPage.Blank)
+                        {
+                            <text> · blank, left out</text>
+                        }
+                        @if (enhancedPage.Deskewed)
+                        {
+                            <text> · straightened by @enhancedPage.SkewAngle.ToString("0.0", CultureInfo.InvariantCulture)°</text>
+                        }
+                    </span>
+                </li>
+            }
+        </ol>
+
+        <h2>OCR text</h2>
+        <p class="muted">
+            The AI reads the text of @Messages.For(_job.TextSource ?? OcrEngine.Tesseract).
+            @if (_job.CostMicroUsd > 0)
+            {
+                <text>Estimated cost of this job: @Messages.Usd(_job.CostMicroUsd / 1_000_000m).</text>
+            }
+        </p>
+        <div class="texts">
+            @if (_mistralText is not null)
+            {
+                <section>
+                    <h3>Mistral OCR <span class="muted">@_job.MistralCharacters characters · @(_job.MistralMs / 1000.0) s</span></h3>
+                    <pre>@_mistralText</pre>
+                </section>
+            }
+            <section>
+                <h3>Tesseract <span class="muted">@_job.TesseractCharacters characters · @(_job.TesseractMs / 1000.0) s</span></h3>
+                <pre>@_tesseractText</pre>
+            </section>
+        </div>
+    }
+
+    @if (_job.Pages > 0 && _job.State is JobState.Scanning or JobState.Processing or JobState.Failed)
     {
         <ol class="pages">
             @for (var number = 1; number <= _job.Pages; number++)
@@ -95,6 +172,9 @@ else
     bool _loaded;
     bool _confirmCancel;
     JobCommandResult? _commandProblem;
+    IReadOnlyList<EnhancedPage>? _enhanced;
+    string? _tesseractText;
+    string? _mistralText;
 
     string PresetLabel =>
         Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase))?.Label ?? _job?.Preset ?? "";
@@ -110,6 +190,12 @@ else
     {
         _job = JobFolders.IsValidId(Id) ? await Store.GetAsync(Id, CancellationToken.None) : null;
         _loaded = true;
+        if (_job is { State: JobState.Review } && _enhanced is null)
+        {
+            _enhanced = await Processor.PagesAsync(Id, CancellationToken.None);
+            _tesseractText = await Folders.ReadTextAsync(Id, JobFolders.TesseractText, CancellationToken.None);
+            _mistralText = await Folders.ReadTextAsync(Id, JobFolders.MistralText, CancellationToken.None);
+        }
     }
 
     // Raised on the job runner's thread; the component re-renders on its own dispatcher.
@@ -127,6 +213,8 @@ else
     async Task ScanAsync(ScanAction action) => Show(await Runner.ScanAsync(Id, action, CancellationToken.None));
 
     async Task FinishAsync() => Show(await Runner.FinishScanningAsync(Id, CancellationToken.None));
+
+    async Task ProcessAgainAsync() => Show(await Runner.ProcessAgainAsync(Id, CancellationToken.None));
 
     async Task CancelAsync()
     {

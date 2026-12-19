@@ -1,6 +1,9 @@
+using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
+using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
+using Kenny.Core.Ocr;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -16,12 +19,28 @@ public static class KennyServices
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(new ScanTimings());
+        services.TryAddSingleton(new MistralTimings());
+        // Retry jitter only; injectable so tests are deterministic.
+        services.TryAddSingleton(Random.Shared);
 
         // EsclClient sets a timeout per request (10 s, 90 s while a page is read); this is only a backstop.
         services.AddHttpClient(EsclClientFactory.HttpClientName, http => http.Timeout = TimeSpan.FromMinutes(3));
         services.AddSingleton<EsclClientFactory>();
         services.AddSingleton<ScannerProbe>();
         services.AddSingleton<ScanOperation>();
+
+        services.AddSingleton<PageEnhancer>();
+        services.AddSingleton<ExternalTool>();
+        services.AddSingleton<OcrMyPdf>();
+        services.AddSingleton<MistralKey>();
+        // The request timeout is per attempt in MistralOcrClient; this is only a backstop.
+        services.AddHttpClient<MistralOcrClient>((provider, http) =>
+        {
+            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Mistral.Url);
+            http.Timeout = TimeSpan.FromMinutes(10);
+        });
+        services.AddSingleton<Spending>();
+        services.AddSingleton<JobProcessor>();
 
         services.AddDbContextFactory<KennyDb>((provider, db) =>
             db.UseSqlite($"Data Source={Path.GetFullPath(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Jobs.Database)}"));
