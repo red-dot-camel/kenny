@@ -33,6 +33,7 @@ public sealed class KennyWebFactory(
         builder.UseSetting("Kenny:Jobs:Folder", Path.Combine(_data.Path, "jobs"));
         builder.UseSetting("Kenny:Jobs:Database", Path.Combine(_data.Path, "kenny.db"));
         builder.UseSetting("Kenny:SignIn:KeyFolder", Path.Combine(_data.Path, "keys"));
+        builder.UseSetting("Kenny:Settings:Database", Path.Combine(_data.Path, "settings.db"));
         // kenny refuses to start without a valid context.json.
         builder.UseSetting("Kenny:Context:File", Path.Combine(AppContext.BaseDirectory, "examples", "context.example.json"));
         foreach (var (key, value) in settings)

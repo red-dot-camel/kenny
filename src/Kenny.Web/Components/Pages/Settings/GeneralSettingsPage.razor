@@ -1,0 +1,199 @@
+@page "/settings"
+@rendermode InteractiveServer
+@inject SettingsEditor Editor
+@inject DateDisplay Dates
+@inject TimeProvider Time
+
+<PageTitle>Settings – Kenny</PageTitle>
+
+<h1>Settings</h1>
+<p class="muted mt-1">Changes apply at once, for everyone. A value you leave at its default follows the configuration file.</p>
+
+<div class="mt-6 grid items-start gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
+    <SettingsNav />
+
+    <section class="card @@container max-w-3xl md:p-7" aria-labelledby="general">
+        <h2 id="general">General</h2>
+
+        <EditForm Model="_form" OnSubmit="SaveAsync" class="mt-5">
+            <div class="form-grid">
+                <label for="date-format" class="label">Date format</label>
+                <div>
+                    <InputText id="date-format" class="input w-full max-w-xs font-mono" @bind-Value="_form.DateFormat" @bind-Value:event="oninput" />
+                    <p class="mt-1 text-sm text-ink-500">Today: <strong class="text-ink-900">@Preview(_form.DateFormat)</strong></p>
+                    @DefaultHint(_form.DateFormat, Defaults.DateFormat, () => _form.DateFormat = Defaults.DateFormat ?? "")
+                </div>
+
+                <label for="time-format" class="label">Time format</label>
+                <div>
+                    <InputText id="time-format" class="input w-full max-w-xs font-mono" @bind-Value="_form.TimeFormat" @bind-Value:event="oninput" />
+                    <p class="mt-1 text-sm text-ink-500">Now: <strong class="text-ink-900">@Preview(_form.TimeFormat)</strong></p>
+                    @DefaultHint(_form.TimeFormat, Defaults.TimeFormat, () => _form.TimeFormat = Defaults.TimeFormat ?? "")
+                </div>
+
+                <label for="daily-limit" class="label">Mistral limit per day</label>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-ink-500">$</span>
+                        <InputNumber id="daily-limit" class="input w-32" step="0.5" min="0" @bind-Value="_form.DailyLimitUsd" />
+                    </div>
+                    <p class="mt-1 text-sm text-ink-500">Estimated cost of Mistral OCR and the AI step. A request that would pass it is not sent.</p>
+                    @DefaultHint(_form.DailyLimitUsd, Defaults.DailyLimitUsd, () => _form.DailyLimitUsd = Defaults.DailyLimitUsd ?? 0, v => Messages.Usd(v ?? 0))
+                </div>
+
+                <label for="retention" class="label">Keep unfinished jobs</label>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <InputNumber id="retention" class="input w-24" min="1" max="365" @bind-Value="_form.RetentionDays" />
+                        <span class="text-ink-500">days</span>
+                    </div>
+                    <p class="mt-1 text-sm text-ink-500">Open jobs untouched for longer are discarded, with their scans.</p>
+                    @DefaultHint(_form.RetentionDays, Defaults.RetentionDays, () => _form.RetentionDays = Defaults.RetentionDays ?? 14, v => $"{v} days")
+                </div>
+
+                <label for="session" class="label">Stay signed in</label>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <InputNumber id="session" class="input w-24" min="1" max="365" @bind-Value="_form.SessionDays" />
+                        <span class="text-ink-500">days after the last visit</span>
+                    </div>
+                    @DefaultHint(_form.SessionDays, Defaults.SessionDays, () => _form.SessionDays = Defaults.SessionDays ?? 30, v => $"{v} days")
+                </div>
+
+                <label for="group" class="label">Sign-in group</label>
+                <div>
+                    <InputText id="group" class="input w-full max-w-xs" @bind-Value="_form.SignInGroup" />
+                    <p class="mt-1 text-sm text-ink-500">Only members of this Paperless group may sign in. A new group must exist and include you.</p>
+                    @DefaultHint(_form.SignInGroup, Defaults.SignInGroup, () => _form.SignInGroup = Defaults.SignInGroup ?? "")
+                </div>
+            </div>
+
+            @if (_result is { Saved: false } result)
+            {
+                <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
+                    @foreach (var problem in result.Problems)
+                    {
+                        <li>
+                            @Messages.For(problem)
+                            @if (problem == SettingsProblem.PaperlessUnavailable && result.Paperless is { } paperless)
+                            {
+                                <text> @Messages.For(paperless)</text>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            else if (_result is { Saved: true })
+            {
+                <p class="alert alert-info mt-6" role="status">Saved. The new settings apply now.</p>
+            }
+
+            <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-cream-200 pt-5">
+                <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Saving…" : "Save")</button>
+                <button type="button" class="btn" disabled="@_saving" @onclick="Load">Undo changes</button>
+                @if (Editor.GeneralChange is { } change)
+                {
+                    <span class="ml-auto text-sm text-ink-400">Last changed by @change.ChangedBy, @Dates.DateTime(change.Changed)</span>
+                }
+            </div>
+        </EditForm>
+    </section>
+</div>
+
+@code {
+    [CascadingParameter]
+    Task<AuthenticationState>? Authentication { get; set; }
+
+    GeneralForm _form = new();
+    SettingsSaveResult? _result;
+    bool _saving;
+
+    GeneralSettings Defaults => Editor.GeneralDefaults;
+
+    protected override void OnInitialized() => Load();
+
+    void Load()
+    {
+        var current = Editor.General;
+        _form = new GeneralForm
+        {
+            DateFormat = current.DateFormat ?? "",
+            TimeFormat = current.TimeFormat ?? "",
+            DailyLimitUsd = current.DailyLimitUsd ?? 0,
+            RetentionDays = current.RetentionDays ?? 14,
+            SessionDays = current.SessionDays ?? 30,
+            SignInGroup = current.SignInGroup ?? "",
+        };
+        _result = null;
+    }
+
+    async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            var user = Authentication is null ? null : (await Authentication).User.Identity?.Name;
+            _result = await Editor.SaveGeneralAsync(new GeneralSettings
+            {
+                DateFormat = _form.DateFormat.Trim(),
+                TimeFormat = _form.TimeFormat.Trim(),
+                DailyLimitUsd = _form.DailyLimitUsd,
+                RetentionDays = _form.RetentionDays,
+                SessionDays = _form.SessionDays,
+                SignInGroup = _form.SignInGroup.Trim(),
+            }, user ?? "unknown", CancellationToken.None);
+            if (_result.Saved)
+            {
+                var saved = _result;
+                Load();
+                _result = saved;
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    // A live example while typing; an invalid format shows as such instead of an error.
+    string Preview(string format)
+    {
+        if (string.IsNullOrWhiteSpace(format))
+            return "–";
+        try
+        {
+            var now = TimeZoneInfo.ConvertTime(Time.GetUtcNow(), Time.LocalTimeZone);
+            return now.ToString(format, CultureInfo.InvariantCulture);
+        }
+        catch (FormatException)
+        {
+            return "not a valid format";
+        }
+    }
+
+    RenderFragment DefaultHint<T>(T value, T? fallback, Action reset, Func<T?, string>? show = null) => __builder =>
+    {
+        var shown = show ?? (v => v?.ToString() ?? "");
+        if (EqualityComparer<T>.Default.Equals(value, fallback!))
+        {
+            <p class="mt-1 text-xs text-ink-400">Default</p>
+        }
+        else
+        {
+            <p class="mt-1 text-xs text-ink-500">
+                Changed · default @shown(fallback)
+                <button type="button" class="ml-1 cursor-pointer font-semibold text-lagoon-600 hover:underline" @onclick="reset">Use the default</button>
+            </p>
+        }
+    };
+
+    sealed class GeneralForm
+    {
+        public string DateFormat { get; set; } = "";
+        public string TimeFormat { get; set; } = "";
+        public decimal DailyLimitUsd { get; set; }
+        public int RetentionDays { get; set; }
+        public int SessionDays { get; set; }
+        public string SignInGroup { get; set; } = "";
+    }
+}

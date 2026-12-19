@@ -18,6 +18,19 @@ public sealed class KennyOptionsValidatorTests
         Assert.Empty(KennyOptionsValidator.Check(Valid()));
     }
 
+    [Fact]
+    public void Retention_above_a_year_and_a_daily_limit_above_1000_dollars_are_refused()
+    {
+        var options = Valid();
+        options.Jobs.RetentionDays = 366;
+        options.Mistral.DailyLimitUsd = 1001;
+
+        var errors = KennyOptionsValidator.Check(options);
+
+        Assert.Contains(errors, e => e.Contains("Kenny:Jobs:RetentionDays", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("Kenny:Mistral:DailyLimitUsd", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("dd.MM.yyyy")]
     [InlineData("yyyy-MM-dd")]

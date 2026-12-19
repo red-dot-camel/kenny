@@ -60,6 +60,7 @@ public sealed class JobHarness : IAsyncDisposable
         });
         File.WriteAllText(System.IO.Path.Combine(_data.Path, "mistral_key"), "test-key");
         File.WriteAllText(System.IO.Path.Combine(_data.Path, "paperless_token"), FakePaperless.Token);
+        services.AddSingleton(new Kenny.Core.Settings.SettingsLocation(System.IO.Path.Combine(_data.Path, "settings.db")));
         services.AddKennyCore();
         services.AddHttpClient(EsclClientFactory.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Scanner.Server.CreateHandler());
         if (!livePaperless)

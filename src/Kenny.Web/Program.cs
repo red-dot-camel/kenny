@@ -1,5 +1,6 @@
 using Kenny.Core;
 using Kenny.Core.Configuration;
+using Kenny.Core.Settings;
 using Kenny.Web;
 using Kenny.Web.Components;
 using Kenny.Web.Endpoints;
@@ -37,6 +38,13 @@ builder.Services.AddOptions<KennyOptions>()
     .ValidateOnStart();
 
 builder.Services.AddKennyCore();
+// The settings database is found from the configuration directly: the options are built from its contents.
+builder.Services.AddSingleton(provider =>
+{
+    var path = provider.GetRequiredService<IConfiguration>().GetSection($"{KennyOptions.Section}:Settings").Get<SettingsOptions>()?.Database
+        ?? new SettingsOptions().Database;
+    return new SettingsLocation(Path.GetFullPath(HomePath.Expand(path), provider.GetRequiredService<IWebHostEnvironment>().ContentRootPath));
+});
 builder.Services.AddSingleton<DateDisplay>();
 
 // Relative job and context paths (as in appsettings.Development.json) are relative to the project, not to the working
@@ -47,6 +55,7 @@ builder.Services.PostConfigure<KennyOptions>(options =>
     options.Jobs.Database = Path.GetFullPath(HomePath.Expand(options.Jobs.Database), builder.Environment.ContentRootPath);
     options.Context.File = Path.GetFullPath(HomePath.Expand(options.Context.File), builder.Environment.ContentRootPath);
     options.SignIn.KeyFolder = Path.GetFullPath(HomePath.Expand(options.SignIn.KeyFolder), builder.Environment.ContentRootPath);
+    options.Settings.Database = Path.GetFullPath(HomePath.Expand(options.Settings.Database), builder.Environment.ContentRootPath);
 });
 
 // Sign-in (docs/design.md, "Sign-in and access"): an encrypted cookie whose keys live in a private folder on the
@@ -62,12 +71,16 @@ builder.Services.AddOptions<KeyManagementOptions>().Configure<IOptions<KennyOpti
     keys.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(folder), logs);
 });
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
+// The session length can change on the settings page; the cookie options are rebuilt after each save.
+builder.Services.AddSingleton<IOptionsChangeTokenSource<CookieAuthenticationOptions>>(provider =>
+    new SettingsChangeTokenSource<CookieAuthenticationOptions>(provider.GetRequiredService<SettingsStore>(), CookieAuthenticationDefaults.AuthenticationScheme));
 builder.Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
-    .Configure<IOptions<KennyOptions>>((cookie, kenny) =>
+    .Configure<IOptionsMonitor<KennyOptions>>((cookie, monitor) =>
     {
+        var kenny = monitor.CurrentValue;
         cookie.LoginPath = "/sign-in";
         cookie.AccessDeniedPath = "/sign-in";
-        cookie.ExpireTimeSpan = TimeSpan.FromDays(kenny.Value.SignIn.SessionDays);
+        cookie.ExpireTimeSpan = TimeSpan.FromDays(kenny.SignIn.SessionDays);
         cookie.SlidingExpiration = true;
         cookie.Cookie.Name = "kenny.session";
         cookie.Cookie.HttpOnly = true;

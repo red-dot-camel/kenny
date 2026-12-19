@@ -6,6 +6,7 @@ using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
 using Kenny.Core.Paperless;
 using Kenny.Core.Rules;
+using Kenny.Core.Settings;
 
 namespace Kenny.Web;
 
@@ -297,5 +298,20 @@ public static class Messages
         PartnerMatchKind.New => "new, will be created",
         PartnerMatchKind.Unclear => "unclear",
         _ => kind.ToString(),
+    };
+
+    public static string For(SettingsProblem problem) => problem switch
+    {
+        SettingsProblem.DateFormat => "The date format must show day, month and year, such as dd.MM.yyyy.",
+        SettingsProblem.TimeFormat => "The time format is not a valid .NET format, such as HH:mm.",
+        SettingsProblem.DailyLimit => "The daily Mistral limit must be between $0 and $1,000.",
+        SettingsProblem.RetentionDays => "Unfinished jobs must be kept between 1 and 365 days.",
+        SettingsProblem.SessionDays => "The session length must be between 1 and 365 days.",
+        SettingsProblem.SignInGroupEmpty => "The sign-in group is required.",
+        SettingsProblem.SignInGroupMissing => "Paperless has no group with this name. Create it in Paperless first.",
+        SettingsProblem.NotInSignInGroup => "You are not a member of this group, so you would lock yourself out. Add yourself to it in Paperless first.",
+        SettingsProblem.PaperlessUnavailable => "Kenny could not check the sign-in group in Paperless.",
+        SettingsProblem.InvalidConfiguration => "These settings would make Kenny's configuration invalid. The log names the setting.",
+        _ => problem.ToString(),
     };
 }

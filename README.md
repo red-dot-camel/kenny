@@ -54,7 +54,9 @@ Open the folder in VS Code with the C# Dev Kit and press **F5**. Two entries in 
 
 VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check` and `watch kenny` (hot reload without the debugger).
 
-In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only, uploads to the development Paperless) and Tesseract for OCR. Jobs and the SQLite database go to `src/Kenny.Web/data/` (ignored by Git); delete it to start afresh.
+In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only, uploads to the development Paperless) and Tesseract for OCR. Jobs, the SQLite databases and the settings changed in the UI (`settings.db`) go to `src/Kenny.Web/data/` (ignored by Git); delete it to start afresh.
+
+**Settings.** *Settings* in the header changes the general settings while Kenny runs (date format, Mistral limit, job retention, session length, sign-in group). Saved values override `appsettings*.json` and environment variables; see [docs/design.md](docs/design.md#settings).
 
 Development runs both OCR engines (`Ocr:Engine` `Compare`). Mistral OCR reads its key from `~/.config/kenny/mistral_key`; without the file Kenny uses Tesseract's text and says so on the job page. To create the file without the key appearing on screen or in the shell history (works from fish too):
 

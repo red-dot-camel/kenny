@@ -6,6 +6,7 @@ using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
 using Kenny.Core.Paperless;
+using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -66,6 +67,15 @@ public static class KennyServices
         services.AddSingleton<DocumentUploader>();
         services.AddSingleton<SignInThrottle>();
         services.AddSingleton<SignInService>();
+
+        // Settings changed in the UI override the configuration files; a save rebuilds the options (docs/design.md, "Settings").
+        // SettingsLocation is registered by the host.
+        services.AddSingleton<SettingsStore>();
+        services.AddSingleton<SettingsOverlay>();
+        services.AddSingleton<IPostConfigureOptions<KennyOptions>>(provider => provider.GetRequiredService<SettingsOverlay>());
+        services.AddSingleton<IOptionsChangeTokenSource<KennyOptions>>(provider =>
+            new SettingsChangeTokenSource<KennyOptions>(provider.GetRequiredService<SettingsStore>()));
+        services.AddSingleton<SettingsEditor>();
 
         services.AddDbContextFactory<KennyDb>((provider, db) =>
             db.UseSqlite($"Data Source={Path.GetFullPath(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Jobs.Database)}"));

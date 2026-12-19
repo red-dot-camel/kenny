@@ -30,6 +30,7 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 19 | HP presets | The HP runs *Page by page* on the glass only; no feeder preset. Duplex waits for a duplex scanner |
 | 20 | Live Mistral during development | Real Mistral requests during development, not only mocks, up to 5 USD per development day (`Mistral:DailyLimitUsd` in the development settings; production keeps decision 16). Still test documents only, until retention for OCR is confirmed |
 | 21 | Name and look | The app is *Kenny* (capital K), after a friend's fluffy dog, with the tagline *Kenny – fetch that paper* His portrait is the logo. The UI uses Tailwind CSS with a palette that complements the portrait |
+| 22 | Settings in the UI | Settings pages for general settings, scanners and presets, and the archive context. Changes are stored in Kenny's database and override the configuration files; every user who may sign in may change them. The archive context moves into the database and is exported to `context.json` after every change, for OmNom. The safety gates of decision 18 and all secrets stay in the files |
 
 ## Architecture
 
@@ -339,6 +340,21 @@ Decision 5: users sign in with their Paperless username and password.
 - All Paperless writes use the `kenny` service token, never the user's credentials. The signed-in user is recorded in Kenny's job log only, not in Paperless (decision 12).
 - Paperless accounts with two-factor authentication: Basic authentication against the API may bypass or fail on it; to be checked on the development instance.
 
+## Settings
+
+Decision 22. The settings pages (*Settings* in the header) change settings while Kenny runs; changes apply at once, for every user, without a restart.
+
+- **Storage.** Kenny's own SQLite file `Settings:Database` (`/data/settings.db` on the volume), separate from the job database, because that one is recreated when its schema changes. One row per section (`general` so far), the value as JSON, with who changed it last and when. The schema is meant never to change.
+- **Precedence.** A value saved on a settings page overrides `appsettings*.json` and environment variables. A value equal to the file's default is stored as unset, so a later change to the files still applies; each field shows whether it is at its default and offers *Use the default*.
+- **Live.** Each save signals the options to rebuild (`IOptionsMonitor`); the sign-in cookie's lifetime follows too. Code that reads an editable setting uses `IOptionsMonitor`, never a snapshot taken at start.
+- **Checks.** A change is saved only when every field is valid and the whole configuration with it passes the start-up validation, so a saved setting never keeps Kenny from starting. A new sign-in group must exist in Paperless and include the person saving it, so nobody locks themselves out.
+- **Not editable.** The safety gates of decision 18 (`Ocr:*`, `Paperless:TestTargets`), addresses, file paths and secrets stay in the files.
+- **Log.** The section and the user name, never the values.
+
+**Implemented so far: general settings.** Date and time format (with a live example), the daily Mistral limit (0 to 1,000 USD), how long unfinished jobs are kept (1 to 365 days), how long a session lasts (1 to 365 days) and the sign-in group. Scanners and presets, and the archive context (imported once from `context.json`, then exported to it after every change), follow in their own branches.
+
+To undo every change made in the UI, stop Kenny and delete `settings.db`; the files apply again.
+
 ## Configuration
 
 `appsettings.json` with defaults, overridden by environment variables; secrets only as files.
@@ -347,14 +363,15 @@ Decision 5: users sign in with their Paperless username and password.
 | --- | --- | --- |
 | `Paperless:Url` / `Paperless:HostHeader` | `http://webserver:8000` / `localhost` | `Host` is sent only when set; leave it empty for an HTTPS address. Development: `~/.config/kenny/paperless_token` as `TokenFile` |
 | `Paperless:TokenFile` | `/run/secrets/paperless_token` | Private file on the NAS |
-| `Paperless:SignInGroup` | `kenny-users` | Required; sign-in is refused when unset |
+| `Paperless:SignInGroup` | `kenny-users` | Required; sign-in is refused when unset. Editable on the settings page, which accepts only an existing group that includes the person saving it |
 | `SignIn:KeyFolder` | `/data/keys` | Data protection keys for the sign-in cookie, on the volume so sessions survive a new container (development: `data/keys`) |
-| `SignIn:SessionDays` | `30` | Sliding: counted from the last visit; 1 to 365 |
-| `Display:DateFormat` | `dd.MM.yyyy` | How the UI shows dates (26.12.2026), a .NET custom format that must show day, month and year. Values written to Paperless stay `YYYY-MM-DD` |
+| `SignIn:SessionDays` | `30` | Sliding: counted from the last visit; 1 to 365. Editable on the settings page |
+| `Display:DateFormat` | `dd.MM.yyyy` | How the UI shows dates (26.12.2026), a .NET custom format that must show day, month and year. Values written to Paperless stay `YYYY-MM-DD`. Editable on the settings page, as is the time format |
 | `Display:TimeFormat` | `HH:mm` | How the UI shows a time after the date |
+| `Settings:Database` | `/data/settings.db` | The settings changed in the UI (see [Settings](#settings)); development: `data/settings.db` |
 | `Mistral:KeyFile` | `/run/secrets/mistral_key` | A leading `~/` means the home folder (development: `~/.config/kenny/mistral_key`) |
 | `Mistral:Model` | `mistral-large-4-0` | |
-| `Mistral:DailyLimitUsd` | `2` (development: `5`) | All paid requests, per local day (decisions 16 and 20) |
+| `Mistral:DailyLimitUsd` | `2` (development: `5`) | All paid requests, per local day (decisions 16 and 20); 0 to 1,000. Editable on the settings page |
 | `Mistral:OcrPricePerPageUsd` | `0.004` | |
 | `Mistral:Url` | `https://api.mistral.ai/` | Changed only for tests |
 | `Enhancement:BlankDarkShare` | `0.005` | Below this share of dark pixels a page is blank |
@@ -365,7 +382,7 @@ Decision 5: users sign in with their Paperless username and password.
 | `Mistral:ChatInputPricePerMillionUsd` / `Mistral:ChatOutputPricePerMillionUsd` | `0.70` / `2.10` | OmNom's estimate |
 | `Scanners` | list of `{ name, url, certificateSha256? }` | |
 | `Presets` | list as in [Presets](#presets) | |
-| `Jobs:Folder` / `Jobs:Database` / `Jobs:RetentionDays` | `/data/jobs` / `/data/kenny.db` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web` |
+| `Jobs:Folder` / `Jobs:Database` / `Jobs:RetentionDays` | `/data/jobs` / `/data/kenny.db` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Retention: 1 to 365 days, editable on the settings page |
 | `Marker:Field` / `Marker:Value` | `Quelle` / `Scan-App` | |
 
 The owner's real `context.json` stays on the NAS and is never in Git, the image or the conversation; Kenny and OmNom read the same file, and there is no second copy (handover, "The context file"). Production mounts `/var/services/homes/admin-user/omnom-v5/context.json`, development on the NAS `…/omnom-dev/context.json`, read-only at `/config/context.json`; only `admin-user` can read it, so the container runs with that user's UID and GID. On the workstation, for now, the development context is a snapshot copied from the NAS over SSH to `~/.config/kenny/context.json` (mode 600), a deliberate, temporary exception to "no second copy": the NAS offers no SFTP for an `sshfs` mount yet, and a shared folder replaces the copy later. The copy is named in `appsettings.Local.json`, which only the Development environment reads, after `appsettings.Development.json`, so environment variables and the command line still win. The repository holds two synthetic examples: `docs/context.example.json` from the handover (the format reference) and `examples/context.example.json` (development and tests, with Kenny's optional keys). Both are checked by tests. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md`.
