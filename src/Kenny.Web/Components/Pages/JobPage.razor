@@ -1,0 +1,140 @@
+@page "/jobs/{Id}"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject JobStore Store
+@inject JobRunner Runner
+@inject JobEvents Events
+@inject IOptions<KennyOptions> Options
+@inject NavigationManager Navigation
+
+<PageTitle>kenny – job</PageTitle>
+
+@if (_job is null)
+{
+    <h1>Job</h1>
+    <p>@(_loaded ? Messages.For(JobCommandResult.NotFound) : "Loading…")</p>
+    <p><a href="">Back to the scanners</a></p>
+}
+else
+{
+    <h1>@PresetLabel · @_job.Scanner</h1>
+    <p class="muted">
+        @Messages.For(_job.State) · @_job.Pages @(_job.Pages == 1 ? "page" : "pages")
+        · started @_job.Created.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+    </p>
+
+    @if (_job.Scanning)
+    {
+        <p class="status" role="status">Scanning… the page appears here as soon as the scanner delivers it.</p>
+    }
+    else if (_job.ScanProblem is { } scanProblem)
+    {
+        <p class="problem" role="alert">@Messages.For(scanProblem)</p>
+    }
+    @if (_commandProblem is { } commandProblem)
+    {
+        <p class="problem" role="alert">@Messages.For(commandProblem)</p>
+    }
+
+    @if (_job.State == JobState.Scanning)
+    {
+        <div class="actions">
+            @if (_job.Mode == ScanMode.PageByPage)
+            {
+                <button class="primary" disabled="@_job.Scanning" @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan page" : "Next page")</button>
+                <button disabled="@(_job.Scanning || _job.Pages == 0)" @onclick="() => ScanAsync(ScanAction.Rescan)">Rescan page @_job.Pages</button>
+            }
+            else
+            {
+                <button class="primary" disabled="@_job.Scanning" @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan" : "Scan more sheets")</button>
+            }
+            <button disabled="@(_job.Scanning || _job.Pages == 0)" @onclick="FinishAsync">Done</button>
+            @if (_confirmCancel)
+            {
+                <span class="confirm">
+                    Discard this job@(_job.Pages > 0 ? $" and its {_job.Pages} pages" : "")?
+                    <button class="danger" @onclick="CancelAsync">Discard</button>
+                    <button @onclick="() => _confirmCancel = false">Keep</button>
+                </span>
+            }
+            else
+            {
+                <button class="danger" @onclick="() => _confirmCancel = true">Cancel job</button>
+            }
+        </div>
+    }
+    else if (_job.State == JobState.Processing)
+    {
+        <p class="status">Scanning finished. Enhancement, OCR and the review come in a later version of kenny.</p>
+    }
+    else if (_job.State == JobState.Cancelled)
+    {
+        <p>This job was discarded. <a href="">Back to the scanners</a></p>
+    }
+
+    @if (_job.Pages > 0 && _job.State != JobState.Cancelled)
+    {
+        <ol class="pages">
+            @for (var number = 1; number <= _job.Pages; number++)
+            {
+                var source = $"jobs/{_job.Id}/pages/{number}?v={_job.Updated.UtcTicks}";
+                <li>
+                    <a href="@source" target="_blank" rel="noopener"><img src="@source" alt="Page @number" loading="lazy" /></a>
+                    <span>Page @number</span>
+                </li>
+            }
+        </ol>
+    }
+}
+
+@code {
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    Job? _job;
+    bool _loaded;
+    bool _confirmCancel;
+    JobCommandResult? _commandProblem;
+
+    string PresetLabel =>
+        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase))?.Label ?? _job?.Preset ?? "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Events.Changed -= OnJobChanged;
+        Events.Changed += OnJobChanged;
+        await ReloadAsync();
+    }
+
+    async Task ReloadAsync()
+    {
+        _job = JobFolders.IsValidId(Id) ? await Store.GetAsync(Id, CancellationToken.None) : null;
+        _loaded = true;
+    }
+
+    // Raised on the job runner's thread; the component re-renders on its own dispatcher.
+    void OnJobChanged(object? sender, string jobId)
+    {
+        if (jobId != Id)
+            return;
+        _ = InvokeAsync(async () =>
+        {
+            await ReloadAsync();
+            StateHasChanged();
+        });
+    }
+
+    async Task ScanAsync(ScanAction action) => Show(await Runner.ScanAsync(Id, action, CancellationToken.None));
+
+    async Task FinishAsync() => Show(await Runner.FinishScanningAsync(Id, CancellationToken.None));
+
+    async Task CancelAsync()
+    {
+        _confirmCancel = false;
+        Show(await Runner.CancelAsync(Id, CancellationToken.None));
+    }
+
+    void Show(JobCommandResult result) => _commandProblem = result == JobCommandResult.Accepted ? null : result;
+
+    public void Dispose() => Events.Changed -= OnJobChanged;
+}

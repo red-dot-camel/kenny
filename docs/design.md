@@ -96,7 +96,9 @@ stateDiagram-v2
     Done --> [*]
 ```
 
-Every step records its result before the next one starts, so a container restart resumes a job where it stopped. `Done` deletes the job folder and keeps only a metadata row (job ID, user, page count, Paperless document ID, token counts, estimated cost, timings), with no document content.
+Every step records its result before the next one starts, so a container restart resumes a job where it stopped.
+
+**Implemented so far: scanning.** A job's row (SQLite, `Jobs:Database`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* moves the job to `Processing`, where it waits until the enhancement and OCR steps exist. Open jobs untouched for `Jobs:RetentionDays` are discarded (checked at start and every 6 hours). The schema is created with `EnsureCreated`; EF Core migrations replace that before the first deployment. `Done` deletes the job folder and keeps only a metadata row (job ID, user, page count, Paperless document ID, token counts, estimated cost, timings), with no document content.
 
 ## Scanning (eSCL)
 
@@ -110,7 +112,7 @@ To confirm the HP and a candidate replacement (run on any machine in the home ne
 curl -s http://<scanner-ip>/eSCL/ScannerCapabilities | xmllint --format - | grep -E 'Platen|Adf|Duplex|ColorMode>|XResolution|DocumentFormatExt'
 ```
 
-**Checked devices.** HP LaserJet Pro MFP 3102fdw at `192.168.178.152` (mDNS `HP6C0B5EE993F2.local`, eSCL also on port 8080), checked on 2026-12-19: eSCL 2.63; glass 75–1200 dpi, feeder 75–300 dpi, one-sided only (50 sheets, no duplex capabilities and no duplex option); black and white, grey and colour; JPEG and PDF. kenny shows *Page by page* as available and *Duplex* as unavailable there. A manual test scan on 2026-12-19 (glass, A4, 300 dpi, colour, JPEG) followed the flow below: `POST ScanJobs` answered `201` in 1.4 s with an absolute `Location`; the first `NextDocument` returned the page after 5.7 s (2480 × 3508 px, 300 dpi, sRGB, 0.48 MB), the second `404`. Right after the job the scanner still reported `Processing`, then `Idle`, so the next page-by-page scan waits for `Idle`. Tesseract read the test page with a mean word confidence of 88; `ocrmypdf` took 2.2 s on the workstation, so expect several times that on the NAS. The answer, with serial number, UUID and URIs removed, is a test fixture. The HP should keep its address through a DHCP reservation. The workstation and the NAS are both in `192.168.178.0/24`, so the container reaches the HP over the Docker bridge without host networking.
+**Checked devices.** HP LaserJet Pro MFP 3102fdw at `192.168.178.152` (mDNS `HP6C0B5EE993F2.local`, eSCL also on port 8080), checked on 2026-12-19: eSCL 2.63; glass 75–1200 dpi, feeder 75–300 dpi, one-sided only (50 sheets, no duplex capabilities and no duplex option); black and white, grey and colour; JPEG and PDF. kenny shows *Page by page* as available and *Duplex* as unavailable there. A manual test scan on 2026-12-19 (glass, A4, 300 dpi, colour, JPEG) followed the flow below: `POST ScanJobs` answered `201` in 1.4 s with an absolute `Location`; the first `NextDocument` returned the page after 5.7 s (2480 × 3508 px, 300 dpi, sRGB, 0.48 MB), the second `404`. Right after the job the scanner still reported `Processing`, then `Idle`, so the next page-by-page scan waits for `Idle`. Through kenny itself (2026-12-19, glass, page by page) the first page took 7.1 s from the click to the stored file; a second job started at once waited for `Idle` and took 5.9 s; both pages were identical in format to the manual scan. Tesseract read the test page with a mean word confidence of 88; `ocrmypdf` took 2.2 s on the workstation, so expect several times that on the NAS. The answer, with serial number, UUID and URIs removed, is a test fixture. The HP should keep its address through a DHCP reservation. The workstation and the NAS are both in `192.168.178.0/24`, so the container reaches the HP over the Docker bridge without host networking.
 
 Some devices serve eSCL only over HTTPS with a self-signed certificate. kenny does not turn off certificate validation: a scanner on HTTPS gets its certificate fingerprint pinned in the configuration.
 
@@ -129,7 +131,7 @@ The defaults follow decision 11 and live in the configuration, so they can chang
 
 1. `GET /eSCL/ScannerStatus`. Refuse to start when the scanner is not `Idle`, or for duplex when `AdfState` is `ScannerAdfEmpty`, `ScannerAdfJam` or `ScannerAdfDoorOpen`, with a clear message.
 2. `POST /eSCL/ScanJobs` with `ScanSettings` (A4 region in 1/300 inch, `InputSource`, `Duplex`, `ColorMode`, `XResolution`/`YResolution`, `Intent` `Document`, `DocumentFormatExt` `image/jpeg`). The `Location` header is the job URI.
-3. `GET <job>/NextDocument` repeatedly: `200` is one page (stored at once); `404` means the job is finished; `503` means not ready yet, so wait and retry with backoff.
+3. `GET <job>/NextDocument` repeatedly: `200` is one page (stored at once); `404` means the job is finished; `503` means not ready yet, so wait and retry with backoff (0.5 s doubling to 2 s). The HP holds this request open until the page is read, so it gets 90 s; status, capabilities, starting and cancelling get 10 s. A `Location` on another host than the configured scanner is not followed.
 4. If a scanner offers only `application/pdf`, kenny requests that and rasterises the pages for enhancement.
 
 ### Error cases
@@ -137,7 +139,7 @@ The defaults follow decision 11 and live in the configuration, so they can chang
 | Situation | Detection | Behaviour |
 | --- | --- | --- |
 | Scanner unreachable | Connection error or timeout on status | Message, job not created |
-| Scanner busy | `503` on `ScanJobs`, or state `Processing` | Retry for up to 30 s, then message *Scanner busy* |
+| Scanner busy | `503` on `ScanJobs`, or state `Processing`, or another kenny job on the same scanner | Retry for up to 30 s, then message *Scanner busy* |
 | Empty feeder | `AdfState` before start, or `404` on the first `NextDocument` with no pages | Message *Feeder empty*, job stays open for a new attempt |
 | Paper jam mid-job | `NextDocument` fails, `ScannerStatus` shows `ScannerAdfJam` or job state `Aborted` | Pages received so far are kept. The user clears the jam and chooses to continue (scan the remaining sheets as a new batch appended to the job) or discard |
 | Cancelled job | User presses *Cancel* | `DELETE <job>`, pages kept or discarded as the user chooses |
@@ -318,7 +320,7 @@ Decision 5: users sign in with their Paperless username and password.
 | `Context:File` | `/config/context.json` | OmNom's format, read-only mount |
 | `Scanners` | list of `{ name, url, certificateSha256? }` | |
 | `Presets` | list as in [Presets](#presets) | |
-| `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | |
+| `Jobs:Folder` / `Jobs:Database` / `Jobs:RetentionDays` | `/data/jobs` / `/data/kenny.db` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web` |
 | `Marker:Field` / `Marker:Value` | `Quelle` / `Scan-App` | |
 
 The owner's real `context.json` stays on the NAS (OmNom's `~/omnom-v5/context.json` can be mounted read-only). The repository holds only `examples/context.example.json` with synthetic data.
@@ -334,7 +336,7 @@ The owner's real `context.json` stays on the NAS (OmNom's `~/omnom-v5/context.js
 
 Development runs against fakes first, then the development Paperless, and production only with the owner's go-ahead. No paid Mistral requests without the owner's go-ahead.
 
-- **Fake eSCL scanner** (`tools/Kenny.FakeScanner`): an ASP.NET Core app that serves capabilities, status, jobs and synthetic page images, and can simulate an empty feeder, a paper jam after page N, busy (`503`), cancellation, slow pages and PDF-only devices. Used in-process by tests and standalone for UI work.
+- **Fake eSCL scanner** (`tools/Kenny.FakeScanner`): an ASP.NET Core app that serves capabilities, status, jobs and synthetic A4 pages with a little German text (Magick.NET), and simulates an empty feeder (`PagesInFeeder=0`), a paper jam after page N (`JamAfterPage`), a busy scanner (`Busy`), cancellation, slow pages (`PageDelayMs`) and the HP's short `Processing` after a job (`SettleMs`). PDF-only devices are still to come. Used in-process by tests and standalone for UI work.
 - **Mistral and Paperless** mocked with WireMock.Net: string vs block content, `<think>` and fences, invalid JSON, missing keys, `finish_reason: length`, 401/402/429/5xx; Paperless tasks succeeding, failing, duplicate, pending; `PATCH` list replacement; read-back mismatch.
 - **OmNom parity:** a small Python script in `tools/` runs OmNom's functions (`evidence`, `review`, `match_partners`, `without_party`, `amount`, `date_matches`, `period_matches`) on synthetic inputs and writes their results as JSON fixtures; the C# tests must produce the same output. The fixtures are regenerated when OmNom's rules change.
 - **Pipeline:** enhancement on synthetic test images (skewed, blank, low contrast), `ocrmypdf` in the container image, a job surviving a restart in every state.
@@ -366,6 +368,7 @@ OmNom's `replan`/`start` should skip documents with the marker `Quelle: Scan-App
 2. **After the prototype:** keep `Compare`, or settle on one engine, based on the comparison figures.
 3. **To confirm on the development instance:** which fields `post_document` accepts in v3.5.1, the `checksum__iexact` filter, `owner: null` set by the `kenny` user, reading a user's groups at sign-in, and Basic authentication with two-factor accounts.
 4. **Sign-in group:** create the group (default name `kenny-users`) in Paperless and add the family members who scan.
+5. **Until sign-in exists** jobs record the user `unknown`, and the job pages and page images have no access check. Sign-in must cover `/jobs/…` before kenny leaves the workstation.
 
 ## Next steps after approval
 

@@ -24,7 +24,7 @@ public sealed partial class ScannerProbe(EsclClientFactory clients, ILogger<Scan
             LogFailure(scanner.Name, ProbeFailure.Unreachable, ex.StatusCode is { } code ? (int)code : null);
             return Failed(scanner, ProbeFailure.Unreachable);
         }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (TimeoutException)
         {
             LogFailure(scanner.Name, ProbeFailure.Timeout, null);
             return Failed(scanner, ProbeFailure.Timeout);

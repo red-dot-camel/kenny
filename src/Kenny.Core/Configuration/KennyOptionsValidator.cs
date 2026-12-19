@@ -65,6 +65,10 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         foreach (var duplicate in options.Presets.GroupBy(p => p.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
             errors.Add($"Preset id '{duplicate.Key}' is used more than once.");
 
+        if (string.IsNullOrWhiteSpace(options.Jobs.Folder))
+            errors.Add("Kenny:Jobs:Folder is required.");
+        if (string.IsNullOrWhiteSpace(options.Jobs.Database))
+            errors.Add("Kenny:Jobs:Database is required.");
         if (options.Jobs.RetentionDays < 1)
             errors.Add("Kenny:Jobs:RetentionDays must be at least 1.");
 

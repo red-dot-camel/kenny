@@ -35,16 +35,31 @@ public static class EsclDocuments
         return new XDocument(new XDeclaration("1.0", "UTF-8", null), root).ToString();
     }
 
-    public static string Status(FakeScannerProfile profile)
+    public static string Status(FakeScannerProfile profile, FakeJobs? jobs = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        // A configured state other than Idle wins; otherwise the jobs decide.
+        var state = profile.State != "Idle" ? profile.State : jobs?.AnyProcessing == true ? "Processing" : "Idle";
         var root = new XElement(Scan + "ScannerStatus",
             new XAttribute(XNamespace.Xmlns + "scan", Scan),
             new XAttribute(XNamespace.Xmlns + "pwg", Pwg),
             new XElement(Pwg + "Version", "2.63"),
-            new XElement(Pwg + "State", profile.State));
+            new XElement(Pwg + "State", state));
         if (profile.Adf)
-            root.Add(new XElement(Scan + "AdfState", profile.AdfState));
+        {
+            var adf = jobs?.Jammed == true ? "ScannerAdfJam"
+                : profile.AdfState != "ScannerAdfLoaded" ? profile.AdfState
+                : profile.PagesInFeeder > 0 ? "ScannerAdfLoaded" : "ScannerAdfEmpty";
+            root.Add(new XElement(Scan + "AdfState", adf));
+        }
+        if (jobs is not null)
+        {
+            root.Add(new XElement(Scan + "Jobs", jobs.All.Select(j => new XElement(Scan + "JobInfo",
+                new XElement(Pwg + "JobUri", "/eSCL/ScanJobs/" + j.Id),
+                new XElement(Pwg + "JobUuid", j.Id),
+                new XElement(Pwg + "ImagesCompleted", j.Delivered),
+                new XElement(Pwg + "JobState", j.State)))));
+        }
         return new XDocument(new XDeclaration("1.0", "UTF-8", null), root).ToString();
     }
 
