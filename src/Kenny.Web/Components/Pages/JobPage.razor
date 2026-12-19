@@ -86,9 +86,13 @@ else
     else if (_job.State == JobState.Review)
     {
         <p>
-            Ready. The AI proposal and the upload come in a later version of kenny.
+            Ready for review. Editing and the upload come in a later version of kenny.
             <a href="jobs/@_job.Id/document.pdf" target="_blank" rel="noopener">Open the PDF</a>
         </p>
+        @if (_job.AnalysisProblem is { } analysisProblem)
+        {
+            <p class="problem" role="alert">@Messages.For(analysisProblem)</p>
+        }
         @if (_job.MistralProblem is { } mistralProblem)
         {
             <p class="problem" role="alert">@Messages.For(mistralProblem) The AI reads Tesseract's text.</p>
@@ -100,6 +104,98 @@ else
     else if (_job.State == JobState.Cancelled)
     {
         <p>This job was discarded. <a href="">Back to the scanners</a></p>
+    }
+
+    @if (_job.State is JobState.Review && _proposal is { } proposal)
+    {
+        var reply = proposal.Reply;
+        var review = proposal.Review;
+        <section class="proposal">
+            <h2>
+                AI proposal
+                @if (review is not null)
+                {
+                    <span class="badge status-@review.Status">@Messages.For(review.Status)</span>
+                }
+            </h2>
+            @if (!string.IsNullOrWhiteSpace(reply.Decision))
+            {
+                <p class="decision" role="alert"><strong>Decision needed:</strong> @reply.Decision</p>
+            }
+            <dl class="fields">
+                <dt>Title</dt>
+                <dd>@reply.Title <span class="muted">@reply.Title.Length / 128</span></dd>
+                <dt>Summary</dt>
+                <dd>@reply.Summary</dd>
+                @if (review is not null)
+                {
+                    <dt>Date</dt>
+                    <dd>@(review.Proposed.Date ?? "–")</dd>
+                    <dt>Correspondent</dt>
+                    <dd>@(review.Proposed.Correspondent ?? "–")</dd>
+                    <dt>Document type</dt>
+                    <dd>@(review.Proposed.DocumentType ?? "–")</dd>
+                    <dt>Tags</dt>
+                    <dd>@(review.Proposed.Tags.Count > 0 ? string.Join(", ", review.Proposed.Tags) : "–")</dd>
+                    @foreach (var field in review.Proposed.Fields)
+                    {
+                        <dt>@field.Key</dt>
+                        <dd>@field.Value</dd>
+                    }
+                }
+            </dl>
+
+            @if (review is { Checks.Count: > 0 })
+            {
+                <h3>Checks</h3>
+                <table class="checks">
+                    <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Result</th></tr></thead>
+                    <tbody>
+                    @foreach (var check in review.Checks)
+                    {
+                        <tr class="grade-@check.Grade">
+                            <td>@Messages.For(check.Target)</td>
+                            <td>@check.Value</td>
+                            <td class="quote">@check.Quote</td>
+                            <td>
+                                <span class="badge grade-@check.Grade">@Messages.For(check.Grade)</span>
+                                @if (check.Reason is { } reason)
+                                {
+                                    <span class="reason">@Messages.For(reason)</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+
+            @if (review is not null)
+            {
+                var missing = review.Notes.Where(n => n.Kind == ReviewNoteKind.Missing).Select(n => n.Target).OfType<ReviewTarget>().Select(Messages.For).ToList();
+                @if (missing.Count > 0)
+                {
+                    <p class="muted">Not found in the document: @string.Join(", ", missing)</p>
+                }
+                @if (review.Notes.Any(n => n.Kind == ReviewNoteKind.TitleHasDocumentNumber))
+                {
+                    <p class="problem">The title may contain a document number.</p>
+                }
+                @if (review.Unreadable)
+                {
+                    <p class="problem">The AI found the document unreadable or unknown.</p>
+                }
+            }
+            else
+            {
+                <p class="muted">The checks need context.json; the proposal is shown unchecked.</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(reply.Uncertain))
+            {
+                <p><strong>The AI's doubts:</strong> @reply.Uncertain</p>
+            }
+            <p class="muted">@_job.ChatPromptTokens + @_job.ChatCompletionTokens tokens · @(_job.ChatMs / 1000.0) s · prompt version @_job.PromptVersion</p>
+        </section>
     }
 
     @if (_job.State is JobState.Review && _enhanced is { } enhanced)
@@ -175,6 +271,7 @@ else
     IReadOnlyList<EnhancedPage>? _enhanced;
     string? _tesseractText;
     string? _mistralText;
+    Proposal? _proposal;
 
     string PresetLabel =>
         Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase))?.Label ?? _job?.Preset ?? "";
@@ -195,6 +292,7 @@ else
             _enhanced = await Processor.PagesAsync(Id, CancellationToken.None);
             _tesseractText = await Folders.ReadTextAsync(Id, JobFolders.TesseractText, CancellationToken.None);
             _mistralText = await Folders.ReadTextAsync(Id, JobFolders.MistralText, CancellationToken.None);
+            _proposal = await Processor.ProposalAsync(Id, CancellationToken.None);
         }
     }
 

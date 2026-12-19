@@ -27,8 +27,13 @@ public sealed class JobHarness : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(timings ?? Fast);
-        services.AddSingleton(new MistralTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(30) });
-        services.AddSingleton(new Random(1));
+        // Against the real Mistral (the live tests) the real timeouts apply: a chat with high reasoning takes minutes.
+        var probe = new KennyOptions();
+        configure?.Invoke(probe);
+        var live = probe.Mistral.Url == new MistralOptions().Url;
+        services.AddSingleton(live ? new MistralTimings() : new MistralTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(30), ChatRetryStep = TimeSpan.FromMilliseconds(10), ChatTimeout = TimeSpan.FromSeconds(30) });
+        // Jitter of up to a second per retry would slow the tests; a fixed source that returns 0 keeps them fast and deterministic.
+        services.AddSingleton<Random>(new ZeroRandom());
         services.AddOptions<KennyOptions>().Configure(o =>
         {
             o.Scanners.Add(new ScannerOptions { Name = ScannerName, Url = "http://localhost" });
@@ -76,6 +81,11 @@ public sealed class JobHarness : IAsyncDisposable
         Folders.EnsureRoot();
         await Store.EnsureCreatedAsync(Ct);
     }
+
+    /// <summary>The synthetic context of the parity tests.</summary>
+    public static string ParityContext => System.IO.Path.Combine(AppContext.BaseDirectory, "Rules", "Parity", "context.json");
+
+    public Kenny.Core.Ai.MetadataAnalyzer Analyzer => _provider.GetRequiredService<Kenny.Core.Ai.MetadataAnalyzer>();
 
     public Kenny.Core.Ai.Spending Spending => _provider.GetRequiredService<Kenny.Core.Ai.Spending>();
     public JobProcessor Processor => _provider.GetRequiredService<JobProcessor>();
@@ -133,5 +143,10 @@ public sealed class JobHarness : IAsyncDisposable
         SqliteConnection.ClearAllPools();
         await Scanner.DisposeAsync();
         _data.Dispose();
+    }
+
+    sealed class ZeroRandom : Random
+    {
+        public override double NextDouble() => 0;
     }
 }

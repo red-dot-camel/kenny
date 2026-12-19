@@ -67,6 +67,23 @@ def main():
             status = "Prüfen" if w["UNREAD"].search(r["titel"]) else w["priority_checked"](r, out, checks, [])
             return {"out": list(out.items()), "checks": checks, "tags": tags, "notes": notes, "status": status}
 
+        def request(case):
+            # Capture the request OmNom would send, without the network: the first pass, no previous title.
+            sent = {}
+
+            def chat(data, key, docid, timeout):
+                sent.update(data)
+                raise RuntimeError("captured")
+
+            w["chat"] = chat
+            with contextlib.suppress(RuntimeError):
+                w["analyse"](case["text"], "no-key")
+            system = sent["messages"][0]["content"]
+            head, rules = system.split("Regeln und zulässige Werte:\n", 1)
+            return {"head": head + "Regeln und zulässige Werte:\n", "rules": json.loads(rules),
+                    "user": json.loads(sent["messages"][1]["content"]),
+                    "settings": {k: sent[k] for k in ("model", "temperature", "response_format")}}
+
         run = {
             "context": lambda c: w["context"](c["text"]),
             "evidence": lambda c: w["evidence"](c["quote"], c["text"]),
@@ -81,6 +98,7 @@ def main():
             "field_value": lambda c: w["field_value"](c["kind"], c["value"]),
             "unread": lambda c: bool(w["UNREAD"].search(c["title"])),
             "review": review,
+            "request": request,
         }
         results = {name: [{**case, "expected": plain(run[name](case))} for case in group]
                    for name, group in cases.items() if not name.startswith("_")}

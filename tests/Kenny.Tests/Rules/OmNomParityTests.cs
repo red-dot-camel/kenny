@@ -32,6 +32,7 @@ public sealed class OmNomParityTests
     [InlineData("field_value")]
     [InlineData("unread")]
     [InlineData("review")]
+    [InlineData("request")]
     public void Matches_OmNom(string group)
     {
         var cases = Expected[group]!.AsArray();
@@ -39,7 +40,11 @@ public sealed class OmNomParityTests
         var failures = new List<string>();
         foreach (var c in cases.Select(n => n!.AsObject()))
         {
-            var expected = c["expected"]!.ToJsonString(Json);
+            var expectedNode = c["expected"]!.DeepClone();
+            // Deliberate difference: a new scan has no previous title, so kenny leaves OmNom's empty "Titel bisher" out.
+            if (group == "request" && (string?)expectedNode["user"]?["Titel bisher"] == "")
+                expectedNode["user"]!.AsObject().Remove("Titel bisher");
+            var expected = expectedNode.ToJsonString(Json);
             var actual = Run(group, c).ToJsonString(Json);
             if (group == "match_partners")
                 (expected, actual) = (Sorted(expected), Sorted(actual));
@@ -78,7 +83,29 @@ public sealed class OmNomParityTests
             "field_value" => FieldValueNode(S("kind"), PaperlessValues.ForField(S("kind"), S("value"))),
             "unread" => JsonValue.Create(Reviewer.IsUnreadableTitle(S("title"))),
             "review" => ReviewNode(c),
+            "request" => RequestNode(S("text")),
             _ => throw new ArgumentOutOfRangeException(nameof(group), group, null),
+        };
+    }
+
+    // The parts of the request OmNom's first pass sends: the prompt up to the rules, the rules, the user message, the settings.
+    static JsonObject RequestNode(string text)
+    {
+        const string RulesStart = "Regeln und zulässige Werte:\n";
+        var system = MetadataPrompt.System(Context, text);
+        var head = system[..(system.IndexOf(RulesStart, StringComparison.Ordinal) + RulesStart.Length)];
+        var rules = system[head.Length..system.IndexOf('\n', head.Length)];
+        return new JsonObject
+        {
+            ["head"] = head,
+            ["rules"] = JsonNode.Parse(rules),
+            ["user"] = JsonNode.Parse(MetadataPrompt.User(text)),
+            ["settings"] = new JsonObject
+            {
+                ["model"] = new Kenny.Core.Configuration.MistralOptions().Model,
+                ["temperature"] = MistralChatClient.Temperature,
+                ["response_format"] = new JsonObject { ["type"] = MistralChatClient.ResponseFormat },
+            },
         };
     }
 

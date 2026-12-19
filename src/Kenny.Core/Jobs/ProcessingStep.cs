@@ -7,4 +7,5 @@ public enum ProcessingStep
     Enhancing,
     Tesseract,
     MistralOcr,
+    Analysing,
 }

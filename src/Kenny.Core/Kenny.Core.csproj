@@ -10,6 +10,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Ai/Prompts/*.txt" LogicalName="Kenny.Core.Ai.Prompts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Kenny.Tests" />
   </ItemGroup>
 

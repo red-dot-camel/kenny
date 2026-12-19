@@ -12,4 +12,10 @@ public sealed record MistralTimings
     public TimeSpan MaxRetryAfter { get; init; } = TimeSpan.FromSeconds(30);
 
     public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromMinutes(3);
+
+    /// <summary>One chat request with high reasoning effort may take long (OmNom: 900 s).</summary>
+    public TimeSpan ChatTimeout { get; init; } = TimeSpan.FromSeconds(900);
+
+    /// <summary>Chat retries wait this times the attempt number, plus up to a second of jitter (OmNom: 5 s).</summary>
+    public TimeSpan ChatRetryStep { get; init; } = TimeSpan.FromSeconds(5);
 }

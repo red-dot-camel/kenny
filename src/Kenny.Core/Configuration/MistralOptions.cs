@@ -15,6 +15,11 @@ public sealed class MistralOptions
     /// </summary>
     public decimal DailyLimitUsd { get; set; } = 2m;
 
+    /// <summary>Estimated chat prices per million tokens (OmNom's estimate; compare with Mistral's billing).</summary>
+    public decimal ChatInputPricePerMillionUsd { get; set; } = 0.70m;
+
+    public decimal ChatOutputPricePerMillionUsd { get; set; } = 2.10m;
+
     /// <summary>Price of one Mistral OCR page; Mistral's list price was 4 USD per 1000 pages in December 2026.</summary>
     public decimal OcrPricePerPageUsd { get; set; } = 0.004m;
 }

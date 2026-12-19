@@ -23,6 +23,8 @@ public sealed class KennyWebFactory(IReadOnlyDictionary<string, string?> setting
         builder.UseEnvironment("Testing");
         builder.UseSetting("Kenny:Jobs:Folder", Path.Combine(_data.Path, "jobs"));
         builder.UseSetting("Kenny:Jobs:Database", Path.Combine(_data.Path, "kenny.db"));
+        // kenny refuses to start without a valid context.json.
+        builder.UseSetting("Kenny:Context:File", Path.Combine(AppContext.BaseDirectory, "examples", "context.example.json"));
         foreach (var (key, value) in settings)
             builder.UseSetting(key, value);
 

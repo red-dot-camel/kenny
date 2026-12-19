@@ -38,8 +38,17 @@ public static class KennyServices
         {
             http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Mistral.Url);
             http.Timeout = TimeSpan.FromMinutes(10);
-        });
+        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddSingleton<Spending>();
+        services.AddSingleton<ArchiveContextProvider>();
+        services.AddHostedService<ArchiveContextCheck>();
+        services.AddHttpClient<MistralChatClient>((provider, http) =>
+        {
+            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Mistral.Url);
+            // The timeout is per request in MistralChatClient (900 s); this is only a backstop.
+            http.Timeout = TimeSpan.FromMinutes(20);
+        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.AddSingleton<MetadataAnalyzer>();
         services.AddSingleton<JobProcessor>();
 
         services.AddDbContextFactory<KennyDb>((provider, db) =>
@@ -51,4 +60,9 @@ public static class KennyServices
         services.AddHostedService(provider => provider.GetRequiredService<JobRunner>());
         return services;
     }
+
+    // The Mistral clients live in singletons (processor, analyser), so the handler is never replaced; pooled connections
+    // are renewed instead, so a changed DNS entry is picked up (the documented pattern for long-lived clients).
+    static void LongLived(SocketsHttpHandler handler, IServiceProvider provider) =>
+        handler.PooledConnectionLifetime = TimeSpan.FromMinutes(5);
 }

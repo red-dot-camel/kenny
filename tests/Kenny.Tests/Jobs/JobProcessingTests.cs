@@ -17,6 +17,7 @@ public sealed class JobProcessingTests
             o.Ocr.TestDocumentsOnly = true;
             o.Mistral.Url = mistral.Url;
             o.Mistral.DailyLimitUsd = dailyLimit;
+            o.Context.File = JobHarness.ParityContext;
         }, scanner);
 
     [Fact]
@@ -53,6 +54,43 @@ public sealed class JobProcessingTests
         Assert.Equal(4000, job.CostMicroUsd);
         Assert.Equal("# Synthetisches Testdokument", await File.ReadAllTextAsync(kenny.Folders.File(job.Id, JobFolders.MistralText), Ct));
         Assert.Equal(0.004m, (await kenny.Spending.SummaryAsync(Ct)).TodayUsd);
+    }
+
+    [Fact]
+    public async Task Metadata_proposal_is_stored_with_its_prompt_version_and_cost()
+    {
+        Tools.SkipUnlessOcrToolsAreInstalled();
+        using var mistral = new MistralMock()
+            .Ocr(200, MistralMock.Answer("# Synthetisches Testdokument"))
+            .Chat((200, MistralMock.ChatAnswer(MistralMock.ValidReply)));
+        await using var kenny = await Compare(mistral).StartAsync();
+
+        var job = await kenny.ScanAndProcessAsync();
+
+        Assert.Equal(JobState.Review, job.State);
+        Assert.Null(job.AnalysisProblem);
+        Assert.Equal(Kenny.Core.Ai.MetadataPrompt.Version, job.PromptVersion);
+        Assert.Equal((1000, 500), (job.ChatPromptTokens, job.ChatCompletionTokens));
+        Assert.Equal(4000 + 1750, job.CostMicroUsd);
+        var reply = await File.ReadAllTextAsync(kenny.Folders.File(job.Id, JobFolders.AiReply), Ct);
+        Assert.Contains("Rechnung Musterfirma", reply, StringComparison.Ordinal);
+        // The AI read Mistral's text.
+        var user = mistral.ChatRequests[0].RootElement.GetProperty("messages")[1].GetProperty("content").GetString() ?? "";
+        Assert.Contains("# Synthetisches Testdokument", user, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Failing_analysis_still_reaches_the_review()
+    {
+        Tools.SkipUnlessOcrToolsAreInstalled();
+        using var mistral = new MistralMock().Ocr(200, MistralMock.Answer("Text")).Chat((401, "{}"));
+        await using var kenny = await Compare(mistral).StartAsync();
+
+        var job = await kenny.ScanAndProcessAsync();
+
+        Assert.Equal(JobState.Review, job.State);
+        Assert.Equal(Kenny.Core.Ai.AnalysisProblem.Unauthorized, job.AnalysisProblem);
+        Assert.False(kenny.Folders.Exists(job.Id, JobFolders.AiReply));
     }
 
     [Fact]

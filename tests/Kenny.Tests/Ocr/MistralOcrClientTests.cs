@@ -115,7 +115,7 @@ public sealed class MistralOcrClientTests : IDisposable
     public void Key_file_path_may_start_in_the_home_folder() =>
         Assert.Equal(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config/kenny/mistral_key"),
-            MistralKey.Expand("~/.config/kenny/mistral_key"));
+            HomePath.Expand("~/.config/kenny/mistral_key"));
 
     public void Dispose()
     {
