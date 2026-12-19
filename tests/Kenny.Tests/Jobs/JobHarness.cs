@@ -3,7 +3,9 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
+using Kenny.Core.Paperless;
 using Kenny.Tests.Escl;
+using Kenny.Tests.Paperless;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -34,6 +36,14 @@ public sealed class JobHarness : IAsyncDisposable
         services.AddSingleton(live ? new MistralTimings() : new MistralTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(30), ChatRetryStep = TimeSpan.FromMilliseconds(10), ChatTimeout = TimeSpan.FromSeconds(30) });
         // Jitter of up to a second per retry would slow the tests; a fixed source that returns 0 keeps them fast and deterministic.
         services.AddSingleton<Random>(new ZeroRandom());
+        services.AddSingleton(new PaperlessTimings
+        {
+            RetryDelay = TimeSpan.FromMilliseconds(10),
+            RequestTimeout = TimeSpan.FromSeconds(10),
+            UploadTimeout = TimeSpan.FromSeconds(10),
+            TaskPoll = TimeSpan.FromMilliseconds(10),
+            TaskTimeout = TimeSpan.FromSeconds(10),
+        });
         services.AddOptions<KennyOptions>().Configure(o =>
         {
             o.Scanners.Add(new ScannerOptions { Name = ScannerName, Url = "http://localhost" });
@@ -42,11 +52,15 @@ public sealed class JobHarness : IAsyncDisposable
             o.Jobs.Folder = System.IO.Path.Combine(_data.Path, "jobs");
             o.Jobs.Database = System.IO.Path.Combine(_data.Path, "kenny.db");
             o.Mistral.KeyFile = System.IO.Path.Combine(_data.Path, "mistral_key");
+            o.Paperless.Url = "http://paperless.test/";
+            o.Paperless.TokenFile = System.IO.Path.Combine(_data.Path, "paperless_token");
             configure?.Invoke(o);
         });
         File.WriteAllText(System.IO.Path.Combine(_data.Path, "mistral_key"), "test-key");
+        File.WriteAllText(System.IO.Path.Combine(_data.Path, "paperless_token"), FakePaperless.Token);
         services.AddKennyCore();
         services.AddHttpClient(EsclClientFactory.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Scanner.Server.CreateHandler());
+        services.AddHttpClient<PaperlessClient>().ConfigurePrimaryHttpMessageHandler(() => Paperless);
         _provider = services.BuildServiceProvider();
     }
 
@@ -60,6 +74,11 @@ public sealed class JobHarness : IAsyncDisposable
     };
 
     public FakeScannerFactory Scanner { get; }
+
+    /// <summary>The Paperless kenny uploads to; empty until a test adds labels and fields.</summary>
+    public FakePaperless Paperless { get; } = new();
+
+    public ReviewDrafts Drafts => _provider.GetRequiredService<ReviewDrafts>();
     public JobRunner Runner => _provider.GetRequiredService<JobRunner>();
     public JobStore Store => _provider.GetRequiredService<JobStore>();
     public JobFolders Folders => _provider.GetRequiredService<JobFolders>();
@@ -127,6 +146,36 @@ public sealed class JobHarness : IAsyncDisposable
         throw new TimeoutException("The scan did not end.");
     }
 
+    /// <summary>A job waiting in review with a synthetic PDF and the given draft, without scanning or processing.</summary>
+    public async Task<string> SeedReviewAsync(ReviewDraft draft, string? mistralText = null, byte[]? pdf = null)
+    {
+        var id = JobFolders.NewId();
+        Folders.Create(id);
+        await Store.AddAsync(new Job { Id = id, User = "tester", Scanner = ScannerName, Preset = PageByPage, State = JobState.Review, Pages = 1, Created = DateTimeOffset.UtcNow, Updated = DateTimeOffset.UtcNow }, Ct);
+        await Folders.WriteAsync(id, JobFolders.DocumentPdf, pdf ?? SyntheticPdf(id), Ct);
+        if (mistralText is not null)
+            await Folders.WriteTextAsync(id, JobFolders.MistralText, mistralText, Ct);
+        await Drafts.SaveAsync(id, draft, Ct);
+        return id;
+    }
+
+    /// <summary>Bytes that stand for a PDF; Paperless (fake) only computes their checksum.</summary>
+    public static byte[] SyntheticPdf(string seed) => System.Text.Encoding.UTF8.GetBytes("%PDF-1.7 synthetic " + seed);
+
+    /// <summary>Waits until the job leaves <see cref="JobState.Uploading"/> and <see cref="JobState.Finishing"/> and returns it.</summary>
+    public async Task<Job> WaitForUploadAsync(string jobId)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            var job = await Store.GetAsync(jobId, Ct);
+            if (job is { State: not (JobState.Uploading or JobState.Finishing) })
+                return job;
+            await Task.Delay(20, Ct);
+        }
+        throw new TimeoutException("The upload did not end.");
+    }
+
     public async Task<string> StartJobAsync(string preset = PageByPage)
     {
         var start = await Runner.StartAsync("tester", ScannerName, preset, Ct);
@@ -142,6 +191,7 @@ public sealed class JobHarness : IAsyncDisposable
         // Pooled connections would keep the database file open.
         SqliteConnection.ClearAllPools();
         await Scanner.DisposeAsync();
+        Paperless.Dispose();
         _data.Dispose();
     }
 

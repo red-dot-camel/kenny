@@ -2,7 +2,7 @@
 
 Easy scanning for AirScan (eSCL) scanners: kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and uploads the document to Paperless-ngx after a person has reviewed it.
 
-**Status:** early development (December 2026). kenny starts, validates its configuration, reads scanner capabilities and status over eSCL, and shows which presets each scanner can run. OmNom's rules (quotation checks, domain checks, correspondent names, title and value formats) are ported and checked against OmNom's own functions. Scanning, OCR, the AI request, the review screen and the upload follow. Nothing touches Paperless or Mistral yet.
+**Status:** early development (December 2026). kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. *Upload to Paperless* creates missing labels, uploads, finishes the document (owner, custom fields, marker, note, optionally Mistral's text as full text) and verifies it; so far it has run against an in-process fake Paperless only, not a real one. Sign-in and page editing follow.
 
 | Document | Contents |
 | --- | --- |
@@ -110,7 +110,7 @@ Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-n
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server) |
-| `src/Kenny.Core` | Configuration, eSCL client, the rules ported from OmNom, and later the job runner, imaging, OCR, AI and Paperless client |
+| `src/Kenny.Core` | Configuration, eSCL client, jobs, imaging, OCR, the AI step, the rules ported from OmNom, and the Paperless client and upload |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner |
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tests/Kenny.Tests` | Tests |

@@ -4,6 +4,7 @@ using Kenny.Core.Escl;
 using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
+using Kenny.Core.Paperless;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -20,6 +21,7 @@ public static class KennyServices
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(new ScanTimings());
         services.TryAddSingleton(new MistralTimings());
+        services.TryAddSingleton(new PaperlessTimings());
         // Retry jitter only; injectable so tests are deterministic.
         services.TryAddSingleton(Random.Shared);
 
@@ -50,6 +52,17 @@ public static class KennyServices
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddSingleton<MetadataAnalyzer>();
         services.AddSingleton<JobProcessor>();
+        services.AddSingleton<ReviewDrafts>();
+
+        services.AddSingleton<PaperlessToken>();
+        // The timeout is per request in PaperlessClient (30 s, 2 min for the upload); this is only a backstop.
+        services.AddHttpClient<PaperlessClient>((provider, http) =>
+        {
+            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Paperless.Url.TrimEnd('/') + "/");
+            http.Timeout = TimeSpan.FromMinutes(5);
+        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.AddSingleton<PaperlessCatalogCache>();
+        services.AddSingleton<DocumentUploader>();
 
         services.AddDbContextFactory<KennyDb>((provider, db) =>
             db.UseSqlite($"Data Source={Path.GetFullPath(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Jobs.Database)}"));
@@ -61,7 +74,7 @@ public static class KennyServices
         return services;
     }
 
-    // The Mistral clients live in singletons (processor, analyser), so the handler is never replaced; pooled connections
+    // The Mistral and Paperless clients live in singletons (processor, analyser, uploader), so the handler is never replaced; pooled connections
     // are renewed instead, so a changed DNS entry is picked up (the documented pattern for long-lived clients).
     static void LongLived(SocketsHttpHandler handler, IServiceProvider provider) =>
         handler.PooledConnectionLifetime = TimeSpan.FromMinutes(5);
