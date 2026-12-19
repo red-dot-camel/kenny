@@ -1,0 +1,349 @@
+# kenny: design
+
+Status: draft for the owner's approval, 2026-12-19. Open points from the first draft answered the same day. No code yet.
+
+kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral, lets a person review the proposal and uploads the result to Paperless-ngx. Paperless stays a plain archive with no plugins, workflows or post-consumption hooks. The decisions and lessons carried over from OmNom Intelligence are in [scan-app-handover.md](scan-app-handover.md).
+
+## Owner decisions (2026-12-19)
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | Repository | `kenny` on Forgejo, `git.home.arpa/uwe/kenny` |
+| 2 | Review screen | Every document is reviewed before upload |
+| 3 | UI language | German and English, localised from the start |
+| 4 | Devices | Phone and PC: responsive UI, installable as a PWA |
+| 5 | Access | Sign-in with the user's own Paperless credentials |
+| 5 | Document owner | None: uploaded documents have no owner, so every Paperless user sees them |
+| 6 | Paperless API user | A new dedicated user, `kenny` |
+| 7 | AI passes | One pass with `reasoning_effort: "high"` and the complete OCR text |
+| 8 | OCR | Mistral OCR by default (see the gate in [OCR](#ocr)) |
+| 9 | Scanners | No replacement chosen yet, HP not yet checked: generic eSCL, capabilities read at runtime |
+| 10 | Scan storage | Deleted as soon as Paperless confirms the upload |
+| 11 | Presets | A4, 300 dpi, colour. Two modes: manual page by page (default) and duplex |
+| 12 | Uploader | Recorded only in kenny's job log, not in Paperless |
+| 13 | Paperless full text | Paperless keeps the Tesseract text layer of the PDF; kenny does not replace `content` with the Mistral OCR text |
+| 14 | Sign-in group | Only members of one Paperless group may sign in |
+| 15 | Page by page | From the glass (platen) |
+| 16 | Limits | 2 USD of estimated Mistral cost per day; unfinished jobs deleted after 14 days |
+| 17 | Hostname | `kenny.home.arpa` |
+| 18 | OCR in the prototype | Both engines on every job, to compare them, with test documents only while the owner checks retention for Mistral OCR |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["Browser / PWA<br/>(phone, PC)"] <-->|"Blazor Server<br/>SignalR over HTTPS"| W["kenny container"]
+    W -->|"eSCL over HTTP"| S["Scanner<br/>(HP 3102fdw, …)"]
+    W -->|"OCR (default)"| MO["Mistral OCR<br/>/v1/ocr"]
+    W -->|"Metadata"| MC["Mistral chat completions"]
+    W -->|"REST API<br/>http://webserver:8000"| P["Paperless-ngx"]
+    W --- V[("Volume: jobs, SQLite,<br/>data protection keys")]
+    C["context.json<br/>(private, read-only mount)"] --> W
+```
+
+One ASP.NET Core process in one Docker container on the NAS:
+
+- **Blazor Web App** with interactive server rendering. The UI is a view onto jobs and never runs them itself.
+- **Job runner:** a hosted background service that runs each job through its states. A phone that locks its screen drops the SignalR circuit, so all work runs on the server and the UI reconnects to the job's current state. One job runs its CPU-heavy steps (enhancement, local OCR) at a time; others wait in a queue. Each scanner runs one scan at a time.
+- **Job store:** SQLite for job state and metadata, plus one private folder per job for page images, the PDF, the OCR text and the AI result. Both live on a Docker volume.
+
+### Technology
+
+| Concern | Choice | Reason |
+| --- | --- | --- |
+| Runtime | .NET 10 (LTS), ASP.NET Core, Blazor Web App (interactive server) | The owner's expertise. Server rendering keeps API keys and document data off the device |
+| Localisation | `IStringLocalizer` with `.resx` files, `de` and `en`; language from the browser, switchable in the UI | Decision 3. AI output (titles, summaries) stays German, because the archive is German |
+| Image processing | Magick.NET | Deskew, trim, level and blank detection in one managed package; OpenCvSharp brings heavier native dependencies for no gain here |
+| Local OCR and PDF | `ocrmypdf` with Tesseract (`deu`, `eng`) as command-line tools in the image | Produces PDF/A with a text layer; also the OCR fallback |
+| HTTP | `HttpClient` via `IHttpClientFactory`, typed clients for eSCL, Mistral and Paperless | Testable against fakes |
+| Persistence | SQLite through EF Core | One file, no extra container |
+| Tests | xUnit, WireMock.Net for Mistral and Paperless, an in-process fake eSCL scanner, bUnit for components | See [Tests](#tests) |
+
+### Repository layout (planned)
+
+```
+kenny.sln
+src/Kenny.Web/            Blazor UI, sign-in, endpoints, hosting, localisation
+src/Kenny.Core/           Jobs and the job runner; Escl/, Imaging/, Ocr/, Ai/, Rules/, Paperless/
+tests/Kenny.Tests/        Unit and integration tests, OmNom parity fixtures
+tools/Kenny.FakeScanner/  Simulated eSCL scanner, usable in tests and as a standalone dev server
+examples/context.example.json   Synthetic domain context in OmNom's format
+deploy/docker-compose.yml
+Dockerfile
+```
+
+## Job lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Scanning
+    Scanning --> Scanning: next page (manual mode)
+    Scanning --> Processing: done
+    Scanning --> Cancelled
+    Processing --> Review: enhance, OCR, AI done
+    Processing --> Failed
+    Review --> Processing: pages changed / re-analyse
+    Review --> Uploading: user approves
+    Review --> Cancelled: user discards
+    Uploading --> Finishing: Paperless task SUCCESS
+    Uploading --> Failed
+    Finishing --> Done: metadata, marker, note verified
+    Finishing --> Failed
+    Failed --> Uploading: retry
+    Failed --> Cancelled: discard
+    Done --> [*]
+```
+
+Every step records its result before the next one starts, so a container restart resumes a job where it stopped. `Done` deletes the job folder and keeps only a metadata row (job ID, user, page count, Paperless document ID, token counts, estimated cost, timings), with no document content.
+
+## Scanning (eSCL)
+
+### Scanners and capabilities
+
+Scanners are configured by address (`http://<ip>` plus the eSCL root, normally `/eSCL`). On start and on demand kenny reads `GET /eSCL/ScannerCapabilities` and caches it: input sources (platen, ADF simplex, ADF duplex), colour modes, resolutions, document formats, maximum scan area. A preset that a scanner cannot do is shown as unavailable with the reason. mDNS discovery (`_uscan._tcp`) is optional and off by default, because it needs host networking on Synology Docker.
+
+To confirm the HP and a candidate replacement (run on any machine in the home network; prints the capability document, no secrets):
+
+```bash
+curl -s http://<scanner-ip>/eSCL/ScannerCapabilities | xmllint --format - | grep -E 'Platen|Adf|Duplex|ColorMode>|XResolution|DocumentFormatExt'
+```
+
+Some devices serve eSCL only over HTTPS with a self-signed certificate. kenny does not turn off certificate validation: a scanner on HTTPS gets its certificate fingerprint pinned in the configuration.
+
+### Presets
+
+The defaults follow decision 11 and live in the configuration, so they can change without a release:
+
+| Preset | Size | Resolution | Colour | Source | Blank-page removal |
+| --- | --- | --- | --- | --- | --- |
+| Einzelseiten / Page by page (default) | A4 | 300 dpi | RGB24 | Platen (glass) | Off |
+| Duplex | A4 | 300 dpi | RGB24 | ADF duplex | On (empty back sides) |
+
+**Page by page:** each page is its own scan job. After each page the user chooses *Weitere Seite* (next page), *Seite wiederholen* (rescan the last page) or *Fertig* (done). This also works for stapled or fragile originals. A scanner without a glass (such as a pure sheet-fed replacement) offers this preset as unavailable. **Duplex:** one job that feeds every sheet in the ADF and reads both sides.
+
+### Scan flow
+
+1. `GET /eSCL/ScannerStatus`. Refuse to start when the scanner is not `Idle`, or for duplex when `AdfState` is `ScannerAdfEmpty`, `ScannerAdfJam` or `ScannerAdfDoorOpen`, with a clear message.
+2. `POST /eSCL/ScanJobs` with `ScanSettings` (A4 region in 1/300 inch, `InputSource`, `Duplex`, `ColorMode`, `XResolution`/`YResolution`, `Intent` `Document`, `DocumentFormatExt` `image/jpeg`). The `Location` header is the job URI.
+3. `GET <job>/NextDocument` repeatedly: `200` is one page (stored at once); `404` means the job is finished; `503` means not ready yet, so wait and retry with backoff.
+4. If a scanner offers only `application/pdf`, kenny requests that and rasterises the pages for enhancement.
+
+### Error cases
+
+| Situation | Detection | Behaviour |
+| --- | --- | --- |
+| Scanner unreachable | Connection error or timeout on status | Message, job not created |
+| Scanner busy | `503` on `ScanJobs`, or state `Processing` | Retry for up to 30 s, then message *Scanner belegt* |
+| Empty feeder | `AdfState` before start, or `404` on the first `NextDocument` with no pages | Message *Einzug leer*, job stays open for a new attempt |
+| Paper jam mid-job | `NextDocument` fails, `ScannerStatus` shows `ScannerAdfJam` or job state `Aborted` | Pages received so far are kept. The user clears the jam and chooses to continue (scan the remaining sheets as a new batch appended to the job) or discard |
+| Cancelled job | User presses *Abbrechen* | `DELETE <job>`, pages kept or discarded as the user chooses |
+| Job aborted by the device | `410 Gone` or job state `Aborted`/`Canceled` | As a paper jam |
+| Page read stalls | No progress for 60 s | Cancel the eSCL job, keep received pages, offer retry |
+| Unsupported preset | Capabilities | Preset disabled with the reason |
+
+## Enhancement
+
+Per page, with Magick.NET, in this order:
+
+1. **Deskew** (threshold around 40 %), only if the detected angle is between 0.3° and 10°.
+2. **Crop** the scanner background with a fuzzy trim, never closer than a few millimetres to content, and never below 80 % of A4 unless the content clearly is smaller (receipts).
+3. **Blank-page detection** (duplex preset): a page whose share of dark pixels after thresholding stays below a configured limit is marked blank. Blank pages are removed, but shown struck through in the review, where they can be restored.
+4. **Contrast:** normalise levels (auto-level with clipped extremes). Colour stays colour.
+5. **Orientation:** left to `ocrmypdf --rotate-pages` (Tesseract OSD); the review lets the user rotate a page by hand.
+
+The originals stay in the job folder until the job ends, so enhancement can be redone or switched off per page in the review.
+
+## OCR
+
+Two products come out of OCR: the **PDF with a text layer** that goes to Paperless, and the **OCR text** that the AI reads and that the evidence checks compare against.
+
+- **PDF:** always `ocrmypdf` with Tesseract (`-l deu+eng --rotate-pages --output-type pdfa --optimize 1`), locally and free. Mistral OCR returns text without word positions, so it cannot place a text layer.
+- **OCR text, default (decision 8):** Mistral OCR (`POST https://api.mistral.ai/v1/ocr`, model `mistral-ocr-latest`, the enhanced PDF as a base64 data URI). Its text is usually better than Tesseract's on difficult scans.
+- **OCR text, fallback:** Tesseract's text from the same `ocrmypdf` run.
+
+**Prototype: both engines (decision 18).** With `Ocr:Engine` set to `Compare`, every job runs Tesseract and Mistral OCR on the same enhanced PDF. The AI reads the Mistral text, and the review shows both texts so the owner can judge what Mistral OCR adds (see [Review screen](#review-screen)). Per job, kenny logs counts only for each engine: pages, characters, duration, cost, and how many of the AI's quotations are found in that engine's text, by grade. The comparison is a page of these figures over all prototype jobs, without any text.
+
+**Retention gate.** The owner's organisation has Zero Data Retention confirmed for stateless chat completions only. The OCR endpoint is a different service and is not covered until Mistral confirms it; the owner is checking this during development. Until then:
+
+- Only test documents are scanned. `Compare` without the confirmation requires `Ocr:TestDocumentsOnly=true`, and kenny then shows a banner *Prototyp – nur Testdokumente scannen* (prototype, scan test documents only) on the scan and review screens.
+- In that state kenny uploads only to the development Paperless: it refuses to start when `Paperless:Url` is not on the list `Paperless:TestTargets`.
+- `Mistral` alone, and `Compare` against production, need `Ocr:MistralRetentionConfirmed=true`. If Mistral does not confirm retention, kenny falls back to `Tesseract`.
+
+Development starts against a mock; the first real Mistral OCR requests use test documents only, as the owner allowed on 2026-12-19.
+
+If Mistral OCR fails (HTTP error after retries, empty text), the job continues with Tesseract's text and the review shows which engine fed the AI. OCR pages and cost per job are logged; content never is.
+
+## AI metadata
+
+### Request
+
+One request per document (decision 7), following OmNom's settings:
+
+- `POST https://api.mistral.ai/v1/chat/completions`, model `mistral-large-4-0`, `temperature: 0`, `response_format: {"type": "json_object"}`, `reasoning_effort: "high"`.
+- `max_tokens` 32,768; one extra attempt with 65,536 when `finish_reason` is `length`, independent of the ordinary attempts. Timeout 900 s.
+- **System message:** OmNom's first-pass prompt verbatim (see the handover), followed by the relevant parts of `context.json` as JSON (`kontext`, `partner`, `titel`, `typen`, `tags`, `felder`), then the single-pass additions below.
+- **User message:** `{"OCR": "<complete text>"}`, up to 600,000 characters. There is no previous title for a new scan, so `Titel bisher` is left out.
+
+Single-pass additions to the system prompt, adapted from OmNom's second-pass wording without the draft:
+
+```text
+Korrespondent ist immer die Gegenpartei, nie die eigene Seite. Bei selbst verfassten Schreiben ist es der Empfänger. Titel und Kurzfassung dürfen nur enthalten, was das OCR hergibt. Jedes Zitat muss wörtlich im OCR stehen.
+Zusätzliche Pflichtschlüssel: "nicht_vorhanden":[] mit den Namen aus datum, korrespondent, typ, die das Dokument tatsächlich nicht hergibt, sowie "entscheidung":"".
+entscheidung nur ausfüllen, wenn Datum, Korrespondent, Typ oder ein Betrag trotz vollständigem OCR mehrdeutig bleibt oder der Scan mehrere eigenständige Dokumente enthält und ein Mensch zwischen konkreten Möglichkeiten wählen muss. Dann als eine kurze Frage mit den Möglichkeiten formulieren, sonst leer lassen. Alle übrigen Bemerkungen, etwa zu fehlenden Angaben, Anlagen, Lesefehlern, Tags, Steuer oder Zahlungsstatus, gehören nur unter unsicher.
+```
+
+The prompts are kept in resource files under version control with a prompt version number, which is stored with each job.
+
+### Reply handling
+
+- `message.content` may be a string or a list of `thinking` and `text` blocks: keep only `text`, never store or log reasoning. Strip a leading `<think>…</think>` and a surrounding ```` ```json ```` fence.
+- Validate: a JSON object with all keys; `titel` and `kurz` non-empty strings; `tags` and `felder` arrays of objects; `entscheidung` a string. On a schema or JSON error, retry up to three times with `Korrigiere folgenden Formatfehler beim neuen Versuch: <error> . Halte das JSON-Schema exakt ein.` appended, waiting 5 × attempt seconds plus jitter.
+- HTTP: stop at once on 401, 402, 403, 404 (key, billing, model) and show the user that the AI is unavailable; retry 408, 429, 500, 502, 503, 504. A persistent 429 fails the job's analysis step with *später erneut versuchen*.
+- If analysis fails, the job still reaches the review screen with empty fields, so the user can file the document by hand.
+
+### Local checks (port of OmNom)
+
+OmNom's `intelligence.sh` and `tests/test_offline.py` are the specification. Ported to `Kenny.Core/Rules`:
+
+| OmNom function | Purpose in kenny |
+| --- | --- |
+| `context` | Select the parts of `context.json` relevant to this OCR text |
+| `evidence` | Grade each quotation: `Wörtlich`, `Normalisiert`, `Fragmente`, `Offen` |
+| `review`, `date_matches`, `period_matches`, `customer_label_nearby`, `name_in_text` | Domain checks per value; held-back values with their reason |
+| `priority` (adapted) | `Prüfen` / `Kurz prüfen` / `Vorschlag`, shown as a hint in the review; there is no previous date to compare |
+| `match_partners`, `company` | Reuse existing correspondents by name; legal forms kept apart |
+| `without_party`, `same_party` | Drop a last title part that names the correspondent |
+| `amount`, `field_value` | Paperless value formats (`EUR123.45`, `YYYY-MM-DD`, 128 characters) |
+| `UNREAD` | Titles saying unreadable or unknown are flagged |
+
+Hard-coded special cases in OmNom that name the owner's vehicles or vendors move into `context.json` as configuration, so the repository contains no private names. Tax and status tags (`Steuer JJJJ`, `Steuerrelevant`, `Bezahlt`, `ToDo`) are never proposed; the user can set them by hand in the review.
+
+### Costs
+
+Tokens and estimated cost are logged per job: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), Mistral OCR per page at a configured price. A daily limit of 2 USD (decision 16, configurable) stops paid requests for the rest of the day; jobs then fall back to Tesseract and manual filing. The review shows the job's estimated cost. *Neu analysieren* (re-analyse) asks for confirmation, because it is paid again.
+
+## Review screen
+
+Decision 2: every document stops here. On a phone the sections stack; on a PC pages and fields sit side by side.
+
+- **Pages:** thumbnails and a PDF preview. Rotate, delete, reorder, restore a removed blank page, switch enhancement off for a page, rescan or append pages. Changing pages repeats OCR and, after confirmation, the analysis.
+- **Fields:** title (counter against 128 characters), date, correspondent, document type, tags, custom fields, summary (becomes the note). Each AI value shows its quotation and grade. Values the checks held back are not filled in; they are listed below the field with their reason and can be taken over with one tap, because the person reviewing is the evidence.
+- **Correspondent:** a picker of existing Paperless correspondents. The `match_partners` result is shown as *vorhanden* (existing), *neu* (to be created) or *unklar* (several candidates, the user must choose).
+- **Warnings at the top:** `entscheidung` as a question, a title flagged as unreadable or unknown, a possible document number in the title, values over 128 characters, analysis or Mistral OCR unavailable.
+- **OCR comparison (prototype):** both OCR texts side by side per page, with differences highlighted, and for each AI value whether its quotation is found in the Tesseract text, the Mistral text or both. *Mit Tesseract-Text analysieren* (analyse with the Tesseract text) repeats the AI step on the other text for comparison; it is paid, so it asks first.
+- **Actions:** *Hochladen* (upload), *Neu analysieren*, *Verwerfen* (discard, with confirmation). A job can be left in review and picked up later from the job list, on any device, by any signed-in user.
+
+## Upload to Paperless
+
+### Access
+
+kenny uses its own Paperless user `kenny` (decision 6), neither superuser nor staff, with the permissions: documents view, add and change; correspondents, document types, tags and custom fields view and add; notes as in OmNom. It needs no permissions on existing documents. Its API token is a file on the NAS with private permissions, mounted into the container; never in Git or the image.
+
+Inside the Docker network kenny reaches `http://webserver:8000` with `Host: localhost`, which Paperless accepts even when `PAPERLESS_URL` limits host names.
+
+### Steps
+
+1. **Duplicate check.** Compute the PDF's MD5 checksum (Paperless stores MD5) and look for an existing document with `GET /api/documents/?checksum__iexact=<md5>`. If one exists, the job links to it and goes to step 4 instead of uploading again.
+2. **Labels.** Create missing correspondents, types and tags just before the upload, by name after `match_partners`, with `matching_algorithm: 0` and `owner: null`. Custom fields are never created by kenny; a missing field definition is a configuration error shown in the review.
+3. **Upload.** `POST /api/documents/post_document/` with the file and every field `post_document` accepts in v3.5.1 (title, created, correspondent, document_type, tags and possibly custom fields; to be confirmed in the v3.5.1 source). The response is a task UUID, stored at once. Then poll `GET /api/tasks/?task_id=<uuid>` until `SUCCESS` (gives the document ID) or `FAILURE`.
+4. **Finish** with one `PATCH /api/documents/<id>/`, sending the complete lists (a `PATCH` with `tags` or `custom_fields` replaces the whole list):
+   - `owner: null` (decision 5). The upload makes `kenny` the owner, so this needs no extra permission; to be confirmed on the development instance.
+   - custom fields that `post_document` did not take, plus the marker `Quelle` = `Scan-App`, so that OmNom's `replan`/`start` does not count the document as new.
+   - Then `POST /api/documents/<id>/notes/` with `KI · <summary>`, if no `KI ·` note exists yet.
+5. **Verify.** Read the document again and compare every written value. On a match the job is `Done` and its folder is deleted (decision 10).
+
+Each step checks before it acts (existing label, existing note, value already set), so a retry after any failure repeats nothing twice.
+
+### Failures
+
+| Failure | Behaviour |
+| --- | --- |
+| Paperless unreachable, 5xx, timeout | Retry with backoff for a few minutes, then `Failed` with *Erneut versuchen* |
+| Task `FAILURE` as a duplicate | Find the existing document (step 1) and finish it, telling the user it already existed |
+| Task `FAILURE` for another reason (file rejected, consumer error) | `Failed` with Paperless's message; the job folder is kept, so the user can change pages and retry or discard |
+| Task stays pending over 10 minutes | `Failed` with *Paperless verarbeitet noch*; a retry first asks the task again, it never uploads twice |
+| 401/403 | `Failed`, admin message: token or permissions of `kenny` |
+| Mismatch after finishing | `Failed` with the differing field names; the document stays in Paperless and the retry repeats step 4 |
+
+Jobs left in `Failed` or `Review` are deleted after 14 days (decision 16, configurable), with a notice on the job list beforehand.
+
+## Sign-in and access
+
+Decision 5: users sign in with their Paperless username and password.
+
+- kenny checks the credentials with one `GET /api/profile/` using HTTP Basic authentication against Paperless. This has no side effects (`POST /api/token/` would create a token for the user). The password is never stored; kenny keeps only the username, user ID and display name in an encrypted authentication cookie (ASP.NET Core data protection, keys on the volume).
+- Only members of the configured Paperless group (default `kenny-nutzer`) may sign in (decision 14). kenny reads the user's groups from Paperless at sign-in and refuses others with a clear message. Changes to the group take effect at the next sign-in.
+- Sign-in attempts are rate-limited per client and username. The session lasts 30 days on a device and can be ended by signing out.
+- All Paperless writes use the `kenny` service token, never the user's credentials. The signed-in user is recorded in kenny's job log only, not in Paperless (decision 12).
+- Paperless accounts with two-factor authentication: Basic authentication against the API may bypass or fail on it; to be checked on the development instance.
+
+## Configuration
+
+`appsettings.json` with defaults, overridden by environment variables; secrets only as files.
+
+| Setting | Example | Notes |
+| --- | --- | --- |
+| `Paperless:Url` / `Paperless:HostHeader` | `http://webserver:8000` / `localhost` | |
+| `Paperless:TokenFile` | `/run/secrets/paperless_token` | Private file on the NAS |
+| `Paperless:SignInGroup` | `kenny-nutzer` | Required; sign-in is refused when unset |
+| `Mistral:KeyFile` | `/run/secrets/mistral_key` | |
+| `Mistral:Model` | `mistral-large-4-0` | |
+| `Mistral:DailyLimitUsd` | `2` | |
+| `Ocr:Engine` | `Tesseract` \| `Mistral` \| `Compare` | `Compare` (prototype default) needs `Ocr:TestDocumentsOnly=true` or `Ocr:MistralRetentionConfirmed=true`; `Mistral` needs the confirmation |
+| `Ocr:TestDocumentsOnly` | `true` | Banner on, uploads only to `Paperless:TestTargets` |
+| `Paperless:TestTargets` | `["http://paperless-dev-webserver-1:8000"]` | Development Paperless addresses. Use the container name, not the service name `webserver`, because both Compose projects call their service `webserver` and only the container names differ (to be checked with `docker ps` on the NAS) |
+| `Context:File` | `/config/context.json` | OmNom's format, read-only mount |
+| `Scanners` | list of `{ name, url, certificateSha256? }` | |
+| `Presets` | list as in [Presets](#presets) | |
+| `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | |
+| `Marker:Field` / `Marker:Value` | `Quelle` / `Scan-App` | |
+
+The owner's real `context.json` stays on the NAS (OmNom's `~/omnom-v5/context.json` can be mounted read-only). The repository holds only `examples/context.example.json` with synthetic data.
+
+## Privacy and logging
+
+- Document images, OCR text, AI replies and summaries exist only in the job folder (mode 700) and in the review UI for signed-in users. They are deleted when the job is done or expires.
+- Logs contain job IDs, user names, page counts, durations, HTTP status codes, token counts and estimated costs, never content, quotations, reasoning or secrets.
+- Mistral receives the OCR text (chat) and, with `Mistral` or `Compare`, the enhanced PDF (OCR). Before retention for OCR is confirmed, only test documents are scanned. Paperless receives the final PDF and metadata. Nothing else leaves the NAS.
+- kenny is reachable only in the home network through the DSM reverse proxy with HTTPS; it is never exposed publicly.
+
+## Tests
+
+Development runs against fakes first, then the development Paperless, and production only with the owner's go-ahead. No paid Mistral requests without the owner's go-ahead.
+
+- **Fake eSCL scanner** (`tools/Kenny.FakeScanner`): an ASP.NET Core app that serves capabilities, status, jobs and synthetic page images, and can simulate an empty feeder, a paper jam after page N, busy (`503`), cancellation, slow pages and PDF-only devices. Used in-process by tests and standalone for UI work.
+- **Mistral and Paperless** mocked with WireMock.Net: string vs block content, `<think>` and fences, invalid JSON, missing keys, `finish_reason: length`, 401/402/429/5xx; Paperless tasks succeeding, failing, duplicate, pending; `PATCH` list replacement; read-back mismatch.
+- **OmNom parity:** a small Python script in `tools/` runs OmNom's functions (`evidence`, `review`, `match_partners`, `without_party`, `amount`, `date_matches`, `period_matches`) on synthetic inputs and writes their results as JSON fixtures; the C# tests must produce the same output. The fixtures are regenerated when OmNom's rules change.
+- **Pipeline:** enhancement on synthetic test images (skewed, blank, low contrast), `ocrmypdf` in the container image, a job surviving a restart in every state.
+- **UI:** bUnit tests for the review components, localisation keys complete in `de` and `en`.
+- **Development Paperless:** with a synthetic PDF and a `kenny` user there, check `post_document` fields, `owner: null`, the marker, the note, duplicate handling and the Basic-auth sign-in, before any use against production.
+
+## Deployment on the NAS
+
+- **Image:** multi-stage Dockerfile; runtime `mcr.microsoft.com/dotnet/aspnet:10.0` (Debian) with `ocrmypdf`, `tesseract-ocr-deu`, `tesseract-ocr-eng` and `ghostscript` from apt; built for `linux/amd64` (DS918+). Built on the workstation or the NAS and pushed to or pulled from the Forgejo container registry.
+- **Compose project:** `/volume1/docker/kenny`, one service `kenny`, joined to the Paperless network (`paperless_default`; for testing, `paperless-dev_default` with its own token file), port `127.0.0.1:<port>` for the reverse proxy, volumes for `/data` and read-only mounts for `context.json` and the secret files. The folder is taken out of the Synology ACL and made private, as in OmNom's `dev-instance.md`.
+- **Hostname:** `kenny.home.arpa` (decision 17) through an AdGuard DNS rewrite, a DSM reverse proxy entry and an mkcert certificate from the existing CA. DSM assigns new proxy entries to the default certificate, so pick the right one. Blazor Server needs WebSockets: add the WebSocket headers in the proxy entry (*Custom Header → Create → WebSocket*).
+- **Phones:** a PWA and its service worker need a trusted HTTPS certificate, so every family phone must trust the mkcert root CA (Android: install as a user CA, Chrome accepts it; iOS: install the profile and turn on full trust).
+- **Resources:** the DS918+ has a 4-core Celeron J3455 and 8 GB RAM. 300 dpi colour pages cost several seconds each for enhancement and `ocrmypdf`, which is why one job processes at a time. A memory limit on the container keeps Paperless safe.
+- **Updates:** `docker compose pull && docker compose up -d`; jobs in progress resume after the restart.
+
+The README will carry the exact build and deployment commands, in the pattern of OmNom's docs: commands that print no secrets, store tokens with `read -rs`, and run unattended.
+
+## Related change in OmNom
+
+OmNom's `replan`/`start` should skip documents with the marker `Quelle: Scan-App`. That is a separate, small change in `omnom-intelligence`.
+
+## Open points
+
+1. **Mistral OCR retention:** the owner checks with Mistral whether Zero Data Retention covers `/v1/ocr`. Until then the prototype compares both engines on test documents only, against the development Paperless.
+2. **After the prototype:** keep `Compare`, or settle on one engine, based on the comparison figures.
+3. **To confirm on the development instance:** which fields `post_document` accepts in v3.5.1, the `checksum__iexact` filter, `owner: null` set by the `kenny` user, reading a user's groups at sign-in, and Basic authentication with two-factor accounts.
+4. **Sign-in group:** create the group (default name `kenny-nutzer`) in Paperless and add the family members who scan.
+
+## Next steps after approval
+
+1. Solution skeleton: projects, the fake scanner, the test project, the Dockerfile and the README with build and deployment commands.
+2. Port of the rules with parity fixtures.
+3. Scan → enhance → OCR pipeline against the fake scanner.
+4. AI step against the Mistral mock; review screen; upload against the Paperless mock.
+5. Development Paperless, then the real HP scanner, then production with the owner's go-ahead.
