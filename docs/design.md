@@ -17,7 +17,7 @@ kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 6 | Paperless API user | A new dedicated user, `kenny` |
 | 7 | AI passes | One pass with `reasoning_effort: "high"` and the complete OCR text |
 | 8 | OCR | Mistral OCR by default (see the gate in [OCR](#ocr)) |
-| 9 | Scanners | No replacement chosen yet, HP not yet checked: generic eSCL, capabilities read at runtime |
+| 9 | Scanners | Generic eSCL, capabilities read at runtime. HP checked on 2026-12-19 (see [Scanners and capabilities](#scanners-and-capabilities)); no replacement chosen yet |
 | 10 | Scan storage | Deleted as soon as Paperless confirms the upload |
 | 11 | Presets | A4, 300 dpi, colour. Two modes: manual page by page (default) and duplex |
 | 12 | Uploader | Recorded only in kenny's job log, not in Paperless |
@@ -27,6 +27,7 @@ kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 16 | Limits | 2 USD of estimated Mistral cost per day; unfinished jobs deleted after 14 days |
 | 17 | Hostname | `kenny.home.arpa` |
 | 18 | OCR in the prototype | Both engines on every job, to compare them, with test documents only while the owner checks retention for Mistral OCR |
+| 19 | HP presets | The HP runs *Page by page* on the glass only; no feeder preset. Duplex waits for a duplex scanner |
 
 ## Architecture
 
@@ -108,6 +109,8 @@ To confirm the HP and a candidate replacement (run on any machine in the home ne
 ```bash
 curl -s http://<scanner-ip>/eSCL/ScannerCapabilities | xmllint --format - | grep -E 'Platen|Adf|Duplex|ColorMode>|XResolution|DocumentFormatExt'
 ```
+
+**Checked devices.** HP LaserJet Pro MFP 3102fdw at `192.168.178.152` (mDNS `HP6C0B5EE993F2.local`, eSCL also on port 8080), checked on 2026-12-19: eSCL 2.63; glass 75–1200 dpi, feeder 75–300 dpi, one-sided only (50 sheets, no duplex capabilities and no duplex option); black and white, grey and colour; JPEG and PDF. kenny shows *Page by page* as available and *Duplex* as unavailable there. A manual test scan on 2026-12-19 (glass, A4, 300 dpi, colour, JPEG) followed the flow below: `POST ScanJobs` answered `201` in 1.4 s with an absolute `Location`; the first `NextDocument` returned the page after 5.7 s (2480 × 3508 px, 300 dpi, sRGB, 0.48 MB), the second `404`. Right after the job the scanner still reported `Processing`, then `Idle`, so the next page-by-page scan waits for `Idle`. Tesseract read the test page with a mean word confidence of 88; `ocrmypdf` took 2.2 s on the workstation, so expect several times that on the NAS. The answer, with serial number, UUID and URIs removed, is a test fixture. The HP should keep its address through a DHCP reservation. The workstation and the NAS are both in `192.168.178.0/24`, so the container reaches the HP over the Docker bridge without host networking.
 
 Some devices serve eSCL only over HTTPS with a self-signed certificate. kenny does not turn off certificate validation: a scanner on HTTPS gets its certificate fingerprint pinned in the configuration.
 

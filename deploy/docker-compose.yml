@@ -13,7 +13,7 @@ services:
       Kenny__Mistral__KeyFile: /run/secrets/mistral_key
       Kenny__Context__File: /config/context.json
       Kenny__Scanners__0__Name: "HP LaserJet Pro MFP 3102fdw"
-      Kenny__Scanners__0__Url: "http://192.168.178.XX"
+      Kenny__Scanners__0__Url: "http://192.168.178.152"
     volumes:
       - ./data:/data
       - ./context.json:/config/context.json:ro

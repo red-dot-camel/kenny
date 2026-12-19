@@ -2,7 +2,8 @@ namespace Kenny.FakeScanner;
 
 /// <summary>
 /// What the simulated scanner offers, bound from the configuration section <c>FakeScanner</c>.
-/// The defaults describe a device with glass and duplex feeder, like the HP LaserJet Pro MFP 3102fdw is expected to be.
+/// The defaults describe a device with glass and duplex feeder, so both default presets can be exercised.
+/// The HP LaserJet Pro MFP 3102fdw has no duplex feeder: <c>--FakeScanner:Duplex=false</c> (real answer in tests/Kenny.Tests/Escl/Fixtures).
 /// </summary>
 public sealed class FakeScannerProfile
 {

@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="Escl/Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Kenny.Core\Kenny.Core.csproj" />
     <ProjectReference Include="..\..\src\Kenny.Web\Kenny.Web.csproj" />
     <ProjectReference Include="..\..\tools\Kenny.FakeScanner\Kenny.FakeScanner.csproj" />

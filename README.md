@@ -38,7 +38,16 @@ dotnet run --project tools/Kenny.FakeScanner     # http://localhost:5199
 dotnet watch --project src/Kenny.Web             # http://localhost:5080
 ```
 
-In development kenny uses `src/Kenny.Web/appsettings.Development.json`: the fake scanner, prototype mode (banner *Prototype – scan test documents only*) and Tesseract for OCR. The fake scanner's behaviour is set under `FakeScanner` in its configuration, for example `dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:Platen=false` for a scanner without glass.
+### Debugging in VS Code
+
+Open the folder in VS Code with the C# Dev Kit and press **F5**. Two entries in *Run and Debug*:
+
+- **kenny**: builds, starts kenny with the debugger and opens http://localhost:5080. It shows the HP from `appsettings.Development.json`.
+- **kenny + fake scanner**: also starts the simulated scanner on port 5199, with the debugger attached to both. Stopping one stops both.
+
+VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check` and `watch kenny` (hot reload without the debugger).
+
+In development kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, the fake scanner, prototype mode (banner *Prototype – scan test documents only*) and Tesseract for OCR. The fake scanner's behaviour is set under `FakeScanner` in its configuration, for example `dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:Platen=false` for a scanner without glass.
 
 To check a real scanner, add it for one run:
 

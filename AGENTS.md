@@ -25,10 +25,11 @@ Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesser
 | Format check (must pass before a commit) | `dotnet format --verify-no-changes` |
 | Run the fake scanner | `dotnet run --project tools/Kenny.FakeScanner` |
 | Run kenny with hot reload | `dotnet watch --project src/Kenny.Web` |
+| Debug in VS Code | F5: *kenny*, or *kenny + fake scanner* (`.vscode/launch.json`) |
 | Build the container (on request) | `docker build -t kenny:dev .` |
 | Smoke-test the container's tools | `docker run --rm --entrypoint /app/smoke-test.sh kenny:dev` |
 
-`appsettings.Development.json` points kenny at the local fake scanner and a mocked Paperless, with `Ocr:Engine` `Tesseract`. Local secrets (Mistral key, Paperless token) live in files outside the repository, referenced through user secrets or environment variables, never in `appsettings*.json`.
+`appsettings.Development.json` points kenny at the HP, the local fake scanner and a mocked Paperless, with `Ocr:Engine` `Tesseract`. Local secrets (Mistral key, Paperless token) live in files outside the repository, referenced through user secrets or environment variables, never in `appsettings*.json`.
 
 ## Project layout
 
