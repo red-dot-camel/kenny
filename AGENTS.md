@@ -4,7 +4,7 @@ Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes met
 
 ## Working rules
 
-- **Ask before every commit, push, pull request and merge.** The owner approves in one line. The repository is on GitHub (`github.com/red-dot-camel/kenny`, remote `origin`): use `gh`. The owner's Forgejo (`git.home.arpa/uwe/kenny`) is the remote `local-backup`; push `main` there after each push to `origin`, and open no pull requests on it. Major development steps go issue → linked branch → pull request → merge, see [Git](#git).
+- **Ask before every commit, push, pull request and merge, unless the owner explicitly declares "This is a yolo session."** In a yolo session, complete the requested workflow without approval gates or other requests for human intervention. The repository is on GitHub (`github.com/red-dot-camel/kenny`, remote `origin`): use `gh`. The owner's Forgejo (`git.home.arpa/uwe/kenny`) is the remote `local-backup`; push `main` there after each push to `origin`, and open no pull requests on it. Major development steps go issue → linked branch → pull request → merge, see [Git](#git).
 - **Private data stays out.** No credentials, tokens, real documents, OCR text, model replies or the real `context.json` in Git, test fixtures, logs or the conversation. Only counts, IDs and field names may appear in chat. Never ask for a token; give commands that read it without echoing (`read -rs`). Test data is synthetic.
 - **No paid requests without the owner's go-ahead.** Develop against the fake scanner and mocked Mistral and Paperless APIs. Standing go-ahead (2026-12-19): Mistral OCR and chat on test documents only, against the development Paperless, once the pipeline works against the mocks. Live Mistral requests may be used during development from the start, up to 5 USD per development day (`Mistral:DailyLimitUsd` in `appsettings.Development.json`, enforced by Kenny); raising it needs the owner.
 - **Paperless:** the development instance `https://dev.paperless.home.arpa` first; production only with the owner's go-ahead.
@@ -71,7 +71,7 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 
 ## Git
 
-Every major development step (a feature, a redesign, a migration, a non-trivial fix) follows the same path: issue → linked branch → pull request → merge. Each step waits for the owner's approval as described above.
+Every major development step (a feature, a redesign, a migration, a non-trivial fix) follows the same path: issue → linked branch → pull request → merge. Each step waits for the owner's approval as described above, except when the owner explicitly declares "This is a yolo session." In a yolo session, execute the whole applicable workflow autonomously and ask for no confirmation or other human intervention. Keep the privacy, paid-request, production and verification rules in force.
 
 1. **Issue first.** `gh issue create` with a short imperative title, the problem, the intended change and a checklist of acceptance criteria. One deliverable per issue. Private data stays out of issues as it does everywhere else.
 2. **Branch linked to the issue.** `gh issue develop <n> --base main --name <type>/<n>-<slug> --checkout`, where `<type>` is `feature`, `fix` or `docs` and the slug is a few lowercase words, such as `feature/42-review-side-by-side`. This creates the branch on GitHub, links it to the issue and checks it out locally; start from an up-to-date `main` (`git pull --ff-only origin main`). Do not switch branches while uncommitted work would be lost.
