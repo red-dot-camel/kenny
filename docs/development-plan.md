@@ -47,7 +47,7 @@ With two owners, combine Capture with Originals and Review with Workspace. Prior
 
 **First demo:** I1–I5. With slow or unavailable AI, measure one action to start or repeat a scan, zero AI wait, zero capture metadata fields, zero explicit saves and zero lost edits. Interrupt and resume in a second browser. A correct proposal should take one keystroke; measure under 250 ms to open the preloaded next review. **Stage exit:** repeat with a mixed PDF batch and verify original bytes. These are [targets][budgets], not measured results.
 
-**Owner gate:** resolve only the expiry part of decision 16 first. Recommend never expiring captured work awaiting a decision; retain cleanup of empty jobs and temporary files. Keep the spending limit unchanged. Confirm grouping independent jobs into sessions and the landing page separately. Neither blocks testing saves or page identity.
+**Owner gate:** I1 resolves the expiry part of decision 16; see [Job lifecycle](design.md#job-lifecycle). The spending limit is unchanged. Confirm grouping independent jobs into sessions and the landing page separately. Neither blocks testing saves or page identity.
 
 ## 2. Archive: open a document without its job
 

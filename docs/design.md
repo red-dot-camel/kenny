@@ -24,7 +24,7 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 13 | Paperless full text | Dropped on 2026-12-20 with the upload (decision 24): both OCR texts are kept with the job. It was a choice per job between Mistral's text as the document's `content` and Paperless's Tesseract text layer; see [paperless-import-notes.md](paperless-import-notes.md) |
 | 14 | Sign-in group | Only members of one Paperless group may sign in. Void since 2026-12-20: Kenny's own accounts decide who may sign in (decision 25) |
 | 15 | Page by page | From the glass (platen) |
-| 16 | Limits | 2 USD of estimated Mistral cost per day; unfinished jobs deleted after 14 days |
+| 16 | Limits | 2 USD of estimated Mistral cost per day; only abandoned empty jobs expire after 14 days by default (I1, #19) |
 | 17 | Hostname | `kenny.home.arpa` |
 | 18 | OCR in the prototype | Both engines on every job, to compare them, with test documents only while the owner checks retention for Mistral OCR. The tie to the development Paperless (`Paperless:TestTargets`) went with the upload on 2026-12-20 |
 | 19 | HP presets | The HP runs *Page by page* on the glass only; no feeder preset. Duplex waits for a duplex scanner |
@@ -90,7 +90,9 @@ Every step records its result before the next one starts, so a container restart
 
 **Implemented so far: scanning.** A job's row (table `jobs`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If Kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* moves the job to `Processing`.
 
-**Implemented so far: processing.** One job at a time runs enhancement, `ocrmypdf`, Mistral OCR and the AI step; the job page shows the step. Each step writes its result to the job folder (`enhanced/page-001.jpg`, `pages.json`, `document.pdf`, `ocr-tesseract.txt`, `ocr-tesseract-pages.json`, `ocr-mistral.txt`, `ocr-mistral-pages.json`, `ai-reply.json`) and is skipped when it exists, so a restart resumes processing. `pages.json` identifies every ordered source page and maps it to its enhanced preview and 1-based PDF/OCR page; a page left out as blank has no OCR page. The two engine JSON files keep page text and source references without replacing the combined text files used by the AI and local checks. A job then waits in `Review` (see [Review screen](#review-screen)). The checks run again each time the page loads, so a corrected `context.json` applies at once. A failure (`ocrmypdf` missing or failing, a page format Kenny cannot read) puts the job in `Failed` with *Process again* and *Discard*. Open jobs untouched for `Jobs:RetentionDays` are discarded (checked at start and every 6 hours); `Done` jobs never are. The schema changes only through EF Core migrations (decision 23).
+**Implemented so far: processing.** One job at a time runs enhancement, `ocrmypdf`, Mistral OCR and the AI step; the job page shows the step. Each step writes its result to the job folder (`enhanced/page-001.jpg`, `pages.json`, `document.pdf`, `ocr-tesseract.txt`, `ocr-tesseract-pages.json`, `ocr-mistral.txt`, `ocr-mistral-pages.json`, `ai-reply.json`) and is skipped when it exists, so a restart resumes processing. `pages.json` identifies every ordered source page and maps it to its enhanced preview and 1-based PDF/OCR page; a page left out as blank has no OCR page. The two engine JSON files keep page text and source references without replacing the combined text files used by the AI and local checks. A job then waits in `Review` (see [Review screen](#review-screen)). The checks run again each time the page loads, so a corrected `context.json` applies at once. A failure (`ocrmypdf` missing or failing, a page format Kenny cannot read) puts the job in `Failed` with *Process again* and *Discard*. The schema changes only through EF Core migrations (decision 23).
+
+**Retention.** At startup and every six hours, Kenny expires abandoned empty jobs untouched for `Jobs:RetentionDays`. A committed source page (including a scanner PDF) or saved `review.json` protects the whole job, regardless of the database page count or a jam, interruption or processing failure. Processing products alone do not mark a job as captured. Active scans and processing are not expired; startup treats scan flags left by a previous process as interrupted. `Done` jobs never expire. Startup removes leftover `.tmp-*` files before resuming work; periodic cleanup removes them from idle jobs past the retention interval, including retained jobs, without touching committed files. Explicit *Discard* still deletes the whole unaccepted job folder.
 
 **Implemented so far: accept.** *Accept* in the review moves the job to `Done` (decision 24): the row records who accepted it and when (`reviewed_by`, `reviewed`), and the job folder keeps the PDF, both OCR texts, the AI reply and the reviewed values (`review.json`) until the archive takes them over. The migration `RemovePaperlessUpload` dropped the upload's columns and returned jobs that were uploading, finishing or had failed in the upload to `Review`.
 
@@ -284,8 +286,6 @@ Kenny writes nothing to Paperless (decision 24) and no longer asks it who may si
 
 Inside the Docker network Kenny reaches `http://webserver:8000` with `Host: localhost`, which Paperless accepts even when `PAPERLESS_URL` limits host names. The token of `kenny` is a file on the NAS with private permissions, mounted into the container; never in Git or the image.
 
-Jobs left in `Failed` or `Review` are deleted after 14 days (decision 16, configurable); `Done` jobs are kept.
-
 ## Sign-in and access
 
 Decision 25: Kenny's own accounts, in the table `accounts` (`src/Kenny.Core/Access`).
@@ -312,7 +312,7 @@ Decision 22. The settings pages (*Settings* in the header) change settings while
 - **Not editable.** The safety gates of decision 18 (`Ocr:*`), addresses, file paths and secrets stay in the files.
 - **Log.** The section and the user name, never the values.
 
-**Implemented so far: general settings.** Date and time format (with a live example), the daily Mistral limit (0 to 1,000 USD), how long unfinished jobs are kept (1 to 365 days) and how long a session lasts (1 to 365 days). *Accounts* is described in [Sign-in and access](#sign-in-and-access). Scanners and presets, and the archive context (imported once from `context.json`, then exported to it after every change), follow in their own branches.
+**Implemented so far: general settings.** Date and time format (with a live example), the daily Mistral limit (0 to 1,000 USD), abandoned empty job retention (1 to 365 days) and how long a session lasts (1 to 365 days). *Accounts* is described in [Sign-in and access](#sign-in-and-access). Scanners and presets, and the archive context (imported once from `context.json`, then exported to it after every change), follow in their own branches.
 
 To undo every change made in the UI, delete the rows: `delete from settings;` in `psql` (development: `docker compose -f deploy/dev/compose.yml exec postgres psql -U kenny`), then restart Kenny; the files apply again.
 
@@ -343,7 +343,7 @@ To undo every change made in the UI, delete the rows: `delete from settings;` in
 | `Mistral:ChatInputPricePerMillionUsd` / `Mistral:ChatOutputPricePerMillionUsd` | `0.70` / `2.10` | OmNom's estimate |
 | `Scanners` | list of `{ name, url, certificateSha256? }` | |
 | `Presets` | list as in [Presets](#presets) | |
-| `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Retention: 1 to 365 days, editable on the settings page |
+| `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Empty-job retention and idle temporary file cleanup: 1 to 365 days, editable on the settings page. Captured work and accepted jobs do not expire |
 
 The owner's real `context.json` stays on the NAS and is never in Git, the image or the conversation; Kenny and OmNom read the same file, and there is no second copy (handover, "The context file"). Production mounts `/var/services/homes/admin-user/omnom-v5/context.json`, development on the NAS `…/omnom-dev/context.json`, read-only at `/config/context.json`; only `admin-user` can read it, so the container runs with that user's UID and GID. On the workstation, for now, the development context is a snapshot copied from the NAS over SSH to `~/.config/kenny/context.json` (mode 600), a deliberate, temporary exception to "no second copy": the NAS offers no SFTP for an `sshfs` mount yet, and a shared folder replaces the copy later. The copy is named in `appsettings.Local.json`, which only the Development environment reads, after `appsettings.Development.json`, so environment variables and the command line still win. The repository holds two synthetic examples: `docs/context.example.json` from the handover (the format reference) and `examples/context.example.json` (development and tests, with Kenny's optional keys). Both are checked by tests. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md`.
 
@@ -351,7 +351,7 @@ The owner's real `context.json` stays on the NAS and is never in Git, the image 
 
 ## Privacy and logging
 
-- Document images, OCR text, AI replies, the review draft (`review.json`: titles, values, summaries) exist only in the job folder (mode 700) and in the review UI for signed-in users. They are deleted when the job is discarded or expires; an accepted job keeps them for the archive (decision 24).
+- Document images, OCR text, AI replies, the review draft (`review.json`: titles, values, summaries) exist only in the job folder (mode 700) and in the review UI for signed-in users. Explicit discard deletes the folder; automatic expiry is limited to abandoned empty jobs (see [Job lifecycle](#job-lifecycle)). An accepted job keeps its files for the archive (decision 24).
 - Logs contain job IDs, user names, page counts, durations, HTTP status codes, token counts and estimated costs, never content, quotations, reasoning or secrets.
 - Mistral receives the OCR text (chat) and, with `Mistral` or `Compare`, the enhanced PDF (OCR). Before retention for OCR is confirmed, only test documents are scanned. Paperless receives nothing but sign-in checks (decision 24). Nothing else leaves the NAS.
 - Kenny is reachable only in the home network through the DSM reverse proxy with HTTPS; it is never exposed publicly.
@@ -411,7 +411,7 @@ This is a proposed development plan, not a change to current behaviour. Each pha
 
 Deliver in small steps, using the existing job runner and review rather than building a generic workflow engine up front.
 
-1. **Protect captured work.** Resolve decision 16 first. Separate disposable artefacts from captured pages and drafts. Verify that captured work survives the retention interval, restart and a failed analysis, while explicit discard still works.
+1. **Protect captured work.** Decision 16 now limits expiry to abandoned empty jobs; see [Job lifecycle](#job-lifecycle).
 2. **Scan continuously.** Remember scanner and preset, confirm capture, offer *Scan next document* as soon as the scanner is free and group jobs by session. Test with deliberately slow analysis and the fake scanner. Include page-by-page controls and feedback from the [UI plan](ui-plan.md).
 3. **Resume and review.** Separate processing, review and recovery in the inbox. Add visible autosave, inline evidence, keyboard navigation, *Skip* and *Accept & next*. Verify that another browser can resume a draft and that a failed save cannot advance the queue.
 4. **Upload PDFs.** Separate capture source from shared processing. Preserve originals, handle existing text and multiple files, and surface failures per file. Use the same review inbox.

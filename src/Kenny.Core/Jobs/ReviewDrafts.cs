@@ -41,11 +41,8 @@ public sealed partial class ReviewDrafts(
     }
 
     /// <summary>Loads a draft and exposes whether creating it for the first time could be saved.</summary>
-    public async Task<(ReviewDraft Draft, DraftSaveResult Save)> OpenAsync(string jobId, CancellationToken cancellationToken)
-    {
-        var gate = _gates.GetOrAdd(jobId, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+    public Task<(ReviewDraft Draft, DraftSaveResult Save)> OpenAsync(string jobId, CancellationToken cancellationToken) =>
+        WithDraftGateAsync(jobId, async () =>
         {
             if (await GetAsync(jobId, cancellationToken).ConfigureAwait(false) is { } draft)
                 return (draft, new DraftSaveResult(DraftSaveStatus.Saved, draft));
@@ -53,42 +50,26 @@ public sealed partial class ReviewDrafts(
             draft = Create(proposal, contexts.Get());
             var save = await SaveCoreAsync(jobId, draft, cancellationToken).ConfigureAwait(false);
             return (draft, save);
-        }
-        finally
-        {
-            gate.Release();
-        }
-    }
+        }, cancellationToken);
 
     /// <summary>
     /// Saves if the browser still has the stored revision. A conflict leaves the stored draft and the browser's edits unchanged.
     /// </summary>
-    public async Task<DraftSaveResult> SaveAsync(string jobId, ReviewDraft draft, CancellationToken cancellationToken)
+    public Task<DraftSaveResult> SaveAsync(string jobId, ReviewDraft draft, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        var gate = _gates.GetOrAdd(jobId, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return await SaveCoreAsync(jobId, draft, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            gate.Release();
-        }
+        return WithDraftGateAsync(jobId, () => SaveCoreAsync(jobId, draft, cancellationToken), cancellationToken);
     }
 
     /// <summary>Runs acceptance only while the expected revision is current and the complete draft is valid.</summary>
-    public async Task<JobCommandResult> AcceptIfCurrentAsync(
+    public Task<JobCommandResult> AcceptIfCurrentAsync(
         string jobId,
         int expectedRevision,
         Func<Task<JobCommandResult>> accept,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(accept);
-        var gate = _gates.GetOrAdd(jobId, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        return WithDraftGateAsync(jobId, async () =>
         {
             var draft = await GetAsync(jobId, cancellationToken).ConfigureAwait(false);
             if (draft is null)
@@ -98,6 +79,17 @@ public sealed partial class ReviewDrafts(
             if (Validate(draft, contexts.Get()).Count > 0)
                 return JobCommandResult.InvalidDraft;
             return await accept().ConfigureAwait(false);
+        }, cancellationToken);
+    }
+
+    // Folder cleanup takes the same gate as draft writes, before acquiring the job row lock.
+    internal async Task<T> WithDraftGateAsync<T>(string jobId, Func<Task<T>> action, CancellationToken cancellationToken)
+    {
+        var gate = _gates.GetOrAdd(jobId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await action().ConfigureAwait(false);
         }
         finally
         {

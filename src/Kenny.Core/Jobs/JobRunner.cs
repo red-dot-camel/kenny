@@ -71,7 +71,7 @@ public sealed partial class JobRunner(
             return JobCommandResult.NotFound;
         if (job.State != JobState.Scanning)
             return JobCommandResult.WrongState;
-        if (action == ScanAction.Rescan && (job.Mode != ScanMode.PageByPage || job.Pages == 0))
+        if (action == ScanAction.Rescan && (job.Mode != ScanMode.PageByPage || folders.Pages(jobId).Count == 0))
             return JobCommandResult.NothingToRescan;
         var settings = options.CurrentValue;
         var scanner = settings.Scanners.FirstOrDefault(s => string.Equals(s.Name, job.Scanner, StringComparison.OrdinalIgnoreCase));
@@ -89,11 +89,20 @@ public sealed partial class JobRunner(
         }
         try
         {
-            await store.UpdateAsync(jobId, j =>
+            var started = await store.UpdateIfAsync(jobId, j =>
             {
+                if (j.State != JobState.Scanning)
+                    return false;
                 j.Scanning = true;
                 j.ScanProblem = null;
+                return true;
             }, cancellationToken).ConfigureAwait(false);
+            if (started is null)
+            {
+                _running.TryRemove(jobId, out _);
+                run.Dispose();
+                return JobCommandResult.WrongState;
+            }
         }
         catch
         {
@@ -115,14 +124,21 @@ public sealed partial class JobRunner(
             return JobCommandResult.WrongState;
         if (job.Scanning || _running.ContainsKey(jobId))
             return JobCommandResult.ScanRunning;
-        if (folders.Pages(jobId).Count == 0)
+        var pages = folders.Pages(jobId).Count;
+        if (pages == 0)
             return JobCommandResult.NoPages;
-        await store.UpdateAsync(jobId, j =>
+        var updated = await store.UpdateIfAsync(jobId, j =>
         {
+            if (j.State != JobState.Scanning || j.Scanning || _running.ContainsKey(jobId))
+                return false;
             j.State = JobState.Processing;
             j.Step = ProcessingStep.Waiting;
+            j.Pages = pages;
+            return true;
         }, cancellationToken).ConfigureAwait(false);
-        LogFinished(jobId, job.Pages);
+        if (updated is null)
+            return JobCommandResult.WrongState;
+        LogFinished(jobId, pages);
         StartProcessing(jobId);
         return JobCommandResult.Accepted;
     }
@@ -135,9 +151,11 @@ public sealed partial class JobRunner(
             return JobCommandResult.NotFound;
         if (job.State != JobState.Failed || _running.ContainsKey(jobId))
             return JobCommandResult.WrongState;
-        folders.DeleteProcessingFiles(jobId);
-        await store.UpdateAsync(jobId, j =>
+        var updated = await store.UpdateIfAsync(jobId, j =>
         {
+            if (j.State != JobState.Failed || _running.ContainsKey(jobId))
+                return false;
+            folders.DeleteProcessingFiles(jobId);
             j.State = JobState.Processing;
             j.Step = ProcessingStep.Waiting;
             j.ProcessingProblem = null;
@@ -145,7 +163,10 @@ public sealed partial class JobRunner(
             j.TextSource = null;
             j.AnalysisProblem = null;
             j.PromptVersion = null;
+            return true;
         }, cancellationToken).ConfigureAwait(false);
+        if (updated is null)
+            return JobCommandResult.WrongState;
         StartProcessing(jobId);
         return JobCommandResult.Accepted;
     }
@@ -184,21 +205,18 @@ public sealed partial class JobRunner(
         return await drafts.AcceptIfCurrentAsync(jobId, expectedRevision, async () =>
         {
             var now = time.GetUtcNow();
-            var accepted = false;
-            var pages = 0;
-            await store.UpdateAsync(jobId, j =>
+            var accepted = await store.UpdateIfAsync(jobId, j =>
             {
                 if (j.State != JobState.Review || _running.ContainsKey(jobId))
-                    return;
-                accepted = true;
-                pages = j.Pages;
+                    return false;
                 j.State = JobState.Done;
                 j.ReviewedBy = reviewer;
                 j.Reviewed = now;
+                return true;
             }, cancellationToken).ConfigureAwait(false);
-            if (!accepted)
+            if (accepted is null)
                 return JobCommandResult.WrongState;
-            LogAccepted(jobId, reviewer, pages);
+            LogAccepted(jobId, reviewer, accepted.Pages);
             return JobCommandResult.Accepted;
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -211,15 +229,20 @@ public sealed partial class JobRunner(
             return JobCommandResult.NotFound;
         if (job.State != JobState.Review || _running.ContainsKey(jobId))
             return JobCommandResult.WrongState;
-        folders.Remove(jobId, JobFolders.AiReply);
-        folders.Remove(jobId, JobFolders.ReviewDraft);
-        await store.UpdateAsync(jobId, j =>
+        var updated = await drafts.WithDraftGateAsync(jobId, () => store.UpdateIfAsync(jobId, j =>
         {
+            if (j.State != JobState.Review || _running.ContainsKey(jobId))
+                return false;
+            folders.Remove(jobId, JobFolders.AiReply);
+            folders.Remove(jobId, JobFolders.ReviewDraft);
             j.State = JobState.Processing;
             j.Step = ProcessingStep.Waiting;
             j.AnalysisProblem = null;
             j.PromptVersion = null;
-        }, cancellationToken).ConfigureAwait(false);
+            return true;
+        }, cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (updated is null)
+            return JobCommandResult.WrongState;
         StartProcessing(jobId);
         return JobCommandResult.Accepted;
     }
@@ -277,14 +300,22 @@ public sealed partial class JobRunner(
             await run.Cancellation.CancelAsync().ConfigureAwait(false);
             await run.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
-        await store.UpdateAsync(jobId, j =>
+        return await drafts.WithDraftGateAsync(jobId, async () =>
         {
-            j.State = JobState.Cancelled;
-            j.Scanning = false;
+            var cancelled = await store.UpdateIfAsync(jobId, j =>
+            {
+                if (j.State is JobState.Done or JobState.Cancelled)
+                    return false;
+                j.State = JobState.Cancelled;
+                j.Scanning = false;
+                return true;
+            }, cancellationToken).ConfigureAwait(false);
+            if (cancelled is null)
+                return JobCommandResult.WrongState;
+            folders.Delete(jobId);
+            LogCancelled(jobId, cancelled.Pages);
+            return JobCommandResult.Accepted;
         }, cancellationToken).ConfigureAwait(false);
-        folders.Delete(jobId);
-        LogCancelled(jobId, job.Pages);
-        return JobCommandResult.Accepted;
     }
 
     async Task RunScanAsync(Job job, ScannerOptions scanner, PresetOptions preset, ScanAction action, CancellationToken cancellationToken)
@@ -338,7 +369,8 @@ public sealed partial class JobRunner(
             return new ScanOutcome(0, ScanProblem.Busy);
         try
         {
-            var number = action == ScanAction.Rescan ? job.Pages : job.Pages + 1;
+            var pagesOnDisk = folders.Pages(job.Id).Count;
+            var number = action == ScanAction.Rescan ? pagesOnDisk : pagesOnDisk + 1;
             return await scans.RunAsync(clients.Create(scanner), ScanRequest.For(preset), async (page, ct) =>
             {
                 var data = page.Data ?? throw new InvalidOperationException("A page without data.");
@@ -357,10 +389,10 @@ public sealed partial class JobRunner(
     async Task IHostedService.StartAsync(CancellationToken cancellationToken)
     {
         folders.EnsureRoot();
+        await CleanUpAsync(startup: true, cancellationToken).ConfigureAwait(false);
 
         foreach (var job in await store.FindAsync(j => j.Scanning, cancellationToken).ConfigureAwait(false))
         {
-            folders.RemoveTemporaryFiles(job.Id);
             var pages = folders.Pages(job.Id).Count;
             await store.UpdateAsync(job.Id, j =>
             {
@@ -373,12 +405,10 @@ public sealed partial class JobRunner(
 
         foreach (var job in await store.FindAsync(j => j.State == JobState.Processing, cancellationToken).ConfigureAwait(false))
         {
-            folders.RemoveTemporaryFiles(job.Id);
             LogResumed(job.Id);
             StartProcessing(job.Id);
         }
 
-        await DeleteExpiredAsync(cancellationToken).ConfigureAwait(false);
         _retention = RetentionLoopAsync(_stopping.Token);
     }
 
@@ -395,7 +425,7 @@ public sealed partial class JobRunner(
         try
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
-                await DeleteExpiredAsync(cancellationToken).ConfigureAwait(false);
+                await CleanUpAsync(startup: false, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -403,18 +433,43 @@ public sealed partial class JobRunner(
         }
     }
 
-    // Open jobs untouched for the retention period are discarded (decision 16).
-    async Task DeleteExpiredAsync(CancellationToken cancellationToken)
+    async Task CleanUpAsync(bool startup, CancellationToken cancellationToken)
     {
         var cutoff = time.GetUtcNow().AddDays(-options.CurrentValue.Jobs.RetentionDays);
-        // Done jobs are kept for the archive (decision 24); only open ones expire.
-        var expired = await store.FindAsync(j => j.State != JobState.Done && j.State != JobState.Cancelled && j.State != JobState.Processing
-            && !j.Scanning, cancellationToken).ConfigureAwait(false);
-        foreach (var job in expired.Where(j => j.Updated < cutoff))
+        var candidates = await store.FindAsync(j => j.State != JobState.Cancelled
+            && (startup || (j.Updated < cutoff && !j.Scanning && j.State != JobState.Processing)), cancellationToken).ConfigureAwait(false);
+        foreach (var job in candidates)
         {
-            await store.UpdateAsync(job.Id, j => j.State = JobState.Cancelled, cancellationToken).ConfigureAwait(false);
-            folders.Delete(job.Id);
-            LogExpired(job.Id, job.Pages);
+            Task<Job?> CleanJobAsync() => store.UpdateIfAsync(job.Id, current =>
+            {
+                if (current.State != job.State || _running.ContainsKey(job.Id)
+                    || (!startup && (current.Scanning || current.Updated >= cutoff)))
+                    return false;
+
+                folders.RemoveTemporaryFiles(job.Id);
+                if (current.State is JobState.Done or JobState.Processing || current.Updated >= cutoff
+                    || folders.HasCapturedWork(job.Id))
+                    return false;
+
+                folders.Delete(job.Id);
+                current.State = JobState.Cancelled;
+                current.Scanning = false;
+                current.Pages = 0;
+                return true;
+            }, cancellationToken);
+
+            try
+            {
+                var expired = job.State == JobState.Review
+                    ? await drafts.WithDraftGateAsync(job.Id, CleanJobAsync, cancellationToken).ConfigureAwait(false)
+                    : await CleanJobAsync().ConfigureAwait(false);
+                if (expired is not null)
+                    LogExpired(job.Id);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogCleanupFailed(job.Id, ex.GetType().Name);
+            }
         }
     }
 
@@ -460,6 +515,9 @@ public sealed partial class JobRunner(
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: processing resumed after a restart")]
     partial void LogResumed(string jobId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} deleted after the retention period, {Pages} pages")]
-    partial void LogExpired(string jobId, int pages);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Empty job {JobId} deleted after the retention period")]
+    partial void LogExpired(string jobId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not clean job {JobId}: {ErrorType}")]
+    partial void LogCleanupFailed(string jobId, string errorType);
 }

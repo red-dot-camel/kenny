@@ -153,7 +153,7 @@ public sealed class JobRunnerTests
     {
         await using var kenny = new JobHarness();
         await kenny.PrepareAsync();
-        var job = await Seed(kenny, scanning: true, updated: DateTimeOffset.UtcNow);
+        var job = await Seed(kenny, scanning: true, updated: DateTimeOffset.UtcNow.AddDays(-15));
         await kenny.Folders.WritePageAsync(job.Id, 1, [1, 2, 3], "image/jpeg", Ct);
         await File.WriteAllBytesAsync(Path.Combine(kenny.Folders.Root, job.Id, ".tmp-leftover"), [0], Ct);
 
@@ -164,21 +164,85 @@ public sealed class JobRunnerTests
         Assert.Equal(ScanProblem.Interrupted, recovered?.ScanProblem);
         Assert.Equal(1, recovered?.Pages);
         Assert.Equal(["page-001.jpg"], Directory.EnumerateFiles(Path.Combine(kenny.Folders.Root, job.Id)).Select(Path.GetFileName));
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(kenny.Folders.Pages(job.Id)[0], Ct));
     }
 
     [Fact]
-    public async Task Open_job_untouched_for_the_retention_period_is_deleted_on_start()
+    public async Task Startup_expires_only_old_empty_jobs_and_cleans_temporary_output()
     {
         await using var kenny = new JobHarness();
         await kenny.PrepareAsync();
-        var old = await Seed(kenny, scanning: false, updated: DateTimeOffset.UtcNow.AddDays(-15));
+        var cutoff = DateTimeOffset.UtcNow.AddDays(-15);
+        cutoff = cutoff.AddTicks(-(cutoff.Ticks % TimeSpan.TicksPerSecond));
+        var old = await Seed(kenny, scanning: true, updated: cutoff, pages: 2);
         var recent = await Seed(kenny, scanning: false, updated: DateTimeOffset.UtcNow.AddDays(-13));
+        var captured = await Seed(kenny, scanning: false, updated: cutoff);
+        await kenny.Folders.WritePageAsync(captured.Id, 1, [1, 2, 3], "application/pdf", Ct);
+        var captureTemp = kenny.Folders.TemporaryFile(captured.Id, ".pdf");
+        await File.WriteAllBytesAsync(captureTemp, [0], Ct);
+        await kenny.Folders.WriteAsync(old.Id, JobFolders.EnhancedPage(1), [0], Ct);
+        var draft = await Seed(kenny, scanning: false, updated: cutoff, state: JobState.Review);
+        Assert.Equal(DraftSaveStatus.Saved,
+            (await kenny.Drafts.SaveAsync(draft.Id, new ReviewDraft { Title = "Synthetic draft" }, Ct)).Status);
 
         await kenny.StartAsync();
 
         Assert.Equal(JobState.Cancelled, (await kenny.Store.GetAsync(old.Id, Ct))?.State);
         Assert.False(Directory.Exists(Path.Combine(kenny.Folders.Root, old.Id)));
         Assert.Equal(JobState.Scanning, (await kenny.Store.GetAsync(recent.Id, Ct))?.State);
+        var retained = await kenny.Store.GetAsync(captured.Id, Ct);
+        Assert.Equal(JobState.Scanning, retained?.State);
+        Assert.Equal(captured.Updated, retained?.Updated);
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(kenny.Folders.Pages(captured.Id)[0], Ct));
+        Assert.False(File.Exists(captureTemp));
+        Assert.Equal(JobState.Review, (await kenny.Store.GetAsync(draft.Id, Ct))?.State);
+        Assert.Equal("Synthetic draft", (await kenny.Drafts.GetAsync(draft.Id, Ct))?.Title);
+
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.ScanAsync(captured.Id, ScanAction.Next, Ct));
+        Assert.Equal(2, (await kenny.WaitForScanAsync(captured.Id)).Pages);
+        Assert.Equal(["page-001.pdf", "page-002.jpg"], kenny.Folders.Pages(captured.Id).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Periodic_cleanup_keeps_jammed_and_failed_captures_until_discarded()
+    {
+        var time = new RetentionTime();
+        await using var kenny = await new JobHarness(time, null, o => o.Jobs.RetentionDays = 1, ("JamAfterPage", "1")).StartAsync();
+        var jammed = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Duplex));
+        Assert.Equal(ScanProblem.PaperJam, jammed.ScanProblem);
+        var jammedPage = Assert.Single(kenny.Folders.Pages(jammed.Id));
+        var jammedBytes = await File.ReadAllBytesAsync(jammedPage, Ct);
+
+        var failed = await Seed(kenny, scanning: false, updated: time.GetUtcNow());
+        await kenny.Folders.WritePageAsync(failed.Id, 1, [1, 2, 3], "application/pdf", Ct);
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.FinishScanningAsync(failed.Id, Ct));
+        Assert.Equal(ProcessingProblem.UnsupportedPageFormat, (await kenny.WaitForProcessingAsync(failed.Id)).ProcessingProblem);
+        var empty = await Seed(kenny, scanning: false, updated: time.GetUtcNow());
+        var temps = new[] { jammed.Id, failed.Id }.Select(id => kenny.Folders.TemporaryFile(id, ".jpg")).ToArray();
+        foreach (var temp in temps)
+            await File.WriteAllBytesAsync(temp, [0], Ct);
+
+        time.TickAfter(TimeSpan.FromHours(30));
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        while (temps.Any(File.Exists) || (await kenny.Store.GetAsync(empty.Id, timeout.Token))?.State != JobState.Cancelled)
+        {
+            await Task.Delay(20, timeout.Token);
+            time.TickAfter(TimeSpan.Zero);
+        }
+
+        var recovered = await kenny.Store.GetAsync(jammed.Id, Ct);
+        Assert.Equal(JobState.Scanning, recovered?.State);
+        Assert.Equal(ScanProblem.PaperJam, recovered?.ScanProblem);
+        Assert.Equal(jammedBytes, await File.ReadAllBytesAsync(jammedPage, Ct));
+        Assert.Equal(JobState.Failed, (await kenny.Store.GetAsync(failed.Id, Ct))?.State);
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(kenny.Folders.Pages(failed.Id)[0], Ct));
+        Assert.False(Directory.Exists(Path.Combine(kenny.Folders.Root, empty.Id)));
+
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.CancelAsync(failed.Id, Ct));
+        Assert.Equal(JobState.Cancelled, (await kenny.Store.GetAsync(failed.Id, Ct))?.State);
+        Assert.False(Directory.Exists(Path.Combine(kenny.Folders.Root, failed.Id)));
     }
 
     [Fact]
@@ -264,9 +328,10 @@ public sealed class JobRunnerTests
 
         Assert.Equal(JobState.Done, (await kenny.Store.GetAsync(job.Id, Ct))?.State);
         Assert.True(Directory.Exists(Path.Combine(kenny.Folders.Root, job.Id)));
+        Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.CancelAsync(job.Id, Ct));
     }
 
-    static async Task<Job> Seed(JobHarness kenny, bool scanning, DateTimeOffset updated)
+    static async Task<Job> Seed(JobHarness kenny, bool scanning, DateTimeOffset updated, int pages = 0, JobState state = JobState.Scanning)
     {
         var job = new Job
         {
@@ -274,12 +339,35 @@ public sealed class JobRunnerTests
             User = "tester",
             Scanner = JobHarness.ScannerName,
             Preset = JobHarness.PageByPage,
-            State = JobState.Scanning,
+            State = state,
             Scanning = scanning,
+            Pages = pages,
             Created = updated,
             Updated = updated,
         };
         kenny.Folders.Create(job.Id);
         return await kenny.Store.AddAsync(job, Ct);
+    }
+
+    sealed class RetentionTime : TimeProvider
+    {
+        long _utcTicks = DateTimeOffset.UtcNow.Ticks;
+        Action? _tick;
+
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _utcTicks), TimeSpan.Zero);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (period != TimeSpan.FromHours(6))
+                return base.CreateTimer(callback, state, dueTime, period);
+            _tick = () => callback(state);
+            return base.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+
+        public void TickAfter(TimeSpan elapsed)
+        {
+            Interlocked.Add(ref _utcTicks, elapsed.Ticks);
+            (_tick ?? throw new InvalidOperationException("The retention timer was not started."))();
+        }
     }
 }
