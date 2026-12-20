@@ -153,6 +153,7 @@ app.MapHealthChecks("/healthz").AllowAnonymous();
 app.MapAccessEndpoints();
 app.MapJobEndpoints();
 app.MapArchiveEndpoints();
+app.MapResearchEndpoints();
 app.MapPdfEndpoints();
 app.MapStaticAssets().AllowAnonymous();
 app.MapRazorComponents<App>()

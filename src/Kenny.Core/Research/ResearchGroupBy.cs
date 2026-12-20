@@ -1,0 +1,10 @@
+namespace Kenny.Core.Research;
+
+/// <summary>How visible search results are presented in a research workspace.</summary>
+public enum ResearchGroupBy
+{
+    None,
+    Correspondent,
+    Type,
+    Month,
+}

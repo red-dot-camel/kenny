@@ -171,6 +171,19 @@ R1 adds `DocumentSearch.SearchAsync`, an application contract in `Kenny.Core/Doc
 
 See [the synthetic benchmark method](development.md#classic-search-benchmark) for measuring the research latency target.
 
+## Resumable research workspace
+
+R2 adds `/research` on top of the archive-only R1 query. One `research_workspaces` row per account stores the complete search request, grouping choice and ordered selected document IDs as `jsonb` in PostgreSQL. Search and selection saves replace that account's state atomically, so signing in from another browser resumes the same filters and selection. The state is independent of cookies, browser storage and scan jobs; accounts and access still come from the current signed-in session.
+
+Results use the same current-account, enabled-account, security-stamp and owner/household predicate as `DocumentSearch` and D8. Review jobs and unaccepted drafts are never queried, by default or by an optional flag. Results can be grouped by correspondent, document type or document month and show the best matching passage plus a D8 preview when one exists. A selection may include documents from other result pages and remains present when filters change. IDs that are no longer visible are removed when the workspace is refreshed; export and download refuse to silently continue if the saved selection changes after that refresh.
+
+The page has two actions, both generated from the persisted selection rather than a caller-supplied ID list:
+
+- **Export selection** returns versioned JSON with exactly the selected visible archive records, metadata, typed fields, stable page/text references and asset hashes. It contains the available page text but no private filesystem paths, and the response is private and non-cacheable.
+- **Download originals** returns one non-cacheable ZIP containing every original asset for exactly those selected documents. A selected document without an original is an explicit failure rather than a partial archive.
+
+Neither action adds permanent tags or changes document metadata. The generated files stay outside the archive and are not retained by Kenny after the response.
+
 ## Maintenance suggestions
 
 M1 is the read-only Core entry point for archive maintenance. `MaintenanceSuggestionService.GetAsync` accepts the authenticated `SignedInUser` and returns one `MaintenanceSuggestionReport` with the number of visible documents and a ranked list. There is no endpoint or UI yet. The service reads archive rows with `AsNoTracking` in one repeatable-read PostgreSQL snapshot; it does not open blobs, call a provider, use chat, save a record or require a complete archive inventory.

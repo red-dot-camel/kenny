@@ -10,6 +10,7 @@ using Kenny.Core.Jobs;
 using Kenny.Core.Maintenance;
 using Kenny.Core.Ocr;
 using Kenny.Core.Paperless;
+using Kenny.Core.Research;
 using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
@@ -104,6 +105,7 @@ public static class KennyServices
         services.AddSingleton(provider => new ArchiveBlobStore(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Archive.Folder));
         services.AddSingleton<DocumentWriter>();
         services.AddSingleton<DocumentSearch>();
+        services.AddSingleton<ResearchWorkspaceService>();
         services.AddSingleton<MaintenanceSuggestionService>();
         services.AddSingleton<PaperlessImporter>();
         services.AddSingleton<DoneJobBackfill>();
