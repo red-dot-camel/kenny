@@ -8,6 +8,17 @@ namespace Kenny.Core.Documents;
 /// <summary>Files independent archive documents from trusted application workflows.</summary>
 public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, ArchiveBlobStore blobs, TimeProvider time)
 {
+    /// <summary>Returns the first committed document for a source key without opening any filing inputs.</summary>
+    public async Task<Guid?> FindAsync(DocumentDetails.SourceLink source, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (string.IsNullOrWhiteSpace(source.Namespace) || source.Namespace.Length > 128
+            || string.IsNullOrWhiteSpace(source.ItemId) || source.ItemId.Length > 256 || source.Part < 1)
+            throw new ArgumentException("Expected a valid source namespace, item ID and positive part.", nameof(source));
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        return await FindIdAsync(db, source, cancellationToken);
+    }
+
     /// <summary>
     /// Returns the ID of the first committed filing for this source key without amending it on retry.
     /// After a failure, retry with the same key and fresh streams if the first attempt consumed them.
@@ -20,10 +31,9 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
             || string.IsNullOrWhiteSpace(source.ItemId) || source.ItemId.Length > 256 || source.Part < 1)
             throw new ArgumentException("Expected a valid source namespace, item ID and positive part.", nameof(filing));
 
-        await using var db = await databases.CreateDbContextAsync(cancellationToken);
-        var existingId = await FindIdAsync(db, source, cancellationToken);
-        if (existingId is { } existing)
+        if (await FindAsync(source, cancellationToken) is { } existing)
             return existing;
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
 
         if (!filing.Assets.Any(asset => asset.Kind == DocumentAssetKind.Original))
             throw new ArgumentException("A filing requires at least one original.", nameof(filing));
@@ -41,6 +51,8 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
             CorrespondentId = filing.CorrespondentId,
             TypeId = filing.TypeId,
             FiledAt = time.GetUtcNow(),
+            ReviewedBy = filing.ReviewedBy,
+            ReviewedAt = filing.ReviewedAt,
         };
         foreach (var input in filing.Pages)
         {
@@ -51,6 +63,17 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
         }
         foreach (var jobId in filing.JobIds)
             document.Jobs.Add(new DocumentJob { JobId = jobId });
+        foreach (var evidence in filing.ReviewChecks)
+            document.ReviewEvidence.Add(new DocumentReviewEvidence
+            {
+                Target = evidence.Target,
+                TargetName = evidence.TargetName,
+                Value = evidence.Value,
+                Quote = evidence.Quote,
+                EvidenceGrade = evidence.EvidenceGrade,
+                Grade = evidence.Grade,
+                Reason = evidence.Reason,
+            });
 
         var pages = document.Pages.ToDictionary(p => p.Number);
         foreach (var input in filing.Assets)

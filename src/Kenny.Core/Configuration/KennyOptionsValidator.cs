@@ -82,6 +82,8 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
             errors.Add("Kenny:Jobs:Folder is required.");
         if (options.Jobs.RetentionDays is < 1 or > 365)
             errors.Add("Kenny:Jobs:RetentionDays must be between 1 and 365.");
+        if (string.IsNullOrWhiteSpace(options.Archive.Folder))
+            errors.Add("Kenny:Archive:Folder is required.");
         errors.AddRange(CheckDatabase(options.Database));
 
         return errors;

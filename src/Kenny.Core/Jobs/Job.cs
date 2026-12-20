@@ -63,6 +63,9 @@ public sealed class Job
     /// <summary>When the job was accepted.</summary>
     public DateTimeOffset? Reviewed { get; set; }
 
+    /// <summary>The independent archive document filed by acceptance, or null until filing commits.</summary>
+    public Guid? DocumentId { get; set; }
+
     /// <summary>Estimated Mistral cost of this job in millionths of a US dollar.</summary>
     public long CostMicroUsd { get; set; }
     public DateTimeOffset Created { get; init; }

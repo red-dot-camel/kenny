@@ -21,6 +21,7 @@ internal static class DocumentModel
             document.Property(d => d.Source).HasMaxLength(128);
             document.Property(d => d.SourceItemId).HasMaxLength(256);
             document.Property(d => d.Title).HasMaxLength(128);
+            document.Property(d => d.ReviewedBy).HasMaxLength(64);
             document.HasIndex(d => new { d.Source, d.SourceItemId, d.SourcePart }).HasDatabaseName(SourceKeyIndex).IsUnique();
             document.HasMany(d => d.Tags).WithMany().UsingEntity("document_tag_links",
                 right => right.HasOne(typeof(DocumentTag)).WithMany().HasForeignKey("tag_id"),
@@ -32,6 +33,11 @@ internal static class DocumentModel
             job.ToTable("document_jobs");
             job.HasKey(j => new { j.DocumentId, j.JobId });
             job.HasOne<Job>().WithMany().HasForeignKey(j => j.JobId);
+        });
+        model.Entity<DocumentReviewEvidence>(evidence =>
+        {
+            evidence.ToTable("document_review_evidence");
+            evidence.HasOne<Document>().WithMany(d => d.ReviewEvidence).HasForeignKey(e => e.DocumentId);
         });
 
         model.Entity<DocumentPage>(page =>

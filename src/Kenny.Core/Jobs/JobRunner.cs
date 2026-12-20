@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using Kenny.Core.Configuration;
+using Kenny.Core.Documents;
 using Kenny.Core.Escl;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -20,6 +23,7 @@ public sealed partial class JobRunner(
     ScanOperation scans,
     JobProcessor processor,
     ReviewDrafts drafts,
+    ReviewDocumentFiler filer,
     ScanTimings timings,
     IOptionsMonitor<KennyOptions> options,
     TimeProvider time,
@@ -172,9 +176,8 @@ public sealed partial class JobRunner(
     }
 
     /// <summary>
-    /// Accepts a reviewed job (docs/design.md, "Review screen"): it becomes <see cref="JobState.Done"/> with the reviewer and
-    /// the time, and keeps its folder (PDF, OCR texts, AI reply, draft) for the archive to take over (decision 24). Retention
-    /// never deletes a done job. The caller has saved the draft and checked it; this only refuses a job without one.
+    /// Accepts a reviewed job (docs/design.md, "Review screen"): it files the archive document, then becomes
+    /// <see cref="JobState.Done"/> with the reviewer, time and document ID. A filing failure keeps the review recoverable.
     /// </summary>
     public async Task<JobCommandResult> AcceptAsync(string jobId, string reviewer, CancellationToken cancellationToken)
     {
@@ -202,22 +205,32 @@ public sealed partial class JobRunner(
             return JobCommandResult.NotFound;
         if (job.State != JobState.Review || _running.ContainsKey(jobId))
             return JobCommandResult.WrongState;
-        return await drafts.AcceptIfCurrentAsync(jobId, expectedRevision, async () =>
+        return await drafts.AcceptIfCurrentAsync(jobId, expectedRevision, async draft =>
         {
             var now = time.GetUtcNow();
-            var accepted = await store.UpdateIfAsync(jobId, j =>
+            try
             {
-                if (j.State != JobState.Review || _running.ContainsKey(jobId))
-                    return false;
-                j.State = JobState.Done;
-                j.ReviewedBy = reviewer;
-                j.Reviewed = now;
-                return true;
-            }, cancellationToken).ConfigureAwait(false);
-            if (accepted is null)
-                return JobCommandResult.WrongState;
-            LogAccepted(jobId, reviewer, accepted.Pages);
-            return JobCommandResult.Accepted;
+                var filing = await filer.FileAsync(job, draft, reviewer, now, cancellationToken).ConfigureAwait(false);
+                var accepted = await store.UpdateIfAsync(jobId, j =>
+                {
+                    if (j.State != JobState.Review || _running.ContainsKey(jobId))
+                        return false;
+                    j.State = JobState.Done;
+                    j.ReviewedBy = filing.ReviewedBy;
+                    j.Reviewed = filing.ReviewedAt;
+                    j.DocumentId = filing.DocumentId;
+                    return true;
+                }, cancellationToken).ConfigureAwait(false);
+                if (accepted is null)
+                    return JobCommandResult.WrongState;
+                LogAccepted(jobId, filing.ReviewedBy, accepted.Pages);
+                return JobCommandResult.Accepted;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException or DbUpdateException)
+            {
+                LogFilingFailed(jobId, ex.GetType().Name);
+                return JobCommandResult.FilingFailed;
+            }
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -544,6 +557,9 @@ public sealed partial class JobRunner(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: accepted by {Reviewer}, {Pages} pages")]
     partial void LogAccepted(string jobId, string reviewer, int pages);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not file the accepted review for job {JobId} ({Failure})")]
+    partial void LogFilingFailed(string jobId, string failure);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: processing resumed after a restart")]
     partial void LogResumed(string jobId);

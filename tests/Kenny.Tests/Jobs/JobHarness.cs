@@ -1,6 +1,8 @@
 using Kenny.Core;
+using Kenny.Core.Access;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
+using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
@@ -8,6 +10,7 @@ using Kenny.Core.Paperless;
 using Kenny.Tests.Data;
 using Kenny.Tests.Escl;
 using Kenny.Tests.Paperless;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -56,6 +59,7 @@ public sealed class JobHarness : IAsyncDisposable
             o.Presets.Add(new PresetOptions { Id = PageByPage, Label = "Page by page", Mode = ScanMode.PageByPage });
             o.Presets.Add(new PresetOptions { Id = Duplex, Label = "Duplex", Mode = ScanMode.Duplex });
             o.Jobs.Folder = System.IO.Path.Combine(_data.Path, "jobs");
+            o.Archive.Folder = ArchiveFolder;
             o.Mistral.KeyFile = System.IO.Path.Combine(_data.Path, "mistral_key");
             o.Paperless.Url = "http://paperless.test/";
             o.Paperless.TokenFile = System.IO.Path.Combine(_data.Path, "paperless_token");
@@ -90,12 +94,14 @@ public sealed class JobHarness : IAsyncDisposable
     public JobStore Store => _provider.GetRequiredService<JobStore>();
     public JobFolders Folders => _provider.GetRequiredService<JobFolders>();
     public EsclClient Client => new(Scanner.CreateClient());
+    public string ArchiveFolder => System.IO.Path.Combine(_data.Path, "archive");
 
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Runs the start-up work (database, recovery, retention). Tests that seed jobs call it afterwards.</summary>
     public async Task<JobHarness> StartAsync()
     {
+        await EnsureTestAccountAsync();
         await ((IHostedService)Runner).StartAsync(Ct);
         _started = true;
         return this;
@@ -108,10 +114,10 @@ public sealed class JobHarness : IAsyncDisposable
     }
 
     /// <summary>Creates the jobs folder without the start-up work, for seeding. The database is migrated already.</summary>
-    public Task PrepareAsync()
+    public async Task PrepareAsync()
     {
+        await EnsureTestAccountAsync();
         Folders.EnsureRoot();
-        return Task.CompletedTask;
     }
 
     /// <summary>This harness's database, for tests that read it directly.</summary>
@@ -127,6 +133,14 @@ public sealed class JobHarness : IAsyncDisposable
     public Kenny.Core.Access.SignInService SignIn => _provider.GetRequiredService<Kenny.Core.Access.SignInService>();
     public Kenny.Core.Access.AccountService Accounts => _provider.GetRequiredService<Kenny.Core.Access.AccountService>();
     public PaperlessClient PaperlessClient => _provider.GetRequiredService<PaperlessClient>();
+    public DocumentReader Documents => _provider.GetRequiredService<DocumentReader>();
+
+    public async Task<SignedInUser> TestUserAsync()
+    {
+        await using var db = Database();
+        var account = await db.Accounts.SingleAsync(a => a.NormalizedUsername == "TESTER", Ct);
+        return new SignedInUser(account.Id, account.Username, account.DisplayName, account.IsAdmin, account.SecurityStamp);
+    }
 
     /// <summary>Waits until the job leaves <see cref="JobState.Processing"/> and returns it.</summary>
     public async Task<Job> WaitForProcessingAsync(string jobId)
@@ -168,12 +182,24 @@ public sealed class JobHarness : IAsyncDisposable
     /// <summary>A job waiting in review with a synthetic PDF and the given draft, without scanning or processing.</summary>
     public async Task<string> SeedReviewAsync(ReviewDraft draft, string? mistralText = null, byte[]? pdf = null)
     {
+        await EnsureTestAccountAsync();
         var id = JobFolders.NewId();
         Folders.Create(id);
         await Store.AddAsync(new Job { Id = id, User = "tester", Scanner = ScannerName, Preset = PageByPage, State = JobState.Review, Pages = 1, Created = DateTimeOffset.UtcNow, Updated = DateTimeOffset.UtcNow }, Ct);
+        await Folders.WritePageAsync(id, 1, [1, 2, 3], "image/jpeg", Ct);
+        await Folders.WriteTextAsync(id, JobFolders.PagesJson,
+            """[{"Number":1,"SkewAngle":0,"Deskewed":false,"DarkShare":0.04,"Blank":false}]""", Ct);
+        await Folders.WriteAsync(id, JobFolders.EnhancedPage(1), [4, 5, 6], Ct);
         await Folders.WriteAsync(id, JobFolders.DocumentPdf, pdf ?? SyntheticPdf(id), Ct);
+        await Folders.WriteTextAsync(id, JobFolders.TesseractPagesJson,
+            """[{"Number":1,"SourcePage":1,"Text":"Synthetischer Tesseract-Text"}]""", Ct);
+        await Folders.WriteTextAsync(id, JobFolders.TesseractText, "Synthetischer Tesseract-Text", Ct);
         if (mistralText is not null)
+        {
             await Folders.WriteTextAsync(id, JobFolders.MistralText, mistralText, Ct);
+            await Folders.WriteTextAsync(id, JobFolders.MistralPagesJson,
+                System.Text.Json.JsonSerializer.Serialize(new[] { new OcrPage(1, 1, mistralText) }), Ct);
+        }
         Assert.Equal(DraftSaveStatus.Saved, (await Drafts.SaveAsync(id, draft, Ct)).Status);
         return id;
     }
@@ -186,6 +212,25 @@ public sealed class JobHarness : IAsyncDisposable
         var start = await Runner.StartAsync("tester", ScannerName, preset, Ct);
         Assert.Equal(JobCommandResult.Accepted, start.Result);
         return start.JobId ?? throw new InvalidOperationException("No job ID.");
+    }
+
+    async Task EnsureTestAccountAsync()
+    {
+        await using var db = Database();
+        if (await db.Accounts.AnyAsync(a => a.NormalizedUsername == "TESTER", Ct))
+            return;
+        var now = DateTimeOffset.UtcNow;
+        db.Accounts.Add(new Kenny.Core.Access.Account
+        {
+            Username = "tester",
+            NormalizedUsername = "TESTER",
+            DisplayName = "Test User",
+            PasswordHash = "synthetic",
+            SecurityStamp = "synthetic",
+            Created = now,
+            Changed = now,
+        });
+        await db.SaveChangesAsync(Ct);
     }
 
     public async ValueTask DisposeAsync()

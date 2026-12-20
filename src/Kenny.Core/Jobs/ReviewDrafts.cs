@@ -65,7 +65,7 @@ public sealed partial class ReviewDrafts(
     public Task<JobCommandResult> AcceptIfCurrentAsync(
         string jobId,
         int expectedRevision,
-        Func<Task<JobCommandResult>> accept,
+        Func<ReviewDraft, Task<JobCommandResult>> accept,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(accept);
@@ -78,7 +78,7 @@ public sealed partial class ReviewDrafts(
                 return JobCommandResult.StaleDraft;
             if (Validate(draft, contexts.Get()).Count > 0)
                 return JobCommandResult.InvalidDraft;
-            return await accept().ConfigureAwait(false);
+            return await accept(draft).ConfigureAwait(false);
         }, cancellationToken);
     }
 

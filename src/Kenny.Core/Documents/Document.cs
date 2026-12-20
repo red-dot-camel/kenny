@@ -10,6 +10,8 @@ public sealed class Document
     public required string SourceItemId { get; init; }
     public int SourcePart { get; init; } = 1;
     public DateTimeOffset? FiledAt { get; init; }
+    public string? ReviewedBy { get; init; }
+    public DateTimeOffset? ReviewedAt { get; init; }
     public required string Title { get; set; }
     public string Summary { get; set; } = "";
     public DateOnly? DocumentDate { get; set; }
@@ -22,4 +24,5 @@ public sealed class Document
     public IList<DocumentPage> Pages { get; } = new List<DocumentPage>();
     public IList<DocumentAsset> Assets { get; } = new List<DocumentAsset>();
     public IList<DocumentJob> Jobs { get; } = new List<DocumentJob>();
+    public IList<DocumentReviewEvidence> ReviewEvidence { get; } = new List<DocumentReviewEvidence>();
 }

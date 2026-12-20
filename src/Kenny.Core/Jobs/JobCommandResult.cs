@@ -24,4 +24,7 @@ public enum JobCommandResult
 
     /// <summary>The browser is trying to save or accept a draft revision superseded by another browser.</summary>
     StaleDraft,
+
+    /// <summary>The archive write failed; the review and its draft remain available for retry.</summary>
+    FilingFailed,
 }
