@@ -382,6 +382,12 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("reviewed_by");
 
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revision");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -547,6 +553,57 @@ namespace Kenny.Core.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_document_asset_pages_number", "number > 0");
                         });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AfterJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("after_json");
+
+                    b.Property<string>("BeforeJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("before_json");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<DateTimeOffset>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<string>("ReviewedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<int>("ReviewedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("reviewed_by_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_corrections");
+
+                    b.HasIndex("ReviewedById")
+                        .HasDatabaseName("ix_document_corrections_reviewed_by_id");
+
+                    b.HasIndex("DocumentId", "Revision")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_corrections_document_id_revision");
+
+                    b.ToTable("document_corrections", (string)null);
                 });
 
             modelBuilder.Entity("Kenny.Core.Documents.DocumentField", b =>
@@ -1315,6 +1372,23 @@ namespace Kenny.Core.Data.Migrations
                     b.Navigation("Page");
                 });
 
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentCorrection", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Document", null)
+                        .WithMany("Corrections")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_corrections_documents_document_id");
+
+                    b.HasOne("Kenny.Core.Access.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_corrections_accounts_reviewed_by_id");
+                });
+
             modelBuilder.Entity("Kenny.Core.Documents.DocumentFieldValue", b =>
                 {
                     b.HasOne("Kenny.Core.Documents.Document", null)
@@ -1437,6 +1511,8 @@ namespace Kenny.Core.Data.Migrations
             modelBuilder.Entity("Kenny.Core.Documents.Document", b =>
                 {
                     b.Navigation("Assets");
+
+                    b.Navigation("Corrections");
 
                     b.Navigation("Fields");
 
