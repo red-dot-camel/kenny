@@ -58,14 +58,12 @@ public static class KennyServices
         services.AddSingleton<ReviewDrafts>();
 
         services.AddSingleton<PaperlessToken>();
-        // The timeout is per request in PaperlessClient (30 s, 2 min for the upload); this is only a backstop.
+        // The timeout is per request in PaperlessClient (30 s); this is only a backstop.
         services.AddHttpClient<PaperlessClient>((provider, http) =>
         {
             http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Paperless.Url.TrimEnd('/') + "/");
             http.Timeout = TimeSpan.FromMinutes(5);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
-        services.AddSingleton<PaperlessCatalogCache>();
-        services.AddSingleton<DocumentUploader>();
         services.AddSingleton<SignInThrottle>();
         services.AddSingleton<SignInService>();
 
@@ -91,7 +89,7 @@ public static class KennyServices
         return services;
     }
 
-    // The Mistral and Paperless clients live in singletons (processor, analyser, uploader), so the handler is never replaced; pooled connections
+    // The Mistral and Paperless clients live in singletons (processor, analyser, sign-in), so the handler is never replaced; pooled connections
     // are renewed instead, so a changed DNS entry is picked up (the documented pattern for long-lived clients).
     static void LongLived(SocketsHttpHandler handler, IServiceProvider provider) =>
         handler.PooledConnectionLifetime = TimeSpan.FromMinutes(5);

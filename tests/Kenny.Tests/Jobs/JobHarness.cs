@@ -42,16 +42,8 @@ public sealed class JobHarness : IAsyncDisposable
         services.AddSingleton(live ? new MistralTimings() : new MistralTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(30), ChatRetryStep = TimeSpan.FromMilliseconds(10), ChatTimeout = TimeSpan.FromSeconds(30) });
         // Jitter of up to a second per retry would slow the tests; a fixed source that returns 0 keeps them fast and deterministic.
         services.AddSingleton<Random>(new ZeroRandom());
-        // Against a real Paperless (the live tests) the real timings apply, and the fake stays out.
-        var livePaperless = probe.Paperless.Url != new PaperlessOptions().Url;
-        services.AddSingleton(livePaperless ? new PaperlessTimings() : new PaperlessTimings
-        {
-            RetryDelay = TimeSpan.FromMilliseconds(10),
-            RequestTimeout = TimeSpan.FromSeconds(10),
-            UploadTimeout = TimeSpan.FromSeconds(10),
-            TaskPoll = TimeSpan.FromMilliseconds(10),
-            TaskTimeout = TimeSpan.FromSeconds(10),
-        });
+        // Sign-in runs against the fake Paperless; short waits keep its error tests fast.
+        services.AddSingleton(new PaperlessTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(10) });
         services.AddOptions<KennyOptions>().Configure(o =>
         {
             o.Scanners.Add(new ScannerOptions { Name = ScannerName, Url = "http://localhost" });
@@ -68,8 +60,7 @@ public sealed class JobHarness : IAsyncDisposable
         services.AddSingleton(_database.Connection);
         services.AddKennyCore();
         services.AddHttpClient(EsclClientFactory.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Scanner.Server.CreateHandler());
-        if (!livePaperless)
-            services.AddHttpClient<PaperlessClient>().ConfigurePrimaryHttpMessageHandler(() => Paperless);
+        services.AddHttpClient<PaperlessClient>().ConfigurePrimaryHttpMessageHandler(() => Paperless);
         _provider = services.BuildServiceProvider();
     }
 
@@ -84,7 +75,7 @@ public sealed class JobHarness : IAsyncDisposable
 
     public FakeScannerFactory Scanner { get; }
 
-    /// <summary>The Paperless kenny uploads to; empty until a test adds labels and fields.</summary>
+    /// <summary>The Paperless the sign-in asks; empty until a test adds users and groups.</summary>
     public FakePaperless Paperless { get; } = new();
 
     public ReviewDrafts Drafts => _provider.GetRequiredService<ReviewDrafts>();
@@ -121,6 +112,7 @@ public sealed class JobHarness : IAsyncDisposable
     public Kenny.Core.Ai.Spending Spending => _provider.GetRequiredService<Kenny.Core.Ai.Spending>();
     public JobProcessor Processor => _provider.GetRequiredService<JobProcessor>();
     public Kenny.Core.Access.SignInService SignIn => _provider.GetRequiredService<Kenny.Core.Access.SignInService>();
+    public PaperlessClient PaperlessClient => _provider.GetRequiredService<PaperlessClient>();
 
     /// <summary>Waits until the job leaves <see cref="JobState.Processing"/> and returns it.</summary>
     public async Task<Job> WaitForProcessingAsync(string jobId)
@@ -172,25 +164,8 @@ public sealed class JobHarness : IAsyncDisposable
         return id;
     }
 
-    /// <summary>Bytes that stand for a PDF; Paperless (fake) only computes their checksum.</summary>
+    /// <summary>Bytes that stand for a PDF; nothing in the tests reads them as one.</summary>
     public static byte[] SyntheticPdf(string seed) => System.Text.Encoding.UTF8.GetBytes("%PDF-1.7 synthetic " + seed);
-
-    /// <summary>Waits until the job leaves <see cref="JobState.Uploading"/> and <see cref="JobState.Finishing"/> and returns it.</summary>
-    /// <param name="jobId">The job.</param>
-    /// <param name="timeout">How long to wait; 30 s by default, enough for the fake Paperless. A real one runs its own OCR.</param>
-    public async Task<Job> WaitForUploadAsync(string jobId, TimeSpan? timeout = null)
-    {
-        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(30));
-        Job? job = null;
-        while (DateTime.UtcNow < deadline)
-        {
-            job = await Store.GetAsync(jobId, Ct);
-            if (job is { State: not (JobState.Uploading or JobState.Finishing) })
-                return job;
-            await Task.Delay(20, Ct);
-        }
-        throw new TimeoutException($"The upload did not end; it was at {job?.UploadStep?.ToString() ?? "no step"}.");
-    }
 
     public async Task<string> StartJobAsync(string preset = PageByPage)
     {

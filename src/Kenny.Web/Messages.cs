@@ -96,7 +96,7 @@ public static class Messages
         JobCommandResult.WrongState => "The job has moved on; this is no longer possible.",
         JobCommandResult.NoPages => "Scan at least one page first.",
         JobCommandResult.NothingToRescan => "There is no page to rescan.",
-        JobCommandResult.InvalidDraft => "Fix the problems listed above before uploading.",
+        JobCommandResult.InvalidDraft => "Open the review first; the job has no draft yet.",
         _ => result.ToString(),
     };
 
@@ -105,8 +105,6 @@ public static class Messages
         JobState.Scanning => "Scanning",
         JobState.Processing => "Processing",
         JobState.Review => "Ready for review",
-        JobState.Uploading => "Uploading",
-        JobState.Finishing => "Finishing",
         JobState.Done => "Done",
         JobState.Failed => "Failed",
         JobState.Cancelled => "Cancelled",
@@ -238,17 +236,6 @@ public static class Messages
         };
     }
 
-    public static string For(UploadStep step) => step switch
-    {
-        UploadStep.Checking => "Checking whether Paperless already has this PDF…",
-        UploadStep.Labels => "Creating missing correspondent, document type and tags…",
-        UploadStep.Sending => "Sending the PDF to Paperless…",
-        UploadStep.WaitingForPaperless => "Paperless is processing the document…",
-        UploadStep.Finishing => "Writing owner, custom fields, full text and note…",
-        UploadStep.Verifying => "Checking what Paperless stored…",
-        _ => step.ToString(),
-    };
-
     public static string For(PaperlessProblem problem) => problem switch
     {
         PaperlessProblem.NoToken => "No Paperless API token: the token file of the user kenny is missing or empty.",
@@ -259,11 +246,6 @@ public static class Messages
         PaperlessProblem.ServerError => "Paperless had an internal error. Try again later.",
         PaperlessProblem.Unreachable => "Paperless did not answer.",
         PaperlessProblem.InvalidResponse => "Paperless gave an answer Kenny cannot read.",
-        PaperlessProblem.ConsumptionFailed => "Paperless could not process the PDF. You can try again or discard the job.",
-        PaperlessProblem.StillProcessing => "Paperless is still processing the document. Retry asks again; it does not upload twice.",
-        PaperlessProblem.MissingCustomField => "A custom field does not exist in Paperless; Kenny never creates one. An administrator needs to add it:",
-        PaperlessProblem.InvalidDraft => "Some values cannot be written. Go back to the review and fix:",
-        PaperlessProblem.Mismatch => "The document is in Paperless, but these values differ from what Kenny wrote; Retry writes them again:",
         _ => problem.ToString(),
     };
 
@@ -275,10 +257,8 @@ public static class Messages
             DraftProblemKind.TitleMissing => "The title is empty.",
             DraftProblemKind.TitleTooLong => "The title is longer than 128 characters.",
             DraftProblemKind.DateInvalid => "The date is not a valid date (YYYY-MM-DD).",
-            DraftProblemKind.CorrespondentUnclear => "Several existing correspondents fit this name. Pick one from the list.",
             DraftProblemKind.NameTooLong => $"A name ({problem.Name}) is longer than 128 characters.",
             DraftProblemKind.FieldInvalid => $"{problem.Name}: {(problem.FieldProblem is { } fieldProblem ? For(fieldProblem) : "invalid value")}",
-            DraftProblemKind.FieldMissingInPaperless => $"The custom field {problem.Name} does not exist in Paperless; an administrator needs to add it.",
             _ => problem.Kind.ToString(),
         };
     }
@@ -290,14 +270,6 @@ public static class Messages
         FieldValueProblem.TooLong => "longer than 128 characters",
         FieldValueProblem.UnsupportedType => "Kenny cannot write this field type",
         _ => problem.ToString(),
-    };
-
-    public static string For(PartnerMatchKind kind) => kind switch
-    {
-        PartnerMatchKind.Existing => "existing",
-        PartnerMatchKind.New => "new, will be created",
-        PartnerMatchKind.Unclear => "unclear",
-        _ => kind.ToString(),
     };
 
     public static string For(SettingsProblem problem) => problem switch

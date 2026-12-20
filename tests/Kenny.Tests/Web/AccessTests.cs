@@ -10,7 +10,6 @@ public sealed partial class AccessTests
     static readonly Dictionary<string, string?> Settings = new()
     {
         ["Kenny:Paperless:Url"] = "http://paperless-dev-webserver-1:8000",
-        ["Kenny:Paperless:TestTargets:0"] = "http://paperless-dev-webserver-1:8000",
         ["Kenny:Ocr:TestDocumentsOnly"] = "true",
     };
 

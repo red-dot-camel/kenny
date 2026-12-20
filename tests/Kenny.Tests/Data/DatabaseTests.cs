@@ -45,7 +45,7 @@ public sealed class DatabaseTests
         using var database = PostgresFixture.Instance.CreateDatabase();
         await using (var db = database.CreateDbContext())
         {
-            db.Jobs.Add(new Job { Id = "0123456789abcdef0123456789abcdef", User = "tester", Scanner = "Fake", Preset = "page-by-page", Created = Noon, Updated = Noon, PaperlessTaskSince = Noon });
+            db.Jobs.Add(new Job { Id = "0123456789abcdef0123456789abcdef", User = "tester", Scanner = "Fake", Preset = "page-by-page", Created = Noon, Updated = Noon, Reviewed = Noon });
             db.Costs.Add(new Cost { JobId = "0123456789abcdef0123456789abcdef", Kind = CostKind.Ocr, Time = Noon, Units = 1, MicroUsd = 4000 });
             db.Settings.Add(new SettingRow { Key = "general", Json = "{}", ChangedBy = "tester", Changed = Noon });
             await db.SaveChangesAsync(Ct);
@@ -55,7 +55,7 @@ public sealed class DatabaseTests
         var job = await reread.Jobs.SingleAsync(Ct);
         var cost = await reread.Costs.SingleAsync(Ct);
         var setting = await reread.Settings.SingleAsync(Ct);
-        Assert.All([job.Created, job.Updated, job.PaperlessTaskSince ?? default, cost.Time, setting.Changed], time =>
+        Assert.All([job.Created, job.Updated, job.Reviewed ?? default, cost.Time, setting.Changed], time =>
         {
             Assert.Equal(Noon, time);
             Assert.Equal(TimeSpan.Zero, time.Offset);

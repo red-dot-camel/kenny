@@ -6,8 +6,8 @@ public enum JobState
     Scanning,
     Processing,
     Review,
-    Uploading,
-    Finishing,
+
+    /// <summary>Accepted in the review; the job folder is kept for the archive (decision 24).</summary>
     Done,
     Failed,
     Cancelled,

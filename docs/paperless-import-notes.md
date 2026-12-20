@@ -1,0 +1,76 @@
+# Paperless: what Kenny learned about writing to it
+
+Kenny uploaded reviewed documents to Paperless-ngx until 2026-12-20, when the owner removed the upload (decision 24 in [design.md](design.md), reversing A1 of [paperless-architecture-review.md](paperless-architecture-review.md)): Kenny keeps its documents itself, and there is no parallel upload to Kenny and Paperless. The Paperless archive comes into Kenny later through a one-time import (roadmap item 3 of [archive-foundation-handover.md](archive-foundation-handover.md)).
+
+This note keeps what the upload taught, so the import and any later export do not have to find it out again. The code is in Git history: the last version with the upload is the merge of pull request #18 (`97022a8`), with `src/Kenny.Core/Paperless/DocumentUploader.cs`, `src/Kenny.Core/Jobs/UploadStep.cs`, `tests/Kenny.Tests/Paperless/UploadTests.cs` and `tests/Kenny.Tests/Live/LivePaperlessTests.cs`.
+
+What stays in Kenny: the read side of `PaperlessClient` (correspondents, document types, tags, custom fields, a document with or without its content), the sign-in check (until Kenny has its own accounts) and the fake Paperless in the tests.
+
+## The API as Kenny used it
+
+- **Version.** Every request sends `Accept: application/json; version=10`, as OmNom does. The development instance runs Paperless 3.5.1, whose API version is 10.
+- **Token.** `Authorization: Token …` with the token of the dedicated user `kenny` (decision 6), read from a file. The user's own credentials were only ever used for the sign-in check.
+- **Host header.** Inside the Docker network Paperless is `http://webserver:8000`, and Kenny sends `Host: localhost`, which Paperless accepts even when `PAPERLESS_URL` limits host names (`Paperless:HostHeader`). Leave it empty for an HTTPS address such as `https://dev.paperless.home.arpa`.
+- **Pages.** Lists come as pages (`count`, `next`, `results`); Kenny asks for `page_size=1000`.
+- **Retries.** Reads and the `PATCH` were retried six times over about a minute on 5xx and timeouts. Requests that create something (labels, the upload, the note) were sent once, because a lost answer was resolved by the next check.
+
+### Permissions of the user `kenny`
+
+Neither superuser nor staff. Documents view, add and change; correspondents, document types, tags and custom fields view and add; notes as in OmNom; its own consumption tasks; users and groups view only, for the sign-in group check. No permissions on existing documents. On the development instance `tools/paperless-dev/kenny_user.py` sets this up (it also created the marker field and the sign-in group). An import needs only the view permissions, but on every document, which `kenny` does not have.
+
+## The upload, step by step
+
+Each step checked before it acted (an existing label, an existing note, a value already set) and recorded its result in the job before the next began, so a retry or a restart repeated nothing twice.
+
+1. **Duplicate check.** The PDF's MD5 checksum (Paperless stores MD5), looked up with `GET /api/documents/?checksum__iexact=<md5>`. A hit linked the job to that document and went on to step 4. The filter is accepted; that it finds an existing document was never confirmed on the development instance.
+2. **Labels.** Missing correspondents, document types and tags were created by name just before the upload (after `match_partners`), with `matching_algorithm: 0` and `owner: null`. Kenny never created custom fields: a missing field definition was a configuration error, shown in the review before anything was sent.
+3. **Upload.** `POST /api/documents/post_document/` as multipart form with the file and title, `created` (`YYYY-MM-DD`), correspondent, document type and tags; on 3.5.1 it takes all of these. The answer is a task UUID, which Kenny stored at once, then polled `GET /api/tasks/?task_id=<uuid>` every 2 s.
+   - **Version 10's task format** (observed): a page; the status in lower case (`success`, `failure`, `pending`); the new document in `result_data.document_id` and `related_document_ids`. `related_document` stays empty.
+   - **The older format:** a list, the status in upper case, the document in `related_document`. Kenny read both, so a Paperless update did not leave a job waiting.
+   - About 30 s from upload to a finished task on the development instance, including Paperless's own OCR.
+4. **Finish** with one `PATCH /api/documents/<id>/`. A `PATCH` with `tags` or `custom_fields` replaces the whole list, so Kenny sent complete values:
+   - title and `created`; correspondent and document type only when the draft had one, so an empty value kept what Paperless had assigned on its own;
+   - the tags as the union of the document's tags and Kenny's, because Paperless's own matching may add tags on consumption;
+   - the custom fields as the document's other fields plus Kenny's values and the marker;
+   - `owner: null` while the document had an owner (decision 5: every Paperless user sees the document). The upload makes `kenny` the owner, so this needed no extra permission (observed);
+   - `content` set to Mistral's text when the reviewer chose it as the full text (the former decision 13). The PDF kept Tesseract's text layer either way.
+
+   Then `POST /api/documents/<id>/notes/` with `KI · <summary>`, unless a note with that prefix existed. The same `PATCH` finished a document Paperless already had (step 1 or a refused duplicate), so its values became the reviewed ones.
+5. **Verify.** Read the document again and compare title, `created`, correspondent, document type, that Kenny's tags are present, the owner, every custom field Kenny wrote, the note and the content. On a match the job was done and its folder deleted (the former decision 10).
+
+### Values in Paperless's formats
+
+| Kind | Format Paperless takes | Example |
+| --- | --- | --- |
+| Monetary custom field (`monetary`) | Currency code and amount with a point, no space | `EUR123.45` |
+| Date custom field (`date`) and `created` | ISO date | `2026-12-19` |
+| String custom field (`string`) | Text, at most 128 characters | |
+| Title, label names | At most 128 characters | |
+
+In `context.json` a field of type `Geldbetrag` is monetary, `Datum` is a date and anything else a string; this mapping stays in Kenny's review (`ReviewDrafts.FieldType`).
+
+### The marker and the note, for OmNom
+
+- **Marker:** the custom field `Quelle` (text) with the value `Scan-App` (`Marker:Field` and `Marker:Value`), so that OmNom's `replan`/`start` did not count an uploaded document as new and analyse it again. OmNom would skip documents with that marker; that change in `omnom-intelligence` was never made.
+- **Note:** the AI summary as a Paperless note with the prefix `KI · `, as OmNom writes its notes; the prefix is also how Kenny saw that the note already existed.
+
+### Failures and what Kenny did
+
+| Failure | Behaviour |
+| --- | --- |
+| Paperless unreachable, 5xx, timeout | Retried with backoff for about a minute, then failed with *Retry* |
+| Task failed as a duplicate | Found the existing document (step 1) and finished it, telling the user it already existed. The wording of a refused duplicate in version 10 was never confirmed |
+| Task failed for another reason (file rejected, consumer error) | Failed with Paperless's message; the job folder was kept, so the user could change pages and retry or discard |
+| Task still pending after 10 minutes | Failed with *Paperless is still processing*; a retry asked the task again and never uploaded twice |
+| 401/403 | Failed, with a message for the administrator: the token or the permissions of `kenny` |
+| A difference after finishing | Failed with the field names that differed; the document stayed in Paperless and the retry repeated step 4 |
+| Custom field or marker missing in Paperless | Failed before anything was created or uploaded, naming the field |
+
+The job row kept only IDs, the step, the problem and field names; titles, values and summaries stayed in the job folder.
+
+## For the import
+
+- Read with `GET /api/documents/<id>/` (Kenny's `DocumentAsync`); `content` only when asked for with `fields=…,content`, since it is large. Notes come with the document.
+- Correspondents, document types, tags and custom fields come as ID and name; map them by ID, not name, since names are not unique across kinds.
+- Documents uploaded by Kenny before 2026-12-20 went only to the development instance and carry the marker `Quelle` = `Scan-App`. The live test left one synthetic document *kenny Testupload …*, the correspondent `kenny Testfirma` and the tag `kenny-Test` there; they can be deleted.
+- The token of `kenny` has no permission on documents it did not upload; the import needs a token that can read the whole archive.

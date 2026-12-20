@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
-using Kenny.Core.Paperless;
 using Kenny.Core.Rules;
 
 namespace Kenny.Core.Jobs;
@@ -27,7 +26,7 @@ public sealed class ReviewDrafts(JobFolders folders, JobProcessor processor, Arc
         if (await GetAsync(jobId, cancellationToken).ConfigureAwait(false) is { } draft)
             return draft;
         var proposal = await processor.ProposalAsync(jobId, cancellationToken).ConfigureAwait(false);
-        draft = Create(proposal, contexts.Get(), folders.Exists(jobId, JobFolders.MistralText));
+        draft = Create(proposal, contexts.Get());
         await SaveAsync(jobId, draft, cancellationToken).ConfigureAwait(false);
         return draft;
     }
@@ -37,9 +36,9 @@ public sealed class ReviewDrafts(JobFolders folders, JobProcessor processor, Arc
 
     /// <summary>
     /// A draft from the proposal: the title without a trailing correspondent (OmNom <c>without_party</c>), the accepted
-    /// values, an entry for every custom field of the context, and Mistral's text for Paperless when there is one.
+    /// values and an entry for every custom field of the context.
     /// </summary>
-    public static ReviewDraft Create(Proposal? proposal, ArchiveContext? context, bool hasMistralText)
+    public static ReviewDraft Create(Proposal? proposal, ArchiveContext? context)
     {
         var proposed = proposal?.Review?.Proposed;
         var reply = proposal?.Reply;
@@ -51,7 +50,6 @@ public sealed class ReviewDrafts(JobFolders folders, JobProcessor processor, Arc
             Correspondent = correspondent,
             DocumentType = proposed?.DocumentType ?? "",
             Summary = reply?.Summary.Trim() ?? "",
-            FullText = hasMistralText ? OcrEngine.Mistral : OcrEngine.Tesseract,
         };
         draft.Tags.AddRange(proposed?.Tags.Distinct(StringComparer.Ordinal) ?? []);
         var values = proposed?.Fields.ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal) ?? [];
@@ -63,14 +61,10 @@ public sealed class ReviewDrafts(JobFolders folders, JobProcessor processor, Arc
         return draft;
     }
 
-    /// <summary>
-    /// What stops the upload. Without the catalog (Paperless unreachable) the checks that need Paperless are skipped;
-    /// the upload repeats them all.
-    /// </summary>
-    public static IReadOnlyList<DraftProblem> Validate(ReviewDraft draft, ArchiveContext? context, PaperlessCatalog? catalog, MarkerOptions marker)
+    /// <summary>What stops the job from being accepted. Checked against <c>context.json</c> only, never Paperless (decision 24).</summary>
+    public static IReadOnlyList<DraftProblem> Validate(ReviewDraft draft, ArchiveContext? context)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        ArgumentNullException.ThrowIfNull(marker);
         var problems = new List<DraftProblem>();
         var title = Text.Clean(draft.Title);
         if (title.Length == 0)
@@ -85,65 +79,23 @@ public sealed class ReviewDrafts(JobFolders folders, JobProcessor processor, Arc
             if (Text.Length(name) > PaperlessValues.MaxTextLength)
                 problems.Add(new DraftProblem(DraftProblemKind.NameTooLong, label));
         }
-        if (catalog is not null && Text.Clean(draft.Correspondent).Length > 0
-            && CorrespondentMatch(draft.Correspondent, catalog).Kind == PartnerMatchKind.Unclear)
-            problems.Add(new DraftProblem(DraftProblemKind.CorrespondentUnclear));
 
         foreach (var field in draft.Fields.Where(f => f.Value.Trim().Length > 0))
         {
-            if (catalog is not null && Field(catalog, field.Name) is null)
-            {
-                problems.Add(new DraftProblem(DraftProblemKind.FieldMissingInPaperless, field.Name));
-                continue;
-            }
-            var value = PaperlessValues.ForField(FieldType(field.Name, context, catalog), field.Value.Trim());
+            var value = PaperlessValues.ForField(FieldType(field.Name, context), field.Value.Trim());
             if (value.Problem is { } problem)
                 problems.Add(new DraftProblem(DraftProblemKind.FieldInvalid, field.Name, problem));
         }
-        if (catalog is not null && Field(catalog, marker.Field) is null)
-            problems.Add(new DraftProblem(DraftProblemKind.FieldMissingInPaperless, marker.Field));
         return problems;
     }
 
-    /// <summary>The existing correspondent a name stands for, a new one, or unclear (OmNom <c>match_partners</c>).</summary>
-    public static PartnerMatch CorrespondentMatch(string name, PaperlessCatalog catalog)
+    /// <summary>The type of a custom field, from <c>context.json</c> (OmNom <c>FIELD_TYPES</c>), in Paperless's names.</summary>
+    public static string FieldType(string name, ArchiveContext? context) => context?.CustomFieldKind(name) switch
     {
-        ArgumentNullException.ThrowIfNull(catalog);
-        var clean = Text.Clean(name);
-        return Partners.Match([new(clean, 1)], catalog.Correspondents.Select(c => c.Name).ToList())[clean];
-    }
-
-    /// <summary>The existing label with this name: the exact name, else the only one that differs in case and spacing.</summary>
-    public static PaperlessLabel? Label(IReadOnlyList<PaperlessLabel> labels, string name)
-    {
-        ArgumentNullException.ThrowIfNull(labels);
-        var exact = labels.Where(l => l.Name == name).ToList();
-        if (exact.Count == 0)
-            exact = labels.Where(l => Text.Norm(l.Name) == Text.Norm(name)).ToList();
-        return exact.Count == 1 ? exact[0] : null;
-    }
-
-    public static PaperlessCustomField? Field(PaperlessCatalog catalog, string name)
-    {
-        ArgumentNullException.ThrowIfNull(catalog);
-        var exact = catalog.CustomFields.Where(f => f.Name == name).ToList();
-        if (exact.Count == 0)
-            exact = catalog.CustomFields.Where(f => Text.Norm(f.Name) == Text.Norm(name)).ToList();
-        return exact.Count == 1 ? exact[0] : null;
-    }
-
-    /// <summary>The Paperless type of a custom field: as Paperless defines it, else from <c>context.json</c> (OmNom <c>FIELD_TYPES</c>).</summary>
-    public static string FieldType(string name, ArchiveContext? context, PaperlessCatalog? catalog)
-    {
-        if (catalog is not null && Field(catalog, name) is { } field)
-            return field.DataType;
-        return context?.CustomFieldKind(name) switch
-        {
-            "Geldbetrag" => "monetary",
-            "Datum" => "date",
-            _ => "string",
-        };
-    }
+        "Geldbetrag" => "monetary",
+        "Datum" => "date",
+        _ => "string",
+    };
 
     static IEnumerable<(string Label, string Name)> Labels(ReviewDraft draft)
     {

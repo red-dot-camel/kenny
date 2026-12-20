@@ -1,6 +1,6 @@
 # Kenny: instructions for coding agents and contributors
 
-Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral and uploads them to Paperless-ngx after a person has reviewed them. Read [docs/design.md](docs/design.md) before changing behaviour; it records the owner's decisions. [docs/scan-app-handover.md](docs/scan-app-handover.md) holds the background and the rules carried over from OmNom Intelligence (`~/git/omnom-intelligence`), whose `intelligence.sh` and `tests/test_offline.py` are the specification for the ported rules.
+Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral and keeps them, with their texts and metadata, once a person has reviewed and accepted them. It no longer uploads to Paperless-ngx (decision 24); the Paperless archive comes in later through a one-time import. Read [docs/design.md](docs/design.md) before changing behaviour; it records the owner's decisions. [docs/scan-app-handover.md](docs/scan-app-handover.md) holds the background and the rules carried over from OmNom Intelligence (`~/git/omnom-intelligence`), whose `intelligence.sh` and `tests/test_offline.py` are the specification for the ported rules.
 
 ## Working rules
 
@@ -9,7 +9,7 @@ Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes met
 - **No paid requests without the owner's go-ahead.** Develop against the fake scanner and mocked Mistral and Paperless APIs. Standing go-ahead (2026-12-19): Mistral OCR and chat on test documents only, against the development Paperless, once the pipeline works against the mocks. Live Mistral requests may be used during development from the start, up to 5 USD per development day (`Mistral:DailyLimitUsd` in `appsettings.Development.json`, enforced by Kenny); raising it needs the owner.
 - **Paperless:** the development instance `https://dev.paperless.home.arpa` first; production only with the owner's go-ahead.
 - **The NAS:** the owner runs commands there in a short interactive SSH session (`admin-user@omnom`; `git` only in a login shell, `sudo` needs a terminal). Long tasks must run unattended. Commands for the owner print no secrets and are safe to repeat.
-- **Language:** English throughout: code, comments, docs, commit messages and the UI. More UI languages come later, not now. Two exceptions, because the archive is German: the metadata Kenny writes to Paperless (titles, summaries, document types, tags, custom field names) and the Mistral prompt and JSON schema keys, as in OmNom.
+- **Language:** English throughout: code, comments, docs, commit messages and the UI. More UI languages come later, not now. Two exceptions, because the archive is German: document metadata (titles, summaries, document types, tags, custom field names) and the Mistral prompt and JSON schema keys, as in OmNom.
 - Keep changes focused. Update `docs/design.md` and `README.md` when behaviour, configuration or deployment changes. Do not claim something works on the NAS or with a real scanner unless it was observed there.
 
 ## Development loop
@@ -89,8 +89,8 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 
 ## Tests
 
-- xUnit v3. Test names describe behaviour: `Upload_is_not_repeated_when_the_task_is_still_pending`.
-- Unit tests do not touch the network or real services: the fake scanner (in-process), WireMock.Net for Mistral and Paperless, temporary folders for jobs. Database tests use the PostgreSQL that Testcontainers starts for the test run (`tests/Kenny.Tests/Data/PostgresFixture.cs`), each in a database of its own; they skip with a clear message when Docker is missing.
+- xUnit v3. Test names describe behaviour: `Accept_is_refused_for_a_job_that_is_not_in_review_or_has_no_draft`.
+- Unit tests do not touch the network or real services: the fake scanner (in-process), WireMock.Net for Mistral, the in-process fake Paperless (`tests/Kenny.Tests/Paperless/FakePaperless.cs`), temporary folders for jobs. Database tests use the PostgreSQL that Testcontainers starts for the test run (`tests/Kenny.Tests/Data/PostgresFixture.cs`), each in a database of its own; they skip with a clear message when Docker is missing.
 - Tests that need `ocrmypdf` or `tesseract` skip with a clear message when the tool is missing; the container smoke test covers them in the image.
 - Every bug fix comes with a test that fails without it.
 - Synthetic data only. Parity fixtures for the OmNom rules are generated from OmNom's functions: `python3 -I tools/omnom-parity/generate.py` (needs `~/git/omnom-intelligence`). Add a case to `tests/Kenny.Tests/Rules/Parity/cases.json` for every rule change, regenerate, and commit `expected.json` with it.

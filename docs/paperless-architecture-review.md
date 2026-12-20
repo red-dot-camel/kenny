@@ -244,7 +244,7 @@ Numbered A1 to A7 to keep them apart from the scan app's decisions in [design.md
 
 | # | Question | Decision |
 | --- | --- | --- |
-| A1 | Scope and transition | Paperless stays the archive for now; Kenny is developed beside it. When Kenny's archive is ready, the existing Paperless archive is imported once and Paperless is switched off. Until then, Kenny keeps uploading to Paperless as it does today |
+| A1 | Scope and transition | Paperless stays the archive for now; Kenny is developed beside it. When Kenny's archive is ready, the existing Paperless archive is imported once and Paperless is switched off. Until then, Kenny keeps uploading to Paperless as it does today. **Amended on 2026-12-20:** Kenny no longer uploads to Paperless, and there is no parallel upload to Kenny and Paperless; accepted jobs stay in Kenny until its archive takes them over (decision 24 in [design.md](design.md); what the upload taught is in [paperless-import-notes.md](paperless-import-notes.md)). The one-time import stays |
 | A2 | Database | PostgreSQL with `pgvector` as the only store (5.2). SQLite goes; tests that need the database use a real PostgreSQL |
 | A3 | Users | The personal and household case first, kept simple. The permission model must be extensible to real multi-user use with private documents later (5.6) |
 | A4 | Providers | Mistral only in the first version. Lumo (which has released an API) and local models on the owner's desktop come later. The AI layer is modular, but only what is needed gets built |

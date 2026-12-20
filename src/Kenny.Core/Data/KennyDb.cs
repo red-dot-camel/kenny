@@ -38,8 +38,6 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<Ocr.MistralOcrProblem>().HaveConversion<string>();
         configurationBuilder.Properties<CostKind>().HaveConversion<string>();
         configurationBuilder.Properties<AnalysisProblem>().HaveConversion<string>();
-        configurationBuilder.Properties<UploadStep>().HaveConversion<string>();
-        configurationBuilder.Properties<Paperless.PaperlessProblem>().HaveConversion<string>();
         // DateTimeOffset maps to timestamptz. Npgsql accepts only offset zero there, so every stored time comes from
         // TimeProvider.GetUtcNow (or is converted to UTC before a query).
     }
