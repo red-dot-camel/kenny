@@ -128,17 +128,19 @@ public sealed class JobProcessingTests
         Assert.Equal(0, mistral.OcrRequests);
     }
 
-    [Fact]
-    public async Task Duplex_job_becomes_one_pdf_of_all_sides()
+    [Theory]
+    [InlineData(JobHarness.Simplex, 2)]
+    [InlineData(JobHarness.Duplex, 4)]
+    public async Task Feeder_job_becomes_one_pdf_of_all_scanned_sides(string preset, int expectedPages)
     {
         Tools.SkipUnlessOcrToolsAreInstalled();
         await using var kenny = await new JobHarness(null, null, ("PagesInFeeder", "2")).StartAsync();
 
-        var job = await kenny.ScanAndProcessAsync(JobHarness.Duplex);
+        var job = await kenny.ScanAndProcessAsync(preset);
 
         Assert.Equal(JobState.Review, job.State);
         var pages = await kenny.Processor.PagesAsync(job.Id, Ct);
-        Assert.Equal(4, pages?.Count);
+        Assert.Equal(expectedPages, pages?.Count);
         Assert.Equal(0, job.BlankPages);
     }
 

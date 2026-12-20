@@ -19,7 +19,7 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 8 | OCR | Mistral OCR by default (see the gate in [OCR](#ocr)) |
 | 9 | Scanners | Generic eSCL, capabilities read at runtime. HP checked on 2026-12-19 (see [Scanners and capabilities](#scanners-and-capabilities)); no replacement chosen yet |
 | 10 | Scan storage | Kept: an accepted job keeps its PDF, both OCR texts and the reviewed values until the archive takes them over; retention never deletes it (changed on 2026-12-20 from deleted after the upload, decision 24) |
-| 11 | Presets | A4, 300 dpi, colour. Two modes: manual page by page (default) and duplex |
+| 11 | Presets | A4, 300 dpi, colour. Glass page by page, one-sided feeder and two-sided feeder (expanded on 2026-12-20) |
 | 12 | Reviewer | Recorded in the job: who accepted it and when (`ReviewedBy`, `Reviewed`) (changed on 2026-12-20 from the uploader in the job log, decision 24) |
 | 13 | Paperless full text | Dropped on 2026-12-20 with the upload (decision 24): both OCR texts are kept with the job. It was a choice per job between Mistral's text as the document's `content` and Paperless's Tesseract text layer; see [paperless-import-notes.md](paperless-import-notes.md) |
 | 14 | Sign-in group | Only members of one Paperless group may sign in. Void since 2026-12-20: Kenny's own accounts decide who may sign in (decision 25) |
@@ -27,7 +27,7 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 16 | Limits | 2 USD of estimated Mistral cost per day; only abandoned empty jobs expire after 14 days by default (I1, #19) |
 | 17 | Hostname | `kenny.home.arpa` |
 | 18 | OCR in the prototype | Both engines on every job, to compare them, with test documents only while the owner checks retention for Mistral OCR. The tie to the development Paperless (`Paperless:TestTargets`) went with the upload on 2026-12-20 |
-| 19 | HP presets | The HP runs *Page by page* on the glass only; no feeder preset. Duplex waits for a duplex scanner |
+| 19 | HP presets | The HP supports glass page by page and a one-sided feeder; two-sided feeder scanning needs a duplex scanner (changed on 2026-12-20) |
 | 20 | Live Mistral during development | Real Mistral requests during development, not only mocks, up to 5 USD per development day (`Mistral:DailyLimitUsd` in the development settings; production keeps decision 16). Still test documents only, until retention for OCR is confirmed |
 | 21 | Name and look | The app is *Kenny* (capital K), after a friend's fluffy dog, with the tagline *Kenny – fetch that paper* His portrait is the logo. The UI uses Tailwind CSS with a palette that complements the portrait |
 | 22 | Settings in the UI | Settings pages for general settings, scanners and presets, and the archive context. Changes are stored in Kenny's database and override the configuration files; every user who may sign in may change them. The archive context moves into the database and is exported to `context.json` after every change, for OmNom. The safety gates of decision 18 and all secrets stay in the files |
@@ -75,7 +75,7 @@ One ASP.NET Core process in one Docker container on the NAS:
 stateDiagram-v2
     [*] --> Scanning
     Scanning --> Scanning: next page (manual mode)
-    Scanning --> Processing: Done or complete duplex batch
+    Scanning --> Processing: Done or complete feeder batch
     Scanning --> Cancelled
     Processing --> Review: enhance, OCR, AI done
     Processing --> Failed
@@ -89,7 +89,7 @@ stateDiagram-v2
 
 Every step records its result before the next one starts, so a container restart resumes a job where it stopped.
 
-**Implemented so far: scanning.** A job's row (table `jobs`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If Kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* on a platen or partial capture, or the end of a successful duplex batch, moves the job to `Processing`, even if it has to wait in the processing queue.
+**Implemented so far: scanning.** A job's row (table `jobs`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If Kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* on a platen or partial capture, or the end of a successful feeder batch, moves the job to `Processing`, even if it has to wait in the processing queue.
 
 **Continuous capture.** Opening a capture remembers the configured scanner and preset on the signed-in account, including across devices and after job expiry. Home offers that pair again when the current scanner probe says it is supported. Page counts follow committed files, and previews are independent of enhancement. The scanner lock is released before processing is queued: *Capture saved* acknowledges the stored originals and *Scan next document* starts a new job with the same pair while OCR or analysis can still be running. An empty, busy, jammed or interrupted capture does not auto-finish; recover it in place or explicitly finish the pages already saved.
 
@@ -285,7 +285,7 @@ To confirm the HP and a candidate replacement (run on any machine in the home ne
 curl -s http://<scanner-ip>/eSCL/ScannerCapabilities | xmllint --format - | grep -E 'Platen|Adf|Duplex|ColorMode>|XResolution|DocumentFormatExt'
 ```
 
-**Checked devices.** HP LaserJet Pro MFP 3102fdw at `192.168.178.152` (mDNS `HP6C0B5EE993F2.local`, eSCL also on port 8080), checked on 2026-12-19: eSCL 2.63; glass 75–1200 dpi, feeder 75–300 dpi, one-sided only (50 sheets, no duplex capabilities and no duplex option); black and white, grey and colour; JPEG and PDF. Kenny shows *Page by page* as available and *Duplex* as unavailable there. A manual test scan on 2026-12-19 (glass, A4, 300 dpi, colour, JPEG) followed the flow below: `POST ScanJobs` answered `201` in 1.4 s with an absolute `Location`; the first `NextDocument` returned the page after 5.7 s (2480 × 3508 px, 300 dpi, sRGB, 0.48 MB), the second `404`. Right after the job the scanner still reported `Processing`, then `Idle`, so the next page-by-page scan waits for `Idle`. Through Kenny itself (2026-12-19, glass, page by page) the first page took 7.1 s from the click to the stored file; a second job started at once waited for `Idle` and took 5.9 s; both pages were identical in format to the manual scan. Tesseract read the test page with a mean word confidence of 88; `ocrmypdf` took 2.2 s on the workstation, so expect several times that on the NAS. The answer, with serial number, UUID and URIs removed, is a test fixture. The HP should keep its address through a DHCP reservation. The workstation and the NAS are both in `192.168.178.0/24`, so the container reaches the HP over the Docker bridge without host networking.
+**Checked devices.** HP LaserJet Pro MFP 3102fdw at `192.168.178.152` (mDNS `HP6C0B5EE993F2.local`, eSCL also on port 8080), checked on 2026-12-19: eSCL 2.63; glass 75–1200 dpi, feeder 75–300 dpi, one-sided only (50 sheets, no duplex capabilities and no duplex option); black and white, grey and colour; JPEG and PDF. Its recorded capabilities support the glass and one-sided feeder presets, but not the two-sided feeder preset. The feeder has not yet been tested on the real device through Kenny. A manual test scan on 2026-12-19 (glass, A4, 300 dpi, colour, JPEG) followed the flow below: `POST ScanJobs` answered `201` in 1.4 s with an absolute `Location`; the first `NextDocument` returned the page after 5.7 s (2480 × 3508 px, 300 dpi, sRGB, 0.48 MB), the second `404`. Right after the job the scanner still reported `Processing`, then `Idle`, so the next page-by-page scan waits for `Idle`. Through Kenny itself (2026-12-19, glass, page by page) the first page took 7.1 s from the click to the stored file; a second job started at once waited for `Idle` and took 5.9 s; both pages were identical in format to the manual scan. Tesseract read the test page with a mean word confidence of 88; `ocrmypdf` took 2.2 s on the workstation, so expect several times that on the NAS. The answer, with serial number, UUID and URIs removed, is a test fixture. The HP should keep its address through a DHCP reservation. The workstation and the NAS are both in `192.168.178.0/24`, so the container reaches the HP over the Docker bridge without host networking.
 
 Some devices serve eSCL only over HTTPS with a self-signed certificate. Kenny does not turn off certificate validation: a scanner on HTTPS gets its certificate fingerprint pinned in the configuration.
 
@@ -295,14 +295,15 @@ The defaults follow decision 11 and live in the configuration, so they can chang
 
 | Preset | Size | Resolution | Colour | Source | Blank-page removal |
 | --- | --- | --- | --- | --- | --- |
-| Page by page (default) | A4 | 300 dpi | RGB24 | Platen (glass) | Off |
-| Duplex | A4 | 300 dpi | RGB24 | ADF duplex | On (empty back sides) |
+| Glass - page by page | A4 | 300 dpi | RGB24 | Platen (glass) | Off |
+| Feeder - one-sided | A4 | 300 dpi | RGB24 | ADF simplex | Off |
+| Feeder - two-sided | A4 | 300 dpi | RGB24 | ADF duplex | On (empty back sides) |
 
-**Page by page:** each page is its own scan job. After each page the user chooses *Next page*, *Rescan page* (repeat the last page) or *Done*. This also works for stapled or fragile originals. A scanner without a glass (such as a pure sheet-fed replacement) offers this preset as unavailable. **Duplex:** one job that feeds every sheet in the ADF and reads both sides.
+**Glass - page by page:** each page is its own scan job. After each page the user chooses *Next page*, *Rescan page* (repeat the last page) or *Done*. This also works for stapled or fragile originals. A scanner without a glass (such as a pure sheet-fed replacement) offers this preset as unavailable. **Feeder - one-sided:** one job feeds every sheet and reads one side. **Feeder - two-sided:** one job feeds every sheet and reads both sides. Each feeder preset requires its corresponding ADF capability; a partial batch stays open for recovery.
 
 ### Scan flow
 
-1. `GET /eSCL/ScannerStatus`. Refuse to start when the scanner is not `Idle`, or for duplex when `AdfState` is `ScannerAdfEmpty`, `ScannerAdfJam` or `ScannerAdfDoorOpen`, with a clear message.
+1. `GET /eSCL/ScannerStatus`. Refuse to start when the scanner is not `Idle`, or for either feeder mode when `AdfState` is `ScannerAdfEmpty`, `ScannerAdfJam` or `ScannerAdfDoorOpen`, with a clear message.
 2. `POST /eSCL/ScanJobs` with `ScanSettings` (A4 region in 1/300 inch, `InputSource`, `Duplex`, `ColorMode`, `XResolution`/`YResolution`, `Intent` `Document`, `DocumentFormatExt` `image/jpeg`). The `Location` header is the job URI.
 3. `GET <job>/NextDocument` repeatedly: `200` is one page (stored at once); `404` means the job is finished; `503` means not ready yet, so wait and retry with backoff (0.5 s doubling to 2 s). The HP holds this request open until the page is read, so it gets 90 s; status, capabilities, starting and cancelling get 10 s. A `Location` on another host than the configured scanner is not followed.
 4. If a scanner offers only `application/pdf`, Kenny requests that and rasterises the pages for enhancement.

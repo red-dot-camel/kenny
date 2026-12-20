@@ -29,11 +29,12 @@ public sealed class RealDeviceTests
     }
 
     [Fact]
-    public void Hp_3102fdw_runs_page_by_page_but_not_duplex()
+    public void Hp_3102fdw_supports_glass_and_simplex_but_not_duplex()
     {
         var caps = EsclParser.ParseCapabilities(Fixture("hp-laserjet-pro-mfp-3102fdw-capabilities.xml"));
 
         Assert.Null(PresetAvailability.Check(new PresetOptions { Id = "page-by-page", Mode = ScanMode.PageByPage }, caps));
+        Assert.Null(PresetAvailability.Check(new PresetOptions { Id = "simplex", Mode = ScanMode.Simplex }, caps));
         Assert.Equal(PresetProblem.NoDuplexFeeder, PresetAvailability.Check(new PresetOptions { Id = "duplex", Mode = ScanMode.Duplex }, caps));
     }
 }

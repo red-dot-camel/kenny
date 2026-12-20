@@ -367,7 +367,7 @@ public sealed partial class JobRunner(
         {
             var pages = folders.Pages(job.Id).Count;
             // A clean feeder batch is a whole document. A partial batch stays open for recovery.
-            var complete = job.Mode == ScanMode.Duplex && problem is null && outcome.Pages > 0;
+            var complete = job.Mode is ScanMode.Simplex or ScanMode.Duplex && problem is null && outcome.Pages > 0;
             var updated = await store.UpdateIfAsync(job.Id, j =>
             {
                 j.Scanning = false;

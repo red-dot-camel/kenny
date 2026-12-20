@@ -20,9 +20,13 @@ public sealed record ScanRequest(InputSource Source, bool Duplex, ColorMode Colo
     public static ScanRequest For(PresetOptions preset, string format = "image/jpeg")
     {
         ArgumentNullException.ThrowIfNull(preset);
-        return preset.Mode == ScanMode.Duplex
-            ? new ScanRequest(InputSource.Feeder, true, preset.Color, preset.Resolution, format)
-            : new ScanRequest(InputSource.Platen, false, preset.Color, preset.Resolution, format);
+        return preset.Mode switch
+        {
+            ScanMode.PageByPage => new ScanRequest(InputSource.Platen, false, preset.Color, preset.Resolution, format),
+            ScanMode.Simplex => new ScanRequest(InputSource.Feeder, false, preset.Color, preset.Resolution, format),
+            ScanMode.Duplex => new ScanRequest(InputSource.Feeder, true, preset.Color, preset.Resolution, format),
+            _ => throw new ArgumentOutOfRangeException(nameof(preset), preset.Mode, "Unknown scan mode."),
+        };
     }
 
     /// <summary>The <c>ScanSettings</c> document for <c>POST /eSCL/ScanJobs</c>.</summary>
