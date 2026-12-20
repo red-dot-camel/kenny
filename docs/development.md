@@ -76,6 +76,29 @@ dotnet format --verify-no-changes      # must pass before a commit
 
 `dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf` or `tesseract` skip likewise when the tool is missing.
 
+### Local recovery rehearsal
+
+Run the complete P4 recovery rehearsal with:
+
+```bash
+tools/recovery-rehearsal.sh
+```
+
+It builds `tools/Kenny.RecoveryRehearsal` and starts two short-lived PostgreSQL containers from the exact `pgvector/pgvector` image pinned in `deploy/dev/compose.yml`. A synthetic source database and data folder contain a review draft, accepted job history and an archive document with original and derivative blobs. The script dumps the source database, archives the jobs and archive files, removes the source container, then restores everything into a fresh database and an empty folder.
+
+Verification is explicit and fails with a non-zero exit when expected files, job rows, the draft, history, document access, search results or archive hashes are missing or different. The xUnit cases also inject missing job material, a missing database job and a damaged archive blob. No scanner, OCR provider, Paperless or private data is involved, and the script removes its temporary containers and data.
+
+The tool can also seed or verify a synthetic set for diagnosis:
+
+```bash
+KENNY_RECOVERY_CONNECTION='Host=127.0.0.1;Port=5433;Database=kenny;Username=kenny;Password=...' \
+  dotnet run --project tools/Kenny.RecoveryRehearsal -- seed /absolute/clean/data-folder
+KENNY_RECOVERY_CONNECTION='Host=127.0.0.1;Port=5433;Database=restored;Username=kenny;Password=...' \
+  dotnet run --project tools/Kenny.RecoveryRehearsal -- verify /absolute/restored/data-folder
+```
+
+These commands take a synthetic local connection only. The password is not logged by the tool. For a real database, keep using a password file and run the separate owner-operated NAS rehearsal described in the [NAS deployment notes](../README.md#deployment-on-the-nas); never point the local seeding command at live data.
+
 Run the fake scanner and Kenny in two terminals:
 
 ```bash
