@@ -32,6 +32,14 @@ public static class JobEndpoints
                 : Results.Redirect($"/?problem={start.Result}");
         }).WithMetadata(new RequireAntiforgeryTokenAttribute());
 
+        app.MapGet("/continue", async (JobInbox inbox, CancellationToken cancellationToken) =>
+        {
+            var snapshot = await inbox.GetAsync(cancellationToken).ConfigureAwait(false);
+            return Results.Redirect(snapshot.Next is { } next
+                ? $"/jobs/{next.Id}"
+                : "/inbox/needs-you");
+        });
+
         app.MapGet("/jobs/{id}/pages/{number:int}", (string id, int number, JobFolders folders, HttpContext context) =>
         {
             if (!JobFolders.IsValidId(id) || folders.Page(id, number) is not { } file)
