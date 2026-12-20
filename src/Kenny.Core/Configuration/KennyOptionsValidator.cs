@@ -84,6 +84,10 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
             errors.Add("Kenny:Jobs:RetentionDays must be between 1 and 365.");
         if (string.IsNullOrWhiteSpace(options.Archive.Folder))
             errors.Add("Kenny:Archive:Folder is required.");
+        else if (!string.IsNullOrWhiteSpace(options.Jobs.Folder)
+            && (IsSameOrChild(options.Archive.Folder, options.Jobs.Folder)
+                || IsSameOrChild(options.Jobs.Folder, options.Archive.Folder)))
+            errors.Add("Kenny:Archive:Folder must be separate from Kenny:Jobs:Folder.");
         errors.AddRange(CheckDatabase(options.Database));
 
         return errors;
@@ -141,4 +145,11 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
 
     static bool IsHttpUrl(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    static bool IsSameOrChild(string path, string parent)
+    {
+        var relative = Path.GetRelativePath(Path.GetFullPath(parent), Path.GetFullPath(path));
+        return relative == "." || relative != ".."
+            && !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
+    }
 }

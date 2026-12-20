@@ -2,7 +2,7 @@
 
 *Kenny – fetch that paper.* Easy scanning for AirScan (eSCL) scanners: Kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and keeps the document with its texts and metadata once a person has reviewed and accepted it. Kenny is growing into a document archive of its own that replaces Paperless-ngx after a one-time import.
 
-**Status:** early development (December 2026). Kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. Reusable task chat goes through `Microsoft.Extensions.AI` with provider/task provenance and a shared concurrent daily budget; OCR remains separate. *Accept* files an independent archive document and ends the review while keeping the job folder. The archive Core also produces read-only, access-filtered maintenance suggestions, and the P1/P2/P3 synthetic path can check Paperless coverage, map an export and resume retry-safe filing. Kenny no longer uploads to Paperless (decision 24 in [docs/design.md](docs/design.md)). Users sign in with their own Kenny accounts, which admins manage on *Settings → Accounts*. Not deployed on the NAS yet.
+**Status:** early development (December 2026). Kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. Reusable task chat goes through `Microsoft.Extensions.AI` with provider/task provenance and a shared concurrent daily budget; OCR remains separate. *Accept* files an independent archive document and ends the review while keeping the job folder. A repeatable maintenance command can backfill older `Done` jobs without removing their folders. The archive Core also produces read-only, access-filtered maintenance suggestions, and the P1/P2/P3 synthetic path can check Paperless coverage, map an export and resume retry-safe filing. Kenny no longer uploads to Paperless (decision 24 in [docs/design.md](docs/design.md)). Users sign in with their own Kenny accounts, which admins manage on *Settings → Accounts*. Not deployed on the NAS yet.
 
 ## Documents
 
@@ -42,6 +42,7 @@ The real `context.json` is private and stays outside Git. Kenny imports it once 
 ## Container
 
 The image (`docker build -t kenny:dev .`, see [docs/development.md](docs/development.md#container)) runs as a non-root user, listens on port 8080, keeps jobs, archive blobs and sign-in keys in `/data` and needs a PostgreSQL (`Kenny__Database__*`). In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise).
+The image (`docker build -t kenny:dev .`, see [docs/development.md](docs/development.md#container)) runs as a non-root user, listens on port 8080, keeps jobs, archive blobs and sign-in keys in `/data` and needs a PostgreSQL (`Kenny__Database__*`). In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise); `archive backfill-done` safely files accepted jobs.
 
 ## Deployment on the NAS
 

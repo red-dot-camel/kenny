@@ -24,6 +24,9 @@ public sealed record DocumentDetails(
     /// <summary>A source namespace, its item identifier and the 1-based part taken from the item.</summary>
     public sealed record SourceLink(string Namespace, string ItemId, int Part);
 
+    /// <summary>The person and time that accepted the values filed with the document.</summary>
+    public sealed record ReviewInfo(string By, DateTimeOffset At);
+
     /// <summary>A shared archive vocabulary entry.</summary>
     public sealed record Label(int Id, string Name);
 

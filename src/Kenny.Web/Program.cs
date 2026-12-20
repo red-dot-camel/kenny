@@ -2,6 +2,7 @@ using Kenny.Core;
 using Kenny.Core.Access;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
+using Kenny.Core.Jobs;
 using Kenny.Core.Settings;
 using Kenny.Web;
 using Kenny.Web.Access;
@@ -17,9 +18,12 @@ using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 
-// `kenny accounts …` (AccountCommand) migrates the database, runs against it and exits instead of serving. Its arguments
-// are not configuration: the command-line provider would read "--admin" as a setting.
-string[]? command = args is [AccountCommand.Name, .. var rest] ? rest : null;
+// Maintenance commands migrate the database, run against it and exit instead of serving. Their arguments are not
+// configuration: the command-line provider would otherwise interpret flags as settings.
+string? commandName = args is [AccountCommand.Name, ..] ? AccountCommand.Name
+    : args is [ArchiveCommand.Name, ..] ? ArchiveCommand.Name
+    : null;
+string[]? command = commandName is null ? null : args[1..];
 var builder = WebApplication.CreateBuilder(command is null ? args : []);
 if (command is not null)
     builder.Logging.AddFilter<ConsoleLoggerProvider>(null, LogLevel.Warning);
@@ -123,8 +127,16 @@ if (await app.Services.GetRequiredService<DatabaseStartup>().RunAsync(app.Lifeti
     return 1;
 
 if (command is not null)
-    return await new AccountCommand(app.Services.GetRequiredService<AccountService>(), Console.In, Console.Out, interactive: !Console.IsInputRedirected)
-        .RunAsync(command, app.Lifetime.ApplicationStopping).ConfigureAwait(false);
+{
+    return commandName switch
+    {
+        AccountCommand.Name => await new AccountCommand(app.Services.GetRequiredService<AccountService>(), Console.In, Console.Out,
+                interactive: !Console.IsInputRedirected).RunAsync(command, app.Lifetime.ApplicationStopping).ConfigureAwait(false),
+        ArchiveCommand.Name => await new ArchiveCommand(app.Services.GetRequiredService<DoneJobBackfill>(), Console.Out)
+                .RunAsync(command, app.Lifetime.ApplicationStopping).ConfigureAwait(false),
+        _ => throw new InvalidOperationException("Unknown maintenance command."),
+    };
+}
 
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
