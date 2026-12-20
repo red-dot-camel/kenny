@@ -15,6 +15,29 @@ public sealed class DocumentEditor(
     DocumentReader reader,
     TimeProvider time)
 {
+    /// <summary>Checks access, revision and validation without mutating the document or its vocabulary.</summary>
+    public async Task<DocumentCorrectionResult> CheckAsync(
+        Guid id, DocumentCorrectionDraft draft, SignedInUser? caller, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(draft.Metadata);
+        if (caller is null)
+            return DocumentCorrectionResult.Problem(DocumentCorrectionStatus.NotFound);
+
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        var revision = await DocumentReader.VisibleTo(db, caller).Where(d => d.Id == id)
+            .Select(d => (int?)d.Revision).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (revision is null)
+            return DocumentCorrectionResult.Problem(DocumentCorrectionStatus.NotFound);
+        if (revision.Value != draft.Revision)
+            return DocumentCorrectionResult.Problem(DocumentCorrectionStatus.Conflict);
+        var definitions = await db.Set<DocumentField>().AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var validation = ValidateAndParse(draft.Metadata, definitions);
+        return validation.Problems.Count > 0
+            ? new(DocumentCorrectionStatus.Invalid, validation.Problems)
+            : DocumentCorrectionResult.Problem(DocumentCorrectionStatus.Unchanged);
+    }
+
     /// <summary>Returns an archive document, its correction history and vocabulary only when it is visible to the caller.</summary>
     public async Task<DocumentEditorSnapshot?> GetAsync(Guid id, SignedInUser? caller, CancellationToken cancellationToken)
     {
@@ -162,6 +185,22 @@ public sealed class DocumentEditor(
         DocumentFieldKind.Boolean => "true or false",
         _ => "",
     };
+
+    internal static bool Matches(DocumentCorrectionDraft draft, DocumentDetails document)
+    {
+        var current = Draft(document).Metadata;
+        return string.Equals(draft.Metadata.Title, current.Title, StringComparison.Ordinal)
+            && string.Equals(draft.Metadata.Summary, current.Summary, StringComparison.Ordinal)
+            && string.Equals(draft.Metadata.Date, current.Date, StringComparison.Ordinal)
+            && string.Equals(draft.Metadata.Correspondent, current.Correspondent, StringComparison.Ordinal)
+            && string.Equals(draft.Metadata.DocumentType, current.DocumentType, StringComparison.Ordinal)
+            && draft.Metadata.Tags.Order(StringComparer.Ordinal).SequenceEqual(
+                current.Tags.Order(StringComparer.Ordinal), StringComparer.Ordinal)
+            && draft.Metadata.Fields.OrderBy(f => f.Name, StringComparer.Ordinal)
+                .Select(f => (f.Name, f.Value))
+                .SequenceEqual(current.Fields.OrderBy(f => f.Name, StringComparer.Ordinal)
+                    .Select(f => (f.Name, f.Value)));
+    }
 
     static async Task<T?> ResolveAsync<T>(DbSet<T> set, string input, Func<string, T> create,
         CancellationToken cancellationToken) where T : class
