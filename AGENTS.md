@@ -79,4 +79,11 @@ Every major development step (a feature, a redesign, a migration, a non-trivial 
 4. **Pull request.** `gh pr create --base main --fill` with a body that summarises what and why, lists what was verified (tests, fake scanner, development Paperless) and ends with `Closes #<n>` so the merge closes the issue. Address review comments on the same branch.
 5. **Merge** with `gh pr merge <pr> --merge --delete-branch`, then `git checkout main && git pull --ff-only origin main && git push local-backup main` so the Forgejo backup follows.
 
+For parallel agent work:
+
+- Give every agent one linked issue, branch and isolated worktree. A child is complete when it reports its PR after the branch is verified, committed and pushed; do not send another "finish" or "recover" turn after that point.
+- Monitor active children by session state while they work, then by the linked PR. Send follow-ups only while a child is running or explicitly waiting for input.
+- Merging with `--delete-branch` removes the linked worktree after the PR is complete. A child turn that fails against that removed worktree is a cleanup artefact, not an implementation failure.
+- After a merge, verify the PR commit and main, then archive the completed child chat. Archive redundant stale-error chats too, once the corresponding PR and main are verified.
+
 Tiny fixes (a typo, a broken link) may skip the issue and go straight to a branch and pull request; anything that changes behaviour, configuration or deployment does not.
