@@ -11,6 +11,29 @@
       "presentation": { "reveal": "silent", "clear": true }
     },
     {
+      "label": "Start database",
+      "detail": "PostgreSQL for development (deploy/dev/compose.yml); needs ~/.config/kenny/postgres_password",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "-f", "${workspaceFolder}/deploy/dev/compose.yml", "up", "-d", "--wait"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "Stop database",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "-f", "${workspaceFolder}/deploy/dev/compose.yml", "down"],
+      "problemMatcher": []
+    },
+    {
+      // F5 for Kenny: the database must be up before Kenny starts.
+      "label": "start database and build",
+      "dependsOn": ["Start database", "build"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
       "label": "test",
       "type": "process",
       "command": "dotnet",

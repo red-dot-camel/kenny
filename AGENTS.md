@@ -16,17 +16,21 @@ Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes met
 
 Kenny builds, runs and is tested **locally**. The Docker image is built only on request and for deployment.
 
-Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesseract` with the `deu` and `eng` data, `ocrmypdf`, `ghostscript`. The first build downloads the Tailwind CSS CLI (pinned by SHA-256 in `src/Kenny.Web/Tailwind.targets`).
+Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesseract` with the `deu` and `eng` data, `ocrmypdf`, `ghostscript`, and Docker with Compose, which runs the development PostgreSQL and the database tests. The first build downloads the Tailwind CSS CLI (pinned by SHA-256 in `src/Kenny.Web/Tailwind.targets`). The database password is read from `~/.config/kenny/postgres_password` (mode 600), which the owner creates; no `psql` is needed on the workstation.
 
 | Task | Command |
 | --- | --- |
 | Build | `dotnet build` |
 | Test (Microsoft Testing Platform, set in `global.json`) | `dotnet test` |
 | Format check (must pass before a commit) | `dotnet format --verify-no-changes` |
+| Start the development database (PostgreSQL with `pgvector`, `127.0.0.1:5433`) | `docker compose -f deploy/dev/compose.yml up -d --wait` |
+| Stop it (data kept) | `docker compose -f deploy/dev/compose.yml down` |
+| Reset it (deletes all data) | `docker compose -f deploy/dev/compose.yml down -v` |
+| `psql` shell in it | `docker compose -f deploy/dev/compose.yml exec postgres psql -U kenny` |
 | Run the fake scanner | `dotnet run --project tools/Kenny.FakeScanner` |
 | Run Kenny with hot reload | `dotnet watch --project src/Kenny.Web` |
 | Rebuild the CSS while editing markup | `dotnet msbuild src/Kenny.Web -t:TailwindWatch` |
-| Debug in VS Code | F5: *Kenny*, or *Kenny + fake scanner* (`.vscode/launch.json`) |
+| Debug in VS Code | F5: *Kenny*, or *Kenny + fake scanner* (`.vscode/launch.json`); both start the database first |
 | Build the container (on request) | `docker build -t kenny:dev .` |
 | Smoke-test the container's tools | `docker run --rm --entrypoint /app/smoke-test.sh kenny:dev` |
 
