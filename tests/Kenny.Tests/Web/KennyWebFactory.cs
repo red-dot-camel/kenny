@@ -1,5 +1,6 @@
 using Kenny.Core.Escl;
 using Kenny.Core.Paperless;
+using Kenny.Tests.Data;
 using Kenny.Tests.Escl;
 using Kenny.Tests.Paperless;
 using Kenny.Web.Components;
@@ -14,7 +15,7 @@ namespace Kenny.Tests.Web;
 /// <summary>
 /// kenny in memory with settings from the test. The environment "Testing" keeps appsettings.Development.json out.
 /// With a <see cref="FakeScannerFactory"/>, eSCL requests go to the in-memory fake scanner.
-/// Jobs and the database live in a temporary folder that is deleted afterwards.
+/// Jobs live in a temporary folder and the data in a database of its own (skipped without Docker); both are deleted afterwards.
 /// With <paramref name="signedIn"/> every request is signed in as <see cref="TestUser"/>; without it the real cookie
 /// sign-in applies, against <paramref name="paperless"/> when given.
 /// </summary>
@@ -25,15 +26,16 @@ public sealed class KennyWebFactory(
     FakePaperless? paperless = null) : WebApplicationFactory<App>
 {
     readonly TempFolder _data = new();
+    readonly TestDatabase _database = PostgresFixture.Instance.CreateDatabase();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.UseEnvironment("Testing");
         builder.UseSetting("Kenny:Jobs:Folder", Path.Combine(_data.Path, "jobs"));
-        builder.UseSetting("Kenny:Jobs:Database", Path.Combine(_data.Path, "kenny.db"));
         builder.UseSetting("Kenny:SignIn:KeyFolder", Path.Combine(_data.Path, "keys"));
-        builder.UseSetting("Kenny:Settings:Database", Path.Combine(_data.Path, "settings.db"));
+        foreach (var (key, value) in _database.Settings)
+            builder.UseSetting(key, value);
         // kenny refuses to start without a valid context.json.
         builder.UseSetting("Kenny:Context:File", Path.Combine(AppContext.BaseDirectory, "examples", "context.example.json"));
         foreach (var (key, value) in settings)
@@ -67,6 +69,7 @@ public sealed class KennyWebFactory(
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync().ConfigureAwait(false);
+        _database.Dispose();
         _data.Dispose();
     }
 }

@@ -162,29 +162,4 @@ public sealed class JobProcessingTests
 
         Assert.Equal(JobState.Review, (await kenny.WaitForProcessingAsync(job.Id)).State);
     }
-
-    [Fact]
-    public async Task Old_database_schema_is_recreated_with_its_job_folders_removed()
-    {
-        await using var kenny = new JobHarness();
-        await kenny.PrepareAsync();
-        var orphan = JobFolders.NewId();
-        kenny.Folders.Create(orphan);
-        // The jobs folder and the database share the harness's data folder.
-        var database = Path.Combine(Path.GetDirectoryName(kenny.Folders.Root) ?? "", "kenny.db");
-        await using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={database}"))
-        {
-            await db.OpenAsync(Ct);
-            await using var command = db.CreateCommand();
-            command.CommandText = "PRAGMA user_version = 1";
-            await command.ExecuteNonQueryAsync(Ct);
-        }
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-
-        await kenny.StartAsync();
-
-        Assert.False(Directory.Exists(Path.Combine(kenny.Folders.Root, orphan)));
-        Assert.Empty(await kenny.Store.ListOpenAsync(Ct));
-        Assert.Equal(0m, (await kenny.Spending.SummaryAsync(Ct)).TodayUsd);
-    }
 }

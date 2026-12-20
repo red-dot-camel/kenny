@@ -1,6 +1,7 @@
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
+using Kenny.Core.Data;
 using Kenny.Core.Escl;
 using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
@@ -69,7 +70,6 @@ public static class KennyServices
         services.AddSingleton<SignInService>();
 
         // Settings changed in the UI override the configuration files; a save rebuilds the options (docs/design.md, "Settings").
-        // SettingsLocation is registered by the host.
         services.AddSingleton<SettingsStore>();
         services.AddSingleton<SettingsOverlay>();
         services.AddSingleton<IPostConfigureOptions<KennyOptions>>(provider => provider.GetRequiredService<SettingsOverlay>());
@@ -77,8 +77,12 @@ public static class KennyServices
             new SettingsChangeTokenSource<KennyOptions>(provider.GetRequiredService<SettingsStore>()));
         services.AddSingleton<SettingsEditor>();
 
+        // PostgreSQL (docs/design.md, "Job store"). DatabaseConnection is registered by the host, from the configuration and not
+        // from KennyOptions, because building those options reads the settings from this database.
+        services.TryAddSingleton(new DatabaseTimings());
         services.AddDbContextFactory<KennyDb>((provider, db) =>
-            db.UseSqlite($"Data Source={Path.GetFullPath(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Jobs.Database)}"));
+            KennyDb.Configure(db, provider.GetRequiredService<DatabaseConnection>().ConnectionString));
+        services.AddSingleton<DatabaseStartup>();
         services.AddSingleton<JobEvents>();
         services.AddSingleton<JobStore>();
         services.AddSingleton<JobFolders>();

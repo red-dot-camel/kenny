@@ -419,16 +419,6 @@ public sealed partial class JobRunner(
     async Task IHostedService.StartAsync(CancellationToken cancellationToken)
     {
         folders.EnsureRoot();
-        var database = Path.GetDirectoryName(Path.GetFullPath(options.CurrentValue.Jobs.Database));
-        if (database is not null)
-            Directory.CreateDirectory(database);
-        if (await store.EnsureCreatedAsync(cancellationToken).ConfigureAwait(false))
-        {
-            // The jobs of the old database are gone, so their folders are orphans.
-            foreach (var folder in Directory.EnumerateDirectories(folders.Root).Where(f => JobFolders.IsValidId(Path.GetFileName(f))))
-                Directory.Delete(folder, recursive: true);
-            LogSchemaRecreated(KennyDb.SchemaVersion);
-        }
 
         foreach (var job in await store.FindAsync(j => j.Scanning, cancellationToken).ConfigureAwait(false))
         {
@@ -543,9 +533,6 @@ public sealed partial class JobRunner(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: processing resumed after a restart")]
     partial void LogResumed(string jobId);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Job store schema changed to version {Version}: database recreated, old jobs discarded (until migrations exist)")]
-    partial void LogSchemaRecreated(int version);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} deleted after the retention period, {Pages} pages")]
     partial void LogExpired(string jobId, int pages);

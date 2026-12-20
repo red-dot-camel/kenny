@@ -5,6 +5,9 @@ services:
     image: kenny:latest
     container_name: kenny
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8020:8080"   # reached only through the DSM reverse proxy
     environment:
@@ -12,6 +15,12 @@ services:
       Kenny__Paperless__TokenFile: /run/secrets/paperless_token
       Kenny__Mistral__KeyFile: /run/secrets/mistral_key
       Kenny__Context__File: /config/context.json
+      # The container name, not the service name: kenny is also on the Paperless network, where "postgres" could mean another database.
+      Kenny__Database__Host: kenny-postgres
+      Kenny__Database__Port: "5432"
+      Kenny__Database__Name: kenny
+      Kenny__Database__User: kenny
+      Kenny__Database__PasswordFile: /run/secrets/postgres_password
       Kenny__Scanners__0__Name: "HP LaserJet Pro MFP 3102fdw"
       Kenny__Scanners__0__Url: "http://192.168.178.152"
     volumes:
@@ -19,11 +28,38 @@ services:
       - ./context.json:/config/context.json:ro
       - ./paperless_token:/run/secrets/paperless_token:ro
       - ./mistral_key:/run/secrets/mistral_key:ro
+      - ./postgres_password:/run/secrets/postgres_password:ro
     networks:
+      - default
       - paperless
     mem_limit: 2g
 
+  postgres:
+    # Pinned by version and digest; the same image as deploy/dev/compose.yml and the tests (a test checks this).
+    image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    container_name: kenny-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kenny
+      POSTGRES_USER: kenny
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    volumes:
+      # From PostgreSQL 18 on, the image keeps its data in a versioned folder below this path.
+      - ./postgres:/var/lib/postgresql
+      - ./postgres_password:/run/secrets/postgres_password:ro
+    # No published port: only kenny reaches it, on this project's own network.
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kenny", "-d", "kenny"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 1g
+
 networks:
+  default:
   paperless:
     external: true
     name: paperless_default   # for the development Paperless: paperless-dev_default

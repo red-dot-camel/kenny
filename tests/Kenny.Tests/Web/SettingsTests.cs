@@ -1,5 +1,6 @@
 using Kenny.Core.Configuration;
 using Kenny.Core.Settings;
+using Kenny.Tests.Data;
 using Kenny.Tests.Paperless;
 using Kenny.Web;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -112,12 +113,11 @@ public sealed class SettingsTests
     [Fact]
     public async Task Saved_settings_survive_a_restart()
     {
-        using var folder = new TempFolder();
-        var location = new SettingsLocation(Path.Combine(folder.Path, "data", "settings.db"));
-        using (var store = new SettingsStore(location, TimeProvider.System, NullLogger<SettingsStore>.Instance))
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using (var store = new SettingsStore(database, TimeProvider.System, NullLogger<SettingsStore>.Instance))
             await store.SaveGeneralAsync(new GeneralSettings { TimeFormat = "HH:mm:ss" }, "tester", Ct);
 
-        using var restarted = new SettingsStore(location, TimeProvider.System, NullLogger<SettingsStore>.Instance);
+        using var restarted = new SettingsStore(database, TimeProvider.System, NullLogger<SettingsStore>.Instance);
 
         Assert.Equal("HH:mm:ss", restarted.General.TimeFormat);
         Assert.Equal("tester", restarted.GeneralChange?.ChangedBy);

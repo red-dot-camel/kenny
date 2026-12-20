@@ -1,26 +1,34 @@
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
+using Kenny.Core.Jobs;
+using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
 
-namespace Kenny.Core.Jobs;
+namespace Kenny.Core.Data;
 
-/// <summary>The SQLite job store.</summary>
+/// <summary>
+/// Kenny's PostgreSQL database: jobs, the spending ledger and the settings changed in the UI. The schema changes only
+/// through the migrations in <c>Data/Migrations</c>, which <see cref="DatabaseStartup"/> applies at start; no data is
+/// dropped on a schema change.
+/// </summary>
 public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(options)
 {
-    /// <summary>
-    /// Raised whenever the model changes. Until EF Core migrations exist (before the first deployment), a database with another
-    /// version is recreated at start, which discards its jobs.
-    /// </summary>
-    public const int SchemaVersion = 4;
-
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<Cost> Costs => Set<Cost>();
+    public DbSet<SettingRow> Settings => Set<SettingRow>();
+
+    /// <summary>The provider and conventions, shared by the host, <c>dotnet ef</c> and the tests.</summary>
+    public static void Configure(DbContextOptionsBuilder builder, string connectionString)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
-        // Enums as text keep the database readable with the sqlite3 shell and safe when members are added.
+        // Enums as text keep the database readable in psql and safe when members are added.
         configurationBuilder.Properties<JobState>().HaveConversion<string>();
         configurationBuilder.Properties<ScanMode>().HaveConversion<string>();
         configurationBuilder.Properties<ScanProblem>().HaveConversion<string>();
@@ -32,9 +40,8 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<AnalysisProblem>().HaveConversion<string>();
         configurationBuilder.Properties<UploadStep>().HaveConversion<string>();
         configurationBuilder.Properties<Paperless.PaperlessProblem>().HaveConversion<string>();
-        // SQLite has no DateTimeOffset type. EF's long encodes the clock time and the offset, not UTC ticks, so values sort
-        // and compare correctly only when they share an offset: store and query them in UTC (TimeProvider.GetUtcNow).
-        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<long>();
+        // DateTimeOffset maps to timestamptz. Npgsql accepts only offset zero there, so every stored time comes from
+        // TimeProvider.GetUtcNow (or is converted to UTC before a query).
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -44,12 +51,22 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         {
             job.HasKey(j => j.Id);
             job.Property(j => j.Id).HasMaxLength(32);
+            // "user" is reserved in PostgreSQL; in psql, select user returns the current role instead of the column.
+            job.Property(j => j.User).HasColumnName("user_name");
             job.HasIndex(j => j.State);
         });
         modelBuilder.Entity<Cost>(cost =>
         {
             cost.HasKey(c => c.Id);
             cost.Property(c => c.JobId).HasMaxLength(32);
+            // The daily limit sums the costs since local midnight.
+            cost.HasIndex(c => c.Time);
+        });
+        modelBuilder.Entity<SettingRow>(row =>
+        {
+            row.HasKey(r => r.Key);
+            row.Property(r => r.Key).HasMaxLength(64);
+            row.Property(r => r.Json).HasColumnType("jsonb");
         });
     }
 }

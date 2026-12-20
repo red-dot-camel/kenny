@@ -11,6 +11,6 @@ public sealed class Cost
     /// <summary>Pages for OCR, tokens for chat.</summary>
     public int Units { get; init; }
 
-    /// <summary>Estimated cost in millionths of a US dollar; SQLite cannot sum decimals.</summary>
+    /// <summary>Estimated cost in millionths of a US dollar, an integer so sums are exact.</summary>
     public long MicroUsd { get; init; }
 }

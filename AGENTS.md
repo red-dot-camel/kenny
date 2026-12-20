@@ -33,15 +33,16 @@ Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesser
 | Debug in VS Code | F5: *Kenny*, or *Kenny + fake scanner* (`.vscode/launch.json`); both start the database first |
 | Build the container (on request) | `docker build -t kenny:dev .` |
 | Smoke-test the container's tools | `docker run --rm --entrypoint /app/smoke-test.sh kenny:dev` |
+| Add a migration after a model change (no database needed; commit it with the change) | `dotnet tool restore && dotnet ef migrations add <Name> --project src/Kenny.Core --startup-project src/Kenny.Core --output-dir Data/Migrations` |
 
-`appsettings.Development.json` points Kenny at the HP and the development Paperless `https://dev.paperless.home.arpa` with the token of its user `kenny` (the *Kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Compare` (Tesseract and Mistral OCR). Local secrets (Mistral key, Paperless token) live in files outside the repository, such as `~/.config/kenny/mistral_key`; settings name the file, never the secret.
+`appsettings.Development.json` points Kenny at the development database (`localhost:5433`), the HP and the development Paperless `https://dev.paperless.home.arpa` with the token of its user `kenny` (the *Kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Compare` (Tesseract and Mistral OCR). Local secrets (Mistral key, Paperless token, database password) live in files outside the repository, such as `~/.config/kenny/mistral_key`; settings name the file, never the secret.
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server): pages, sign-in, endpoints, hosting. No business logic |
-| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules`, `Paperless`, `Access` (sign-in) |
+| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Data` (the EF Core context `KennyDb` and its migrations), `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules`, `Paperless`, `Access` (sign-in) |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
 | `tests/Kenny.Tests` | All tests |
 | `examples/` | Synthetic examples, such as `context.example.json` |
@@ -66,6 +67,7 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 - Time through `TimeProvider`, randomness (retry jitter) through an injectable source, so tests are deterministic.
 - External tools (`ocrmypdf`, `tesseract`) through one process wrapper that uses `ProcessStartInfo.ArgumentList` (never a shell string), a timeout and cancellation, and captures stderr without logging document content.
 - Files: job folders with mode 700; write by temp file and rename, so a crash never leaves a half-written file.
+- Database: PostgreSQL through `IDbContextFactory<KennyDb>`. The schema changes only through a committed migration, never `EnsureCreated`. Store times from `TimeProvider.GetUtcNow()` (Npgsql accepts only offset zero for `timestamptz`).
 - Exceptions for unexpected failures only; expected outcomes (scanner busy, feeder empty, task failed) are results the job runner handles. Never swallow an exception silently.
 - Comments explain why, not what. Public types and non-obvious members get a short XML summary.
 
@@ -88,7 +90,7 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 ## Tests
 
 - xUnit v3. Test names describe behaviour: `Upload_is_not_repeated_when_the_task_is_still_pending`.
-- Unit tests do not touch the network or real services: the fake scanner (in-process), WireMock.Net for Mistral and Paperless, temporary folders for jobs.
+- Unit tests do not touch the network or real services: the fake scanner (in-process), WireMock.Net for Mistral and Paperless, temporary folders for jobs. Database tests use the PostgreSQL that Testcontainers starts for the test run (`tests/Kenny.Tests/Data/PostgresFixture.cs`), each in a database of its own; they skip with a clear message when Docker is missing.
 - Tests that need `ocrmypdf` or `tesseract` skip with a clear message when the tool is missing; the container smoke test covers them in the image.
 - Every bug fix comes with a test that fails without it.
 - Synthetic data only. Parity fixtures for the OmNom rules are generated from OmNom's functions: `python3 -I tools/omnom-parity/generate.py` (needs `~/git/omnom-intelligence`). Add a case to `tests/Kenny.Tests/Rules/Parity/cases.json` for every rule change, regenerate, and commit `expected.json` with it.

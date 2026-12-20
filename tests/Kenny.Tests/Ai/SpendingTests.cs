@@ -1,27 +1,21 @@
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
-using Kenny.Core.Jobs;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
+using Kenny.Tests.Data;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Ai;
 
-public sealed class SpendingTests : IAsyncDisposable
+public sealed class SpendingTests : IDisposable
 {
-    readonly TempFolder _temp = new();
+    readonly TestDatabase _database = PostgresFixture.Instance.CreateDatabase();
     readonly FixedTime _time = new(new DateTimeOffset(2026, 12, 19, 22, 30, 0, TimeSpan.Zero), TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
     readonly Spending _spending;
-    readonly KennyDb _db;
 
     public SpendingTests()
     {
         var options = new KennyOptions();
         options.Mistral.DailyLimitUsd = 5m;
-        var databases = new Databases(Path.Combine(_temp.Path, "kenny.db"));
-        _db = databases.CreateDbContext();
-        _db.Database.EnsureCreated();
-        _spending = new Spending(databases, new Monitor(options), _time);
+        _spending = new Spending(_database, new Monitor(options), _time);
     }
 
     static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -85,17 +79,7 @@ public sealed class SpendingTests : IAsyncDisposable
         Assert.Equal(0m, (await _spending.SummaryAsync(Ct)).TodayUsd);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _db.DisposeAsync();
-        SqliteConnection.ClearAllPools();
-        _temp.Dispose();
-    }
-
-    sealed class Databases(string file) : IDbContextFactory<KennyDb>
-    {
-        public KennyDb CreateDbContext() => new(new DbContextOptionsBuilder<KennyDb>().UseSqlite($"Data Source={file}").Options);
-    }
+    public void Dispose() => _database.Dispose();
 
     sealed class Monitor(KennyOptions value) : IOptionsMonitor<KennyOptions>
     {
