@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Kenny.Core.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
@@ -9,13 +10,14 @@ namespace Kenny.Core.Settings;
 /// Reads and saves the settings changed in the UI (docs/design.md, "Settings"). Holds them in memory after the first read
 /// and signals every save through <see cref="GetChangeToken"/>, so the options are rebuilt without a restart.
 /// </summary>
-public sealed partial class SettingsStore(SettingsLocation location, TimeProvider time, ILogger<SettingsStore> logger) : IDisposable
+public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, TimeProvider time, ILogger<SettingsStore> logger) : IDisposable
 {
     const string GeneralKey = "general";
 
     static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
     readonly Lock _lock = new();
+    // Orders saves, so the cached rows and the change token follow the order of the writes.
     readonly SemaphoreSlim _write = new(1, 1);
     Dictionary<string, SettingRow>? _rows;
     CancellationTokenSource _changed = new();
@@ -52,10 +54,7 @@ public sealed partial class SettingsStore(SettingsLocation location, TimeProvide
         {
             if (_rows is not null)
                 return _rows;
-            if (Path.GetDirectoryName(location.Database) is { Length: > 0 } folder)
-                Directory.CreateDirectory(folder);
-            using var db = Open();
-            db.Database.EnsureCreated();
+            using var db = databases.CreateDbContext();
             _rows = db.Settings.AsNoTracking().ToDictionary(r => r.Key);
             LogLoaded(_rows.Count);
             return _rows;
@@ -69,7 +68,7 @@ public sealed partial class SettingsStore(SettingsLocation location, TimeProvide
         try
         {
             _ = Rows();
-            await using var db = Open();
+            await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var row = await db.Settings.FindAsync([key], cancellationToken).ConfigureAwait(false);
             if (row is null)
             {
@@ -101,9 +100,6 @@ public sealed partial class SettingsStore(SettingsLocation location, TimeProvide
             _write.Release();
         }
     }
-
-    SettingsDb Open() =>
-        new(new DbContextOptionsBuilder<SettingsDb>().UseSqlite($"Data Source={location.Database}").Options);
 
     public void Dispose()
     {

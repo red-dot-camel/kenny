@@ -31,6 +31,7 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 20 | Live Mistral during development | Real Mistral requests during development, not only mocks, up to 5 USD per development day (`Mistral:DailyLimitUsd` in the development settings; production keeps decision 16). Still test documents only, until retention for OCR is confirmed |
 | 21 | Name and look | The app is *Kenny* (capital K), after a friend's fluffy dog, with the tagline *Kenny – fetch that paper* His portrait is the logo. The UI uses Tailwind CSS with a palette that complements the portrait |
 | 22 | Settings in the UI | Settings pages for general settings, scanners and presets, and the archive context. Changes are stored in Kenny's database and override the configuration files; every user who may sign in may change them. The archive context moves into the database and is exported to `context.json` after every change, for OmNom. The safety gates of decision 18 and all secrets stay in the files |
+| 23 | Database (2026-12-20) | PostgreSQL with `pgvector` is Kenny's only database, following decision A2 of [paperless-architecture-review.md](paperless-architecture-review.md); the two SQLite files are gone. One context (`KennyDb`), one schema, one migration history; names in `snake_case`. The schema changes only through EF Core migrations, applied at start, so no data is dropped on a schema change. Existing SQLite data is not carried over |
 
 ## Architecture
 
@@ -41,7 +42,8 @@ flowchart LR
     W -->|"OCR (default)"| MO["Mistral OCR<br/>/v1/ocr"]
     W -->|"Metadata"| MC["Mistral chat completions"]
     W -->|"REST API<br/>http://webserver:8000"| P["Paperless-ngx"]
-    W --- V[("Volume: jobs, SQLite,<br/>data protection keys")]
+    W --- V[("Volume: jobs,<br/>data protection keys")]
+    W <-->|"Npgsql"| DB[("PostgreSQL + pgvector<br/>jobs, costs, settings")]
     C["context.json<br/>(private, read-only mount)"] --> W
 ```
 
@@ -49,7 +51,7 @@ One ASP.NET Core process in one Docker container on the NAS:
 
 - **Blazor Web App** with interactive server rendering. The UI is a view onto jobs and never runs them itself.
 - **Job runner:** a hosted background service that runs each job through its states. A closed browser tab, a sleeping PC or a phone that locks its screen drops the SignalR circuit, so all work runs on the server and the UI reconnects to the job's current state. One job runs its CPU-heavy steps (enhancement, local OCR) at a time; others wait in a queue. Each scanner runs one scan at a time.
-- **Job store:** SQLite for job state and metadata, plus one private folder per job for page images, the PDF, the OCR text and the AI result. Both live on a Docker volume.
+- **Job store:** PostgreSQL (its own container) for job state and metadata, the spending ledger and the settings changed in the UI, in one EF Core context `KennyDb` (`src/Kenny.Core/Data`), plus one private folder per job on the Docker volume for page images, the PDF, the OCR text and the AI result. Before anything reads the database, Kenny waits up to 30 seconds for it, applies the migrations in `Data/Migrations` and refuses to start, with a log message that says why, when the settings are incomplete, the password file is missing, the server does not answer or refuses, or a migration fails. A change to a job locks its row from read to save (`SELECT … FOR UPDATE`), so concurrent changes to one job (the scan loop, a cancel, processing) never overwrite each other.
 
 ### Technology
 
@@ -61,7 +63,7 @@ One ASP.NET Core process in one Docker container on the NAS:
 | Local OCR and PDF | `ocrmypdf` with Tesseract (`deu`, `eng`) as command-line tools in the image | Produces PDF/A with a text layer; also the OCR fallback |
 | HTTP | `HttpClient` via `IHttpClientFactory`, typed clients for eSCL, Mistral and Paperless | Testable against fakes |
 | Styling | Tailwind CSS v4 through its standalone CLI, run by MSBuild before each build | Decision 21. No Node in the build: the CLI is one binary, pinned by version and SHA-256 |
-| Persistence | SQLite through EF Core | One file, no extra container |
+| Persistence | PostgreSQL 19 with `pgvector` through EF Core and Npgsql, `snake_case` names (`EFCore.NamingConventions`), EF Core migrations | Decision 23 (A2): one store for records now, full text and vectors later; times as `timestamptz` in UTC, settings as `jsonb`, enums as text |
 | Tests | xUnit v3, WireMock.Net for Mistral and Paperless, an in-process fake eSCL scanner, bUnit for components | See [Tests](#tests) |
 
 ### Repository layout (planned)
@@ -74,7 +76,8 @@ tests/Kenny.Tests/        Unit and integration tests, OmNom parity fixtures
 tools/Kenny.FakeScanner/  Simulated eSCL scanner, usable in tests and as a standalone dev server
 examples/context.example.json   Synthetic domain context in OmNom's format
 docs/context.example.json       The handover's synthetic context, the format reference
-deploy/docker-compose.yml       Compose template for the NAS
+deploy/docker-compose.yml       Compose template for the NAS (Kenny and PostgreSQL)
+deploy/dev/compose.yml          PostgreSQL for development; the tests run the same image
 deploy/smoke-test.sh            Checks the OCR tools inside the image
 Dockerfile
 ```
@@ -103,9 +106,9 @@ stateDiagram-v2
 
 Every step records its result before the next one starts, so a container restart resumes a job where it stopped.
 
-**Implemented so far: scanning.** A job's row (SQLite, `Jobs:Database`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If Kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* moves the job to `Processing`.
+**Implemented so far: scanning.** A job's row (table `jobs`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If Kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* moves the job to `Processing`.
 
-**Implemented so far: processing.** One job at a time runs enhancement, `ocrmypdf`, Mistral OCR and the AI step; the job page shows the step. Each step writes its result to the job folder (`enhanced/page-001.jpg`, `pages.json`, `document.pdf`, `ocr-tesseract.txt`, `ocr-mistral.txt`, `ai-reply.json`) and is skipped when it exists, so a restart resumes processing. A job then waits in `Review` (see [Review screen](#review-screen)). The checks run again each time the page loads, so a corrected `context.json` applies at once. A failure (`ocrmypdf` missing or failing, a page format Kenny cannot read) puts the job in `Failed` with *Process again* and *Discard*. Until migrations exist, a database with an older schema version (`PRAGMA user_version`) is recreated at start and the job folders of its jobs are removed. Open jobs untouched for `Jobs:RetentionDays` are discarded (checked at start and every 6 hours). The schema is created with `EnsureCreated`; EF Core migrations replace that before the first deployment. `Done` deletes the job folder and keeps only a metadata row (job ID, user, page count, Paperless document ID, token counts, estimated cost, timings), with no document content.
+**Implemented so far: processing.** One job at a time runs enhancement, `ocrmypdf`, Mistral OCR and the AI step; the job page shows the step. Each step writes its result to the job folder (`enhanced/page-001.jpg`, `pages.json`, `document.pdf`, `ocr-tesseract.txt`, `ocr-mistral.txt`, `ai-reply.json`) and is skipped when it exists, so a restart resumes processing. A job then waits in `Review` (see [Review screen](#review-screen)). The checks run again each time the page loads, so a corrected `context.json` applies at once. A failure (`ocrmypdf` missing or failing, a page format Kenny cannot read) puts the job in `Failed` with *Process again* and *Discard*. Open jobs untouched for `Jobs:RetentionDays` are discarded (checked at start and every 6 hours). The schema changes only through EF Core migrations (decision 23). `Done` deletes the job folder and keeps only a metadata row (job ID, user, page count, Paperless document ID, token counts, estimated cost, timings), with no document content.
 
 ## Scanning (eSCL)
 
@@ -344,7 +347,7 @@ Decision 5: users sign in with their Paperless username and password.
 
 Decision 22. The settings pages (*Settings* in the header) change settings while Kenny runs; changes apply at once, for every user, without a restart.
 
-- **Storage.** Kenny's own SQLite file `Settings:Database` (`/data/settings.db` on the volume), separate from the job database, because that one is recreated when its schema changes. One row per section (`general` so far), the value as JSON, with who changed it last and when. The schema is meant never to change.
+- **Storage.** The table `settings` in Kenny's PostgreSQL database: one row per section (`general` so far), the value as `jsonb`, with who changed it last and when. New settings go into the JSON of a section.
 - **Precedence.** A value saved on a settings page overrides `appsettings*.json` and environment variables. A value equal to the file's default is stored as unset, so a later change to the files still applies; each field shows whether it is at its default and offers *Use the default*.
 - **Live.** Each save signals the options to rebuild (`IOptionsMonitor`); the sign-in cookie's lifetime follows too. Code that reads an editable setting uses `IOptionsMonitor`, never a snapshot taken at start.
 - **Checks.** A change is saved only when every field is valid and the whole configuration with it passes the start-up validation, so a saved setting never keeps Kenny from starting. A new sign-in group must exist in Paperless and include the person saving it, so nobody locks themselves out.
@@ -353,7 +356,7 @@ Decision 22. The settings pages (*Settings* in the header) change settings while
 
 **Implemented so far: general settings.** Date and time format (with a live example), the daily Mistral limit (0 to 1,000 USD), how long unfinished jobs are kept (1 to 365 days), how long a session lasts (1 to 365 days) and the sign-in group. Scanners and presets, and the archive context (imported once from `context.json`, then exported to it after every change), follow in their own branches.
 
-To undo every change made in the UI, stop Kenny and delete `settings.db`; the files apply again.
+To undo every change made in the UI, delete the rows: `delete from settings;` in `psql` (development: `docker compose -f deploy/dev/compose.yml exec postgres psql -U kenny`), then restart Kenny; the files apply again.
 
 ## Configuration
 
@@ -368,7 +371,9 @@ To undo every change made in the UI, stop Kenny and delete `settings.db`; the fi
 | `SignIn:SessionDays` | `30` | Sliding: counted from the last visit; 1 to 365. Editable on the settings page |
 | `Display:DateFormat` | `dd.MM.yyyy` | How the UI shows dates (26.12.2026), a .NET custom format that must show day, month and year. Values written to Paperless stay `YYYY-MM-DD`. Editable on the settings page, as is the time format |
 | `Display:TimeFormat` | `HH:mm` | How the UI shows a time after the date |
-| `Settings:Database` | `/data/settings.db` | The settings changed in the UI (see [Settings](#settings)); development: `data/settings.db` |
+| `Database:Host` / `Database:Port` | `kenny-postgres` / `5432` | The PostgreSQL server (decision 23). On the NAS the container name, because Kenny is also on the Paperless network. Development: `localhost` / `5433`, the container from `deploy/dev/compose.yml`. Not editable on the settings page |
+| `Database:Name` / `Database:User` | `kenny` / `kenny` | |
+| `Database:PasswordFile` | `/run/secrets/postgres_password` | Private file (mode 600) holding only the password; never in a setting, a log or an exception message. Development: `~/.config/kenny/postgres_password` |
 | `Mistral:KeyFile` | `/run/secrets/mistral_key` | A leading `~/` means the home folder (development: `~/.config/kenny/mistral_key`) |
 | `Mistral:Model` | `mistral-large-4-0` | |
 | `Mistral:DailyLimitUsd` | `2` (development: `5`) | All paid requests, per local day (decisions 16 and 20); 0 to 1,000. Editable on the settings page |
@@ -382,7 +387,7 @@ To undo every change made in the UI, stop Kenny and delete `settings.db`; the fi
 | `Mistral:ChatInputPricePerMillionUsd` / `Mistral:ChatOutputPricePerMillionUsd` | `0.70` / `2.10` | OmNom's estimate |
 | `Scanners` | list of `{ name, url, certificateSha256? }` | |
 | `Presets` | list as in [Presets](#presets) | |
-| `Jobs:Folder` / `Jobs:Database` / `Jobs:RetentionDays` | `/data/jobs` / `/data/kenny.db` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Retention: 1 to 365 days, editable on the settings page |
+| `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Retention: 1 to 365 days, editable on the settings page |
 | `Marker:Field` / `Marker:Value` | `Quelle` / `Scan-App` | |
 
 The owner's real `context.json` stays on the NAS and is never in Git, the image or the conversation; Kenny and OmNom read the same file, and there is no second copy (handover, "The context file"). Production mounts `/var/services/homes/admin-user/omnom-v5/context.json`, development on the NAS `…/omnom-dev/context.json`, read-only at `/config/context.json`; only `admin-user` can read it, so the container runs with that user's UID and GID. On the workstation, for now, the development context is a snapshot copied from the NAS over SSH to `~/.config/kenny/context.json` (mode 600), a deliberate, temporary exception to "no second copy": the NAS offers no SFTP for an `sshfs` mount yet, and a shared folder replaces the copy later. The copy is named in `appsettings.Local.json`, which only the Development environment reads, after `appsettings.Development.json`, so environment variables and the command line still win. The repository holds two synthetic examples: `docs/context.example.json` from the handover (the format reference) and `examples/context.example.json` (development and tests, with Kenny's optional keys). Both are checked by tests. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md`.
@@ -399,6 +404,8 @@ The owner's real `context.json` stays on the NAS and is never in Git, the image 
 ## Tests
 
 Development runs against fakes first, then the development Paperless, and production only with the owner's go-ahead. No paid Mistral requests without the owner's go-ahead.
+
+- **Database:** tests that need the database run against a real PostgreSQL: one container per test run through Testcontainers (an xUnit assembly fixture), with the image pinned in `deploy/dev/compose.yml`, so tests and development run the same server. The migrations are applied once to a template database, and each harness or test gets its own copy (`CREATE DATABASE … TEMPLATE`), dropped afterwards. Without Docker these tests skip with a clear message. Covered beyond the existing tests: the migrations apply to an empty database, the model has no change missing from the migrations, times round-trip in UTC for jobs, costs and settings, concurrent changes to one job are not lost, Kenny does not start with incomplete settings, without the password file, when the server does not answer (a Unix socket path, no network) or when it refuses the password, and the NAS template pins the same image as development.
 
 - **Fake eSCL scanner** (`tools/Kenny.FakeScanner`): an ASP.NET Core app that serves capabilities, status, jobs and synthetic A4 pages with a little German text (Magick.NET), and simulates an empty feeder (`PagesInFeeder=0`), a paper jam after page N (`JamAfterPage`), a busy scanner (`Busy`), cancellation, slow pages (`PageDelayMs`) and the HP's short `Processing` after a job (`SettleMs`). PDF-only devices are still to come. Used in-process by tests and standalone for UI work.
 - **Mistral** mocked with WireMock.Net: string vs block content, `<think>` and fences, invalid JSON, missing keys, `finish_reason: length`, 401/402/429/5xx.
@@ -420,11 +427,12 @@ Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on th
 ## Deployment on the NAS
 
 - **Image:** multi-stage Dockerfile; runtime `mcr.microsoft.com/dotnet/aspnet:10.0` (Ubuntu 24.04) with `ocrmypdf`, `tesseract-ocr-deu`, `tesseract-ocr-eng` and `ghostscript` from apt (ocrmypdf 15.2 there, while the workstation has 17.x); the Dockerfile avoids BuildKit-only features; built for `linux/amd64` (DS918+). Built on the workstation or the NAS and pushed to or pulled from the Forgejo container registry.
-- **Compose project:** `/volume1/docker/kenny`, one service `kenny`, joined to the Paperless network (`paperless_default`; for testing, `paperless-dev_default` with its own token file), port `127.0.0.1:<port>` for the reverse proxy, volumes for `/data` and read-only mounts for `context.json` and the secret files. The folder is taken out of the Synology ACL and made private, as in OmNom's `dev-instance.md`.
+- **Compose project:** `/volume1/docker/kenny`, two services. `kenny` is joined to the Paperless network (`paperless_default`; for testing, `paperless-dev_default` with its own token file) and the project's own network, with port `127.0.0.1:<port>` for the reverse proxy, volumes for `/data` and read-only mounts for `context.json` and the secret files. `postgres` (container `kenny-postgres`) runs the same pinned `pgvector/pgvector` image as development, with its data in `./postgres`, the password from `./postgres_password` and no published port; `kenny` waits for its health check.
+- **Backup:** the database and the job folders are the state. A nightly `pg_dump` (for example a DSM scheduled task running `docker exec kenny-postgres pg_dump -U kenny -Fc kenny > /volume1/backup/kenny/kenny-$(date +%F).dump`, kept for a few weeks) goes into the existing backup; the dump holds no secrets but job metadata, so the target folder is private. The folder is taken out of the Synology ACL and made private, as in OmNom's `dev-instance.md`.
 - **Hostname:** `kenny.home.arpa` (decision 17) through an AdGuard DNS rewrite, a DSM reverse proxy entry and an mkcert certificate from the existing CA. DSM assigns new proxy entries to the default certificate, so pick the right one. Blazor Server needs WebSockets: add the WebSocket headers in the proxy entry (*Custom Header → Create → WebSocket*).
 - **Clients:** every PC (and any phone used as the exception) must trust the mkcert root CA to open `https://kenny.home.arpa` without warnings, as for the other `home.arpa` services. A PWA would need the same; it is not planned for now.
 - **Resources:** the DS918+ has a 4-core Celeron J3455 and 8 GB RAM. 300 dpi colour pages cost several seconds each for enhancement and `ocrmypdf`, which is why one job processes at a time. A memory limit on the container keeps Paperless safe.
-- **Updates:** `docker compose pull && docker compose up -d`; jobs in progress resume after the restart.
+- **Updates:** `docker compose pull && docker compose up -d`; Kenny applies new migrations at start, and jobs in progress resume after the restart. A new PostgreSQL major needs a dump and restore, not just a new image.
 
 The README will carry the exact build and deployment commands, in the pattern of OmNom's docs: commands that print no secrets, store tokens with `read -rs`, and run unattended.
 

@@ -26,7 +26,7 @@ uv tool install ocrmypdf
 
 ## Development database
 
-Kenny is moving its data to PostgreSQL with `pgvector` ([docs/paperless-architecture-review.md](docs/paperless-architecture-review.md), decision A2). For development, `deploy/dev/compose.yml` runs it in Docker, bound to `127.0.0.1:5433` so it does not clash with a PostgreSQL already on the workstation. The image is pinned by version and digest.
+Kenny keeps its jobs, its spending ledger and the settings changed in the UI in PostgreSQL with `pgvector` ([docs/design.md](docs/design.md), decision 23). For development, `deploy/dev/compose.yml` runs it in Docker, bound to `127.0.0.1:5433` so it does not clash with a PostgreSQL already on the workstation. The image is pinned by version and digest; the tests run the same image through Testcontainers. Kenny applies its migrations at start, so an empty database is all it needs; without a reachable database it logs why and does not start.
 
 Create the password file once, without the password appearing on screen or in the shell history (works from fish too):
 
@@ -42,6 +42,17 @@ docker compose -f deploy/dev/compose.yml down                        # stop, dat
 docker compose -f deploy/dev/compose.yml down -v                     # reset: deletes all data
 docker compose -f deploy/dev/compose.yml exec postgres psql -U kenny # psql shell, no local psql needed
 ```
+
+**Migrations.** After changing the model in `src/Kenny.Core/Data/KennyDb.cs` (or an entity), add a migration and commit it with the change; a test fails while the model has changes no migration covers:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/Kenny.Core --startup-project src/Kenny.Core --output-dir Data/Migrations
+```
+
+Adding a migration needs no database. Kenny applies it at the next start.
+
+**Tests and Docker.** `dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run.
 
 ## Build, test, run
 
@@ -73,7 +84,7 @@ Open the folder in VS Code with the C# Dev Kit and press **F5**. Two entries in 
 
 Both entries start the development database first (the task *Start database*). VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check`, `watch kenny` (hot reload without the debugger), `Start database` and `Stop database`.
 
-In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only, uploads to the development Paperless) and Tesseract for OCR. Jobs, the SQLite databases and the settings changed in the UI (`settings.db`) go to `src/Kenny.Web/data/` (ignored by Git); delete it to start afresh.
+In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only, uploads to the development Paperless) and Tesseract for OCR. Job folders and the sign-in keys go to `src/Kenny.Web/data/` (ignored by Git); jobs, costs and the settings changed in the UI are in the development database. To start afresh, delete that folder and reset the database (`docker compose -f deploy/dev/compose.yml down -v`).
 
 **Settings.** *Settings* in the header changes the general settings while Kenny runs (date format, Mistral limit, job retention, session length, sign-in group). Saved values override `appsettings*.json` and environment variables; see [docs/design.md](docs/design.md#settings).
 
@@ -141,7 +152,7 @@ dotnet watch --project src/Kenny.Web -- --Kenny:Scanners:1:Name=HP --Kenny:Scann
 
 ## Configuration
 
-All settings live under `Kenny` (see the table in [docs/design.md](docs/design.md#configuration)) and can be set in `appsettings*.json`, as environment variables (`Kenny__Ocr__Engine=Compare`) or on the command line. Secrets are only ever files whose paths are configured (`Kenny:Paperless:TokenFile`, `Kenny:Mistral:KeyFile`). Kenny refuses to start with a configuration that breaks the owner's rules, for example Mistral OCR before retention is confirmed, or prototype mode against a Paperless that is not a test target.
+All settings live under `Kenny` (see the table in [docs/design.md](docs/design.md#configuration)) and can be set in `appsettings*.json`, as environment variables (`Kenny__Ocr__Engine=Compare`) or on the command line. Secrets are only ever files whose paths are configured (`Kenny:Paperless:TokenFile`, `Kenny:Mistral:KeyFile`, `Kenny:Database:PasswordFile`). The database is configured under `Kenny:Database` (`Host`, `Port`, `Name`, `User`, `PasswordFile`) and cannot be changed on the settings page. Kenny refuses to start with a configuration that breaks the owner's rules, for example Mistral OCR before retention is confirmed, or prototype mode against a Paperless that is not a test target.
 
 The real `context.json` is private and stays outside Git; [examples/context.example.json](examples/context.example.json) shows the format with synthetic data.
 
@@ -155,23 +166,27 @@ docker run --rm --entrypoint /app/smoke-test.sh kenny:dev    # checks the OCR to
 docker run --rm -p 127.0.0.1:8080:8080 kenny:dev             # http://localhost:8080/healthz
 ```
 
-The image is based on `mcr.microsoft.com/dotnet/aspnet:10.0` (Ubuntu 24.04), runs as a non-root user, listens on port 8080 and keeps its data in `/data`. The Dockerfile avoids BuildKit-only features, so it also builds with the Docker on the NAS.
+The image is based on `mcr.microsoft.com/dotnet/aspnet:10.0` (Ubuntu 24.04), runs as a non-root user, listens on port 8080 and keeps its job folders and sign-in keys in `/data`; it needs a PostgreSQL (`Kenny__Database__*`) to start. The Dockerfile avoids BuildKit-only features, so it also builds with the Docker on the NAS.
 
 ## Deployment on the NAS
 
-Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-nas): a Compose project in `/volume1/docker/kenny` based on [deploy/docker-compose.yml](deploy/docker-compose.yml), joined to the Paperless network, behind the DSM reverse proxy as `kenny.home.arpa` with a certificate from the existing mkcert CA. The exact commands will be added here, written so that they print no secrets, can be repeated safely and run unattended.
+Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-nas): a Compose project in `/volume1/docker/kenny` based on [deploy/docker-compose.yml](deploy/docker-compose.yml), with Kenny and its PostgreSQL (data in `./postgres`, password in `./postgres_password`, a nightly `pg_dump` into the backup), Kenny joined to the Paperless network, behind the DSM reverse proxy as `kenny.home.arpa` with a certificate from the existing mkcert CA. The exact commands will be added here, written so that they print no secrets, can be repeated safely and run unattended.
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server) |
-| `src/Kenny.Core` | Configuration, eSCL client, jobs, imaging, OCR, the AI step, the rules ported from OmNom, the Paperless client and upload, and the sign-in check |
+| `src/Kenny.Core` | Configuration, the database (`Data/`, with its migrations), eSCL client, jobs, imaging, OCR, the AI step, the rules ported from OmNom, the Paperless client and upload, and the sign-in check |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner |
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tests/Kenny.Tests` | Tests |
-| `deploy/` | Compose template and the container smoke test |
+| `deploy/` | Compose template for the NAS, the development database (`deploy/dev/compose.yml`) and the container smoke test |
 | `examples/` | Synthetic examples |
+
+## Upgrade notes
+
+**2026-12: SQLite to PostgreSQL.** Kenny no longer uses `kenny.db` and `settings.db`; nothing is carried over. After the upgrade Kenny starts with an empty PostgreSQL database: the job list is empty (delete the old job folders in `data/jobs` and the two `.db` files by hand), general settings fall back to the configuration files until they are saved again, and the archive context still comes from `context.json`. The settings `Jobs:Database` and `Settings:Database` are gone; `Kenny:Database:*` and a password file are new.
 
 ## Licence
 

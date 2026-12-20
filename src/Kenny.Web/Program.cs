@@ -1,5 +1,6 @@
 using Kenny.Core;
 using Kenny.Core.Configuration;
+using Kenny.Core.Data;
 using Kenny.Core.Settings;
 using Kenny.Web;
 using Kenny.Web.Components;
@@ -38,12 +39,12 @@ builder.Services.AddOptions<KennyOptions>()
     .ValidateOnStart();
 
 builder.Services.AddKennyCore();
-// The settings database is found from the configuration directly: the options are built from its contents.
+// The database is found from the configuration directly: the options are built from the settings stored in it.
 builder.Services.AddSingleton(provider =>
 {
-    var path = provider.GetRequiredService<IConfiguration>().GetSection($"{KennyOptions.Section}:Settings").Get<SettingsOptions>()?.Database
-        ?? new SettingsOptions().Database;
-    return new SettingsLocation(Path.GetFullPath(HomePath.Expand(path), provider.GetRequiredService<IWebHostEnvironment>().ContentRootPath));
+    var database = provider.GetRequiredService<IConfiguration>().GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
+    database.PasswordFile = Path.GetFullPath(HomePath.Expand(database.PasswordFile), provider.GetRequiredService<IWebHostEnvironment>().ContentRootPath);
+    return new DatabaseConnection(database);
 });
 builder.Services.AddSingleton<DateDisplay>();
 
@@ -52,10 +53,8 @@ builder.Services.AddSingleton<DateDisplay>();
 builder.Services.PostConfigure<KennyOptions>(options =>
 {
     options.Jobs.Folder = Path.GetFullPath(HomePath.Expand(options.Jobs.Folder), builder.Environment.ContentRootPath);
-    options.Jobs.Database = Path.GetFullPath(HomePath.Expand(options.Jobs.Database), builder.Environment.ContentRootPath);
     options.Context.File = Path.GetFullPath(HomePath.Expand(options.Context.File), builder.Environment.ContentRootPath);
     options.SignIn.KeyFolder = Path.GetFullPath(HomePath.Expand(options.SignIn.KeyFolder), builder.Environment.ContentRootPath);
-    options.Settings.Database = Path.GetFullPath(HomePath.Expand(options.Settings.Database), builder.Environment.ContentRootPath);
 });
 
 // Sign-in (docs/design.md, "Sign-in and access"): an encrypted cookie whose keys live in a private folder on the
@@ -107,6 +106,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 var app = builder.Build();
 
+// The database is migrated before anything reads it: building the options reads the settings from it, before the
+// hosted services start. Kenny refuses to start without it; DatabaseStartup has logged why.
+if (await app.Services.GetRequiredService<DatabaseStartup>().RunAsync(app.Lifetime.ApplicationStopping).ConfigureAwait(false) != DatabaseStartResult.Ready)
+    return 1;
+
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -123,3 +127,4 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 await app.RunAsync().ConfigureAwait(false);
+return 0;

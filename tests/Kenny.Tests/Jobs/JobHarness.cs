@@ -1,18 +1,22 @@
 using Kenny.Core;
 using Kenny.Core.Configuration;
+using Kenny.Core.Data;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
 using Kenny.Core.Paperless;
+using Kenny.Tests.Data;
 using Kenny.Tests.Escl;
 using Kenny.Tests.Paperless;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace Kenny.Tests.Jobs;
 
-/// <summary>kenny's job services against the in-memory fake scanner, with short waits and a temporary data folder.</summary>
+/// <summary>
+/// kenny's job services against the in-memory fake scanner, with short waits, a temporary data folder and a database of
+/// its own in the test PostgreSQL (skipped without Docker).
+/// </summary>
 public sealed class JobHarness : IAsyncDisposable
 {
     public const string ScannerName = "Fake";
@@ -20,11 +24,13 @@ public sealed class JobHarness : IAsyncDisposable
     public const string Duplex = "duplex";
 
     readonly TempFolder _data = new();
+    readonly TestDatabase _database;
     readonly ServiceProvider _provider;
     bool _started;
 
     public JobHarness(ScanTimings? timings = null, Action<KennyOptions>? configure = null, params (string Key, string Value)[] scannerSettings)
     {
+        _database = PostgresFixture.Instance.CreateDatabase();
         Scanner = new FakeScannerFactory(scannerSettings.ToDictionary(s => s.Key, s => (string?)s.Value));
         var services = new ServiceCollection();
         services.AddLogging();
@@ -52,7 +58,6 @@ public sealed class JobHarness : IAsyncDisposable
             o.Presets.Add(new PresetOptions { Id = PageByPage, Label = "Page by page", Mode = ScanMode.PageByPage });
             o.Presets.Add(new PresetOptions { Id = Duplex, Label = "Duplex", Mode = ScanMode.Duplex });
             o.Jobs.Folder = System.IO.Path.Combine(_data.Path, "jobs");
-            o.Jobs.Database = System.IO.Path.Combine(_data.Path, "kenny.db");
             o.Mistral.KeyFile = System.IO.Path.Combine(_data.Path, "mistral_key");
             o.Paperless.Url = "http://paperless.test/";
             o.Paperless.TokenFile = System.IO.Path.Combine(_data.Path, "paperless_token");
@@ -60,7 +65,7 @@ public sealed class JobHarness : IAsyncDisposable
         });
         File.WriteAllText(System.IO.Path.Combine(_data.Path, "mistral_key"), "test-key");
         File.WriteAllText(System.IO.Path.Combine(_data.Path, "paperless_token"), FakePaperless.Token);
-        services.AddSingleton(new Kenny.Core.Settings.SettingsLocation(System.IO.Path.Combine(_data.Path, "settings.db")));
+        services.AddSingleton(_database.Connection);
         services.AddKennyCore();
         services.AddHttpClient(EsclClientFactory.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Scanner.Server.CreateHandler());
         if (!livePaperless)
@@ -98,12 +103,15 @@ public sealed class JobHarness : IAsyncDisposable
         return this;
     }
 
-    /// <summary>Creates the database without the start-up work, for seeding.</summary>
-    public async Task PrepareAsync()
+    /// <summary>Creates the jobs folder without the start-up work, for seeding. The database is migrated already.</summary>
+    public Task PrepareAsync()
     {
         Folders.EnsureRoot();
-        await Store.EnsureCreatedAsync(Ct);
+        return Task.CompletedTask;
     }
+
+    /// <summary>This harness's database, for tests that read it directly.</summary>
+    public KennyDb Database() => _database.CreateDbContext();
 
     /// <summary>The synthetic context of the parity tests.</summary>
     public static string ParityContext => System.IO.Path.Combine(AppContext.BaseDirectory, "Rules", "Parity", "context.json");
@@ -196,8 +204,7 @@ public sealed class JobHarness : IAsyncDisposable
         if (_started)
             await ((IHostedService)Runner).StopAsync(CancellationToken.None);
         await _provider.DisposeAsync();
-        // Pooled connections would keep the database file open.
-        SqliteConnection.ClearAllPools();
+        _database.Dispose();
         await Scanner.DisposeAsync();
         Paperless.Dispose();
         _data.Dispose();

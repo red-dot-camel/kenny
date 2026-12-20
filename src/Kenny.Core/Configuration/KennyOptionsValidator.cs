@@ -85,13 +85,31 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
 
         if (string.IsNullOrWhiteSpace(options.Jobs.Folder))
             errors.Add("Kenny:Jobs:Folder is required.");
-        if (string.IsNullOrWhiteSpace(options.Jobs.Database))
-            errors.Add("Kenny:Jobs:Database is required.");
         if (options.Jobs.RetentionDays is < 1 or > 365)
             errors.Add("Kenny:Jobs:RetentionDays must be between 1 and 365.");
-        if (string.IsNullOrWhiteSpace(options.Settings.Database))
-            errors.Add("Kenny:Settings:Database is required: the settings changed in the UI live there.");
+        errors.AddRange(CheckDatabase(options.Database));
 
+        return errors;
+    }
+
+    /// <summary>
+    /// The database settings on their own: the start-up check runs them before the options can be built, because building
+    /// the options reads the settings from the database.
+    /// </summary>
+    public static IReadOnlyList<string> CheckDatabase(DatabaseOptions database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(database.Host))
+            errors.Add("Kenny:Database:Host is required.");
+        if (database.Port is < 1 or > 65535)
+            errors.Add("Kenny:Database:Port must be between 1 and 65535.");
+        if (string.IsNullOrWhiteSpace(database.Name))
+            errors.Add("Kenny:Database:Name is required.");
+        if (string.IsNullOrWhiteSpace(database.User))
+            errors.Add("Kenny:Database:User is required.");
+        if (string.IsNullOrWhiteSpace(database.PasswordFile))
+            errors.Add("Kenny:Database:PasswordFile is required: the database password is read from it.");
         return errors;
     }
 
