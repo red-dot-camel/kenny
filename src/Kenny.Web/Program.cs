@@ -123,11 +123,20 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 var app = builder.Build();
+var startupLogger = app.Logger;
+KennyWebLogs.LogHostStarting(
+    startupLogger,
+    app.Environment.EnvironmentName,
+    app.Environment.ContentRootPath,
+    app.Environment.ApplicationName);
 
 // The database is migrated before anything reads it: building the options reads the settings from it, before the
 // hosted services start. Kenny refuses to start without it; DatabaseStartup has logged why.
 if (await app.Services.GetRequiredService<DatabaseStartup>().RunAsync(app.Lifetime.ApplicationStopping).ConfigureAwait(false) != DatabaseStartResult.Ready)
+{
+    KennyWebLogs.LogDatabaseStartupStopped(startupLogger);
     return 1;
+}
 
 if (command is not null)
 {
@@ -145,6 +154,24 @@ app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.Use(async (context, next) =>
+{
+    var started = System.Diagnostics.Stopwatch.GetTimestamp();
+    try
+    {
+        await next(context).ConfigureAwait(false);
+    }
+    finally
+    {
+        var elapsed = (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        KennyWebLogs.LogHttpCompleted(
+            startupLogger,
+            context.Request.Method,
+            context.Request.Path.Value,
+            context.Response.StatusCode,
+            elapsed);
+    }
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -161,3 +188,15 @@ app.MapRazorComponents<App>()
 
 await app.RunAsync().ConfigureAwait(false);
 return 0;
+
+static partial class KennyWebLogs
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Kenny host starting: environment {Environment}, content root {ContentRoot}, application {Application}")]
+    public static partial void LogHostStarting(ILogger logger, string environment, string contentRoot, string? application);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Kenny host stopped during database startup")]
+    public static partial void LogDatabaseStartupStopped(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "HTTP {Method} {Path} completed with {StatusCode} in {ElapsedMs} ms")]
+    public static partial void LogHttpCompleted(ILogger logger, string method, string? path, int statusCode, long elapsedMs);
+}

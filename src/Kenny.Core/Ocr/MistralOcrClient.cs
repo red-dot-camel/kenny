@@ -25,6 +25,7 @@ public sealed partial class MistralOcrClient(
     public async Task<MistralOcrResult> ReadAsync(byte[] pdf, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pdf);
+        LogRequested(pdf.Length);
         var apiKey = await key.ReadAsync(cancellationToken).ConfigureAwait(false);
         if (apiKey is null)
             return new MistralOcrResult(null, 0, MistralOcrProblem.NoKey, 0);
@@ -141,4 +142,7 @@ public sealed partial class MistralOcrClient(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Mistral OCR read {Pages} pages, {Characters} characters")]
     partial void LogRead(int pages, int characters);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Mistral OCR requested: PDF size {PdfBytes} bytes")]
+    partial void LogRequested(int pdfBytes);
 }

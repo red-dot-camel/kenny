@@ -30,12 +30,14 @@ public sealed partial class JobRunner(
     ILogger<JobRunner> logger) : IHostedService, IDisposable
 {
     static readonly TimeSpan RetentionCheck = TimeSpan.FromHours(6);
+    readonly object _lifecycle = new();
 
     readonly ConcurrentDictionary<string, RunningWork> _running = new();
     readonly SemaphoreSlim _processing = new(1, 1);
     readonly ConcurrentDictionary<string, SemaphoreSlim> _scannerLocks = new(StringComparer.OrdinalIgnoreCase);
     readonly CancellationTokenSource _stopping = new();
     Task _retention = Task.CompletedTask;
+    bool _disposed;
 
     /// <summary>Persists a fully prepared PDF intake job and starts its existing processing pipeline.</summary>
     public async Task<Job> EnqueuePdfAsync(Job job, CancellationToken cancellationToken)
@@ -50,13 +52,20 @@ public sealed partial class JobRunner(
     public async Task<JobStart> StartAsync(string user, string scannerName, string presetId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
+        LogStartingCapture(user, scannerName, presetId);
         var settings = options.CurrentValue;
         var scanner = settings.Scanners.FirstOrDefault(s => string.Equals(s.Name, scannerName, StringComparison.OrdinalIgnoreCase));
         if (scanner is null)
+        {
+            LogUnknownCaptureScanner(scannerName);
             return new JobStart(null, JobCommandResult.UnknownScanner);
+        }
         var preset = settings.Presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
         if (preset is null)
+        {
+            LogUnknownCapturePreset(presetId);
             return new JobStart(null, JobCommandResult.UnknownPreset);
+        }
 
         var now = time.GetUtcNow();
         var job = new Job
@@ -79,6 +88,7 @@ public sealed partial class JobRunner(
     /// <summary>Starts a scan of a job in the background. The job's row shows its progress and outcome.</summary>
     public async Task<JobCommandResult> ScanAsync(string jobId, ScanAction action, CancellationToken cancellationToken)
     {
+        LogScanRequested(action, jobId);
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
@@ -132,6 +142,7 @@ public sealed partial class JobRunner(
     /// <summary>Ends scanning; the job moves on to processing.</summary>
     public async Task<JobCommandResult> FinishScanningAsync(string jobId, CancellationToken cancellationToken)
     {
+        LogFinishScanning(jobId);
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
@@ -159,6 +170,7 @@ public sealed partial class JobRunner(
     /// <summary>Runs processing again for a failed job, from the scanned pages.</summary>
     public async Task<JobCommandResult> ProcessAgainAsync(string jobId, CancellationToken cancellationToken)
     {
+        LogProcessAgain(jobId);
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
@@ -209,6 +221,7 @@ public sealed partial class JobRunner(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reviewer);
+        LogAcceptanceRequested(jobId, reviewer, expectedRevision);
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
@@ -312,6 +325,7 @@ public sealed partial class JobRunner(
     /// <summary>Discards a job: stops its scan (the eSCL job is cancelled too) and deletes its folder.</summary>
     public async Task<JobCommandResult> CancelAsync(string jobId, CancellationToken cancellationToken)
     {
+        LogCancellationRequested(jobId);
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
@@ -469,7 +483,12 @@ public sealed partial class JobRunner(
 
     async Task IHostedService.StopAsync(CancellationToken cancellationToken)
     {
-        await _stopping.CancelAsync().ConfigureAwait(false);
+        lock (_lifecycle)
+        {
+            if (_disposed)
+                return;
+            _stopping.Cancel();
+        }
         var running = _running.Values.Select(r => r.Task).Append(_retention);
         await Task.WhenAll(running).WaitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -530,10 +549,17 @@ public sealed partial class JobRunner(
 
     public void Dispose()
     {
-        _stopping.Dispose();
-        _processing.Dispose();
-        foreach (var gate in _scannerLocks.Values)
-            gate.Dispose();
+        lock (_lifecycle)
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+            _stopping.Cancel();
+            _stopping.Dispose();
+            _processing.Dispose();
+            foreach (var gate in _scannerLocks.Values)
+                gate.Dispose();
+        }
     }
 
     sealed class RunningWork(CancellationTokenSource cancellation) : IDisposable
@@ -578,4 +604,28 @@ public sealed partial class JobRunner(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not clean job {JobId}: {ErrorType}")]
     partial void LogCleanupFailed(string jobId, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Starting capture for user {User} on scanner {Scanner} with preset {Preset}")]
+    partial void LogStartingCapture(string user, string scanner, string preset);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Capture refused: scanner {Scanner} is not configured")]
+    partial void LogUnknownCaptureScanner(string scanner);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Capture refused: preset {Preset} is not configured")]
+    partial void LogUnknownCapturePreset(string preset);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scan action {Action} requested for job {JobId}")]
+    partial void LogScanRequested(ScanAction action, string jobId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Finish scanning requested for job {JobId}")]
+    partial void LogFinishScanning(string jobId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Processing retry requested for job {JobId}")]
+    partial void LogProcessAgain(string jobId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Acceptance requested for job {JobId} by {Reviewer} at revision {Revision}")]
+    partial void LogAcceptanceRequested(string jobId, string reviewer, int revision);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Cancellation requested for job {JobId}")]
+    partial void LogCancellationRequested(string jobId);
 }

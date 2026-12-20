@@ -17,6 +17,7 @@ public sealed partial class ScannerProbe(EsclClientFactory clients, ILogger<Scan
             var capabilities = await client.GetCapabilitiesAsync(cancellationToken).ConfigureAwait(false);
             var status = await client.GetStatusAsync(cancellationToken).ConfigureAwait(false);
             var checks = presets.Select(p => new PresetCheck(p, PresetAvailability.Check(p, capabilities))).ToList();
+            LogProbeSucceeded(scanner.Name, status.State, checks.Count);
             return new ScannerProbeResult(scanner, null, capabilities, status, checks);
         }
         catch (HttpRequestException ex)
@@ -40,4 +41,7 @@ public sealed partial class ScannerProbe(EsclClientFactory clients, ILogger<Scan
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Scanner {Scanner} could not be checked: {Failure}, HTTP status {StatusCode}")]
     partial void LogFailure(string scanner, ProbeFailure failure, int? statusCode);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Scanner {Scanner} probe succeeded: state {State}, presets checked {PresetCount}")]
+    partial void LogProbeSucceeded(string scanner, ScannerState state, int presetCount);
 }

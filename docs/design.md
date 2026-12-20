@@ -555,6 +555,7 @@ The owner's real `context.json` stays on the NAS and is never in Git, the image,
 ## Privacy and logging
 
 - Job images, OCR text, AI replies and review drafts (`review.json`: titles, values, summaries) remain in the job folder (mode 700) and the signed-in review UI. Explicit discard deletes the folder; automatic expiry is limited to abandoned empty jobs (see [Job lifecycle](#job-lifecycle)). An accepted job keeps its files. Acceptance copies originals and derivatives into the private archive blob store and stores document text, reviewed metadata and proposal evidence in PostgreSQL behind the document read policy. No document bytes or content are written to logs.
+- Development log levels are trace-heavy for Kenny's own namespaces and debug-heavy for framework components; production logging remains debug for Kenny and EF Core. The extra detail covers lifecycle actions and timing but follows the same privacy rule for content and secrets.
 - Exact uploaded PDF bytes are separately verified and kept in the private archive original store. Explicit discard deletes the job folder but does not alter an immutable, content-addressed blob.
 - The archive context's owner-specific names and rules live in the private `archive-context` settings row and the authenticated settings UI, then in a mode-600 `context.json` export. Its values never enter logs. A synthetic example, never the imported owner data, is used by tests and is the only context kept in Git.
 - Paperless import job rows contain only counts, IDs and diagnostic codes.

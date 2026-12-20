@@ -31,9 +31,14 @@ public sealed partial class JobProcessor(
     /// <summary>Processes a job in <see cref="JobState.Processing"/>; it ends in <see cref="JobState.Review"/> or <see cref="JobState.Failed"/>.</summary>
     public async Task ProcessAsync(string jobId, CancellationToken cancellationToken)
     {
+        LogProcessingRequested(jobId);
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is not { State: JobState.Processing })
+        {
+            LogProcessingSkipped(jobId);
             return;
+        }
+        LogProcessingStarted(jobId, job.Source, job.Pages, job.Preset);
         try
         {
             var pages = await EnhanceAsync(job, cancellationToken).ConfigureAwait(false);
@@ -128,7 +133,10 @@ public sealed partial class JobProcessor(
     async Task<IReadOnlyList<EnhancedPage>?> EnhanceAsync(Job job, CancellationToken cancellationToken)
     {
         if (await PagesAsync(job.Id, cancellationToken).ConfigureAwait(false) is { } done)
+        {
+            LogEnhancementReused(job.Id, done.Count);
             return done;
+        }
         await SetStepAsync(job.Id, ProcessingStep.Enhancing, cancellationToken).ConfigureAwait(false);
         var scans = folders.Pages(job.Id);
         if (scans.Any(f => Path.GetExtension(f) is not (".jpg" or ".png")))
@@ -378,4 +386,16 @@ public sealed partial class JobProcessor(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: processing failed unexpectedly")]
     partial void LogError(Exception exception, string jobId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Processing requested for job {JobId}")]
+    partial void LogProcessingRequested(string jobId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Processing skipped for job {JobId}: not in Processing state")]
+    partial void LogProcessingSkipped(string jobId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Processing started for job {JobId}: source {Source}, pages {Pages}, preset {Preset}")]
+    partial void LogProcessingStarted(string jobId, JobSource source, int pages, string preset);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Job {JobId}: enhancement reused existing page manifest with {Pages} pages")]
+    partial void LogEnhancementReused(string jobId, int pages);
 }
