@@ -40,6 +40,27 @@ public sealed class PdfIntakeTests
         await using var original = await kenny.Archive.OpenOriginalAsync(firstJob.OriginalSha256!, Ct);
         Assert.Equal(firstBytes, await ReadAllAsync(original));
         Assert.Equal(firstBytes, await File.ReadAllBytesAsync(kenny.Folders.File(firstJob.Id, JobFolders.OriginalPdf), Ct));
+
+        var draft = await kenny.Drafts.GetOrCreateAsync(firstJob.Id, Ct);
+        draft.Title = "Synthetisches Dokument";
+        Assert.Equal(DraftSaveStatus.Saved, (await kenny.Drafts.SaveAsync(firstJob.Id, draft, Ct)).Status);
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.AcceptAsync(firstJob.Id, "tester", draft.Revision, Ct));
+        var accepted = await kenny.Store.GetAsync(firstJob.Id, Ct);
+        Assert.Equal(JobState.Done, accepted?.State);
+        Assert.NotNull(accepted?.DocumentId);
+        var document = await kenny.Documents.GetAsync(accepted.DocumentId.Value, await kenny.TestUserAsync(), Ct);
+        Assert.NotNull(document);
+        var source = Assert.Single(document.Assets, asset => asset.Kind == DocumentAssetKind.Original);
+        Assert.Equal(firstJob.OriginalSha256, source.Sha256);
+        Assert.Equal("application/pdf", source.MediaType);
+        Assert.Equal([1, 2], source.Pages.Select(page => page.Number));
+        Assert.Equal(document.Pages.Select(page => page.Id), source.Pages.Select(page => page.PageId));
+        Assert.Equal(2, document.Assets.Count(asset => asset.Kind == DocumentAssetKind.Preview));
+        Assert.Equal(document.Pages.Select(page => page.Id),
+            Assert.Single(document.Assets, asset => asset.Kind == DocumentAssetKind.ArchivePdf).Pages.Select(page => page.PageId));
+        var embedded = await kenny.Folders.ReadTextAsync(firstJob.Id, JobFolders.EmbeddedText, Ct);
+        Assert.Equal(embedded, string.Join('\n', document.Pages.Select(page => Assert.Single(page.Texts).Text)).Trim());
+        Assert.All(document.Pages, page => Assert.Equal(PageTextEngine.Embedded, Assert.Single(page.Texts).Engine));
     }
 
     [Fact]
@@ -96,6 +117,42 @@ public sealed class PdfIntakeTests
         Assert.True(kenny.Folders.Exists(job.Id, JobFolders.TesseractPagesJson));
         Assert.False(kenny.Folders.Exists(job.Id, JobFolders.EmbeddedText));
         Assert.NotEqual(blank, await File.ReadAllBytesAsync(kenny.Folders.File(job.Id, JobFolders.DocumentPdf), Ct));
+
+        var draft = await kenny.Drafts.GetOrCreateAsync(job.Id, Ct);
+        draft.Title = "Synthetischer Scan";
+        Assert.Equal(DraftSaveStatus.Saved, (await kenny.Drafts.SaveAsync(job.Id, draft, Ct)).Status);
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.AcceptAsync(job.Id, "tester", draft.Revision, Ct));
+        var accepted = await kenny.Store.GetAsync(job.Id, Ct);
+        Assert.NotNull(accepted?.DocumentId);
+        var document = await kenny.Documents.GetAsync(accepted.DocumentId.Value, await kenny.TestUserAsync(), Ct);
+        Assert.NotNull(document);
+        Assert.Equal(job.OriginalSha256, Assert.Single(document.Assets, asset => asset.Kind == DocumentAssetKind.Original).Sha256);
+        Assert.All(document.Pages, page => Assert.Equal(PageTextEngine.Tesseract, Assert.Single(page.Texts).Engine));
+    }
+
+    [Fact]
+    public async Task Missing_pdf_original_keeps_review_retryable_without_filing_rendered_pages_as_originals()
+    {
+        Tools.SkipUnlessPdfToolsAreInstalled();
+        await using var kenny = await Harness().StartAsync();
+        var bytes = SyntheticPdf.Text("Synthetischer Text für die wiederholbare Annahme einer PDF-Datei.");
+        var intake = await IntakeAsync(kenny, "retry.pdf", bytes);
+        var job = await kenny.WaitForProcessingAsync(intake.JobId!);
+        var draft = await kenny.Drafts.GetOrCreateAsync(job.Id, Ct);
+        draft.Title = "Synthetisches Dokument";
+        Assert.Equal(DraftSaveStatus.Saved, (await kenny.Drafts.SaveAsync(job.Id, draft, Ct)).Status);
+        kenny.Folders.Remove(job.Id, JobFolders.OriginalPdf);
+
+        Assert.Equal(JobCommandResult.FilingFailed, await kenny.Runner.AcceptAsync(job.Id, "tester", draft.Revision, Ct));
+        var failed = await kenny.Store.GetAsync(job.Id, Ct);
+        Assert.Equal(JobState.Review, failed?.State);
+        Assert.Null(failed?.DocumentId);
+        Assert.NotNull(await kenny.Drafts.GetAsync(job.Id, Ct));
+        Assert.NotEmpty(kenny.Folders.Pages(job.Id));
+
+        await kenny.Folders.WriteAsync(job.Id, JobFolders.OriginalPdf, bytes, Ct);
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.AcceptAsync(job.Id, "tester", draft.Revision, Ct));
+        Assert.Equal(JobState.Done, (await kenny.Store.GetAsync(job.Id, Ct))?.State);
     }
 
     static JobHarness Harness() => new(null, o =>

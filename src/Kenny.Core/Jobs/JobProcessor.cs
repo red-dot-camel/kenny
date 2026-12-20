@@ -82,13 +82,24 @@ public sealed partial class JobProcessor(
     }
 
     /// <summary>The OCR page texts and their source-page references for <paramref name="engine"/>.</summary>
-    public async Task<IReadOnlyList<OcrPage>?> OcrPagesAsync(string jobId, OcrEngine engine, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<OcrPage>?> OcrPagesAsync(string jobId, OcrEngine engine, CancellationToken cancellationToken) =>
+        OcrPagesAsync(jobId, engine switch
+        {
+            OcrEngine.Tesseract => Documents.PageTextEngine.Tesseract,
+            OcrEngine.Mistral => Documents.PageTextEngine.Mistral,
+            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Not one OCR engine."),
+        }, cancellationToken);
+
+    /// <summary>The retained page texts and source-page references, including a PDF's embedded text layer.</summary>
+    public async Task<IReadOnlyList<OcrPage>?> OcrPagesAsync(
+        string jobId, Documents.PageTextEngine engine, CancellationToken cancellationToken)
     {
         var name = engine switch
         {
-            OcrEngine.Tesseract => JobFolders.TesseractPagesJson,
-            OcrEngine.Mistral => JobFolders.MistralPagesJson,
-            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Not one OCR engine."),
+            Documents.PageTextEngine.Tesseract => JobFolders.TesseractPagesJson,
+            Documents.PageTextEngine.Mistral => JobFolders.MistralPagesJson,
+            Documents.PageTextEngine.Embedded => JobFolders.EmbeddedPagesJson,
+            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Not one page text engine."),
         };
         if (!folders.Exists(jobId, name))
             return null;
