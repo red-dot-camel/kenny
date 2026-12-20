@@ -108,7 +108,8 @@ public sealed class ResearchWorkspaceService(
         ResearchWorkspaceState state, SignedInUser caller, bool persist, CancellationToken cancellationToken)
     {
         Validate(state);
-        var normalized = await NormalizeSelectionAsync(state, caller, cancellationToken).ConfigureAwait(false);
+        var supported = state.GroupBy == ResearchGroupBy.Correspondent ? state with { GroupBy = ResearchGroupBy.None } : state;
+        var normalized = await NormalizeSelectionAsync(supported, caller, cancellationToken).ConfigureAwait(false);
         var hits = await search.SearchAsync(normalized.Filters, caller, cancellationToken).ConfigureAwait(false);
         if (persist)
             await SaveStateAsync(normalized, caller.Id, cancellationToken).ConfigureAwait(false);
@@ -125,14 +126,15 @@ public sealed class ResearchWorkspaceService(
                     d.Correspondent == null ? null : d.Correspondent.Name,
                     d.Type == null ? null : d.Type.Name,
                     d.Assets.Where(a => a.Kind == DocumentAssetKind.Preview).OrderBy(a => a.Id).Select(a => (Guid?)a.Id)
-                        .FirstOrDefault()))
+                        .FirstOrDefault(),
+                    d.Tags.OrderBy(t => t.Name).Select(t => t.Name).ToArray()))
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
         var byId = metadata.ToDictionary(d => d.Id);
         var previews = hits.Select(hit =>
         {
             byId.TryGetValue(hit.DocumentId, out var details);
             return new ResearchPreview(hit.DocumentId, hit.Title, details?.Summary ?? "", hit.DocumentDate,
-                details?.Correspondent, details?.Type, details?.PreviewAssetId, hit.Match);
+                details?.Correspondent, details?.Type, details?.PreviewAssetId, hit.Match, details?.Tags ?? []);
         }).ToArray();
         var options = new ResearchFilterOptions(
             await db.Set<Correspondent>().AsNoTracking().OrderBy(c => c.Name)
@@ -205,7 +207,7 @@ public sealed class ResearchWorkspaceService(
 
     static void Validate(ResearchWorkspaceState state)
     {
-        if (!Enum.IsDefined(state.GroupBy) || state.SelectedIds.Count > MaximumSelection
+        if (!Enum.IsDefined(state.GroupBy) || !Enum.IsDefined(state.View) || state.SelectedIds.Count > MaximumSelection
             || state.SelectedIds.Any(id => id == Guid.Empty))
             throw new ArgumentException("Invalid research workspace state.", nameof(state));
     }
@@ -230,7 +232,6 @@ public sealed class ResearchWorkspaceService(
             return previews.Length == 0 ? [] : [new(null, null, previews)];
         IEnumerable<IGrouping<object, ResearchPreview>> groups = mode switch
         {
-            ResearchGroupBy.Correspondent => previews.GroupBy(p => (object?)(p.Correspondent ?? "") ?? ""),
             ResearchGroupBy.Type => previews.GroupBy(p => (object?)(p.Type ?? "") ?? ""),
             ResearchGroupBy.Month => previews.GroupBy(p => (object)(p.DocumentDate is { } date
                 ? new DateOnly(date.Year, date.Month, 1) : DateOnly.MinValue)),
@@ -276,5 +277,6 @@ public sealed class ResearchWorkspaceService(
         _ => ".bin",
     };
 
-    sealed record PreviewMetadata(Guid Id, string Summary, string? Correspondent, string? Type, Guid? PreviewAssetId);
+    sealed record PreviewMetadata(Guid Id, string Summary, string? Correspondent, string? Type, Guid? PreviewAssetId,
+        string[] Tags);
 }

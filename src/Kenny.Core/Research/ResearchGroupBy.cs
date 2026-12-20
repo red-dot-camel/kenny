@@ -4,6 +4,7 @@ namespace Kenny.Core.Research;
 public enum ResearchGroupBy
 {
     None,
+    /// <summary>Retained for older workspaces; restored as no grouping.</summary>
     Correspondent,
     Type,
     Month,

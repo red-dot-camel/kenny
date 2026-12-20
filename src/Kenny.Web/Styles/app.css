@@ -212,6 +212,105 @@
     }
 }
 
+/* Research is a dense document explorer; its column thresholds use the available content width. */
+.research-explorer {
+    container-type: inline-size;
+}
+
+.research-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--color-cream-100);
+    padding: 0.5rem 0;
+}
+
+.research-menu { position: relative; }
+.research-menu > summary { list-style: none; }
+.research-menu > summary::-webkit-details-marker { display: none; }
+.research-popover {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    width: 16rem;
+    max-width: calc(100vw - 2rem);
+    padding: 0.75rem;
+    border: 1px solid var(--color-cream-300);
+    border-radius: 0.75rem;
+    background: white;
+    box-shadow: 0 8px 20px #11182026;
+}
+.research-options { max-height: 15rem; overflow-y: auto; margin-top: 0.5rem; }
+.research-option {
+    display: block;
+    width: 100%;
+    padding: 0.35rem;
+    border-radius: 0.25rem;
+    color: var(--color-ink-900);
+    text-align: left;
+    text-decoration: none;
+}
+.research-option:hover, .research-option:focus-visible { background: var(--color-lagoon-50); }
+
+.research-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@container (min-width: 750px) { .research-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 1100px) { .research-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 1500px) { .research-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.research-list { display: grid; gap: 4px; }
+.research-result {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    min-height: 132px;
+    padding: 12px;
+    border: 1px solid var(--color-cream-300);
+    border-radius: 0.75rem;
+    background: white;
+}
+.research-selected { border-color: var(--color-lagoon-600); box-shadow: inset 0 0 0 1px var(--color-lagoon-600); }
+.research-check { position: relative; z-index: 1; margin-top: 0.2rem; flex: none; }
+.research-thumb {
+    width: 76px;
+    height: auto;
+    aspect-ratio: 210 / 297;
+    flex: none;
+    object-fit: contain;
+    border: 1px solid var(--color-cream-300);
+    border-radius: 0.25rem;
+    background: var(--color-cream-50);
+}
+.research-placeholder { display: grid; place-items: center; color: var(--color-lagoon-700); font-size: 2rem; }
+.research-metadata { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 0.15rem; }
+.research-result-link {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    color: var(--color-lagoon-700);
+    text-overflow: ellipsis;
+}
+.research-result-link::after { position: absolute; inset: 0; content: ""; }
+.research-correspondent, .research-date { overflow: hidden; color: var(--color-ink-700); font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }
+.research-tags { display: flex; gap: 0.25rem; margin-top: 0.2rem; overflow: hidden; }
+.research-tags .badge { display: block; overflow: hidden; min-width: 0; max-width: 9rem; text-overflow: ellipsis; }
+.research-tags .badge:last-child { flex-shrink: 0; }
+.research-list .research-result { min-height: 0; align-items: center; padding: 0.4rem 0.75rem; }
+.research-list .research-check { margin-top: 0; }
+.research-list .research-metadata { flex-direction: row; align-items: center; gap: 1rem; }
+.research-list .research-result-link { display: block; flex: 2; white-space: nowrap; }
+.research-list .research-correspondent { flex: 1; white-space: nowrap; }
+.research-list .research-date { flex: none; }
+.research-list .research-tags { margin-top: 0; flex: 1; }
+.research-modal { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 1rem; background: #111820b3; }
+@media (max-width: 749px) {
+    .research-list .research-metadata { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+    .research-list .research-result-link { flex-basis: 100%; }
+}
+
 /* Blazor's own error bar. */
 #blazor-error-ui {
     @apply fixed inset-x-0 bottom-0 z-50 hidden border-t-4 border-honey-400 bg-honey-100 px-8 py-3 text-honey-800 shadow-lg;
