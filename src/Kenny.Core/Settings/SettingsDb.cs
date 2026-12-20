@@ -13,7 +13,8 @@ public sealed class SettingsDb(DbContextOptions<SettingsDb> options) : DbContext
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
-        // SQLite has no DateTimeOffset type; UTC ticks sort and compare correctly.
+        // SQLite has no DateTimeOffset type. EF's long encodes the clock time and the offset, not UTC ticks, so values sort
+        // and compare correctly only when they share an offset: store and query them in UTC (TimeProvider.GetUtcNow).
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<long>();
     }
 

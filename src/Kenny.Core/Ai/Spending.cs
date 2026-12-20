@@ -29,9 +29,10 @@ public sealed class Spending(IDbContextFactory<KennyDb> databases, IOptionsMonit
 
     public async Task<SpendingSummary> SummaryAsync(CancellationToken cancellationToken)
     {
-        // The day is kenny's local day, so the limit resets at local midnight.
+        // The day is kenny's local day, so the limit resets at local midnight. Compared in UTC, as the costs are stored:
+        // the database compares the encoded clock time, so a local midnight would miss the costs of the first local hour.
         var now = time.GetLocalNow();
-        var midnight = new DateTimeOffset(now.Date, now.Offset);
+        var midnight = new DateTimeOffset(now.Date, now.Offset).ToUniversalTime();
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var today = await db.Costs.AsNoTracking().Where(c => c.Time >= midnight).Select(c => c.MicroUsd).ToListAsync(cancellationToken).ConfigureAwait(false);
         return new SpendingSummary(today.Sum() / Micro, options.CurrentValue.Mistral.DailyLimitUsd);
