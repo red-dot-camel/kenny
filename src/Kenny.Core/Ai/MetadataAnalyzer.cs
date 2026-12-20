@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Kenny.Core.Configuration;
+using Kenny.Core.Maintenance;
 using Kenny.Core.Ocr;
 using Kenny.Core.Rules;
 using Microsoft.Extensions.AI;
@@ -14,6 +15,7 @@ namespace Kenny.Core.Ai;
 /// </summary>
 public sealed partial class MetadataAnalyzer(
     AiTaskChat tasks,
+    CorrectionReuseService corrections,
     ArchiveContextProvider contexts,
     IOptionsMonitor<KennyOptions> options,
     MistralTimings timings,
@@ -55,9 +57,10 @@ public sealed partial class MetadataAnalyzer(
         AnalysisProblem problem = AnalysisProblem.Unreachable;
         try
         {
+            var support = await corrections.GetForJobAsync(jobId, ocrText, cancellationToken).ConfigureAwait(false);
             for (var attempt = 1; attempt <= Attempts; attempt++)
             {
-                var system = MetadataPrompt.System(context, ocrText, formatError);
+                var system = MetadataPrompt.System(context, ocrText, formatError, support);
                 var reply = await tasks.SendAsync(
                     task,
                     [
@@ -106,7 +109,7 @@ public sealed partial class MetadataAnalyzer(
                     formatError = Validate(content, out var json);
                     if (formatError is null)
                     {
-                        var checks = Provenance(Reviewer.Review(ModelReply.Parse(json!), ocrText, context));
+                        var checks = Provenance(Reviewer.Review(ModelReply.Parse(json!), ocrText, context), support);
                         await CompleteAsync(task, AiTaskState.Succeeded, (AnalysisProblem?)null, checks, cancellationToken).ConfigureAwait(false);
                         LogAnalysed(jobId, requests, usage.PromptTokens, usage.CompletionTokens, cost);
                         return new AnalysisResult(json, null, usage, cost, requests);
@@ -203,7 +206,7 @@ public sealed partial class MetadataAnalyzer(
             : new ChatAnswer(response.Text, usage, finish, null, 0);
     }
 
-    static List<AiTaskCheck> Provenance(ReviewResult review)
+    static List<AiTaskCheck> Provenance(ReviewResult review, CorrectionProposalSupport support)
     {
         var decisions = new List<AiTaskCheck>
         {
@@ -217,6 +220,18 @@ public sealed partial class MetadataAnalyzer(
             Decision = check.Grade.ToString(),
             Reason = check.Reason?.ToString(),
         }));
+        decisions.Add(new AiTaskCheck
+        {
+            Check = "correction-support",
+            Target = "examples",
+            Decision = support.Examples.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
+        decisions.Add(new AiTaskCheck
+        {
+            Check = "correction-support",
+            Target = "rules",
+            Decision = support.Rules.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
         return decisions;
     }
 

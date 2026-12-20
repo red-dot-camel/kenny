@@ -4,6 +4,7 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
+using Kenny.Core.Maintenance;
 using Kenny.Core.Paperless;
 using Kenny.Core.Research;
 using Kenny.Core.Settings;
@@ -25,8 +26,10 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public DbSet<SettingRow> Settings => Set<SettingRow>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<CorrectionRule> CorrectionRules => Set<CorrectionRule>();
     public DbSet<PaperlessImportJob> PaperlessImportJobs => Set<PaperlessImportJob>();
     public DbSet<ResearchWorkspace> ResearchWorkspaces => Set<ResearchWorkspace>();
+    public DbSet<MaintenanceSession> MaintenanceSessions => Set<MaintenanceSession>();
 
     /// <summary>The provider and conventions, shared by the host, <c>dotnet ef</c> and the tests.</summary>
     public static void Configure(DbContextOptionsBuilder builder, string connectionString)
@@ -62,6 +65,13 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<PaperlessImportIssueOrigin>().HaveConversion<string>();
         configurationBuilder.Properties<PaperlessImportReport.IssueKind>().HaveConversion<string>();
         configurationBuilder.Properties<PaperlessImportReport.SourceKind>().HaveConversion<string>();
+        configurationBuilder.Properties<CorrectionRuleTarget>().HaveConversion<string>();
+        configurationBuilder.Properties<MaintenanceSuggestionKind>().HaveConversion<string>();
+        configurationBuilder.Properties<MaintenanceImpact>().HaveConversion<string>();
+        configurationBuilder.Properties<MaintenanceSessionState>().HaveConversion<string>();
+        configurationBuilder.Properties<MaintenanceSessionItemState>().HaveConversion<string>();
+        configurationBuilder.Properties<MaintenanceSessionDecision>().HaveConversion<string>();
+        configurationBuilder.Properties<MaintenanceSessionChangeState>().HaveConversion<string>();
         // DateTimeOffset maps to timestamptz. Npgsql accepts only offset zero there, so every stored time comes from
         // TimeProvider.GetUtcNow (or is converted to UTC before a query).
     }
@@ -71,6 +81,8 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         ArgumentNullException.ThrowIfNull(modelBuilder);
         DocumentModel.Configure(modelBuilder);
         DocumentSearchModel.Configure(modelBuilder);
+        CorrectionReuseModel.Configure(modelBuilder);
+        MaintenanceSessionModel.Configure(modelBuilder);
         PaperlessImportModel.Configure(modelBuilder);
         ResearchWorkspaceModel.Configure(modelBuilder);
         modelBuilder.Entity<Job>(job =>

@@ -109,6 +109,8 @@ public static class KennyServices
         services.AddSingleton<IResearchEvidenceRetriever, ClassicResearchEvidenceRetriever>();
         services.AddSingleton<AskKenny>();
         services.AddSingleton<MaintenanceSuggestionService>();
+        services.AddSingleton<CorrectionReuseService>();
+        services.AddSingleton<MaintenanceSessionService>();
         services.AddSingleton<PaperlessImporter>();
         services.AddSingleton<DoneJobBackfill>();
         services.AddSingleton<JobInbox>();

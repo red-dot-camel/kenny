@@ -1,5 +1,8 @@
 using System.Text.Json;
 using Kenny.Core.Ai;
+using Kenny.Core.Documents;
+using Kenny.Core.Jobs;
+using Kenny.Core.Maintenance;
 using Kenny.Tests.Jobs;
 using Kenny.Tests.Ocr;
 using Microsoft.EntityFrameworkCore;
@@ -83,6 +86,66 @@ public sealed class MetadataAnalyzerTests : IDisposable
         Assert.Contains("entscheidung nur ausfüllen", system, StringComparison.Ordinal);
         var user = request.GetProperty("messages")[1].GetProperty("content").GetString() ?? "";
         Assert.Equal(Ocr, JsonDocument.Parse(user).RootElement.GetProperty("OCR").GetString());
+    }
+
+    [Fact]
+    public async Task Accessible_corrections_support_the_prompt_without_overriding_the_reply()
+    {
+        _mistral.Chat(Ok(MistralMock.ValidReply));
+        await using var kenny = await Kenny();
+        var user = await kenny.TestUserAsync();
+        await using (var seed = kenny.Database())
+        {
+            seed.Jobs.Add(new Job
+            {
+                Id = "job",
+                User = user.Username,
+                Scanner = "Synthetic",
+                Preset = "Synthetic",
+                State = JobState.Processing,
+                Created = DateTimeOffset.UtcNow,
+                Updated = DateTimeOffset.UtcNow,
+            });
+            var before = new DocumentMetadataSnapshot(
+                "Rechnung Musterfirma", "", null, "Musterfirma", "Rechnung", [], []);
+            var after = before with { Correspondent = "Musterfirma GmbH" };
+            seed.Documents.Add(new Document
+            {
+                OwnerId = user.Id,
+                Source = "synthetic",
+                SourceItemId = "accepted-correction",
+                Title = after.Title,
+                Corrections =
+                {
+                    new DocumentCorrection
+                    {
+                        Revision = 2,
+                        ReviewedById = user.Id,
+                        ReviewedBy = user.DisplayName,
+                        ReviewedAt = DateTimeOffset.UtcNow,
+                        BeforeJson = before.ToJson(),
+                        AfterJson = after.ToJson(),
+                    },
+                },
+            });
+            await seed.SaveChangesAsync(Ct);
+        }
+        var reuse = kenny.GetRequired<CorrectionReuseService>();
+        Assert.Equal(CorrectionRuleResultStatus.Saved, (await reuse.SaveRuleAsync(
+            new(CorrectionRuleTarget.Correspondent, null, "Musterfirma", "Musterfirma GmbH"), user, Ct)).Status);
+
+        var result = await kenny.Analyzer.AnalyseAsync("job", Ocr, Ct);
+
+        Assert.Null(result.Problem);
+        Assert.Contains("Rechnung Musterfirma 2024-03", result.ReplyJson, StringComparison.Ordinal);
+        var system = System(_mistral.ChatRequests[0]);
+        Assert.Contains("korrekturbeispiele", system, StringComparison.Ordinal);
+        Assert.Contains("explizite_regeln", system, StringComparison.Ordinal);
+        Assert.Contains("übernimm nichts automatisch", system, StringComparison.Ordinal);
+        await using var checksDb = kenny.Database();
+        var checks = (await checksDb.AiTaskRuns.Include(r => r.Checks).SingleAsync(Ct)).Checks;
+        Assert.Contains(checks, check => check is { Check: "correction-support", Target: "examples", Decision: "1" });
+        Assert.Contains(checks, check => check is { Check: "correction-support", Target: "rules", Decision: "1" });
     }
 
     [Fact]

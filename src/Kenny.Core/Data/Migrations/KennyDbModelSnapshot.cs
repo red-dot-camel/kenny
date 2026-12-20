@@ -1079,6 +1079,224 @@ namespace Kenny.Core.Data.Migrations
                     b.ToTable("jobs", (string)null);
                 });
 
+            modelBuilder.Entity("Kenny.Core.Maintenance.CorrectionRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("HouseholdVisible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("household_visible");
+
+                    b.Property<string>("Match")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("match");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Replacement")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("replacement");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target");
+
+                    b.Property<string>("TargetName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("target_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_correction_rules");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_correction_rules_owner_id");
+
+                    b.ToTable("correction_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_correction_rules_target", "target IN ('Title', 'Date', 'Correspondent', 'DocumentType', 'Tag', 'CustomField')\nAND btrim(match) <> '' AND btrim(replacement) <> ''\nAND (target = 'CustomField' AND btrim(target_name) <> ''\n     OR target <> 'CustomField' AND btrim(target_name) = '')");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Maintenance.MaintenanceSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("Updated")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated");
+
+                    b.Property<int>("VisibleDocumentCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("visible_document_count");
+
+                    b.HasKey("Id")
+                        .HasName("pk_maintenance_sessions");
+
+                    b.HasIndex("OwnerId", "State", "Updated")
+                        .HasDatabaseName("ix_maintenance_sessions_owner_id_state_updated");
+
+                    b.ToTable("maintenance_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Maintenance.MaintenanceSessionChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("Completed")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed");
+
+                    b.Property<int?>("CorrectionRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("correction_revision");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("DraftJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("draft_json");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_maintenance_session_changes");
+
+                    b.HasIndex("ItemId", "DocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_maintenance_session_changes_item_id_document_id");
+
+                    b.ToTable("maintenance_session_changes", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Maintenance.MaintenanceSessionItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("Decided")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided");
+
+                    b.Property<string>("Decision")
+                        .HasColumnType("text")
+                        .HasColumnName("decision");
+
+                    b.PrimitiveCollection<Guid[]>("DocumentIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("document_ids");
+
+                    b.Property<string>("EvidenceJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("evidence_json");
+
+                    b.Property<string>("Impact")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("impact");
+
+                    b.Property<int>("ImpactScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("impact_score");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("problem");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.Property<bool>("StopAfter")
+                        .HasColumnType("boolean")
+                        .HasColumnName("stop_after");
+
+                    b.Property<string>("SuggestionId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("suggestion_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_maintenance_session_items");
+
+                    b.HasIndex("SessionId", "Rank")
+                        .IsUnique()
+                        .HasDatabaseName("ix_maintenance_session_items_session_id_rank");
+
+                    b.ToTable("maintenance_session_items", (string)null);
+                });
+
             modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportCheckpoint", b =>
                 {
                     b.Property<Guid>("JobId")
@@ -1499,6 +1717,46 @@ namespace Kenny.Core.Data.Migrations
                         .HasConstraintName("fk_document_review_evidence_documents_document_id");
                 });
 
+            modelBuilder.Entity("Kenny.Core.Maintenance.CorrectionRule", b =>
+                {
+                    b.HasOne("Kenny.Core.Access.Account", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correction_rules_accounts_owner_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Maintenance.MaintenanceSession", b =>
+                {
+                    b.HasOne("Kenny.Core.Access.Account", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_sessions_accounts_owner_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Maintenance.MaintenanceSessionChange", b =>
+                {
+                    b.HasOne("Kenny.Core.Maintenance.MaintenanceSessionItem", null)
+                        .WithMany("Changes")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_session_changes_maintenance_session_items_item_");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Maintenance.MaintenanceSessionItem", b =>
+                {
+                    b.HasOne("Kenny.Core.Maintenance.MaintenanceSession", null)
+                        .WithMany("Items")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_maintenance_session_items_maintenance_sessions_session_id");
+                });
+
             modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportCheckpoint", b =>
                 {
                     b.HasOne("Kenny.Core.Paperless.PaperlessImportJob", null)
@@ -1584,6 +1842,16 @@ namespace Kenny.Core.Data.Migrations
             modelBuilder.Entity("Kenny.Core.Documents.DocumentPage", b =>
                 {
                     b.Navigation("Texts");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Maintenance.MaintenanceSession", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Maintenance.MaintenanceSessionItem", b =>
+                {
+                    b.Navigation("Changes");
                 });
 
             modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportJob", b =>
