@@ -2,11 +2,13 @@
 
 Status: ready for a new session, 2026-12-20. For a coding agent (or a person) starting cold. Covers the local environment with PostgreSQL and the move of Kenny's persistence from SQLite to PostgreSQL. Later phases are listed as a roadmap and get their own handovers.
 
+**The current state does not need to stay stable** (owner, 2026-12-20). The deployed Kenny on the NAS keeps running its current version; development may break the scan app for a while, existing data is not carried over, and work in progress on other branches does not hold this up.
+
 ## Kick-off prompt
 
 Paste this into a new session in `/home/uweb/git/kenny`:
 
-> Read `AGENTS.md`, then `docs/archive-foundation-handover.md`, then the parts of `docs/paperless-architecture-review.md` and `docs/design.md` it points to. Carry out the handover phase by phase: check phase 0 and report, then do phase 1, then phase 2. Each phase is its own branch and pull request. Stop and ask at every point marked **Ask the owner**, and before every commit, push, pull request and merge.
+> Read `AGENTS.md`, then `docs/archive-foundation-handover.md`, then the parts of `docs/paperless-architecture-review.md` and `docs/design.md` it points to. Carry out the handover phase by phase: check phase 0, then do phase 1, then phase 2. Each phase is its own branch and pull request. Stop and ask at every point marked **Ask the owner**, and before every commit, push, pull request and merge.
 
 ## Background
 
@@ -14,7 +16,7 @@ Kenny today is a scan app: it scans with eSCL, enhances, runs OCR, asks Mistral 
 
 | # | Decision | Consequence for this handover |
 | --- | --- | --- |
-| A1 | Paperless stays until a one-time import; Kenny keeps uploading to it until then | The scan, review and upload flow must keep working after every phase |
+| A1 | Paperless stays until a one-time import; Kenny keeps uploading to it until then | The NAS keeps its current version and keeps uploading. In development, the flow may break between phases; say so in the pull request |
 | A2 | PostgreSQL with `pgvector` as the only store; SQLite goes | This handover: replace both SQLite databases |
 | A3 | Household first, kept simple, extensible to multi-user | No permission work now; do not design it out |
 | A4 | Mistral only at first, modular for Lumo and local models later | Not in this handover (phase 4) |
@@ -31,13 +33,10 @@ Kenny today is a scan app: it scans with eSCL, enhances, runs OCR, asks Mistral 
 - **Local tooling:** Docker 29 with Compose 5 on the workstation; no `psql` installed (use `docker compose exec`). Local secrets live in `~/.config/kenny/`.
 - **Deployment:** `deploy/docker-compose.yml`, a template for the NAS: one `kenny` container in the Paperless network, `./data` mounted at `/data`.
 
-## Phase 0: preconditions
+## Phase 0: starting point
 
-Check and report; do not start phase 1 until all hold.
-
-1. **The tag-settings work is merged.** The branch `feature/settings-tags` (uncommitted when this was written) rewrites `SettingsStore` and adds the archive context to `settings.db`. Phase 2 changes the same code. **Ask the owner** whether it is merged; if not, wait.
-2. **A fresh checkout passes the tests.** `tests/Kenny.Tests/Rules/Parity/context.json` (synthetic) is caught by the `context.json` rule in `.gitignore` and is missing from Git, so 51 tests fail in a clean clone. It must be tracked first (a `fix/…` branch with a `.gitignore` negation; confirm the file is synthetic before tracking it, reporting only field names and counts). Check with a fresh worktree: `git worktree add <scratch>/kenny-check main`, then `dotnet build`, `dotnet test`.
-3. `main` is green: no build warnings, tests pass, `dotnet format --verify-no-changes` clean.
+1. **Clean working tree on `main`.** Run `git status`. If there are uncommitted changes or the branch is not `main`, stop and **ask the owner** what to do with them; never stash, commit or discard someone else's work on your own. `feature/settings-tags` (tag settings, unfinished when this was written) is not a precondition: it may be merged later and then adapted to the new persistence, or redone on top of it.
+2. **Pull `main`** and run `dotnet build` and `dotnet test` once, to know the baseline. Failures found here are reported, not fixed in this phase.
 
 ## Phase 1: local environment
 
@@ -48,11 +47,12 @@ Branch `feature/dev-database`. Goal: one command starts a PostgreSQL with `pgvec
    - Database `kenny`, user `kenny`, password from a Compose secret read from `~/.config/kenny/postgres_password` through `POSTGRES_PASSWORD_FILE`. The file is created by the owner without echoing (`read -rs`), mode 600.
    - Port bound to `127.0.0.1` only, on `5433`, so a PostgreSQL already running on the workstation does not clash.
    - A named volume for the data, a `pg_isready` health check, `restart: unless-stopped`.
-2. **Dev loop.** A VS Code task *Start database* (`docker compose -f deploy/dev/compose.yml up -d --wait`), and the launch configurations depend on it. Add rows to the dev loop table in `AGENTS.md` and `README.md`: start, stop, reset (`down -v`), and a `psql` shell through `docker compose exec`.
-3. **Prerequisites** in `AGENTS.md` and `README.md`: Docker with Compose is now required for running Kenny locally and for the database tests.
-4. Done when: on a clean workstation, the documented commands start the database, `docker compose exec postgres psql -U kenny -c 'select 1'` answers, and nothing secret is in the diff.
+2. **Track the synthetic parity fixture.** `tests/Kenny.Tests/Rules/Parity/context.json` (synthetic, used by the parity tests) is caught by the `context.json` rule in `.gitignore`, so it is missing from Git and 51 tests fail in a fresh clone. Confirm the file is synthetic (compare it with `examples/context.example.json`; report only field names and counts, never content), add a negation for exactly this path after the rule, and track it. The real `context.json` stays ignored everywhere else. Check in a fresh worktree that `dotnet test` passes without copying anything in.
+3. **Dev loop.** A VS Code task *Start database* (`docker compose -f deploy/dev/compose.yml up -d --wait`), and the launch configurations depend on it. Add rows to the dev loop table in `AGENTS.md` and `README.md`: start, stop, reset (`down -v`), and a `psql` shell through `docker compose exec`.
+4. **Prerequisites** in `AGENTS.md` and `README.md`: Docker with Compose is now required for running Kenny locally and for the database tests.
+5. Done when: on a clean workstation, the documented commands start the database, `docker compose exec postgres psql -U kenny -c 'select 1'` answers, and nothing secret is in the diff.
 
-No application code changes in this phase.
+No application code changes in this phase, apart from the test fixture.
 
 ## Phase 2: persistence on PostgreSQL
 
@@ -86,8 +86,7 @@ Branch `feature/postgres`. Goal: Kenny runs on PostgreSQL only, with real migrat
 
 ### 2.5 Existing data
 
-- **Jobs:** not migrated. `kenny.db` holds only unfinished jobs (deleted after 14 days anyway). Before the upgrade, the owner finishes or deletes open jobs. Document this in the upgrade notes.
-- **Settings:** **Ask the owner.** Recommendation: no SQLite importer. The archive context is exported to `context.json` after every save, and Kenny imports it from there on the first save of the tag settings, as it does today; the few general settings are re-entered on the settings page. A one-off importer would keep the SQLite package alive for one use.
+Not carried over: no importer, no SQLite left behind for one use. Kenny starts with an empty PostgreSQL database. Jobs start empty; general settings fall back to the configuration files until they are saved again; the archive context keeps coming from `context.json`, as on `main`. If the tag-settings work (which stores the context in the settings database) has been merged by then, the context is taken from `context.json` again on the next save. Write this in the upgrade notes.
 
 ### 2.6 Tests
 
@@ -100,12 +99,12 @@ Branch `feature/postgres`. Goal: Kenny runs on PostgreSQL only, with real migrat
 
 - `deploy/docker-compose.yml`: add a `postgres` service (same pinned image, its own volume, password from a secret file next to the compose file, no published port), `depends_on` with `condition: service_healthy`, and the `Kenny__Database__*` settings. Mention a nightly `pg_dump` in the deployment notes. **Do not deploy**: the NAS changes only with the owner (`AGENTS.md`).
 - `docs/design.md`: update *Architecture* (diagram and *Job store*), *Technology* (Persistence), *Settings* (storage and the note about deleting `settings.db`), *Configuration* (the table), *Tests*, *Development loop*, *Deployment on the NAS*. Record the change as an owner decision in the decisions table, pointing to A2.
-- `README.md`: development set-up, the data folder note, upgrade notes (jobs are not migrated; settings as decided in 2.5).
+- `README.md`: development set-up, the data folder note, upgrade notes (nothing is carried over, see 2.5).
 
 ### Done when
 
 - `dotnet build` without warnings, `dotnet test` green with Docker running (and database tests skipped with a clear message without it), `dotnet format --verify-no-changes` clean.
-- Kenny starts against the dev container with F5, a scan with the fake scanner goes through processing, review and upload to the development Paperless with mocked or allowed Mistral (`AGENTS.md`), and the settings pages save and reload.
+- Kenny starts against the dev container with F5 and the settings pages save and reload. A scan with the fake scanner should still go through processing, review and upload to the development Paperless (mocked or allowed Mistral, `AGENTS.md`); if part of that flow breaks, the pull request says what and why, and it does not block the phase.
 - No reference to SQLite remains in code, settings or docs, except in history and upgrade notes.
 - The diff holds no secrets, no real context and no document content.
 
