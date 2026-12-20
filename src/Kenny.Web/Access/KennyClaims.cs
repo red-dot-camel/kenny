@@ -46,6 +46,18 @@ public static class KennyClaims
         return user.FindFirstValue(ClaimTypes.GivenName) ?? user.Identity?.Name ?? "";
     }
 
+    /// <summary>The authenticated account claims as Kenny's internal session contract.</summary>
+    public static SignedInUser? SignedIn(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var id = AccountId(user);
+        var name = user.Identity?.Name;
+        var stamp = user.FindFirstValue(StampClaim);
+        return id is null || string.IsNullOrEmpty(name) || stamp is null
+            ? null
+            : new SignedInUser(id.Value, name, DisplayName(user), user.IsInRole(AdminRole), stamp);
+    }
+
     /// <summary>
     /// Checks the cookie against the account on every request: a session whose account is gone or disabled, or whose stamp
     /// changed, ends; a changed display name is taken over.

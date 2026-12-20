@@ -1,0 +1,211 @@
+<div class="form-grid mt-5">
+    <label for="title" class="label">Title</label>
+    <div>
+        <div class="flex flex-wrap items-center gap-3">
+            <input id="title" @ref="_title" class="@InputClass("title", "w-full max-w-2xl")" maxlength="200"
+                   aria-invalid="@AriaInvalid("title")" aria-describedby="@ErrorDescription("title")"
+                   @bind="Draft.Title" @bind:after="ChangedAsync" />
+            <span class="text-sm @(Draft.Title.Length > 128 ? "font-semibold text-brick-700" : Draft.Title.Length > 110 ? "font-semibold text-honey-700" : "text-ink-400")">@Draft.Title.Length / 128</span>
+        </div>
+        @SourceLink("title")
+        @Errors("title")
+    </div>
+
+    <label for="date" class="label">Date</label>
+    <div>
+        <input id="date" class="@InputClass("date")" type="date" value="@Draft.Date"
+               aria-invalid="@AriaInvalid("date")" aria-describedby="@ErrorDescription("date")" @onchange="SetDateAsync" />
+        @SourceLink("date")
+        @Errors("date")
+        <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.Date, null) ?? [])" OnUse="UseSuggestionAsync" />
+    </div>
+
+    <label for="correspondent" class="label">Correspondent</label>
+    <div>
+        <input id="correspondent" class="@InputClass("correspondent", "w-full max-w-2xl")" list="correspondents"
+               aria-invalid="@AriaInvalid("correspondent")" aria-describedby="@ErrorDescription("correspondent")"
+               @bind="Draft.Correspondent" @bind:after="ChangedAsync" />
+        <datalist id="correspondents">
+            @foreach (var name in Correspondents)
+            {
+                <option value="@name"></option>
+            }
+        </datalist>
+        @SourceLink("correspondent")
+        @Errors("correspondent")
+        <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.Correspondent, null) ?? [])" OnUse="UseSuggestionAsync" />
+    </div>
+
+    <label for="type" class="label">Document type</label>
+    <div>
+        <input id="type" class="@InputClass("type", "w-full max-w-sm")" list="types"
+               aria-invalid="@AriaInvalid("type")" aria-describedby="@ErrorDescription("type")"
+               @bind="Draft.DocumentType" @bind:after="ChangedAsync" />
+        <datalist id="types">
+            @foreach (var name in DocumentTypes)
+            {
+                <option value="@name"></option>
+            }
+        </datalist>
+        @SourceLink("type")
+        @Errors("type")
+        <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.DocumentType, null) ?? [])" OnUse="UseSuggestionAsync" />
+    </div>
+
+    <label for="tag" class="label">Tags</label>
+    <div>
+        @if (Draft.Tags.Count > 0)
+        {
+            <ul class="mb-2 flex flex-wrap gap-2">
+                @foreach (var tag in Draft.Tags)
+                {
+                    <li class="inline-flex items-center gap-1 rounded-full bg-lagoon-100 py-1 pr-1.5 pl-3 text-sm font-medium text-lagoon-800">
+                        @tag
+                        <button class="grid size-5 cursor-pointer place-items-center rounded-full text-lagoon-700 hover:bg-lagoon-200" title="Remove @tag" @onclick="() => RemoveTagAsync(tag)">×</button>
+                    </li>
+                }
+            </ul>
+        }
+        <div class="flex flex-wrap items-center gap-2">
+            <input id="tag" class="@InputClass("tag", "w-full max-w-xs")" list="tags" placeholder="Add a tag"
+                   aria-invalid="@AriaInvalid("tag")" aria-describedby="@ErrorDescription("tag")"
+                   @bind="_newTag" @onkeydown="TagKeyAsync" />
+            <button class="btn btn-small" @onclick="AddTagAsync" disabled="@string.IsNullOrWhiteSpace(_newTag)">Add</button>
+        </div>
+        <datalist id="tags">
+            @foreach (var name in TagVocabulary)
+            {
+                <option value="@name"></option>
+            }
+        </datalist>
+        @SourceLink("tag")
+        @Errors("tag")
+        <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.Tag, null) ?? [])" OnUse="UseSuggestionAsync" />
+    </div>
+
+    @foreach (var field in Draft.Fields)
+    {
+        var index = Draft.Fields.IndexOf(field);
+        var id = "field-" + index;
+        <label for="@id" class="label">@field.Name</label>
+        <div>
+            <input id="@id" class="@InputClass(id, "w-full max-w-sm")"
+                   aria-invalid="@AriaInvalid(id)" aria-describedby="@ErrorDescription(id)"
+                   @bind="field.Value" @bind:after="ChangedAsync" placeholder="@(FieldHint?.Invoke(field.Name) ?? "")" />
+            @SourceLink("field-" + field.Name)
+            @Errors(id)
+            <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.Field, field.Name) ?? [])" OnUse="UseSuggestionAsync" />
+        </div>
+    }
+
+    <label for="summary" class="label">Summary</label>
+    <div>
+        <textarea id="summary" rows="3" class="input w-full max-w-2xl" @bind="Draft.Summary" @bind:after="ChangedAsync"></textarea>
+        @SourceLink("summary")
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ReviewDraft Draft { get; set; } = default!;
+
+    [Parameter]
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> ErrorsByField { get; set; } =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
+    [Parameter]
+    public IEnumerable<string> Correspondents { get; set; } = [];
+
+    [Parameter]
+    public IEnumerable<string> DocumentTypes { get; set; } = [];
+
+    [Parameter]
+    public IEnumerable<string> TagVocabulary { get; set; } = [];
+
+    [Parameter]
+    public Func<string, string?>? FieldHint { get; set; }
+
+    [Parameter]
+    public Func<TargetKind, string?, IEnumerable<ValueCheck>>? HeldBackFor { get; set; }
+
+    [Parameter]
+    public EventCallback Changed { get; set; }
+
+    [Parameter]
+    public EventCallback<ValueCheck> UseSuggestion { get; set; }
+
+    [Parameter]
+    public Func<string, int?>? SourcePage { get; set; }
+
+    [Parameter]
+    public EventCallback<int> ShowSource { get; set; }
+
+    ElementReference _title;
+    string? _newTag;
+
+    public async Task FocusTitleAsync() => await _title.FocusAsync();
+
+    Task ChangedAsync() => Changed.InvokeAsync();
+    Task UseSuggestionAsync(ValueCheck check) => UseSuggestion.InvokeAsync(check);
+
+    IEnumerable<string> Problems(string fieldId) =>
+        ErrorsByField.TryGetValue(fieldId, out var errors) ? errors : [];
+
+    bool HasProblems(string fieldId) => ErrorsByField.ContainsKey(fieldId);
+    string AriaInvalid(string fieldId) => HasProblems(fieldId) ? "true" : "false";
+    string? ErrorDescription(string fieldId) => HasProblems(fieldId) ? fieldId + "-error" : null;
+    string InputClass(string fieldId, string? width = null) => $"input {width} {(HasProblems(fieldId) ? "input-invalid" : "")}";
+
+    RenderFragment Errors(string fieldId) => builder =>
+    {
+        var errors = Problems(fieldId).ToArray();
+        if (errors.Length == 0)
+            return;
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "id", fieldId + "-error");
+        builder.AddAttribute(2, "class", "mt-2 space-y-1 text-sm font-medium text-brick-700");
+        foreach (var error in errors)
+        {
+            builder.OpenElement(3, "p");
+            builder.AddContent(4, error);
+            builder.CloseElement();
+        }
+        builder.CloseElement();
+    };
+
+    RenderFragment SourceLink(string key) => builder =>
+    {
+        if (SourcePage?.Invoke(key) is not { } page)
+            return;
+        builder.OpenElement(0, "button");
+        builder.AddAttribute(1, "type", "button");
+        builder.AddAttribute(2, "class", "mt-1 text-sm font-semibold text-lagoon-700 underline");
+        builder.AddAttribute(3, "onclick", EventCallback.Factory.Create(this, () => ShowSource.InvokeAsync(page)));
+        builder.AddContent(4, $"Source page {page}");
+        builder.CloseElement();
+    };
+
+    async Task AddTagAsync()
+    {
+        var tag = _newTag?.Trim();
+        _newTag = null;
+        if (string.IsNullOrEmpty(tag) || Draft.Tags.Contains(tag))
+            return;
+        Draft.Tags.Add(tag);
+        await ChangedAsync();
+    }
+
+    Task TagKeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? AddTagAsync() : Task.CompletedTask;
+
+    async Task RemoveTagAsync(string tag)
+    {
+        Draft.Tags.Remove(tag);
+        await ChangedAsync();
+    }
+
+    async Task SetDateAsync(ChangeEventArgs e)
+    {
+        Draft.Date = e.Value?.ToString() ?? "";
+        await ChangedAsync();
+    }
+}

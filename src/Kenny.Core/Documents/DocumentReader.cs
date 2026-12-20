@@ -41,8 +41,29 @@ public sealed class DocumentReader(IDbContextFactory<KennyDb> databases)
                         .Select(p => new DocumentDetails.AssetPage(p.PageId, p.Number)).ToList())).ToList(),
                 d.Jobs.OrderBy(j => j.JobId).Select(j => j.JobId).ToList(),
                 d.ReviewEvidence.OrderBy(e => e.Id).Select(e => new DocumentDetails.Evidence(
-                    e.Target, e.TargetName, e.Value, e.Quote, e.EvidenceGrade, e.Grade, e.Reason)).ToList()))
+                    e.Target, e.TargetName, e.Value, e.Quote, e.EvidenceGrade, e.Grade, e.Reason)).ToList(),
+                d.Revision,
+                Array.Empty<DocumentDetails.Correction>()))
             .SingleOrDefaultAsync(cancellationToken);
+        if (result is not null)
+        {
+            var corrections = await db.Set<DocumentCorrection>().AsNoTracking().Where(c => c.DocumentId == id)
+                .OrderByDescending(c => c.Revision).Select(c => new
+                {
+                    c.Id,
+                    c.Revision,
+                    c.ReviewedBy,
+                    c.ReviewedAt,
+                    c.BeforeJson,
+                    c.AfterJson,
+                }).ToListAsync(cancellationToken);
+            result = result with
+            {
+                Corrections = corrections.Select(c => new DocumentDetails.Correction(c.Id, c.Revision, c.ReviewedBy,
+                    c.ReviewedAt, DocumentMetadataSnapshot.FromJson(c.BeforeJson),
+                    DocumentMetadataSnapshot.FromJson(c.AfterJson))).ToArray(),
+            };
+        }
         await transaction.CommitAsync(cancellationToken);
         return result;
     }

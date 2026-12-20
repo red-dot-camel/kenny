@@ -1,0 +1,100 @@
+@if (Pages.Count == 0)
+{
+    <p class="muted p-5">No preview pages.</p>
+}
+else
+{
+    var shown = Pages[_page];
+    <div class="flex flex-wrap items-center gap-2 border-b border-cream-100 px-4 py-2 text-sm">
+        <button type="button" class="btn btn-small" disabled="@(_page == 0)" @onclick="() => Show(_page - 1)" aria-label="Previous page">←</button>
+        <span class="min-w-24 text-center font-medium text-ink-700" aria-live="polite">Page @shown.Number of @Pages.Count</span>
+        <button type="button" class="btn btn-small" disabled="@(_page == Pages.Count - 1)" @onclick="() => Show(_page + 1)" aria-label="Next page">→</button>
+        <span class="text-ink-500">
+            @if (shown.SourceNumber is { } source && source != shown.Number)
+            {
+                <text>Source page @source</text>
+            }
+            @if (shown.SourceNumber is { } && shown.SourceNumber != shown.Number && (shown.Blank || shown.Deskewed))
+            {
+                <text> · </text>
+            }
+            @if (shown.Blank)
+            {
+                <text>Blank, left out</text>
+            }
+            @if (shown.Blank && shown.Deskewed)
+            {
+                <text> · </text>
+            }
+            @if (shown.Deskewed)
+            {
+                <text>Straightened by @shown.SkewAngle.ToString("0.0", CultureInfo.InvariantCulture)°</text>
+            }
+        </span>
+        <span class="ml-auto flex items-center gap-2">
+            <button type="button" class="btn btn-small" aria-pressed="@(_fitWidth ? "true" : "false")" @onclick="() => _fitWidth = !_fitWidth">
+                @(_fitWidth ? "Fit page" : "Fit width")
+            </button>
+            <a class="font-semibold" href="@shown.Url" target="_blank" rel="noopener">Open ↗</a>
+        </span>
+    </div>
+
+    <div class="min-h-0 flex-1 bg-cream-100/70 p-3 outline-none @(_fitWidth ? "overflow-auto" : "flex items-center justify-center overflow-hidden")"
+         tabindex="0" @onkeydown="PageKey" aria-label="Page @shown.Number; arrow keys change the page">
+        <img src="@shown.Url" alt="Page @shown.Number" @onclick="() => _fitWidth = !_fitWidth"
+             class="cursor-zoom-in rounded bg-white shadow-md ring-1 ring-cream-300
+                    @(_fitWidth ? "w-full cursor-zoom-out" : "max-h-[70vh] max-w-full object-contain lg:max-h-full")
+                    @(shown.Blank ? "opacity-35" : null)" />
+    </div>
+
+    @if (Pages.Count > 1)
+    {
+        <ol class="flex gap-2 overflow-x-auto border-t border-cream-100 px-3 py-2" aria-label="All pages">
+            @for (var i = 0; i < Pages.Count; i++)
+            {
+                var index = i;
+                var thumb = Pages[i];
+                <li class="shrink-0">
+                    <button type="button" @onclick="() => Show(index)" aria-current="@(index == _page ? "true" : null)"
+                            class="block cursor-pointer rounded p-0.5 transition @(index == _page ? "ring-2 ring-lagoon-500" : "ring-1 ring-cream-300 hover:ring-lagoon-300")">
+                        <img src="@thumb.Url" alt="Page @thumb.Number" loading="lazy"
+                             class="h-16 w-12 bg-white object-contain @(thumb.Blank ? "opacity-35" : null)" />
+                    </button>
+                </li>
+            }
+        </ol>
+    }
+}
+
+@code {
+    [Parameter]
+    public IReadOnlyList<PreviewPage> Pages { get; set; } = [];
+
+    [Parameter]
+    public int Page { get; set; }
+
+    [Parameter]
+    public EventCallback<int> PageChanged { get; set; }
+
+    int _page;
+    bool _fitWidth;
+
+    protected override void OnParametersSet()
+    {
+        _page = Math.Clamp(Page, 0, Math.Max(0, Pages.Count - 1));
+    }
+
+    async Task Show(int index)
+    {
+        _page = Math.Clamp(index, 0, Math.Max(0, Pages.Count - 1));
+        await PageChanged.InvokeAsync(_page);
+    }
+
+    void PageKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowRight" || e.Key == "PageDown")
+            _ = Show(_page + 1);
+        else if (e.Key == "ArrowLeft" || e.Key == "PageUp")
+            _ = Show(_page - 1);
+    }
+}

@@ -22,7 +22,9 @@ internal static class DocumentModel
             document.Property(d => d.SourceItemId).HasMaxLength(256);
             document.Property(d => d.Title).HasMaxLength(128);
             document.Property(d => d.ReviewedBy).HasMaxLength(64);
+            document.Property(d => d.Revision).HasDefaultValue(1);
             document.HasIndex(d => new { d.Source, d.SourceItemId, d.SourcePart }).HasDatabaseName(SourceKeyIndex).IsUnique();
+            document.HasMany(d => d.Corrections).WithOne().HasForeignKey(c => c.DocumentId).OnDelete(DeleteBehavior.Cascade);
             document.HasMany(d => d.Tags).WithMany().UsingEntity("document_tag_links",
                 right => right.HasOne(typeof(DocumentTag)).WithMany().HasForeignKey("tag_id"),
                 left => left.HasOne(typeof(Document)).WithMany().HasForeignKey("document_id"));
@@ -38,6 +40,17 @@ internal static class DocumentModel
         {
             evidence.ToTable("document_review_evidence");
             evidence.HasOne<Document>().WithMany(d => d.ReviewEvidence).HasForeignKey(e => e.DocumentId);
+        });
+
+        model.Entity<DocumentCorrection>(correction =>
+        {
+            correction.ToTable("document_corrections");
+            correction.Property(c => c.Id).ValueGeneratedNever();
+            correction.HasIndex(c => new { c.DocumentId, c.Revision }).IsUnique();
+            correction.HasOne<Account>().WithMany().HasForeignKey(c => c.ReviewedById).OnDelete(DeleteBehavior.Restrict);
+            correction.Property(c => c.ReviewedBy).HasMaxLength(100);
+            correction.Property(c => c.BeforeJson).HasColumnType("jsonb");
+            correction.Property(c => c.AfterJson).HasColumnType("jsonb");
         });
 
         model.Entity<DocumentPage>(page =>
