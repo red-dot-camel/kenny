@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using NpgsqlTypes;
+using Pgvector;
 
 #nullable disable
 
@@ -22,6 +23,7 @@ namespace Kenny.Core.Data.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Kenny.Core.Access.Account", b =>
@@ -604,6 +606,74 @@ namespace Kenny.Core.Data.Migrations
                         .HasDatabaseName("ix_document_corrections_document_id_revision");
 
                     b.ToTable("document_corrections", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentEmbedding", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("DocumentRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("document_revision");
+
+                    b.Property<string>("Engine")
+                        .HasColumnType("text")
+                        .HasColumnName("engine");
+
+                    b.Property<DateTimeOffset>("IndexedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("indexed_at");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("model");
+
+                    b.Property<Guid?>("PageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_id");
+
+                    b.Property<string>("SourceId")
+                        .IsRequired()
+                        .HasMaxLength(96)
+                        .HasColumnType("character varying(96)")
+                        .HasColumnName("source_id");
+
+                    b.Property<Vector>("Vector")
+                        .IsRequired()
+                        .HasColumnType("vector(1024)")
+                        .HasColumnName("vector");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_embeddings");
+
+                    b.HasIndex("Model")
+                        .HasDatabaseName("ix_document_embeddings_model");
+
+                    b.HasIndex("Vector")
+                        .HasDatabaseName("ix_document_embeddings_vector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Vector"), "hnsw");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Vector"), new[] { "vector_cosine_ops" });
+
+                    b.HasIndex("DocumentId", "SourceId", "Model")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_embeddings_document_id_source_id_model");
+
+                    b.ToTable("document_embeddings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_embeddings_source", "(page_id IS NULL AND engine IS NULL AND source_id = 'metadata') OR (page_id IS NOT NULL AND engine IS NOT NULL AND source_id <> 'metadata')");
+                        });
                 });
 
             modelBuilder.Entity("Kenny.Core.Documents.DocumentField", b =>
@@ -1650,6 +1720,16 @@ namespace Kenny.Core.Data.Migrations
                         .HasConstraintName("fk_document_corrections_accounts_reviewed_by_id");
                 });
 
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentEmbedding", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Document", null)
+                        .WithMany("Embeddings")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_embeddings_documents_document_id");
+                });
+
             modelBuilder.Entity("Kenny.Core.Documents.DocumentFieldValue", b =>
                 {
                     b.HasOne("Kenny.Core.Documents.Document", null)
@@ -1824,6 +1904,8 @@ namespace Kenny.Core.Data.Migrations
                     b.Navigation("Assets");
 
                     b.Navigation("Corrections");
+
+                    b.Navigation("Embeddings");
 
                     b.Navigation("Fields");
 

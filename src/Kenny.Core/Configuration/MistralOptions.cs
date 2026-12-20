@@ -8,6 +8,8 @@ public sealed class MistralOptions
     public string Url { get; set; } = "https://api.mistral.ai/";
     public string Model { get; set; } = "mistral-large-4-0";
     public string OcrModel { get; set; } = "mistral-ocr-latest";
+    public string EmbeddingModel { get; set; } = "mistral-embed";
+    public int EmbeddingDimensions { get; set; } = 1024;
 
     /// <summary>
     /// Estimated cost of all paid requests per local day after which they stop: 2 USD in production (decision 16),
@@ -19,6 +21,9 @@ public sealed class MistralOptions
     public decimal ChatInputPricePerMillionUsd { get; set; } = 0.70m;
 
     public decimal ChatOutputPricePerMillionUsd { get; set; } = 2.10m;
+
+    /// <summary>Estimated embedding price per million input tokens.</summary>
+    public decimal EmbeddingPricePerMillionUsd { get; set; } = 0.10m;
 
     /// <summary>Price of one Mistral OCR page; Mistral's list price was 4 USD per 1000 pages in December 2026.</summary>
     public decimal OcrPricePerPageUsd { get; set; } = 0.004m;

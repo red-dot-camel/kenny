@@ -25,6 +25,7 @@ internal static class DocumentModel
             document.Property(d => d.Revision).HasDefaultValue(1);
             document.HasIndex(d => new { d.Source, d.SourceItemId, d.SourcePart }).HasDatabaseName(SourceKeyIndex).IsUnique();
             document.HasMany(d => d.Corrections).WithOne().HasForeignKey(c => c.DocumentId).OnDelete(DeleteBehavior.Cascade);
+            document.HasMany(d => d.Embeddings).WithOne().HasForeignKey(e => e.DocumentId).OnDelete(DeleteBehavior.Cascade);
             document.HasMany(d => d.Tags).WithMany().UsingEntity("document_tag_links",
                 right => right.HasOne(typeof(DocumentTag)).WithMany().HasForeignKey("tag_id"),
                 left => left.HasOne(typeof(Document)).WithMany().HasForeignKey("document_id"));
@@ -35,6 +36,19 @@ internal static class DocumentModel
             job.ToTable("document_jobs");
             job.HasKey(j => new { j.DocumentId, j.JobId });
             job.HasOne<Job>().WithMany().HasForeignKey(j => j.JobId);
+        });
+        model.Entity<DocumentEmbedding>(embedding =>
+        {
+            embedding.ToTable("document_embeddings", table => table.HasCheckConstraint(
+                "ck_document_embeddings_source",
+                "(page_id IS NULL AND engine IS NULL AND source_id = 'metadata') OR " +
+                "(page_id IS NOT NULL AND engine IS NOT NULL AND source_id <> 'metadata')"));
+            embedding.Property(e => e.SourceId).HasMaxLength(96);
+            embedding.Property(e => e.Model).HasMaxLength(256);
+            embedding.Property(e => e.Vector).HasColumnType("vector(1024)");
+            embedding.HasIndex(e => new { e.DocumentId, e.SourceId, e.Model }).IsUnique();
+            embedding.HasIndex(e => e.Model);
+            embedding.HasIndex(e => e.Vector).HasMethod("hnsw").HasOperators("vector_cosine_ops");
         });
         model.Entity<DocumentReviewEvidence>(evidence =>
         {

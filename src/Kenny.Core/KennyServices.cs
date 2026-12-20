@@ -60,6 +60,14 @@ public static class KennyServices
             http.Timeout = TimeSpan.FromMinutes(20);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddSingleton<IChatClient>(provider => provider.GetRequiredService<MistralChatClient>());
+        services.AddHttpClient<MistralEmbeddingGenerator>((provider, http) =>
+        {
+            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Mistral.Url);
+            http.Timeout = TimeSpan.FromMinutes(20);
+        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.TryAddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(
+            provider => provider.GetRequiredService<MistralEmbeddingGenerator>());
+        services.AddSingleton<AiTaskEmbeddings>();
         services.AddSingleton<AiTaskChat>();
         services.AddSingleton<MetadataAnalyzer>();
         services.AddSingleton<JobProcessor>();
@@ -106,6 +114,7 @@ public static class KennyServices
         services.AddSingleton<DocumentWriter>();
         services.AddSingleton<DocumentSearch>();
         services.AddSingleton<ResearchWorkspaceService>();
+        services.AddSingleton<DocumentEmbeddingIndex>();
         services.AddSingleton<MaintenanceSuggestionService>();
         services.AddSingleton<CorrectionReuseService>();
         services.AddSingleton<MaintenanceSessionService>();
