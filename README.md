@@ -69,6 +69,12 @@ dotnet run --project tools/Kenny.FakeScanner     # http://localhost:5199
 dotnet watch --project src/Kenny.Web             # http://localhost:5080
 ```
 
+Nobody can sign in until an account exists. Before the first run against a fresh database, create yours (see **Sign-in** below):
+
+```bash
+dotnet run --project src/Kenny.Web -- accounts add <username> --admin
+```
+
 Every build turns `src/Kenny.Web/Styles/app.css` into `wwwroot/app.css` with Tailwind. Hot reload does not, so when you add Tailwind classes under `dotnet watch`, run the CSS watcher in a third terminal:
 
 ```bash
@@ -191,6 +197,8 @@ Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-n
 ## Upgrade notes
 
 **2026-12: SQLite to PostgreSQL.** Kenny no longer uses `kenny.db` and `settings.db`; nothing is carried over. After the upgrade Kenny starts with an empty PostgreSQL database: the job list is empty (delete the old job folders in `data/jobs` and the two `.db` files by hand), general settings fall back to the configuration files until they are saved again, and the archive context still comes from `context.json`. The settings `Jobs:Database` and `Settings:Database` are gone; `Kenny:Database:*` and a password file are new.
+
+**2026-12: Kenny's own accounts.** The Paperless sign-in is gone (decision 25 in [docs/design.md](docs/design.md)). After the upgrade there are no accounts, so nobody can sign in until the first one exists: create it with `dotnet run --project src/Kenny.Web -- accounts add <username> --admin` (in a container: `docker exec -it kenny /app/kenny accounts add <username> --admin`), then add the others on *Settings → Accounts*. Existing sessions end and everyone signs in once more. The setting `Paperless:SignInGroup` is gone; a value saved for it on the settings page is ignored. The Paperless group `kenny-users` and the permissions `view_user` and `view_group` of the Paperless user `kenny` are no longer needed.
 
 ## Licence
 
