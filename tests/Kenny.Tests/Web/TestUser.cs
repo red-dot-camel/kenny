@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Web;
 
-/// <summary>Signs every request in as a synthetic user, for tests of pages behind the sign-in.</summary>
+/// <summary>Signs every request in as a synthetic admin, for tests of pages behind the sign-in.</summary>
 public sealed class TestUser(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
@@ -16,7 +16,7 @@ public sealed class TestUser(IOptionsMonitor<AuthenticationSchemeOptions> option
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var principal = KennyClaims.Principal(new SignedInUser(42, Username, "Test User"));
+        var principal = KennyClaims.Principal(new SignedInUser(42, Username, "Test User", IsAdmin: true, SecurityStamp: "test"));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
     }
 }

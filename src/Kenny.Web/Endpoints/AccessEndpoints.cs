@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Diagnostics;
 
 namespace Kenny.Web.Endpoints;
 
-/// <summary>Sign-out. Signing in is the page <c>/sign-in</c>, which checks the credentials against Paperless.</summary>
+/// <summary>Sign-out. Signing in is the page <c>/sign-in</c>, which checks Kenny's own accounts.</summary>
 public static class AccessEndpoints
 {
     public static IEndpointRouteBuilder MapAccessEndpoints(this IEndpointRouteBuilder app)

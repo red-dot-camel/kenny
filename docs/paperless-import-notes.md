@@ -4,7 +4,7 @@ Kenny uploaded reviewed documents to Paperless-ngx until 2026-12-20, when the ow
 
 This note keeps what the upload taught, so the import and any later export do not have to find it out again. The code is in Git history: the last version with the upload is the merge of pull request #18 (`97022a8`), with `src/Kenny.Core/Paperless/DocumentUploader.cs`, `src/Kenny.Core/Jobs/UploadStep.cs`, `tests/Kenny.Tests/Paperless/UploadTests.cs` and `tests/Kenny.Tests/Live/LivePaperlessTests.cs`.
 
-What stays in Kenny: the read side of `PaperlessClient` (correspondents, document types, tags, custom fields, a document with or without its content), the sign-in check (until Kenny has its own accounts) and the fake Paperless in the tests.
+What stays in Kenny: the read side of `PaperlessClient` (correspondents, document types, tags, custom fields, a document with or without its content) and the fake Paperless in the tests. The sign-in through Paperless went the same day (decision 25); it checked the password with Basic authentication against `GET /api/profile/` (wrong credentials answer 401 on 3.5.1) and the group with `GET /api/users/?username__iexact=…` and `GET /api/groups/?name__iexact=…`, which need `view_user` and `view_group`, because a user's own profile lists no groups.
 
 ## The API as Kenny used it
 

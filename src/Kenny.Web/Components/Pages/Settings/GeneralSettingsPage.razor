@@ -59,13 +59,6 @@
                     </div>
                     @DefaultHint(_form.SessionDays, Defaults.SessionDays, () => _form.SessionDays = Defaults.SessionDays ?? 30, v => $"{v} days")
                 </div>
-
-                <label for="group" class="label">Sign-in group</label>
-                <div>
-                    <InputText id="group" class="input w-full max-w-xs" @bind-Value="_form.SignInGroup" />
-                    <p class="mt-1 text-sm text-ink-500">Only members of this Paperless group may sign in. A new group must exist and include you.</p>
-                    @DefaultHint(_form.SignInGroup, Defaults.SignInGroup, () => _form.SignInGroup = Defaults.SignInGroup ?? "")
-                </div>
             </div>
 
             @if (_result is { Saved: false } result)
@@ -73,13 +66,7 @@
                 <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
                     @foreach (var problem in result.Problems)
                     {
-                        <li>
-                            @Messages.For(problem)
-                            @if (problem == SettingsProblem.PaperlessUnavailable && result.Paperless is { } paperless)
-                            {
-                                <text> @Messages.For(paperless)</text>
-                            }
-                        </li>
+                        <li>@Messages.For(problem)</li>
                     }
                 </ul>
             }
@@ -122,7 +109,6 @@
             DailyLimitUsd = current.DailyLimitUsd ?? 0,
             RetentionDays = current.RetentionDays ?? 14,
             SessionDays = current.SessionDays ?? 30,
-            SignInGroup = current.SignInGroup ?? "",
         };
         _result = null;
     }
@@ -140,7 +126,6 @@
                 DailyLimitUsd = _form.DailyLimitUsd,
                 RetentionDays = _form.RetentionDays,
                 SessionDays = _form.SessionDays,
-                SignInGroup = _form.SignInGroup.Trim(),
             }, user ?? "unknown", CancellationToken.None);
             if (_result.Saved)
             {
@@ -194,6 +179,5 @@
         public decimal DailyLimitUsd { get; set; }
         public int RetentionDays { get; set; }
         public int SessionDays { get; set; }
-        public string SignInGroup { get; set; } = "";
     }
 }

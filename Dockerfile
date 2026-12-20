@@ -18,7 +18,8 @@ WORKDIR /app
 COPY --from=build /app .
 # No COPY --chmod: the Docker on the NAS may build without BuildKit.
 COPY deploy/smoke-test.sh /app/smoke-test.sh
-RUN chmod 755 /app/smoke-test.sh \
+COPY deploy/kenny.sh /app/kenny
+RUN chmod 755 /app/smoke-test.sh /app/kenny \
     && mkdir -p /data/jobs && chown -R "$APP_UID" /data && chmod 700 /data/jobs
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     Kenny__Jobs__Folder=/data/jobs

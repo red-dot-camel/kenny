@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Kenny.Core.Configuration;
-using Kenny.Core.Paperless;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -14,7 +13,6 @@ public sealed partial class SettingsEditor(
     SettingsStore store,
     SettingsOverlay overlay,
     IOptionsMonitor<KennyOptions> options,
-    PaperlessClient paperless,
     ILogger<SettingsEditor> logger)
 {
     /// <summary>The general values in effect.</summary>
@@ -27,8 +25,7 @@ public sealed partial class SettingsEditor(
 
     /// <summary>
     /// Saves the general settings. Every value must be set (the page always sends all of them); values that equal the
-    /// defaults are stored as unset. A new sign-in group must exist in Paperless and include <paramref name="username"/>,
-    /// so nobody locks themselves out.
+    /// defaults are stored as unset. <paramref name="username"/> is recorded as the one who changed them.
     /// </summary>
     public async Task<SettingsSaveResult> SaveGeneralAsync(GeneralSettings settings, string username, CancellationToken cancellationToken)
     {
@@ -48,11 +45,6 @@ public sealed partial class SettingsEditor(
             return new([SettingsProblem.InvalidConfiguration]);
         }
 
-        var group = settings.SignInGroup!; // Check() refused an empty group.
-        if (!string.Equals(group, options.CurrentValue.Paperless.SignInGroup, StringComparison.Ordinal)
-            && await CheckGroupAsync(group, username, cancellationToken).ConfigureAwait(false) is { Saved: false } refused)
-            return refused;
-
         await store.SaveGeneralAsync(settings.WithoutDefaults(defaults), username, cancellationToken).ConfigureAwait(false);
         return SettingsSaveResult.Ok;
     }
@@ -70,24 +62,7 @@ public sealed partial class SettingsEditor(
             problems.Add(SettingsProblem.RetentionDays);
         if (settings.SessionDays is not (>= 1 and <= 365))
             problems.Add(SettingsProblem.SessionDays);
-        if (string.IsNullOrWhiteSpace(settings.SignInGroup))
-            problems.Add(SettingsProblem.SignInGroupEmpty);
         return problems;
-    }
-
-    async Task<SettingsSaveResult> CheckGroupAsync(string group, string username, CancellationToken cancellationToken)
-    {
-        var found = await paperless.GroupIdAsync(group, cancellationToken).ConfigureAwait(false);
-        if (!found.Succeeded)
-            return new([SettingsProblem.PaperlessUnavailable], found.Problem);
-        if (found.Value is not { } groupId)
-            return new([SettingsProblem.SignInGroupMissing]);
-        var user = await paperless.UserAsync(username, cancellationToken).ConfigureAwait(false);
-        if (!user.Succeeded)
-            return new([SettingsProblem.PaperlessUnavailable], user.Problem);
-        return user.Value!.Groups.Contains(groupId) // Succeeded results carry a value.
-            ? SettingsSaveResult.Ok
-            : new([SettingsProblem.NotInSignInGroup]);
     }
 
     // The options are shared; a candidate is checked on a copy.

@@ -1,3 +1,4 @@
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Kenny.Core.Data;
 
 /// <summary>
-/// Kenny's PostgreSQL database: jobs, the spending ledger and the settings changed in the UI. The schema changes only
+/// Kenny's PostgreSQL database: jobs, the spending ledger, the settings changed in the UI and the accounts. The schema changes only
 /// through the migrations in <c>Data/Migrations</c>, which <see cref="DatabaseStartup"/> applies at start; no data is
 /// dropped on a schema change.
 /// </summary>
@@ -17,6 +18,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<Cost> Costs => Set<Cost>();
     public DbSet<SettingRow> Settings => Set<SettingRow>();
+    public DbSet<Account> Accounts => Set<Account>();
 
     /// <summary>The provider and conventions, shared by the host, <c>dotnet ef</c> and the tests.</summary>
     public static void Configure(DbContextOptionsBuilder builder, string connectionString)
@@ -52,6 +54,15 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
             // "user" is reserved in PostgreSQL; in psql, select user returns the current role instead of the column.
             job.Property(j => j.User).HasColumnName("user_name");
             job.HasIndex(j => j.State);
+        });
+        modelBuilder.Entity<Account>(account =>
+        {
+            account.HasKey(a => a.Id);
+            account.Property(a => a.Username).HasMaxLength(64);
+            account.Property(a => a.NormalizedUsername).HasMaxLength(64);
+            account.HasIndex(a => a.NormalizedUsername).IsUnique();
+            account.Property(a => a.DisplayName).HasMaxLength(100);
+            account.Property(a => a.SecurityStamp).HasMaxLength(64);
         });
         modelBuilder.Entity<Cost>(cost =>
         {

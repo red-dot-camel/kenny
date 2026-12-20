@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Kenny.Core.Configuration;
@@ -11,8 +10,8 @@ using Microsoft.Extensions.Options;
 namespace Kenny.Core.Paperless;
 
 /// <summary>
-/// The Paperless REST API, read only: the sign-in check with the user's own credentials, and with the token of the user
-/// <c>kenny</c> the reads the later one-time import needs (labels, custom fields, documents). Kenny no longer writes to
+/// The Paperless REST API, read only: with the token of the user <c>kenny</c>, the reads the later one-time import needs
+/// (labels, custom fields, documents). Kenny no longer writes to
 /// Paperless (docs/design.md, decision 24; docs/paperless-import-notes.md). Reads are retried on server errors and
 /// timeouts unless the caller says otherwise. Logs paths without query, status codes and counts, never document
 /// content or the token.
@@ -83,55 +82,6 @@ public sealed partial class PaperlessClient(
             timings.RequestTimeout, retry: true, cancellationToken);
     }
 
-    /// <summary>
-    /// Checks a user's own Paperless credentials with HTTP Basic authentication (docs/design.md, "Sign-in and access").
-    /// <c>GET /api/profile/</c> has no side effects; <c>POST /api/token/</c> would create a token. Sent once: the person waits.
-    /// Wrong credentials answer 401 (observed on the development instance); 403 is treated the same, in case the
-    /// authentication classes change.
-    /// </summary>
-    public Task<PaperlessResult<PaperlessProfile>> ProfileAsync(string username, string password, CancellationToken cancellationToken)
-    {
-        var basic = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(username + ":" + password)));
-        return SendAsync(() => Get("api/profile/"), node => node is JsonObject p
-            ? new PaperlessProfile(Str(p["first_name"]) ?? "", Str(p["last_name"]) ?? "")
-            : null, timings.RequestTimeout, retry: false, cancellationToken, basic);
-    }
-
-    /// <summary>
-    /// The Paperless user with exactly this username, or <see cref="PaperlessProblem.NotFound"/>. Needs the service
-    /// user's <c>view_user</c> permission, because a user's own profile does not list their groups. Not retried: the person waits.
-    /// </summary>
-    public async Task<PaperlessResult<PaperlessUser>> UserAsync(string username, CancellationToken cancellationToken)
-    {
-        var result = await SendAsync(() => Get($"api/users/?username__iexact={Uri.EscapeDataString(username)}"),
-            body => body, timings.RequestTimeout, retry: false, cancellationToken).ConfigureAwait(false);
-        if (!result.Succeeded)
-            return result.As<PaperlessUser>();
-        if (result.Value?["results"] is not JsonArray items)
-            return PaperlessResult.Fail<PaperlessUser>(PaperlessProblem.InvalidResponse, result.Status);
-        // Paperless compares usernames case-sensitively when it checks a password, so the exact spelling counts.
-        var user = items.OfType<JsonObject>().FirstOrDefault(u => string.Equals(Str(u["username"]), username, StringComparison.Ordinal));
-        if (user is null || Int(user["id"]) is not { } id)
-            return PaperlessResult.Fail<PaperlessUser>(PaperlessProblem.NotFound, result.Status);
-        var groups = (user["groups"] as JsonArray ?? []).Select(Int).OfType<int>().ToList();
-        var active = user["is_active"]?.GetValueKind() != JsonValueKind.False;
-        return PaperlessResult.Ok(new PaperlessUser(id, username, groups, active), result.Status);
-    }
-
-    /// <summary>The ID of the group with this name (case ignored), or null when there is none. Needs <c>view_group</c>.</summary>
-    public async Task<PaperlessResult<int?>> GroupIdAsync(string name, CancellationToken cancellationToken)
-    {
-        var result = await SendAsync(() => Get($"api/groups/?name__iexact={Uri.EscapeDataString(name)}"),
-            body => body, timings.RequestTimeout, retry: false, cancellationToken).ConfigureAwait(false);
-        if (!result.Succeeded)
-            return result.As<int?>();
-        if (result.Value?["results"] is not JsonArray items)
-            return PaperlessResult.Fail<int?>(PaperlessProblem.InvalidResponse, result.Status);
-        return PaperlessResult.Ok(items.OfType<JsonObject>()
-            .Where(g => string.Equals(Str(g["name"]), name, StringComparison.OrdinalIgnoreCase))
-            .Select(g => Int(g["id"])).FirstOrDefault(i => i is not null), result.Status);
-    }
-
     static PaperlessDocument? ParseDocument(JsonNode? node, bool withContent)
     {
         if (node is not JsonObject d || Int(d["id"]) is not { } id)
@@ -146,18 +96,12 @@ public sealed partial class PaperlessClient(
             tags, Int(d["owner"]), fields, notes, withContent ? Str(d["content"]) ?? "" : null);
     }
 
-    async Task<PaperlessResult<T>> SendAsync<T>(Func<HttpRequestMessage> create, Func<JsonNode?, T?> parse, TimeSpan timeout, bool retry, CancellationToken cancellationToken,
-        AuthenticationHeaderValue? userCredentials = null)
+    async Task<PaperlessResult<T>> SendAsync<T>(Func<HttpRequestMessage> create, Func<JsonNode?, T?> parse, TimeSpan timeout, bool retry, CancellationToken cancellationToken)
     {
-        // With a user's own credentials (the sign-in check) the service token is not needed and not sent.
-        var authorization = userCredentials;
-        if (authorization is null)
-        {
-            var apiToken = await token.ReadAsync(cancellationToken).ConfigureAwait(false);
-            if (apiToken is null)
-                return PaperlessResult.Fail<T>(PaperlessProblem.NoToken);
-            authorization = new AuthenticationHeaderValue("Token", apiToken);
-        }
+        var apiToken = await token.ReadAsync(cancellationToken).ConfigureAwait(false);
+        if (apiToken is null)
+            return PaperlessResult.Fail<T>(PaperlessProblem.NoToken);
+        var authorization = new AuthenticationHeaderValue("Token", apiToken);
         var attempts = retry ? timings.Attempts : 1;
         var result = PaperlessResult.Fail<T>(PaperlessProblem.Unreachable);
         for (var attempt = 1; attempt <= attempts; attempt++)

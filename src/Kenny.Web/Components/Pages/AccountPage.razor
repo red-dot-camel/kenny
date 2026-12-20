@@ -1,0 +1,132 @@
+@page "/account"
+@inject AccountService Accounts
+@inject NavigationManager Navigation
+
+<PageTitle>Your account – Kenny</PageTitle>
+
+<h1>Your account</h1>
+<p class="muted mt-1">Signed in as <strong class="text-ink-900">@_username</strong>.</p>
+
+<div class="mt-6 grid max-w-3xl gap-6">
+    <section class="card @@container md:p-7" aria-labelledby="name-heading">
+        <h2 id="name-heading">Name</h2>
+        <EditForm Model="NameForm" FormName="account-name" OnSubmit="SaveNameAsync" class="mt-5">
+            <div class="form-grid">
+                <label for="display-name" class="label">Shown as</label>
+                <div>
+                    <InputText id="display-name" class="input w-full max-w-xs" @bind-Value="NameForm.DisplayName" autocomplete="name" required />
+                    <p class="mt-1 text-sm text-ink-500">In the header and on the jobs you scan.</p>
+                </div>
+            </div>
+            @Status(_nameResult, "Saved.")
+            <div class="mt-6 border-t border-cream-200 pt-5">
+                <button type="submit" class="btn btn-primary">Save name</button>
+            </div>
+        </EditForm>
+    </section>
+
+    <section class="card @@container md:p-7" aria-labelledby="password-heading">
+        <h2 id="password-heading">Password</h2>
+        <p class="muted mt-1">At least @AccountService.MinPasswordLength characters; a few words in a row make a good one. Your other devices are signed out.</p>
+        <EditForm Model="PasswordForm" FormName="account-password" OnSubmit="ChangePasswordAsync" class="mt-5">
+            @* For password managers: the account the new password belongs to. *@
+            <input type="text" name="username" value="@_username" autocomplete="username" class="hidden" readonly aria-hidden="true" tabindex="-1" />
+            <div class="form-grid">
+                <label for="current" class="label">Current password</label>
+                <InputText id="current" type="password" class="input w-full max-w-xs" @bind-Value="PasswordForm.Current" autocomplete="current-password" required />
+                <label for="new" class="label">New password</label>
+                <InputText id="new" type="password" class="input w-full max-w-xs" @bind-Value="PasswordForm.New" autocomplete="new-password" required />
+                <label for="repeat" class="label">Repeat it</label>
+                <InputText id="repeat" type="password" class="input w-full max-w-xs" @bind-Value="PasswordForm.Repeat" autocomplete="new-password" required />
+            </div>
+            @if (_passwordsDiffer)
+            {
+                <p class="alert alert-problem mt-6" role="alert">The new passwords differ.</p>
+            }
+            @Status(_passwordResult, "Password changed. Your other devices are signed out.")
+            <div class="mt-6 border-t border-cream-200 pt-5">
+                <button type="submit" class="btn btn-primary">Change password</button>
+            </div>
+        </EditForm>
+    </section>
+</div>
+
+@code {
+    // A static page: a changed password ends every session, so this device's cookie is issued again in the same request.
+    [CascadingParameter]
+    HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "account-name", Name = "NameForm")]
+    NameModel? PostedName { get; set; }
+
+    [SupplyParameterFromForm(FormName = "account-password", Name = "PasswordForm")]
+    PasswordModel? PostedPassword { get; set; }
+
+    NameModel NameForm => PostedName ??= new();
+    PasswordModel PasswordForm => PostedPassword ??= new();
+
+    string _username = "";
+    AccountResult? _nameResult;
+    AccountResult? _passwordResult;
+    bool _passwordsDiffer;
+
+    HttpContext Context => HttpContext ?? throw new InvalidOperationException("The account page renders on the server only.");
+
+    protected override void OnInitialized()
+    {
+        _username = Context.User.Identity?.Name ?? "";
+        NameForm.DisplayName ??= KennyClaims.DisplayName(Context.User);
+    }
+
+    async Task SaveNameAsync()
+    {
+        if (KennyClaims.AccountId(Context.User) is not { } id)
+            return;
+        _nameResult = await Accounts.SetDisplayNameAsync(id, NameForm.DisplayName ?? "", Context.RequestAborted);
+        if (_nameResult.Account is { } account)
+            await RenewCookieAsync(account);
+    }
+
+    async Task ChangePasswordAsync()
+    {
+        var (current, next, repeat) = (PasswordForm.Current ?? "", PasswordForm.New ?? "", PasswordForm.Repeat ?? "");
+        // Passwords are never written back into the page.
+        PasswordForm.Current = PasswordForm.New = PasswordForm.Repeat = null;
+        if (KennyClaims.AccountId(Context.User) is not { } id)
+            return;
+        _passwordsDiffer = !string.Equals(next, repeat, StringComparison.Ordinal);
+        if (_passwordsDiffer)
+            return;
+        _passwordResult = await Accounts.ChangeOwnPasswordAsync(id, current, next, Context.RequestAborted);
+        if (_passwordResult.Account is { } account)
+            await RenewCookieAsync(account);
+    }
+
+    Task RenewCookieAsync(SignedInUser account) =>
+        Context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, KennyClaims.Principal(account),
+            new AuthenticationProperties { IsPersistent = true });
+
+    static RenderFragment Status(AccountResult? result, string saved) => __builder =>
+    {
+        if (result is { Problem: { } problem })
+        {
+            <p class="alert alert-problem mt-6" role="alert">@Messages.For(problem)</p>
+        }
+        else if (result is { Succeeded: true })
+        {
+            <p class="alert alert-info mt-6" role="status">@saved</p>
+        }
+    };
+
+    sealed class NameModel
+    {
+        public string? DisplayName { get; set; }
+    }
+
+    sealed class PasswordModel
+    {
+        public string? Current { get; set; }
+        public string? New { get; set; }
+        public string? Repeat { get; set; }
+    }
+}

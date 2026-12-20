@@ -8,9 +8,5 @@ public enum SettingsProblem
     DailyLimit,
     RetentionDays,
     SessionDays,
-    SignInGroupEmpty,
-    SignInGroupMissing,
-    NotInSignInGroup,
-    PaperlessUnavailable,
     InvalidConfiguration,
 }

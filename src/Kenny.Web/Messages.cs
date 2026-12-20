@@ -4,7 +4,6 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
-using Kenny.Core.Paperless;
 using Kenny.Core.Rules;
 using Kenny.Core.Settings;
 
@@ -20,12 +19,24 @@ public static class Messages
     {
         SignInOutcome.SignedIn => "Signed in.",
         SignInOutcome.Incomplete => "Enter your username and password.",
-        SignInOutcome.WrongCredentials => "Paperless did not accept this username and password.",
+        SignInOutcome.WrongCredentials => "Kenny did not accept this username and password.",
         SignInOutcome.TooManyAttempts => "Too many failed attempts. Try again in 15 minutes.",
-        SignInOutcome.NotInGroup => "Your Paperless account is not allowed to use Kenny. Ask the administrator to add you to Kenny's group in Paperless.",
-        SignInOutcome.GroupMissing => "Kenny's sign-in group does not exist in Paperless yet. Ask the administrator to create it.",
-        SignInOutcome.ServiceNotAllowed => "Kenny cannot check group membership: its Paperless token is missing or may not read users and groups. Ask the administrator.",
-        _ => "Paperless is not reachable at the moment. Try again shortly.",
+        _ => outcome.ToString(),
+    };
+
+    public static string For(AccountProblem problem) => problem switch
+    {
+        AccountProblem.UsernameInvalid => "A username has 1 to 64 letters, digits and the characters . _ - @, and no spaces.",
+        AccountProblem.UsernameTaken => "There is already an account with this username.",
+        AccountProblem.DisplayNameInvalid => "The name must have 1 to 100 characters.",
+        AccountProblem.PasswordTooShort => $"The password needs at least {AccountService.MinPasswordLength} characters. A few words in a row make a good one.",
+        AccountProblem.PasswordTooLong => $"The password may have at most {AccountService.MaxPasswordLength} characters.",
+        AccountProblem.PasswordIsUsername => "The password must not be the username.",
+        AccountProblem.WrongPassword => "Your current password is not right.",
+        AccountProblem.NotFound => "There is no such account.",
+        AccountProblem.NotAdmin => "Only admins manage accounts.",
+        AccountProblem.OwnAccount => "You cannot disable your own account or take your own admin role; another admin can.",
+        _ => problem.ToString(),
     };
 
     public static string For(ProbeFailure failure) => failure switch
@@ -236,19 +247,6 @@ public static class Messages
         };
     }
 
-    public static string For(PaperlessProblem problem) => problem switch
-    {
-        PaperlessProblem.NoToken => "No Paperless API token: the token file of the user kenny is missing or empty.",
-        PaperlessProblem.Unauthorized => "Paperless refused the token of the user kenny. An administrator needs to check it.",
-        PaperlessProblem.Forbidden => "The Paperless user kenny lacks a permission. An administrator needs to check its permissions.",
-        PaperlessProblem.NotFound => "Paperless does not know the document or address Kenny asked for.",
-        PaperlessProblem.Rejected => "Paperless refused the request. The log has the status code.",
-        PaperlessProblem.ServerError => "Paperless had an internal error. Try again later.",
-        PaperlessProblem.Unreachable => "Paperless did not answer.",
-        PaperlessProblem.InvalidResponse => "Paperless gave an answer Kenny cannot read.",
-        _ => problem.ToString(),
-    };
-
     public static string For(DraftProblem problem)
     {
         ArgumentNullException.ThrowIfNull(problem);
@@ -279,10 +277,6 @@ public static class Messages
         SettingsProblem.DailyLimit => "The daily Mistral limit must be between $0 and $1,000.",
         SettingsProblem.RetentionDays => "Unfinished jobs must be kept between 1 and 365 days.",
         SettingsProblem.SessionDays => "The session length must be between 1 and 365 days.",
-        SettingsProblem.SignInGroupEmpty => "The sign-in group is required.",
-        SettingsProblem.SignInGroupMissing => "Paperless has no group with this name. Create it in Paperless first.",
-        SettingsProblem.NotInSignInGroup => "You are not a member of this group, so you would lock yourself out. Add yourself to it in Paperless first.",
-        SettingsProblem.PaperlessUnavailable => "Kenny could not check the sign-in group in Paperless.",
         SettingsProblem.InvalidConfiguration => "These settings would make Kenny's configuration invalid. The log names the setting.",
         _ => problem.ToString(),
     };

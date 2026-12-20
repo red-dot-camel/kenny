@@ -13,7 +13,6 @@ public sealed record GeneralSettings
     public decimal? DailyLimitUsd { get; init; }
     public int? RetentionDays { get; init; }
     public int? SessionDays { get; init; }
-    public string? SignInGroup { get; init; }
 
     /// <summary>The general values of <paramref name="options"/>, every one set.</summary>
     public static GeneralSettings From(KennyOptions options)
@@ -26,7 +25,6 @@ public sealed record GeneralSettings
             DailyLimitUsd = options.Mistral.DailyLimitUsd,
             RetentionDays = options.Jobs.RetentionDays,
             SessionDays = options.SignIn.SessionDays,
-            SignInGroup = options.Paperless.SignInGroup,
         };
     }
 
@@ -44,8 +42,6 @@ public sealed record GeneralSettings
             options.Jobs.RetentionDays = retention;
         if (SessionDays is { } session)
             options.SignIn.SessionDays = session;
-        if (SignInGroup is not null)
-            options.Paperless.SignInGroup = SignInGroup;
     }
 
     /// <summary>These settings with every value that equals the default left unset.</summary>
@@ -59,7 +55,6 @@ public sealed record GeneralSettings
             DailyLimitUsd = DailyLimitUsd == defaults.DailyLimitUsd ? null : DailyLimitUsd,
             RetentionDays = RetentionDays == defaults.RetentionDays ? null : RetentionDays,
             SessionDays = SessionDays == defaults.SessionDays ? null : SessionDays,
-            SignInGroup = SignInGroup == defaults.SignInGroup ? null : SignInGroup,
         };
     }
 }

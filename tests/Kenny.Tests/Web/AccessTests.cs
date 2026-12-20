@@ -1,7 +1,8 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Kenny.Tests.Paperless;
+using Kenny.Core.Access;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kenny.Tests.Web;
 
@@ -15,13 +16,16 @@ public sealed partial class AccessTests
 
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    static FakePaperless Paperless()
+    const string Password = "lange-passphrase-1";
+
+    /// <summary>Kenny with an admin and the account erika, signed in for real through the cookie.</summary>
+    static async Task<(KennyWebFactory App, int AdminId, int ErikaId)> AppAsync()
     {
-        var paperless = new FakePaperless();
-        var group = paperless.AddGroup("kenny-users");
-        paperless.AddUser("erika", "richtig-123", group.Id);
-        paperless.AddUser("max", "auch-richtig");
-        return paperless;
+        var app = new KennyWebFactory(Settings, signedIn: false);
+        var accounts = app.Services.GetRequiredService<AccountService>();
+        var admin = await accounts.CreateAsync("admin", "Admin", "admin-passphrase-1", isAdmin: true, actorId: null, Ct);
+        var erika = await accounts.CreateAsync("erika", "Erika Muster", Password, isAdmin: false, actorId: null, Ct);
+        return (app, admin.Account!.Id, erika.Account!.Id); // Both were just created.
     }
 
     [Theory]
@@ -63,7 +67,7 @@ public sealed partial class AccessTests
         var page = await client.GetStringAsync(new Uri("/sign-in", UriKind.Relative), Ct);
 
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
-        Assert.Contains("Paperless username and password", page, StringComparison.Ordinal);
+        Assert.Contains("Sign in with your Kenny account.", page, StringComparison.Ordinal);
         // The page's scripts and style sheets are not sent to the sign-in either. (Build-generated ones, such as the
         // scoped-CSS bundle, exist only in Development or a published build, so the test host answers them with 500.)
         var assets = Asset().Matches(page).Select(m => m.Groups[1].Value).ToList();
@@ -76,13 +80,13 @@ public sealed partial class AccessTests
     }
 
     [Fact]
-    public async Task Member_signs_in_returns_to_the_page_asked_for_and_signs_out()
+    public async Task Account_signs_in_returns_to_the_page_asked_for_and_signs_out()
     {
-        using var paperless = Paperless();
-        await using var app = new KennyWebFactory(Settings, signedIn: false, paperless: paperless);
+        var (app, _, _) = await AppAsync();
+        await using var _ = app;
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        using var signedIn = await SignInAsync(client, "erika", "richtig-123", "/?problem=UnknownScanner");
+        using var signedIn = await SignInAsync(client, "erika", Password, "/?problem=UnknownScanner");
 
         Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
         Assert.Equal("/?problem=UnknownScanner", Target(signedIn));
@@ -104,30 +108,98 @@ public sealed partial class AccessTests
     [Fact]
     public async Task Wrong_password_shows_the_problem_and_never_writes_the_password_back()
     {
-        using var paperless = Paperless();
-        await using var app = new KennyWebFactory(Settings, signedIn: false, paperless: paperless);
+        var (app, _, _) = await AppAsync();
+        await using var _ = app;
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         using var response = await SignInAsync(client, "erika", "falsch-geraten-77");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync(Ct);
-        Assert.Contains("Paperless did not accept this username and password.", html, StringComparison.Ordinal);
+        Assert.Contains("Kenny did not accept this username and password.", html, StringComparison.Ordinal);
         Assert.Contains("value=\"erika\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("falsch-geraten-77", html, StringComparison.Ordinal);
         Assert.False(response.Headers.Contains("Set-Cookie") && response.Headers.GetValues("Set-Cookie").Any(c => c.StartsWith("kenny.session=", StringComparison.Ordinal)));
     }
 
     [Fact]
-    public async Task User_outside_the_group_is_told_so()
+    public async Task Sign_in_page_tells_how_to_create_the_first_account()
     {
-        using var paperless = Paperless();
-        await using var app = new KennyWebFactory(Settings, signedIn: false, paperless: paperless);
+        await using var app = new KennyWebFactory(Settings, signedIn: false);
+        using var client = app.CreateClient();
+
+        var empty = await client.GetStringAsync(new Uri("/sign-in", UriKind.Relative), Ct);
+        await app.Services.GetRequiredService<AccountService>().CreateAsync("erika", null, Password, isAdmin: true, actorId: null, Ct);
+        var withAccount = await client.GetStringAsync(new Uri("/sign-in", UriKind.Relative), Ct);
+
+        Assert.Contains("kenny accounts add", empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("kenny accounts add", withAccount, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Disabling_an_account_ends_its_session_at_the_next_request()
+    {
+        var (app, adminId, erikaId) = await AppAsync();
+        await using var _ = app;
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var signedIn = await SignInAsync(client, "erika", Password);
+        using var before = await client.GetAsync(new Uri("/", UriKind.Relative), Ct);
 
-        using var response = await SignInAsync(client, "max", "auch-richtig");
+        await app.Services.GetRequiredService<AccountService>().SetDisabledAsync(erikaId, disabled: true, adminId, Ct);
+        using var after = await client.GetAsync(new Uri("/", UriKind.Relative), Ct);
 
-        Assert.Contains("not allowed to use Kenny", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, after.StatusCode);
+        Assert.StartsWith("/sign-in", after.Headers.Location?.PathAndQuery ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Changing_ones_password_keeps_this_device_signed_in_and_retires_the_old_one()
+    {
+        var (app, _, _) = await AppAsync();
+        await using var _ = app;
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var signedIn = await SignInAsync(client, "erika", Password);
+        var page = await client.GetStringAsync(new Uri("/account", UriKind.Relative), Ct);
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = Field(page, "__RequestVerificationToken"),
+            ["_handler"] = "account-password",
+            ["PasswordForm.Current"] = Password,
+            ["PasswordForm.New"] = "neue-passphrase-22",
+            ["PasswordForm.Repeat"] = "neue-passphrase-22",
+        });
+        using var changed = await client.PostAsync(new Uri("/account", UriKind.Relative), form, Ct);
+        var html = await changed.Content.ReadAsStringAsync(Ct);
+        using var home = await client.GetAsync(new Uri("/", UriKind.Relative), Ct);
+
+        Assert.Contains("Password changed.", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("neue-passphrase-22", html, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, home.StatusCode);
+        using var other = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var old = await SignInAsync(other, "erika", Password);
+        Assert.Equal(HttpStatusCode.OK, old.StatusCode); // The page again, with the problem: no redirect.
+    }
+
+    [Fact]
+    public async Task Only_admins_reach_the_accounts_page()
+    {
+        var (app, _, _) = await AppAsync();
+        await using var _ = app;
+        using var erika = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var admin = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var a = await SignInAsync(erika, "erika", Password);
+        using var b = await SignInAsync(admin, "admin", "admin-passphrase-1");
+
+        using var refused = await erika.GetAsync(new Uri("/settings/accounts", UriKind.Relative), Ct);
+        var settings = await erika.GetStringAsync(new Uri("/settings", UriKind.Relative), Ct);
+        var page = await admin.GetStringAsync(new Uri("/settings/accounts", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.Redirect, refused.StatusCode);
+        Assert.DoesNotContain("settings/accounts", settings, StringComparison.Ordinal);
+        Assert.Contains("Add an account", page, StringComparison.Ordinal);
+        Assert.Contains("Erika Muster", page, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -136,11 +208,11 @@ public sealed partial class AccessTests
     [InlineData("/\\elsewhere.example/")]
     public async Task Sign_in_never_redirects_to_another_site(string returnUrl)
     {
-        using var paperless = Paperless();
-        await using var app = new KennyWebFactory(Settings, signedIn: false, paperless: paperless);
+        var (app, _, _) = await AppAsync();
+        await using var _ = app;
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        using var response = await SignInAsync(client, "erika", "richtig-123", returnUrl);
+        using var response = await SignInAsync(client, "erika", Password, returnUrl);
 
         Assert.Equal("/", Target(response));
     }

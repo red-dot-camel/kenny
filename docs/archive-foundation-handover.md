@@ -116,7 +116,7 @@ Each item gets its own handover and branch; the order is a proposal for the owne
 4. **AI layer.** `Microsoft.Extensions.AI` (`IChatClient`) with Mistral as the implementation behind it; `MistralChatClient` and the OCR client become providers. Provenance per proposed value (model, prompt version, reviewer's decision) and the cost ledger per provider and task (review 5.5).
 5. **Search.** PostgreSQL full text (`german` and `english`, `pg_trgm`), then embeddings with `pgvector` and hybrid ranking (review 5.2).
 6. **Archive UI.** Browse, search and view documents; edit metadata with the same review components.
-7. **Own sign-in.** Kenny signs in with Paperless credentials today (decision 5). That must be replaced by Kenny's own accounts before Paperless can be switched off; the model stays open for multi-user (A3).
+7. **Own sign-in.** Done on 2026-12-20, ahead of the other items: Kenny's own accounts replace the Paperless sign-in (decision 25 in design.md). The model stays open for multi-user (A3): accounts have IDs and an admin role, but no permissions per document yet.
 8. **Paperless import.** One-time import through the Paperless exporter or REST API, with a dry run and a report of counts.
 9. **More sources.** Upload, consume folder, mail, all as jobs through the same review.
 
