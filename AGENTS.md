@@ -4,7 +4,7 @@ Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes met
 
 ## Working rules
 
-- **Ask before every commit, push, pull request and merge.** The owner approves in one line. The repository is on GitHub (`github.com/red-dot-camel/kenny`, remote `origin`): use `gh`. The owner's Forgejo (`git.home.arpa/uwe/kenny`) is the remote `local-backup`; push `main` there after each push to `origin`, and open no pull requests on it.
+- **Ask before every commit, push, pull request and merge.** The owner approves in one line. The repository is on GitHub (`github.com/kameli-dev/kenny`, remote `origin`): use `gh`. The owner's Forgejo (`git.home.arpa/uwe/kenny`) is the remote `local-backup`; push `main` there after each push to `origin`, and open no pull requests on it.
 - **Private data stays out.** No credentials, tokens, real documents, OCR text, model replies or the real `context.json` in Git, test fixtures, logs or the conversation. Only counts, IDs and field names may appear in chat. Never ask for a token; give commands that read it without echoing (`read -rs`). Test data is synthetic.
 - **No paid requests without the owner's go-ahead.** Develop against the fake scanner and mocked Mistral and Paperless APIs. Standing go-ahead (2026-12-19): Mistral OCR and chat on test documents only, against the development Paperless, once the pipeline works against the mocks. Live Mistral requests may be used during development from the start, up to 5 USD per development day (`Mistral:DailyLimitUsd` in `appsettings.Development.json`, enforced by Kenny); raising it needs the owner.
 - **Paperless:** the development instance `https://dev.paperless.home.arpa` first; production only with the owner's go-ahead.
