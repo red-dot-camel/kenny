@@ -29,6 +29,12 @@ See the [current status](../README.md), [design and decisions](design.md),
 | Exceptions deserve attention | Spend human time on uncertainty rather than routine operations. |
 | Local ownership | Documents, metadata, history and decisions belong to the user, independently of AI providers. |
 
+**Let Kenny be a dog, in small doses.** A little of his eagerness to fetch
+papers makes the app feel warmer and more playful. Save it for moments like
+an empty inbox: *All caught up. Time for a walk!* Keep buttons, errors and
+confirmations plain and direct. Nobody should have to decode a dog joke to
+know what happened or what to do next.
+
 ## 2. Three workflows, one application
 
 | Workspace | Why I opened Kenny | Optimise for |
