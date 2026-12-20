@@ -959,6 +959,10 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("document_id");
 
+                    b.Property<bool>("ExactDuplicate")
+                        .HasColumnType("boolean")
+                        .HasColumnName("exact_duplicate");
+
                     b.Property<int>("MistralCharacters")
                         .HasColumnType("integer")
                         .HasColumnName("mistral_characters");
@@ -979,6 +983,16 @@ namespace Kenny.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("mode");
+
+                    b.Property<string>("OriginalFileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_file_name");
+
+                    b.Property<string>("OriginalSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("original_sha256");
 
                     b.Property<int>("Pages")
                         .HasColumnType("integer")
@@ -1018,6 +1032,11 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("scanning");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1050,6 +1069,9 @@ namespace Kenny.Core.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_jobs");
+
+                    b.HasIndex("OriginalSha256")
+                        .HasDatabaseName("ix_jobs_original_sha256");
 
                     b.HasIndex("State")
                         .HasDatabaseName("ix_jobs_state");
