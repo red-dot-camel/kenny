@@ -8,7 +8,7 @@ public sealed class KennyOptionsValidatorTests
 
     static KennyOptions Valid() => new()
     {
-        Paperless = { Url = DevPaperless, TestTargets = { DevPaperless } },
+        Paperless = { Url = DevPaperless },
         Presets = { new PresetOptions { Id = "page-by-page" } },
     };
 
@@ -70,6 +70,18 @@ public sealed class KennyOptionsValidatorTests
     }
 
     [Fact]
+    public void Test_documents_only_does_not_tie_kenny_to_a_development_paperless()
+    {
+        // Kenny no longer uploads (decision 24), so any Paperless address is fine for the sign-in.
+        var options = Valid();
+        options.Ocr.Engine = OcrEngine.Compare;
+        options.Ocr.TestDocumentsOnly = true;
+        options.Paperless.Url = "http://webserver:8000";
+
+        Assert.Empty(KennyOptionsValidator.Check(options));
+    }
+
+    [Fact]
     public void Compare_without_confirmed_retention_needs_test_documents_only()
     {
         var options = Valid();
@@ -78,29 +90,6 @@ public sealed class KennyOptionsValidatorTests
         Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("TestDocumentsOnly=true", StringComparison.Ordinal));
 
         options.Ocr.TestDocumentsOnly = true;
-        Assert.Empty(KennyOptionsValidator.Check(options));
-    }
-
-    [Theory]
-    [InlineData("http://webserver:8000")]
-    [InlineData("http://paperless-webserver-1:8000")]
-    public void Test_documents_are_never_uploaded_to_a_paperless_outside_the_test_targets(string url)
-    {
-        var options = Valid();
-        options.Ocr.Engine = OcrEngine.Compare;
-        options.Ocr.TestDocumentsOnly = true;
-        options.Paperless.Url = url;
-
-        Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("TestTargets", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Test_target_matches_regardless_of_case_and_trailing_slash()
-    {
-        var options = Valid();
-        options.Ocr.TestDocumentsOnly = true;
-        options.Paperless.Url = "HTTP://Paperless-Dev-Webserver-1:8000/";
-
         Assert.Empty(KennyOptionsValidator.Check(options));
     }
 

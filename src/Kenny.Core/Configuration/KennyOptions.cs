@@ -13,7 +13,6 @@ public sealed class KennyOptions
     public IList<ScannerOptions> Scanners { get; init; } = [];
     public IList<PresetOptions> Presets { get; init; } = [];
     public JobsOptions Jobs { get; set; } = new();
-    public MarkerOptions Marker { get; set; } = new();
     public SignInOptions SignIn { get; set; } = new();
     public DisplayOptions Display { get; set; } = new();
     public DatabaseOptions Database { get; set; } = new();

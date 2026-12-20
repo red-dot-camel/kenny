@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace Kenny.Core.Jobs;
 
 /// <summary>
-/// Turns a job's scanned pages into the PDF for Paperless and the OCR text for the AI: enhancement, <c>ocrmypdf</c> with
+/// Turns a job's scanned pages into the PDF and the OCR text for the AI: enhancement, <c>ocrmypdf</c> with
 /// Tesseract, then Mistral OCR if the engine asks for it and the spending limits allow (docs/design.md, "OCR").
 /// Each step writes its result before the next starts and is skipped when that result exists, so a restart resumes.
 /// </summary>

@@ -12,7 +12,6 @@ public sealed partial class JobFlowTests
     static readonly Dictionary<string, string?> Settings = new()
     {
         ["Kenny:Paperless:Url"] = "http://paperless-dev-webserver-1:8000",
-        ["Kenny:Paperless:TestTargets:0"] = "http://paperless-dev-webserver-1:8000",
         ["Kenny:Ocr:TestDocumentsOnly"] = "true",
         ["Kenny:Scanners:0:Name"] = "Test scanner",
         ["Kenny:Scanners:0:Url"] = "http://fake-scanner",
@@ -49,7 +48,7 @@ public sealed partial class JobFlowTests
     }
 
     [Fact]
-    public async Task Review_page_shows_the_draft_for_editing_even_without_paperless()
+    public async Task Review_page_shows_the_draft_for_editing_without_asking_paperless()
     {
         await using var scanner = new FakeScannerFactory();
         await using var app = new KennyWebFactory(Settings, scanner);
@@ -73,9 +72,9 @@ public sealed partial class JobFlowTests
 
         Assert.Contains("value=\"Rechnung Stuhl\"", html, StringComparison.Ordinal);
         Assert.Contains("Versicherung", html, StringComparison.Ordinal);
-        Assert.Contains("Upload to Paperless", html, StringComparison.Ordinal);
-        // No token file in the test: the page says so instead of waiting for Paperless.
-        Assert.Contains("No Paperless API token", html, StringComparison.Ordinal);
+        Assert.Contains(">Accept</button>", html, StringComparison.Ordinal);
+        // The review no longer reads Paperless's catalog (decision 24), so a missing token is not its concern.
+        Assert.DoesNotContain("No Paperless API token", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,7 +110,7 @@ public sealed partial class JobFlowTests
         // Without Mistral's text or an AI proposal, their tabs are left out rather than shown empty.
         Assert.DoesNotContain(">Mistral text", html, StringComparison.Ordinal);
         Assert.DoesNotContain(">AI checks", html, StringComparison.Ordinal);
-        Assert.Contains("Upload to Paperless", html, StringComparison.Ordinal);
+        Assert.Contains(">Accept</button>", html, StringComparison.Ordinal);
     }
 
     [Fact]

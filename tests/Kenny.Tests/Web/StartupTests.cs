@@ -9,7 +9,6 @@ public sealed class StartupTests
     static readonly Dictionary<string, string?> Prototype = new()
     {
         ["Kenny:Paperless:Url"] = "http://paperless-dev-webserver-1:8000",
-        ["Kenny:Paperless:TestTargets:0"] = "http://paperless-dev-webserver-1:8000",
         ["Kenny:Ocr:Engine"] = "Compare",
         ["Kenny:Ocr:TestDocumentsOnly"] = "true",
     };

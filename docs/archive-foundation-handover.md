@@ -12,11 +12,11 @@ Paste this into a new session in `/home/uweb/git/kenny`:
 
 ## Background
 
-Kenny today is a scan app: it scans with eSCL, enhances, runs OCR, asks Mistral for metadata, lets a person review the proposal and uploads to Paperless-ngx ([design.md](design.md)). The owner has decided to grow it into a document archive of its own, built around AI, that replaces Paperless after a one-time import. The reasoning and the decisions are in [paperless-architecture-review.md](paperless-architecture-review.md); the decisions that matter here:
+Kenny today is a scan app: it scans with eSCL, enhances, runs OCR, asks Mistral for metadata, lets a person review the proposal and, until 2026-12-20, uploaded to Paperless-ngx ([design.md](design.md); the upload is gone since decision 24). The owner has decided to grow it into a document archive of its own, built around AI, that replaces Paperless after a one-time import. The reasoning and the decisions are in [paperless-architecture-review.md](paperless-architecture-review.md); the decisions that matter here:
 
 | # | Decision | Consequence for this handover |
 | --- | --- | --- |
-| A1 | Paperless stays until a one-time import; Kenny keeps uploading to it until then | The NAS keeps its current version and keeps uploading. In development, the flow may break between phases; say so in the pull request |
+| A1 | Paperless stays until a one-time import. Amended on 2026-12-20: Kenny no longer uploads to it (decision 24 in design.md) | The NAS keeps its current version and keeps uploading. In development, the flow may break between phases; say so in the pull request |
 | A2 | PostgreSQL with `pgvector` as the only store; SQLite goes | This handover: replace both SQLite databases |
 | A3 | Household first, kept simple, extensible to multi-user | No permission work now; do not design it out |
 | A4 | Mistral only at first, modular for Lumo and local models later | Not in this handover (phase 4) |
@@ -112,7 +112,7 @@ Not carried over: no importer, no SQLite left behind for one use. Kenny starts w
 
 Each item gets its own handover and branch; the order is a proposal for the owner.
 
-3. **Archive core.** A `Document` model in PostgreSQL (originals and derived files, content per OCR engine, taxonomy: correspondents, document types, tags, typed custom fields), and a content-addressed blob store (SHA-256, immutable, temp file then rename; review section 5.3). A finished job files a `Document` in Kenny and, until the import (A1), still uploads to Paperless. The archive context moves from `context.json` into these tables.
+3. **Archive core.** A `Document` model in PostgreSQL (originals and derived files, content per OCR engine, taxonomy: correspondents, document types, tags, typed custom fields), and a content-addressed blob store (SHA-256, immutable, temp file then rename; review section 5.3). A finished job files a `Document` in Kenny; there is no upload to Paperless (decision 24). Jobs accepted before this item keep their folders and are filed from them. The archive context moves from `context.json` into these tables.
 4. **AI layer.** `Microsoft.Extensions.AI` (`IChatClient`) with Mistral as the implementation behind it; `MistralChatClient` and the OCR client become providers. Provenance per proposed value (model, prompt version, reviewer's decision) and the cost ledger per provider and task (review 5.5).
 5. **Search.** PostgreSQL full text (`german` and `english`, `pg_trgm`), then embeddings with `pgvector` and hybrid ranking (review 5.2).
 6. **Archive UI.** Browse, search and view documents; edit metadata with the same review components.

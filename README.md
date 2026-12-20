@@ -1,8 +1,8 @@
 # Kenny
 
-Easy scanning for AirScan (eSCL) scanners: Kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and uploads the document to Paperless-ngx after a person has reviewed it.
+Easy scanning for AirScan (eSCL) scanners: Kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and keeps the document with its texts and metadata once a person has reviewed and accepted it.
 
-**Status:** early development (December 2026). Kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. *Upload to Paperless* creates missing labels, uploads, finishes the document (owner, custom fields, marker, note, optionally Mistral's text as full text) and verifies it; so far it has run against an in-process fake Paperless and the development Paperless. Users sign in with their Paperless username and password; only members of the Paperless group `kenny-users` get in. Page editing follows.
+**Status:** early development (December 2026). Kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. *Accept* ends the review: the job is done, records who accepted it, and keeps the PDF, both OCR texts and the reviewed values. Kenny no longer uploads to Paperless (decision 24 in [docs/design.md](docs/design.md)); the archive comes into Kenny later through a one-time import, and what the upload taught is in [docs/paperless-import-notes.md](docs/paperless-import-notes.md). Users sign in with their Paperless username and password, until Kenny has its own accounts; only members of the Paperless group `kenny-users` get in. Page editing follows.
 
 | Document | Contents |
 | --- | --- |
@@ -84,7 +84,7 @@ Open the folder in VS Code with the C# Dev Kit and press **F5**. Two entries in 
 
 Both entries start the development database first (the task *Start database*). VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check`, `watch kenny` (hot reload without the debugger), `Start database` and `Stop database`.
 
-In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only, uploads to the development Paperless) and Tesseract for OCR. Job folders and the sign-in keys go to `src/Kenny.Web/data/` (ignored by Git); jobs, costs and the settings changed in the UI are in the development database. To start afresh, delete that folder and reset the database (`docker compose -f deploy/dev/compose.yml down -v`).
+In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only), the development Paperless for the sign-in and Tesseract for OCR. Job folders and the sign-in keys go to `src/Kenny.Web/data/` (ignored by Git); jobs, costs and the settings changed in the UI are in the development database. To start afresh, delete that folder and reset the database (`docker compose -f deploy/dev/compose.yml down -v`).
 
 **Settings.** *Settings* in the header changes the general settings while Kenny runs (date format, Mistral limit, job retention, session length, sign-in group). Saved values override `appsettings*.json` and environment variables; see [docs/design.md](docs/design.md#settings).
 
@@ -108,7 +108,7 @@ Then point Kenny at it in `src/Kenny.Web/appsettings.Local.json`, which Git igno
 
 Kenny refuses to start when the context file is missing or lacks a key, so copy it first. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md` next to the file.
 
-Uploads go to the development Paperless `https://dev.paperless.home.arpa`, as its user `kenny`. Create the user once: copy the script to the NAS (on the workstation),
+The sign-in asks the development Paperless `https://dev.paperless.home.arpa`, with the token of its user `kenny` for the group check. Create the user once: copy the script to the NAS (on the workstation),
 
 ```bash
 ssh admin-user@omnom 'mkdir -p ~/kenny-dev && chmod 700 ~/kenny-dev && cat > ~/kenny-dev/kenny_user.py' < tools/paperless-dev/kenny_user.py
@@ -128,11 +128,7 @@ and fetch the token (on the workstation; prints only its length):
 bash -c 'umask 077 && mkdir -p ~/.config/kenny && ssh admin-user@omnom "cat ~/kenny-dev/token.json" | python3 -I -c "import json,sys; sys.stdout.write([json.loads(l)[\"token\"] for l in sys.stdin if l.startswith(\"{\")][-1])" > ~/.config/kenny/paperless_token && wc -c < ~/.config/kenny/paperless_token'
 ```
 
-All three are safe to repeat. A check of the whole upload against the development Paperless (free; leaves one synthetic document there):
-
-```bash
-KENNY_LIVE_PAPERLESS=1 dotnet test -- --filter-class Kenny.Tests.Live.LivePaperlessTests
-```
+All three are safe to repeat. The script grants the permissions the former upload needed (see [docs/paperless-import-notes.md](docs/paperless-import-notes.md)); the sign-in uses only `view_user` and `view_group`.
 
 **Sign-in.** Kenny asks for a Paperless username and password and lets in only members of the group `kenny-users` (`Kenny:Paperless:SignInGroup`). The script above gives `kenny` the permissions to read users and groups for that check and creates the group empty; after running it again, add your account to `kenny-users` in the Paperless interface (*Settings → Users & Groups*) and sign in at `http://localhost:5080/sign-in`. Sessions last 30 days; the cookie keys live in `src/Kenny.Web/data/keys`, which Git ignores.
 
@@ -177,7 +173,7 @@ Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-n
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server) |
-| `src/Kenny.Core` | Configuration, the database (`Data/`, with its migrations), eSCL client, jobs, imaging, OCR, the AI step, the rules ported from OmNom, the Paperless client and upload, and the sign-in check |
+| `src/Kenny.Core` | Configuration, the database (`Data/`, with its migrations), eSCL client, jobs, imaging, OCR, the AI step, the rules ported from OmNom, the read-only Paperless client, and the sign-in check |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner |
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tests/Kenny.Tests` | Tests |

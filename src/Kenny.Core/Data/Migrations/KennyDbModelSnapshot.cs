@@ -70,10 +70,6 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("id");
 
-                    b.Property<bool>("AlreadyInPaperless")
-                        .HasColumnType("boolean")
-                        .HasColumnName("already_in_paperless");
-
                     b.Property<string>("AnalysisProblem")
                         .HasColumnType("text")
                         .HasColumnName("analysis_problem");
@@ -102,10 +98,6 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created");
 
-                    b.Property<string>("FullText")
-                        .HasColumnType("text")
-                        .HasColumnName("full_text");
-
                     b.Property<int>("MistralCharacters")
                         .HasColumnType("integer")
                         .HasColumnName("mistral_characters");
@@ -131,18 +123,6 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("pages");
 
-                    b.Property<int?>("PaperlessDocumentId")
-                        .HasColumnType("integer")
-                        .HasColumnName("paperless_document_id");
-
-                    b.Property<string>("PaperlessTaskId")
-                        .HasColumnType("text")
-                        .HasColumnName("paperless_task_id");
-
-                    b.Property<DateTimeOffset?>("PaperlessTaskSince")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("paperless_task_since");
-
                     b.Property<string>("Preset")
                         .IsRequired()
                         .HasColumnType("text")
@@ -155,6 +135,14 @@ namespace Kenny.Core.Data.Migrations
                     b.Property<int?>("PromptVersion")
                         .HasColumnType("integer")
                         .HasColumnName("prompt_version");
+
+                    b.Property<DateTimeOffset?>("Reviewed")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("reviewed_by");
 
                     b.Property<string>("ScanProblem")
                         .HasColumnType("text")
@@ -193,18 +181,6 @@ namespace Kenny.Core.Data.Migrations
                     b.Property<DateTimeOffset>("Updated")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated");
-
-                    b.Property<string>("UploadDetail")
-                        .HasColumnType("text")
-                        .HasColumnName("upload_detail");
-
-                    b.Property<string>("UploadProblem")
-                        .HasColumnType("text")
-                        .HasColumnName("upload_problem");
-
-                    b.Property<string>("UploadStep")
-                        .HasColumnType("text")
-                        .HasColumnName("upload_step");
 
                     b.Property<string>("User")
                         .IsRequired()

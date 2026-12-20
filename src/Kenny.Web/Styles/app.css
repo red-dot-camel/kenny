@@ -131,7 +131,7 @@
             text-lagoon-700;
     }
 
-    .badge.status-Proposal, .badge.grade-TextMatch, .badge.match-Existing {
+    .badge.status-Proposal, .badge.grade-TextMatch {
         @apply bg-sage-100 text-sage-700;
     }
 
@@ -139,12 +139,8 @@
         @apply bg-honey-100 text-honey-800;
     }
 
-    .badge.status-NeedsReview, .badge.grade-HeldBack, .badge.match-Unclear {
+    .badge.status-NeedsReview, .badge.grade-HeldBack {
         @apply bg-brick-100 text-brick-700;
-    }
-
-    .badge.match-New {
-        @apply bg-coral-100 text-coral-600;
     }
 
     .badge.job-Review {

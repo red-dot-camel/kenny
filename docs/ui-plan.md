@@ -19,7 +19,7 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 
 - On a PC, the review gets two columns: page preview on the left (large thumbnail, page switcher, zoom on click), fields on the right, both scrolling independently. On a phone they stack, fields first.
 - The OCR texts and the AI's proposal move into tabs under the preview (*Pages*, *Mistral text*, *Tesseract text*, *AI proposal*) instead of a long page.
-- The action bar (*Upload to Paperless*, *Analyse again*, *Discard*) stays visible at the bottom of the fields column.
+- The action bar (*Accept*, *Analyse again*, *Discard*) stays visible at the bottom of the fields column.
 
 ### 2. Suggestions where they belong
 

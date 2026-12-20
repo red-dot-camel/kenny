@@ -1,5 +1,6 @@
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kenny.Tests.Jobs;
 
@@ -178,6 +179,56 @@ public sealed class JobRunnerTests
         Assert.Equal(JobState.Cancelled, (await kenny.Store.GetAsync(old.Id, Ct))?.State);
         Assert.False(Directory.Exists(Path.Combine(kenny.Folders.Root, old.Id)));
         Assert.Equal(JobState.Scanning, (await kenny.Store.GetAsync(recent.Id, Ct))?.State);
+    }
+
+    [Fact]
+    public async Task Accept_ends_the_review_records_the_reviewer_and_keeps_the_folder()
+    {
+        await using var kenny = await new JobHarness().StartAsync();
+        var id = await kenny.SeedReviewAsync(new ReviewDraft { Title = "Testrechnung" }, mistralText: "Synthetischer Text");
+
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.AcceptAsync(id, "erika", Ct));
+
+        var job = await kenny.Store.GetAsync(id, Ct);
+        Assert.Equal(JobState.Done, job?.State);
+        Assert.Equal("erika", job?.ReviewedBy);
+        Assert.NotNull(job?.Reviewed);
+        Assert.True(kenny.Folders.Exists(id, JobFolders.DocumentPdf));
+        Assert.True(kenny.Folders.Exists(id, JobFolders.MistralText));
+        Assert.True(kenny.Folders.Exists(id, JobFolders.ReviewDraft));
+    }
+
+    [Fact]
+    public async Task Accept_is_refused_for_a_job_that_is_not_in_review_or_has_no_draft()
+    {
+        await using var kenny = await new JobHarness().StartAsync();
+        var done = await kenny.SeedReviewAsync(new ReviewDraft { Title = "Testrechnung" });
+        await kenny.Runner.AcceptAsync(done, "erika", Ct);
+        var withoutDraft = await kenny.SeedReviewAsync(new ReviewDraft { Title = "Testrechnung" });
+        kenny.Folders.Remove(withoutDraft, JobFolders.ReviewDraft);
+        var scanning = await Seed(kenny, scanning: false, updated: DateTimeOffset.UtcNow);
+
+        Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.AcceptAsync(done, "max", Ct));
+        Assert.Equal(JobCommandResult.InvalidDraft, await kenny.Runner.AcceptAsync(withoutDraft, "erika", Ct));
+        Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.AcceptAsync(scanning.Id, "erika", Ct));
+        Assert.Equal(JobCommandResult.NotFound, await kenny.Runner.AcceptAsync("missing", "erika", Ct));
+        Assert.Equal("erika", (await kenny.Store.GetAsync(done, Ct))?.ReviewedBy);
+    }
+
+    [Fact]
+    public async Task Done_job_is_never_deleted_by_retention()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var job = await Seed(kenny, scanning: false, updated: DateTimeOffset.UtcNow.AddDays(-400));
+        await kenny.Store.UpdateAsync(job.Id, j => j.State = JobState.Done, Ct);
+        await kenny.Database().Jobs.Where(j => j.Id == job.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(j => j.Updated, DateTimeOffset.UtcNow.AddDays(-400)), Ct);
+
+        await kenny.StartAsync();
+
+        Assert.Equal(JobState.Done, (await kenny.Store.GetAsync(job.Id, Ct))?.State);
+        Assert.True(Directory.Exists(Path.Combine(kenny.Folders.Root, job.Id)));
     }
 
     static async Task<Job> Seed(JobHarness kenny, bool scanning, DateTimeOffset updated)

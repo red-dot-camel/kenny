@@ -6,7 +6,7 @@ namespace Kenny.Core.Configuration;
 /// <summary>
 /// Refuses a configuration that breaks the owner's rules, so that kenny does not start with it.
 /// The OCR rules follow decision 18 in docs/design.md: Mistral OCR before retention is confirmed
-/// only with test documents and only against a development Paperless.
+/// only with test documents.
 /// </summary>
 public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
 {
@@ -42,8 +42,6 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         if (ocr.Engine == OcrEngine.Compare && !ocr.MistralRetentionConfirmed && !ocr.TestDocumentsOnly)
             errors.Add("Kenny:Ocr:Engine 'Compare' without confirmed retention needs Kenny:Ocr:TestDocumentsOnly=true.");
 
-        if (ocr.TestDocumentsOnly && !paperless.TestTargets.Any(target => SameAddress(target, paperless.Url)))
-            errors.Add("Kenny:Ocr:TestDocumentsOnly is set, so Kenny:Paperless:Url must be one of Kenny:Paperless:TestTargets (a development Paperless).");
 
         if (options.Mistral.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
             errors.Add($"Kenny:Mistral:DailyLimitUsd must be between 0 and {MaxDailyLimitUsd}.");
@@ -144,13 +142,4 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
 
     static bool IsHttpUrl(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
-
-    // Scheme, host, port and path, ignoring case and a trailing slash.
-    static bool SameAddress(string a, string b) =>
-        Uri.TryCreate(a, UriKind.Absolute, out var x)
-        && Uri.TryCreate(b, UriKind.Absolute, out var y)
-        && string.Equals(Normalise(x), Normalise(y), StringComparison.OrdinalIgnoreCase);
-
-    static string Normalise(Uri uri) =>
-        uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.Unescaped) + uri.AbsolutePath.TrimEnd('/');
 }

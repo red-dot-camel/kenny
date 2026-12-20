@@ -57,29 +57,11 @@ public sealed class Job
     public int ChatCompletionTokens { get; set; }
     public long ChatMs { get; set; }
 
-    /// <summary>Where the upload is; null outside <see cref="JobState.Uploading"/> and <see cref="JobState.Finishing"/>.</summary>
-    public UploadStep? UploadStep { get; set; }
+    /// <summary>The user who accepted the job in the review; null before.</summary>
+    public string? ReviewedBy { get; set; }
 
-    /// <summary>Why the upload failed; set with <see cref="JobState.Failed"/> after an upload.</summary>
-    public Paperless.PaperlessProblem? UploadProblem { get; set; }
-
-    /// <summary>Names of the fields behind <see cref="UploadProblem"/> (missing or differing), comma-separated; never values.</summary>
-    public string? UploadDetail { get; set; }
-
-    /// <summary>The UUID of the consumption task; kept so a retry asks for it again instead of uploading twice.</summary>
-    public string? PaperlessTaskId { get; set; }
-
-    /// <summary>When the consumption task was created, for <see cref="Paperless.PaperlessTimings.TaskTimeout"/>.</summary>
-    public DateTimeOffset? PaperlessTaskSince { get; set; }
-
-    /// <summary>The Paperless document, once Paperless created it or the checksum found it.</summary>
-    public int? PaperlessDocumentId { get; set; }
-
-    /// <summary>Paperless already had this PDF; the job finished the existing document.</summary>
-    public bool AlreadyInPaperless { get; set; }
-
-    /// <summary>Whose text Paperless indexes, as chosen in the review.</summary>
-    public OcrEngine? FullText { get; set; }
+    /// <summary>When the job was accepted.</summary>
+    public DateTimeOffset? Reviewed { get; set; }
 
     /// <summary>Estimated Mistral cost of this job in millionths of a US dollar.</summary>
     public long CostMicroUsd { get; set; }
