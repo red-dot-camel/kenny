@@ -1,19 +1,25 @@
-const initializedForms = new WeakSet();
+const initializedForms = new WeakMap();
 
 function initializePdfIntake() {
     const form = document.querySelector("#pdf-intake");
     const zone = document.querySelector("#pdf-drop-zone");
     const list = document.querySelector("#pdf-intake-files");
+    const about = document.querySelector("#pdf-intake-about");
     const results = document.querySelector("#pdf-intake-results");
     const progress = document.querySelector("#pdf-intake-progress");
-    if (!form || !zone || !list || !results || !progress || initializedForms.has(form))
+    if (!form || !zone || !list || !about || !results || !progress)
         return;
-    initializedForms.add(form);
+    const renderExistingSelection = initializedForms.get(form);
+    if (renderExistingSelection) {
+        renderExistingSelection();
+        return;
+    }
     const input = form.querySelector("input[type=file]");
     const button = form.querySelector("button[type=submit]");
     let files = [];
     let busy = false;
 
+    initializedForms.set(form, renderSelection);
     input.required = false;
     renderSelection();
 
@@ -51,8 +57,6 @@ function initializePdfIntake() {
         if (busy || files.length === 0)
             return;
         busy = true;
-        input.disabled = true;
-        button.disabled = true;
         renderSelection();
         results.classList.add("hidden");
         results.replaceChildren();
@@ -86,8 +90,6 @@ function initializePdfIntake() {
             results.classList.remove("hidden");
         } finally {
             busy = false;
-            input.disabled = false;
-            button.disabled = false;
             progress.classList.add("hidden");
             progress.textContent = "";
             renderSelection();
@@ -95,8 +97,11 @@ function initializePdfIntake() {
     });
 
     function renderSelection() {
+        input.disabled = busy;
+        button.disabled = busy;
         list.replaceChildren();
         list.hidden = files.length === 0;
+        about.hidden = files.length === 0;
         files.forEach((file, index) => {
             const row = document.createElement("li");
             row.className = "flex items-center gap-3 text-sm";
