@@ -1,6 +1,6 @@
 # Handover: scan app (new project)
 
-Paste this into a new Claude Code session in the new repository, or point the session to this file. It holds the decisions and lessons from OmNom Intelligence as of 2026-12-19.
+Paste this into a new coding-agent session (GitHub Copilot in VS Code) in the new repository, or point the session to this file. It holds the decisions and lessons from OmNom Intelligence as of 2026-12-19.
 
 ---
 

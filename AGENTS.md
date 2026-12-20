@@ -81,7 +81,7 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 - UI text is plain English in the markup; no localisation layer until more languages are planned. Keep UI text out of `Kenny.Core`: services return codes or enums that the UI turns into messages, so a later localisation touches only `Kenny.Web`.
 - Layouts are designed for the PC first (decision 4). A phone is the exception: narrow screens must stay usable, with stacked sections, but get no separate design work.
 - Styling with Tailwind utility classes in the markup, using the theme in `src/Kenny.Web/Styles/app.css` (`lagoon`, `cream`, `ink`, `coral`, `sage`, `honey`, `brick`); no new scoped `.razor.css`. Repeated pieces use the component classes there (`btn`, `card`, `input`, `alert`, `badge`). A class name built at runtime (`badge status-@x`) is invisible to Tailwind and needs an explicit rule in that file. Text keeps 4.5:1 contrast.
-- The app's name in UI text and docs is *Kenny*; lowercase `kenny` only for technical names (the Paperless user, the `kenny` command in the container, the hostname, paths, the cookie).
+- The app's name in UI text and docs is *Kenny*; lowercase `kenny` only for technical names (the Paperless user, the `kenny` command in the container, the hostname, paths, the cookie). Kenny the dog is a boy: he/him, and lines like "Good boy!" are welcome. The tagline is *Kenny – fetch that paper*, without an exclamation mark.
 
 **Domain**
 - C# identifiers are English. German JSON keys of the Mistral schema (`titel`, `kurz`, `felder`, …) are mapped with `[JsonPropertyName]`.
