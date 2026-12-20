@@ -3,6 +3,7 @@
 <nav aria-label="Settings" class="lg:sticky lg:top-4">
     <ul class="flex gap-1 overflow-x-auto lg:flex-col">
         @Item("settings", "General")
+        @Item("settings/archive-context", "Archive context")
         @* Only admins manage accounts (decision 25); the page itself also requires the role. *@
         <AuthorizeView Roles="@KennyClaims.AdminRole">
             @Item("settings/accounts", "Accounts")

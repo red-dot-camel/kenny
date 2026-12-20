@@ -47,6 +47,7 @@ public static class KennyServices
             http.Timeout = TimeSpan.FromMinutes(10);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddSingleton<Spending>();
+        services.AddSingleton<ArchiveContextStore>();
         services.AddSingleton<ArchiveContextProvider>();
         services.AddHostedService<ArchiveContextCheck>();
         services.AddHttpClient<MistralChatClient>((provider, http) =>

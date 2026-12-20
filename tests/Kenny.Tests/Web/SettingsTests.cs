@@ -97,4 +97,17 @@ public sealed class SettingsTests
         Assert.DoesNotContain("Sign-in group", html, StringComparison.Ordinal);
         Assert.Contains("Mistral limit per day", html, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Archive_context_page_shows_the_database_vocabulary_editor()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        using var client = app.CreateClient();
+
+        var html = await client.GetStringAsync(new Uri("/settings/archive-context", UriKind.Relative), Ct);
+
+        Assert.Contains("Save and export", html, StringComparison.Ordinal);
+        Assert.Contains("tagregeln", html, StringComparison.Ordinal);
+        Assert.Contains("The first start imports", html, StringComparison.Ordinal);
+    }
 }

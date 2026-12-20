@@ -1,0 +1,89 @@
+@page "/settings/archive-context"
+@rendermode InteractiveServer
+@inject SettingsEditor Editor
+@inject DateDisplay Dates
+
+<PageTitle>Archive context – Kenny</PageTitle>
+
+<h1>Settings</h1>
+<p class="muted mt-1">The database is the source of truth. The first start imports the private context once; every saved change is exported for OmNom.</p>
+
+<div class="mt-6 grid items-start gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
+    <SettingsNav />
+
+    <section class="card @@container max-w-5xl md:p-7" aria-labelledby="archive-context">
+        <h2 id="archive-context">Archive context</h2>
+        <p class="muted mt-1">Edit the complete OmNom vocabulary and rules. The JSON stays private; the log never contains values.</p>
+
+        <EditForm Model="_form" OnSubmit="SaveAsync" class="mt-5">
+            <label for="archive-context-json" class="label">OmNom-compatible context.json</label>
+            <InputTextArea id="archive-context-json" class="input mt-2 w-full resize-y font-mono text-sm leading-6"
+                           rows="28" spellcheck="false" @bind-Value="_form.Json" />
+
+            @if (_result is { Saved: false } result)
+            {
+                <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
+                    @foreach (var problem in result.Problems)
+                    {
+                        <li>@Messages.For(problem)</li>
+                    }
+                </ul>
+            }
+            else if (_result is { Saved: true })
+            {
+                <p class="alert alert-info mt-6" role="status">Saved. Kenny uses the new vocabulary now, and context.json was exported for OmNom.</p>
+            }
+
+            <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-cream-200 pt-5">
+                <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Saving…" : "Save and export")</button>
+                <button type="button" class="btn" disabled="@_saving" @onclick="Load">Undo changes</button>
+                @if (Editor.ArchiveContextChange is { } change)
+                {
+                    <span class="ml-auto text-sm text-ink-400">Last changed by @change.ChangedBy, @Dates.DateTime(change.Changed)</span>
+                }
+            </div>
+        </EditForm>
+    </section>
+</div>
+
+@code {
+    [CascadingParameter]
+    Task<AuthenticationState>? Authentication { get; set; }
+
+    ArchiveContextForm _form = new();
+    SettingsSaveResult? _result;
+    bool _saving;
+
+    protected override void OnInitialized() => Load();
+
+    void Load()
+    {
+        _form = new ArchiveContextForm { Json = Editor.ArchiveContext };
+        _result = null;
+    }
+
+    async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            var user = Authentication is null ? null : (await Authentication).User.Identity?.Name;
+            _result = await Editor.SaveArchiveContextAsync(_form.Json, user ?? "unknown", CancellationToken.None);
+            if (_result.Saved)
+            {
+                var saved = _result;
+                Load();
+                _result = saved;
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    sealed class ArchiveContextForm
+    {
+        public string Json { get; set; } = "";
+    }
+}

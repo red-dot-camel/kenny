@@ -295,6 +295,9 @@ public static class Messages
         SettingsProblem.RetentionDays => "Empty job retention must be between 1 and 365 days.",
         SettingsProblem.SessionDays => "The session length must be between 1 and 365 days.",
         SettingsProblem.InvalidConfiguration => "These settings would make Kenny's configuration invalid. The log names the setting.",
+        SettingsProblem.ArchiveContextInvalid => "The archive context is not valid OmNom JSON. The log names the kind of validation error, never a value.",
+        SettingsProblem.ArchiveExportNotWritable => "The database change was not saved because context.json cannot be replaced. Check the mount, directory permissions and ownership; it must be writable, not a read-only single-file mount.",
+        SettingsProblem.ArchiveVocabularyInUse => "The database change was not saved because a removed tag or field, or a changed field type, is still used by an archive document.",
         _ => problem.ToString(),
     };
 }

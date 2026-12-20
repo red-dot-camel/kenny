@@ -11,6 +11,7 @@ namespace Kenny.Core.Settings;
 /// </summary>
 public sealed partial class SettingsEditor(
     SettingsStore store,
+    ArchiveContextStore archiveContext,
     SettingsOverlay overlay,
     IOptionsMonitor<KennyOptions> options,
     ILogger<SettingsEditor> logger)
@@ -22,6 +23,15 @@ public sealed partial class SettingsEditor(
     public GeneralSettings GeneralDefaults => overlay.Defaults;
 
     public SettingChange? GeneralChange => store.GeneralChange;
+
+    /// <summary>The archive context stored in PostgreSQL, as editable OmNom JSON.</summary>
+    public string ArchiveContext => archiveContext.Json;
+
+    /// <summary>Who last changed the archive context in the UI.</summary>
+    public SettingChange? ArchiveContextChange => archiveContext.Change;
+
+    public Task<SettingsSaveResult> SaveArchiveContextAsync(string json, string username, CancellationToken cancellationToken) =>
+        archiveContext.SaveAsync(json, username, cancellationToken);
 
     /// <summary>
     /// Saves the general settings. Every value must be set (the page always sends all of them); values that equal the
