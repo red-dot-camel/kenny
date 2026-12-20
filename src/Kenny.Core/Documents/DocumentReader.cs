@@ -25,7 +25,7 @@ public sealed class DocumentReader(IDbContextFactory<KennyDb> databases)
             .Select(d => new DocumentDetails(
                 d.Id, d.OwnerId, d.HouseholdVisible,
                 new DocumentDetails.SourceLink(d.Source, d.SourceItemId, d.SourcePart),
-                d.Title, d.Summary, d.DocumentDate,
+                d.FiledAt, d.Title, d.Summary, d.DocumentDate,
                 d.Correspondent == null ? null : new DocumentDetails.Label(d.Correspondent.Id, d.Correspondent.Name),
                 d.Type == null ? null : new DocumentDetails.Label(d.Type.Id, d.Type.Name),
                 d.Tags.OrderBy(t => t.Name).ThenBy(t => t.Id)

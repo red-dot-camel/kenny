@@ -6,6 +6,7 @@ public sealed record DocumentDetails(
     int OwnerId,
     bool HouseholdVisible,
     DocumentDetails.SourceLink Source,
+    DateTimeOffset? FiledAt,
     string Title,
     string Summary,
     DateOnly? DocumentDate,
