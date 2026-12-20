@@ -33,17 +33,21 @@ public sealed class AskKennyTests
         await using var provider = Services(database, retriever, chat);
         var service = provider.GetRequiredService<AskKenny>();
         var conversation = Guid.NewGuid();
-        var scope = new ResearchScope(new() { Text = "approved", Limit = 25 }, [document]);
+        var workspace = new ResearchWorkspaceState
+        {
+            Filters = new() { Text = "approved", Limit = 25 },
+            SelectedIds = [document],
+        };
         var caller = new SignedInUser(7, "tester", "Tester", false, "synthetic");
-        var first = await service.AskAsync(new(conversation, "What is approved?", scope, []), caller, Ct);
+        var first = await service.AskAsync(new(conversation, "What is approved?", workspace, []), caller, Ct);
         var second = await service.AskAsync(
-            new(conversation, "And what currency is it?", scope,
+            new(conversation, "And what currency is it?", workspace,
                 [new("What is approved?", "The approved amount is cited.")]),
             caller, Ct);
 
         Assert.Equal(ResearchAnswerStatus.Answered, first.Status);
         Assert.Equal(ResearchAnswerStatus.Answered, second.Status);
-        Assert.All(retriever.Requests, request => Assert.Equal(scope, request.Scope));
+        Assert.All(retriever.Requests, request => Assert.Same(workspace, request.Workspace));
         Assert.Equal(2, chat.Requests.Count);
         var followup = chat.Requests[1];
         Assert.Equal(["system", "user", "assistant", "user"], followup.Select(m => m.Role.ToString()));
@@ -79,15 +83,15 @@ public sealed class AskKennyTests
 
     sealed class FakeRetriever(ResearchEvidenceSet evidence) : IResearchEvidenceRetriever
     {
-        public List<(ResearchScope Scope, string Question, SignedInUser? Caller)> Requests { get; } = [];
+        public List<(ResearchWorkspaceState Workspace, string Question, SignedInUser? Caller)> Requests { get; } = [];
 
         public Task<ResearchEvidenceSet> RetrieveAsync(
-            ResearchScope scope,
+            ResearchWorkspaceState workspace,
             string question,
             SignedInUser? caller,
             CancellationToken cancellationToken)
         {
-            Requests.Add((scope, question, caller));
+            Requests.Add((workspace, question, caller));
             return Task.FromResult(evidence);
         }
     }

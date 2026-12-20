@@ -11,35 +11,33 @@ public sealed class ClassicResearchEvidenceRetriever(DocumentSearch search, Docu
     const int MaxCharacters = 100_000;
 
     public async Task<ResearchEvidenceSet> RetrieveAsync(
-        ResearchScope scope,
+        ResearchWorkspaceState workspace,
         string question,
         SignedInUser? caller,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(workspace);
         ArgumentException.ThrowIfNullOrWhiteSpace(question);
-        scope.Validate();
         if (caller is null)
             return new([]);
 
         IReadOnlyList<DocumentSearchHit> hits;
-        if (scope.SelectedDocumentIds.Count > 0)
-            hits = await VisibleSelectionAsync(scope, caller, cancellationToken).ConfigureAwait(false);
+        if (workspace.SelectedIds.Count > 0)
+            hits = await VisibleSelectionAsync(workspace, caller, cancellationToken).ConfigureAwait(false);
         else
         {
-            var visible = await search.SearchAsync(scope.Search with { Offset = 0, Limit = 25 },
-                caller, cancellationToken).ConfigureAwait(false);
+            var visible = await search.SearchAsync(workspace.Filters, caller, cancellationToken).ConfigureAwait(false);
             if (visible.Count == 0)
                 return new([]);
             var visibleIds = visible.Select(h => h.DocumentId).ToHashSet();
-            var ranked = await search.SearchAsync(scope.Search with { Text = question, Offset = 0, Limit = 25 },
+            var ranked = await search.SearchAsync(workspace.Filters with { Text = question, Offset = 0, Limit = 100 },
                 caller, cancellationToken).ConfigureAwait(false);
             hits = ranked.Where(h => visibleIds.Contains(h.DocumentId)).ToArray();
             if (hits.Count == 0)
                 hits = visible;
         }
 
-        var selected = scope.SelectedDocumentIds.ToHashSet();
+        var selected = workspace.SelectedIds.ToHashSet();
         var pages = new List<ResearchEvidence>();
         foreach (var hit in hits)
         {
@@ -65,25 +63,18 @@ public sealed class ClassicResearchEvidenceRetriever(DocumentSearch search, Docu
     }
 
     async Task<IReadOnlyList<DocumentSearchHit>> VisibleSelectionAsync(
-        ResearchScope scope,
+        ResearchWorkspaceState workspace,
         SignedInUser caller,
         CancellationToken cancellationToken)
     {
-        var selected = scope.SelectedDocumentIds.ToHashSet();
         var visible = new List<DocumentSearchHit>();
-        var offset = 0;
-        while (visible.Count < selected.Count)
+        foreach (var id in workspace.SelectedIds)
         {
-            var hits = await search.SearchAsync(scope.Search with
-            {
-                Text = null,
-                Offset = offset,
-                Limit = 100,
-            }, caller, cancellationToken).ConfigureAwait(false);
-            visible.AddRange(hits.Where(h => selected.Contains(h.DocumentId)));
-            if (hits.Count == 0)
-                break;
-            offset += hits.Count;
+            var document = await reader.GetAsync(id, caller, cancellationToken).ConfigureAwait(false);
+            if (document is not null)
+                visible.Add(new(document.Id, document.Title, document.DocumentDate, null));
+            if (visible.Count > MaxPages)
+                return [.. visible];
         }
         return visible;
     }

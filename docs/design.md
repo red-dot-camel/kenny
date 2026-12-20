@@ -171,16 +171,28 @@ R1 adds `DocumentSearch.SearchAsync`, an application contract in `Kenny.Core/Doc
 
 See [the synthetic benchmark method](development.md#classic-search-benchmark) for measuring the research latency target.
 
+## Resumable research workspace
+
+R2 adds `/research` on top of the archive-only R1 query. One `research_workspaces` row per account stores the complete search request, grouping choice and ordered selected document IDs as `jsonb` in PostgreSQL. Search and selection saves replace that account's state atomically, so signing in from another browser resumes the same filters and selection. The state is independent of cookies, browser storage and scan jobs; accounts and access still come from the current signed-in session.
+
+Results use the same current-account, enabled-account, security-stamp and owner/household predicate as `DocumentSearch` and D8. Review jobs and unaccepted drafts are never queried, by default or by an optional flag. Results can be grouped by correspondent, document type or document month and show the best matching passage plus a D8 preview when one exists. A selection may include documents from other result pages and remains present when filters change. IDs that are no longer visible are removed when the workspace is refreshed; export and download refuse to silently continue if the saved selection changes after that refresh.
+
+The page has two actions, both generated from the persisted selection rather than a caller-supplied ID list:
+
+- **Export selection** returns versioned JSON with exactly the selected visible archive records, metadata, typed fields, stable page/text references and asset hashes. It contains the available page text but no private filesystem paths, and the response is private and non-cacheable.
+- **Download originals** returns one non-cacheable ZIP containing every original asset for exactly those selected documents. A selected document without an original is an explicit failure rather than a partial archive.
+
+Neither action adds permanent tags or changes document metadata. The generated files stay outside the archive and are not retained by Kenny after the response.
+
 ## Ask Kenny with cited evidence
 
-Q2 adds `/research` for the R1 search contract and `/research/ask` for a scoped conversation. The R1 filters and selected
-document IDs travel in a URL-safe, content-free scope value. Search and selection survive navigation to and from the
-conversation; follow-up questions stay in the browser circuit and are not written to archive or AI-task rows. Selecting
-none means the visible R1 result scope, while a selection narrows that scope exactly to the selected IDs that still match
-the filters and the D2 access predicate.
+Q2 adds `/research/ask` to the persisted R2 workspace. Ask Kenny reloads the current account's saved filters and ordered
+selection, normalises inaccessible IDs and keeps follow-up turns in the browser circuit. A selected ID remains in scope
+even when the visible filter page has changed, as R2 promises; with no selection, the current filtered R1 result page is
+the scope. The *Back to results* action returns to the same persisted workspace.
 
 `IResearchEvidenceRetriever` is the provider boundary. `ClassicResearchEvidenceRetriever` uses R1 today and intersects
-question ranking with the already-visible scope; Q1 can replace it with hybrid vector/classic retrieval without changing
+question ranking with the visible result page; Q1 can replace it with hybrid vector/classic retrieval without changing
 the answer validator or UI. It chooses at most one page-text engine in the order Embedded, Mistral, Tesseract and refuses
 an over-large evidence set rather than silently omitting part of a selection. Missing embeddings therefore cannot make
 classic search unavailable.

@@ -1272,6 +1272,27 @@ namespace Kenny.Core.Data.Migrations
                     b.ToTable("paperless_import_jobs", (string)null);
                 });
 
+            modelBuilder.Entity("Kenny.Core.Research.ResearchWorkspace", b =>
+                {
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("Changed")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed");
+
+                    b.Property<string>("StateJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("state_json");
+
+                    b.HasKey("AccountId")
+                        .HasName("pk_research_workspaces");
+
+                    b.ToTable("research_workspaces", (string)null);
+                });
+
             modelBuilder.Entity("Kenny.Core.Settings.SettingRow", b =>
                 {
                     b.Property<string>("Key")
@@ -1506,6 +1527,16 @@ namespace Kenny.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_paperless_import_jobs_accounts_owner_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Research.ResearchWorkspace", b =>
+                {
+                    b.HasOne("Kenny.Core.Access.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_research_workspaces_accounts_account_id");
                 });
 
             modelBuilder.Entity("document_tag_links", b =>

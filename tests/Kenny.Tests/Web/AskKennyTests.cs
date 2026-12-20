@@ -2,7 +2,6 @@ using Kenny.Core.Access;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Research;
-using Kenny.Web.Research;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,22 +22,23 @@ public sealed class AskKennyTests
         await using var app = new KennyWebFactory(Settings);
         var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
         var documentId = await AddVisibleDocumentAsync(databases);
-        var scope = new ResearchScope(
-            new DocumentSearchRequest { Text = "receipt", Limit = 25 },
-            [documentId]);
-        var encoded = ResearchScopeCodec.Encode(scope);
+        var workspace = app.Services.GetRequiredService<ResearchWorkspaceService>();
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        await workspace.SaveAsync(new ResearchWorkspaceState
+        {
+            Filters = new DocumentSearchRequest { Text = "receipt", Limit = 25 },
+            SelectedIds = [documentId],
+        }, caller, Ct);
         using var client = app.CreateClient();
 
-        var research = await client.GetStringAsync(
-            new Uri("/research?scope=" + ResearchScopeCodec.Escape(encoded), UriKind.Relative), Ct);
-        var ask = await client.GetStringAsync(
-            new Uri("/research/ask?scope=" + ResearchScopeCodec.Escape(encoded), UriKind.Relative), Ct);
+        var research = await client.GetStringAsync(new Uri("/research", UriKind.Relative), Ct);
+        var ask = await client.GetStringAsync(new Uri("/research/ask", UriKind.Relative), Ct);
 
         Assert.Contains("Synthetic receipt", research, StringComparison.Ordinal);
-        Assert.Contains("Selected for Ask Kenny", research, StringComparison.Ordinal);
+        Assert.Contains("Ask Kenny", research, StringComparison.Ordinal);
         Assert.Contains("1 selected documents", ask, StringComparison.Ordinal);
         Assert.Contains("Follow-up questions keep this same scope", ask, StringComparison.Ordinal);
-        Assert.Contains("/research?scope=", ask, StringComparison.Ordinal);
+        Assert.Contains("Back to results", ask, StringComparison.Ordinal);
     }
 
     static async Task<Guid> AddVisibleDocumentAsync(IDbContextFactory<KennyDb> databases)

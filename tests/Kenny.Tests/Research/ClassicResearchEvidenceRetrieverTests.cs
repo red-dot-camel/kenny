@@ -11,7 +11,7 @@ public sealed class ClassicResearchEvidenceRetrieverTests
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Selection_only_retrieves_visible_documents_that_still_match_the_filters()
+    public async Task Selection_only_retrieves_visible_documents_and_survives_filter_changes()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
         await using var db = database.CreateDbContext();
@@ -24,20 +24,21 @@ public sealed class ClassicResearchEvidenceRetrieverTests
         db.Documents.AddRange(visible, household, privateDocument);
         await db.SaveChangesAsync(Ct);
         var retriever = new ClassicResearchEvidenceRetriever(new DocumentSearch(database), new DocumentReader(database));
-        var scope = new ResearchScope(
-            new DocumentSearchRequest
+        var workspace = new ResearchWorkspaceState
+        {
+            Filters = new DocumentSearchRequest
             {
                 Text = "receipt",
-                FromDate = new(2026, 1, 1),
-                ThroughDate = new(2026, 1, 2),
+                FromDate = new(2027, 1, 1),
                 Limit = 25,
             },
-            [visible.Id, household.Id, privateDocument.Id]);
+            SelectedIds = [visible.Id, household.Id, privateDocument.Id],
+        };
 
-        var result = await retriever.RetrieveAsync(scope, "What is the selected total?", Session(owner), Ct);
+        var result = await retriever.RetrieveAsync(workspace, "What is the selected total?", Session(owner), Ct);
 
         Assert.False(result.TooLarge);
-        Assert.Equal(new[] { visible.Id, household.Id }, result.Pages.Select(p => p.DocumentId).Order());
+        Assert.Equal(new[] { visible.Id, household.Id }.Order(), result.Pages.Select(p => p.DocumentId).Order());
         Assert.All(result.Pages, page => Assert.Contains("EUR", page.Text, StringComparison.Ordinal));
         Assert.DoesNotContain(result.Pages, page => page.DocumentId == privateDocument.Id);
     }

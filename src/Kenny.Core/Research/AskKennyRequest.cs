@@ -4,7 +4,7 @@ namespace Kenny.Core.Research;
 public sealed record AskKennyRequest(
     Guid ConversationId,
     string Question,
-    ResearchScope Scope,
+    ResearchWorkspaceState Workspace,
     IReadOnlyList<ResearchTurn> History)
 {
     public void Validate()
@@ -14,9 +14,13 @@ public sealed record AskKennyRequest(
         ArgumentException.ThrowIfNullOrWhiteSpace(Question);
         if (Question.Length > 1000)
             throw new ArgumentException("The question is too long.", nameof(Question));
-        ArgumentNullException.ThrowIfNull(Scope);
+        ArgumentNullException.ThrowIfNull(Workspace);
         ArgumentNullException.ThrowIfNull(History);
-        Scope.Validate();
+        ArgumentNullException.ThrowIfNull(Workspace.Filters);
+        ArgumentNullException.ThrowIfNull(Workspace.SelectedIds);
+        if (!Enum.IsDefined(Workspace.GroupBy) || Workspace.SelectedIds.Count > 5_000
+            || Workspace.SelectedIds.Any(id => id == Guid.Empty))
+            throw new ArgumentException("The research workspace is invalid.", nameof(Workspace));
         if (History.Count > 20)
             throw new ArgumentException("The conversation has too many turns.", nameof(History));
     }

@@ -9,7 +9,7 @@ namespace Kenny.Core.Research;
 public interface IResearchEvidenceRetriever
 {
     Task<ResearchEvidenceSet> RetrieveAsync(
-        ResearchScope scope,
+        ResearchWorkspaceState workspace,
         string question,
         SignedInUser? caller,
         CancellationToken cancellationToken);

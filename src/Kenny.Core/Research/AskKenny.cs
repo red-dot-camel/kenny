@@ -38,7 +38,7 @@ public sealed class AskKenny(
         try
         {
             var found = await evidence.RetrieveAsync(
-                request.Scope, request.Question, caller, cancellationToken).ConfigureAwait(false);
+                request.Workspace, request.Question, caller, cancellationToken).ConfigureAwait(false);
             if (found.TooLarge)
                 return await CompleteAsync(task, AiTaskState.Skipped, "ScopeTooLarge",
                     CitedAnswerPolicy.Insufficient("This scope is too large to inspect safely. Select fewer documents and try again."),

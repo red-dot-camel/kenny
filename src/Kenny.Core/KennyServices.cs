@@ -105,6 +105,7 @@ public static class KennyServices
         services.AddSingleton(provider => new ArchiveBlobStore(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Archive.Folder));
         services.AddSingleton<DocumentWriter>();
         services.AddSingleton<DocumentSearch>();
+        services.AddSingleton<ResearchWorkspaceService>();
         services.AddSingleton<IResearchEvidenceRetriever, ClassicResearchEvidenceRetriever>();
         services.AddSingleton<AskKenny>();
         services.AddSingleton<MaintenanceSuggestionService>();

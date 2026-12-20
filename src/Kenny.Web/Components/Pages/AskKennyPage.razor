@@ -1,6 +1,7 @@
 @page "/research/ask"
 @rendermode InteractiveServer
 @inject AskKenny Kenny
+@inject ResearchWorkspaceService Workspace
 
 <PageTitle>Ask Kenny – Kenny</PageTitle>
 
@@ -9,10 +10,14 @@
         <h1>Ask Kenny</h1>
         <p class="muted mt-1">Questions stay inside the visible research scope, and every factual claim must cite a document page.</p>
     </div>
-    <a class="btn" href="@ResultsUrl">Back to results</a>
+    <a class="btn" href="research">Back to results</a>
 </div>
 
-@if (_scope is null)
+@if (!_loaded)
+{
+    <p class="muted mt-6 flex items-center gap-2" role="status"><span class="spinner"></span> Opening the research workspace…</p>
+}
+else if (_workspace is null)
 {
     <p class="alert alert-problem mt-6" role="alert">@_problem</p>
 }
@@ -20,8 +25,8 @@ else
 {
     <section class="card mt-6" aria-label="Research scope">
         <p class="text-sm">
-            <strong>@(_scope.SelectedDocumentIds.Count > 0 ? $"{_scope.SelectedDocumentIds.Count} selected documents" : "Filtered visible results")</strong>
-            · @ResearchScopeCodec.Summary(_scope)
+            <strong>@(_workspace.SelectedIds.Count > 0 ? $"{_workspace.SelectedIds.Count} selected documents" : "Current filtered result page")</strong>
+            · @ScopeSummary(_workspace)
         </p>
         <p class="muted mt-2 text-sm">Follow-up questions keep this same scope and conversation. Kenny does not persist questions or answers in the archive.</p>
     </section>
@@ -101,42 +106,31 @@ else
 }
 
 @code {
-    [SupplyParameterFromQuery(Name = "scope")]
-    public string? EncodedScope { get; set; }
-
     [CascadingParameter]
     Task<AuthenticationState>? Authentication { get; set; }
 
     readonly Guid _conversationId = Guid.NewGuid();
     readonly List<ConversationEntry> _conversation = [];
-    ResearchScope? _scope;
+    ResearchWorkspaceState? _workspace;
     string? _problem;
     string _question = "";
     bool _asking;
-    string ResultsUrl => _scope is null
-        ? "/research"
-        : "/research?scope=" + ResearchScopeCodec.Escape(ResearchScopeCodec.Encode(_scope));
+    bool _loaded;
 
-    protected override void OnParametersSet()
+    protected override async Task OnInitializedAsync()
     {
-        try
-        {
-            var next = ResearchScopeCodec.Decode(EncodedScope);
-            if (_scope is not null && !Equals(_scope, next))
-                _conversation.Clear();
-            _scope = next;
-            _problem = null;
-        }
-        catch (ArgumentException)
-        {
-            _scope = null;
-            _problem = "This Ask Kenny address does not contain a valid research scope. Return to Research and select the visible documents again.";
-        }
+        var state = Authentication is null ? null : await Authentication;
+        var caller = state is null ? null : KennyClaims.SignedIn(state.User);
+        var snapshot = await Workspace.GetAsync(caller, CancellationToken.None);
+        _workspace = snapshot?.State;
+        if (_workspace is null)
+            _problem = "This research workspace is not available to the signed-in account.";
+        _loaded = true;
     }
 
     async Task AskAsync()
     {
-        if (_scope is null || _asking || string.IsNullOrWhiteSpace(_question))
+        if (_workspace is null || _asking || string.IsNullOrWhiteSpace(_question))
             return;
         var question = _question.Trim();
         var history = _conversation.Select(e => new ResearchTurn(e.Question, HistoryAnswer(e.Answer))).ToArray();
@@ -144,7 +138,7 @@ else
         _asking = true;
         try
         {
-            var answer = await Kenny.AskAsync(new(_conversationId, question, _scope, history),
+            var answer = await Kenny.AskAsync(new(_conversationId, question, _workspace, history),
                 state is null ? null : KennyClaims.SignedIn(state.User), CancellationToken.None);
             _conversation.Add(new(question, answer));
             _question = "";
@@ -193,6 +187,26 @@ else
     {
         var number = value.ToString("0.##", CultureInfo.InvariantCulture);
         return currency.Length == 0 ? number : currency + " " + number;
+    }
+
+    static string ScopeSummary(ResearchWorkspaceState workspace)
+    {
+        var filters = new List<string>();
+        if (!string.IsNullOrWhiteSpace(workspace.Filters.Text))
+            filters.Add("text “" + workspace.Filters.Text + "”");
+        if (workspace.Filters.CorrespondentId is int correspondent)
+            filters.Add("correspondent " + correspondent);
+        if (workspace.Filters.TypeId is int type)
+            filters.Add("type " + type);
+        if (workspace.Filters.TagIds.Count > 0)
+            filters.Add(workspace.Filters.TagIds.Count + " tags");
+        if (workspace.Filters.FromDate is DateOnly from)
+            filters.Add("from " + from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        if (workspace.Filters.ThroughDate is DateOnly through)
+            filters.Add("through " + through.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        if (workspace.Filters.NumericRanges.Count > 0)
+            filters.Add(workspace.Filters.NumericRanges.Count + " numeric filters");
+        return filters.Count == 0 ? "all visible archive documents" : string.Join(", ", filters);
     }
 
     sealed record ConversationEntry(string Question, ResearchAnswer Answer);
