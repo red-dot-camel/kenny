@@ -99,6 +99,21 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public async Task Settings_usage_shows_the_current_daily_limit()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var editor = app.Services.GetRequiredService<SettingsEditor>();
+        var saved = await editor.SaveGeneralAsync(Changed(editor, g => g with { DailyLimitUsd = 3.5m }), TestUser.Username, Ct);
+        Assert.True(saved.Saved);
+        using var client = app.CreateClient();
+
+        var html = await client.GetStringAsync(new Uri("/settings", UriKind.Relative), Ct);
+
+        Assert.Contains("id=\"usage\"", html, StringComparison.Ordinal);
+        Assert.Contains("daily limit of $3.50", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Archive_context_page_shows_the_database_vocabulary_editor()
     {
         await using var app = new KennyWebFactory(Settings);

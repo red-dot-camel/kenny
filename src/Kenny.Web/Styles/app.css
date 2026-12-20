@@ -69,12 +69,21 @@
         @apply outline-2 outline-offset-2 outline-lagoon-400;
     }
 
+    /* Navigation focuses headings for screen readers, not as interactive controls. */
+    h1:focus-visible {
+        @apply outline-none;
+    }
+
     code {
         @apply rounded bg-cream-200 px-1 py-0.5 text-sm;
     }
 }
 
 @layer components {
+    .pdf-drop-active {
+        @apply ring-2 ring-lagoon-400;
+    }
+
     .card {
         @apply rounded-2xl border border-cream-200 bg-white p-5 shadow-sm shadow-cream-300/40;
     }

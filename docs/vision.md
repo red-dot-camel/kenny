@@ -45,18 +45,20 @@ know what happened or what to do next.
 | **Maintenance** | Improve my archive. | Impact per minute |
 
 ```text
-Kenny       Ingest       Research       Maintenance        Settings
+Kenny       Home       Inbox       Research       History       Account
 ------------------------------------------------------------------
 
                        Current workspace
 
 ------------------------------------------------------------------
-Activity       2 processing    5 ready for review    1 needs help
+Inbox       2 processing    5 ready for review    1 needs attention
 ```
 
-These are the three primary navigation entries. Settings are separate. Jobs
-are available everywhere, not a fourth workflow. Correspondents, tags, custom
-fields, scanners and models appear where they help accomplish a task.
+The primary navigation is Home, Inbox, Research and History. The account menu
+holds settings, usage and costs, maintenance and sign-out. The three workflows
+remain useful ways to organise the product, not navigation labels.
+Correspondents, tags, custom fields, scanners and models appear where they help
+accomplish a task.
 
 ## 3. Ingest: capture now, deal with it later
 
@@ -288,9 +290,10 @@ Use a common vocabulary: **Queued**, **Running**, **Needs attention**,
 **Paused**, **Completed**, **Failed**, **Cancelled**. Do not force a scan,
 a conversation and a migration through one technical state machine.
 
-A global activity centre groups **Needs you**, **Working**, **Continue**
-and **History**. Show decisions, not a log of internal tasks. The application
-follows the user across devices.
+The Inbox groups **All**, **Ready for review**, **Processing** and **Needs
+attention**; History holds accepted work. A contextual **Review next** action
+opens the next ready document. Show decisions, not a log of internal tasks.
+The application follows the user across devices.
 
 ### The trust boundary
 
@@ -367,7 +370,7 @@ These are recommended defaults, not amendments to existing owner decisions.
 
 | Choice | Recommendation |
 | --- | --- |
-| Landing page | Lightweight home with three entry points, quick search and resumable work. |
+| Landing page | Task-oriented Home for scanning and uploading, with contextual unfinished work. |
 | Scanning session | Group independent ingest jobs. |
 | Capture retention | Never expire captured documents awaiting review. |
 | Search before acceptance | Offer a clearly separate inbox scope once text is available. |

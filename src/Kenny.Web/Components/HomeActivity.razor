@@ -1,0 +1,54 @@
+@rendermode InteractiveServer
+@inherits InboxObserver
+
+@if (Snapshot is { } snapshot)
+{
+    var scanning = snapshot.Working.Count(job => job.State == JobState.Scanning);
+    var processing = snapshot.Working.Count - scanning;
+    var limited = snapshot.Ready.Concat(snapshot.Working).Concat(snapshot.Recovery)
+        .Any(job => job.MistralProblem == MistralOcrProblem.DailyLimit || job.AnalysisProblem == AnalysisProblem.DailyLimit);
+    @if (snapshot.Ready.Count + snapshot.Working.Count + snapshot.Recovery.Count > 0 || limited)
+    {
+        <section class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-sage-100 px-5 py-4" aria-label="Inbox activity" role="status">
+            <img src="@Assets["img/inbox.webp"]" alt="" width="256" height="174" class="h-8 w-10 object-contain" />
+            @if (snapshot.Ready.Count > 0)
+            {
+                <span class="font-semibold">@snapshot.Ready.Count ready for review</span>
+            }
+            @if (processing > 0)
+            {
+                <span>@processing processing</span>
+            }
+            @if (scanning > 0)
+            {
+                <span>@scanning scanning</span>
+            }
+            @if (snapshot.Recovery.Count > 0)
+            {
+                <span class="font-semibold text-brick-700">@snapshot.Recovery.Count @(snapshot.Recovery.Count == 1 ? "needs" : "need") attention</span>
+            }
+            @if (limited)
+            {
+                <span>AI processing was limited for a document.</span>
+            }
+            <span class="ml-auto flex flex-wrap gap-x-4 gap-y-2">
+                @if (snapshot.Next is not null)
+                {
+                    <a href="continue" class="font-semibold">Review next →</a>
+                }
+                @if (snapshot.Working.Count > 0)
+                {
+                    <a href="inbox/processing" class="font-semibold">View progress</a>
+                }
+                @if (snapshot.Recovery.Count > 0)
+                {
+                    <a href="inbox/attention" class="font-semibold">Check documents</a>
+                }
+                @if (limited)
+                {
+                    <a href="settings#usage" class="font-semibold">View usage</a>
+                }
+            </span>
+        </section>
+    }
+}
