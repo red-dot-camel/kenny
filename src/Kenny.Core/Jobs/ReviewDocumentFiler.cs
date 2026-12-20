@@ -39,8 +39,11 @@ public sealed class ReviewDocumentFiler(
         var sourceFiles = folders.Pages(job.Id).ToDictionary(
             path => Path.GetFileName(path) ?? throw new IOException($"A source file for job {job.Id} has no name."),
             StringComparer.Ordinal);
+        if (job.Source == JobSource.Pdf && folders.Exists(job.Id, JobFolders.OriginalPdf))
+            sourceFiles.Add(JobFolders.OriginalPdf, folders.File(job.Id, JobFolders.OriginalPdf));
         var tesseract = await processor.OcrPagesAsync(job.Id, OcrEngine.Tesseract, cancellationToken).ConfigureAwait(false) ?? [];
         var mistral = await processor.OcrPagesAsync(job.Id, OcrEngine.Mistral, cancellationToken).ConfigureAwait(false) ?? [];
+        var embedded = await processor.OcrPagesAsync(job.Id, PageTextEngine.Embedded, cancellationToken).ConfigureAwait(false) ?? [];
         var vocabulary = await ResolveVocabularyAsync(job, draft, cancellationToken).ConfigureAwait(false);
         var proposal = await processor.ProposalAsync(job.Id, cancellationToken).ConfigureAwait(false);
         var evidence = proposal?.Review?.Checks.Select(check => new DocumentFiling.Evidence(
@@ -54,6 +57,8 @@ public sealed class ReviewDocumentFiler(
                 texts.Add(new(PageTextEngine.Tesseract, local.Text));
             if (mistral.FirstOrDefault(p => p.SourcePage == page.Number) is { } cloud)
                 texts.Add(new(PageTextEngine.Mistral, cloud.Text));
+            if (embedded.FirstOrDefault(p => p.SourcePage == page.Number) is { } layer)
+                texts.Add(new(PageTextEngine.Embedded, layer.Text));
             return new DocumentFiling.Page(page.Number, page.Number, texts);
         }).ToList();
 
@@ -61,11 +66,16 @@ public sealed class ReviewDocumentFiler(
         try
         {
             var assets = new List<DocumentFiling.Asset>();
+            foreach (var sourcePages in pages.GroupBy(page => page.OriginalFile, StringComparer.Ordinal))
+            {
+                if (!sourceFiles.TryGetValue(sourcePages.Key, out var original))
+                    throw new IOException($"The source page {sourcePages.First().Number} for job {job.Id} is missing.");
+                assets.Add(OpenAsset(original, DocumentAssetKind.Original,
+                    sourcePages.Select(page => new DocumentFiling.AssetPage(
+                        sourcePages.Key == JobFolders.OriginalPdf ? page.Number : 1, page.Number)).ToList(), streams));
+            }
             foreach (var page in pages)
             {
-                if (!sourceFiles.TryGetValue(page.OriginalFile, out var original))
-                    throw new IOException($"The source page {page.Number} for job {job.Id} is missing.");
-                assets.Add(OpenAsset(original, DocumentAssetKind.Original, page.Number, streams));
                 var preview = folders.File(job.Id, page.PreviewFile);
                 if (!File.Exists(preview))
                     throw new IOException($"The preview page {page.Number} for job {job.Id} is missing.");
