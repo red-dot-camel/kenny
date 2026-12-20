@@ -88,6 +88,8 @@ public sealed partial class JobFlowTests
         folders.Create(id);
         await folders.WriteTextAsync(id, JobFolders.PagesJson,
             """[{"Number":1,"SkewAngle":0,"Deskewed":false,"DarkShare":0.04,"Blank":false},{"Number":2,"SkewAngle":1.5,"Deskewed":true,"DarkShare":0.03,"Blank":false}]""", Ct);
+        await folders.WritePageAsync(id, 1, [1], "image/jpeg", Ct);
+        await folders.WritePageAsync(id, 2, [2], "image/jpeg", Ct);
         await folders.WriteTextAsync(id, JobFolders.TesseractText, "Synthetischer Text", Ct);
         await app.Services.GetRequiredService<JobStore>().AddAsync(new Job
         {

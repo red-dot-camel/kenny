@@ -85,7 +85,7 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     public void DeleteProcessingFiles(string jobId)
     {
         var folder = PathOf(jobId);
-        foreach (var name in new[] { PagesJson, DocumentPdf, TesseractText, MistralText, AiReply, ReviewDraft })
+        foreach (var name in new[] { PagesJson, DocumentPdf, TesseractText, TesseractPagesJson, MistralText, MistralPagesJson, AiReply, ReviewDraft })
         {
             var file = Path.Combine(folder, name);
             if (System.IO.File.Exists(file))
@@ -100,7 +100,9 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     public const string PagesJson = "pages.json";
     public const string DocumentPdf = "document.pdf";
     public const string TesseractText = "ocr-tesseract.txt";
+    public const string TesseractPagesJson = "ocr-tesseract-pages.json";
     public const string MistralText = "ocr-mistral.txt";
+    public const string MistralPagesJson = "ocr-mistral-pages.json";
 
     /// <summary>The validated metadata proposal as the model returned it (German keys); stays in the job folder only.</summary>
     public const string AiReply = "ai-reply.json";
@@ -176,7 +178,7 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     [GeneratedRegex("^[0-9a-f]{32}$")]
     private static partial Regex IdPattern();
 
-    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|ai-reply\.json|review\.json|ocr-(tesseract|mistral)\.txt)$")]
+    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|ai-reply\.json|review\.json|ocr-(tesseract|mistral)(-pages\.json|\.txt))$")]
     private static partial Regex FileName();
 
     [GeneratedRegex(@"^page-(\d{3,})\.(jpg|png|pdf|bin)$")]
