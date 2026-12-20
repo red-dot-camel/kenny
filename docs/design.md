@@ -65,7 +65,7 @@ One ASP.NET Core process in one Docker container on the NAS:
 | Local OCR and PDF | `ocrmypdf` with Tesseract (`deu`, `eng`) as command-line tools in the image | Produces PDF/A with a text layer; also the OCR fallback |
 | HTTP | `HttpClient` via `IHttpClientFactory`, typed clients for eSCL, Mistral and Paperless | Testable against fakes |
 | Styling | Tailwind CSS v4 through its standalone CLI, run by MSBuild before each build | Decision 21. No Node in the build: the CLI is one binary, pinned by version and SHA-256 |
-| Persistence | PostgreSQL 19 with `pgvector` through EF Core and Npgsql, `snake_case` names (`EFCore.NamingConventions`), EF Core migrations | Decision 23 (A2): one store for records now, full text and vectors later; times as `timestamptz` in UTC, settings as `jsonb`, enums as text |
+| Persistence | PostgreSQL 19 with `pgvector` and `pg_trgm` through EF Core and Npgsql, `snake_case` names (`EFCore.NamingConventions`), EF Core migrations | Decision 23 (A2): one store for records, full text and later embeddings; times as `timestamptz` in UTC, settings as `jsonb`, enums as text |
 | Tests | xUnit v3, WireMock.Net for Mistral, an in-process fake Paperless and fake eSCL scanner, bUnit for components | See [Tests](#tests) |
 
 ## Job lifecycle
@@ -130,6 +130,17 @@ The read contract returns metadata, text and asset references, not bytes or file
 Job acceptance, backfill and import are not yet wired to this service. It adds no archive endpoint and does not change scanning, retention or review.
 
 The [Paperless dry run](paperless-import-notes.md#offline-mapping-and-dry-run-p2) projects an independent export onto these source keys and metadata types and reports gaps without filing anything.
+
+## Classic archive search
+
+R1 adds `DocumentSearch.SearchAsync`, an application contract in `Kenny.Core/Documents`, not a web endpoint or research screen. It queries only archive documents, with the same account, security stamp and owner/household predicate as `DocumentReader`. Permissions and metadata are checked in the same database statement as the search. The response contains only visible hits (no global counts) and at most one passage per hit. Jobs, drafts, external services and embeddings are not involved.
+
+- **Text:** title and summary form one source; each engine's text on each page is another. PostgreSQL indexes each source in both German and English. Plain search terms must match within one source in either configuration; they do not span pages or engines. Case-insensitive literal substrings with at least three consecutive letters/digits and fuzzy single words of at least four letters/digits are additional match paths on the same sources, using `pg_trgm` GIN indexes. Fuzzy search uses PostgreSQL's default strict word-similarity threshold (0.5). A blank query browses by filters alone.
+- **Filters:** correspondent, type, every selected tag, and inclusive document-date and custom numeric ranges are combined with AND. Filter by field ID; missing values do not match. Integer bounds retain bigint precision, decimals stay decimal, and money ranges require a specific currency, with no conversion. Labels and custom fields are structured filters, not part of the text index.
+- **Order and passages:** relevance sorts stemmed full-text matches above literal substrings, then fuzzy matches, using the best source score rather than counting duplicate engines. Equal-scoring sources prefer title/summary, then page order and engine name. Date sorts put undated documents last; title sorts use the database collation. All sorts break ties by document ID, with offset paging (25 by default, at most 100 per request); an intervening edit can move a result between requests. Highlights are plain-text spans, not HTML, with a stable page ID and current page number for page matches. Render all spans as text. PostgreSQL chooses the full-text fragment; literal and fuzzy fragments center on the substring or best matching word.
+- **Updates and rebuilds:** the EF migration installs `pg_trgm`, stored generated vectors, GIN and filter indexes, and the passage function. Existing rows are indexed by the migration; PostgreSQL maintains the generated values and indexes in the same transaction as a write or delete, including bulk imports and corrections. There is no search queue, backfill command or derived table to reconcile. To rebuild the physical search indexes with unchanged dictionaries, use `REINDEX TABLE CONCURRENTLY documents` and `REINDEX TABLE CONCURRENTLY document_page_texts` as separate database maintenance statements outside a transaction. A future dictionary or indexed-text change must regenerate the vectors in a migration; reindexing alone does not change stored vectors.
+
+See [the synthetic benchmark method](development.md#classic-search-benchmark) for measuring the research latency target.
 
 ## Scanning (eSCL)
 
@@ -461,7 +472,7 @@ File on acceptance and migrate already accepted jobs without losing their folder
 
 ### 3. Find and retrieve documents without AI
 
-Build German and English PostgreSQL full-text search with `pg_trgm`, filters, saved searches, previews, highlights, download and export. Preserve research selections and context across devices.
+Build on [classic archive search](#classic-archive-search) with saved searches, previews, download and export. Preserve research selections and context across devices.
 
 **Exit check:** with AI offline, find a document by text and metadata, inspect the matching passage and export a selection. Measure indexed search against a representative synthetic archive.
 

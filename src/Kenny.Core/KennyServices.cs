@@ -86,6 +86,7 @@ public static class KennyServices
         services.AddSingleton<JobEvents>();
         services.AddSingleton<JobStore>();
         services.AddSingleton<DocumentReader>();
+        services.AddSingleton<DocumentSearch>();
         services.AddSingleton<JobInbox>();
         services.AddSingleton<JobFolders>();
         services.AddSingleton<CapturePreviews>();

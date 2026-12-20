@@ -53,6 +53,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         DocumentModel.Configure(modelBuilder);
+        DocumentSearchModel.Configure(modelBuilder);
         modelBuilder.Entity<Job>(job =>
         {
             job.HasKey(j => j.Id);

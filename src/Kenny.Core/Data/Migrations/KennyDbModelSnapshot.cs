@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 
 #nullable disable
 
@@ -20,6 +21,7 @@ namespace Kenny.Core.Data.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Kenny.Core.Access.Account", b =>
@@ -222,6 +224,27 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("type_id");
 
+                    b.Property<NpgsqlTsVector>("search_english")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_english")
+                        .HasComputedColumnSql("to_tsvector('pg_catalog.english'::regconfig, title || ' ' || summary)", true);
+
+                    b.Property<NpgsqlTsVector>("search_german")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_german")
+                        .HasComputedColumnSql("to_tsvector('pg_catalog.german'::regconfig, title || ' ' || summary)", true);
+
+                    b.Property<string>("search_text")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasColumnName("search_text")
+                        .HasComputedColumnSql("title || ' ' || summary", true);
+
                     b.HasKey("Id")
                         .HasName("pk_documents");
 
@@ -233,6 +256,25 @@ namespace Kenny.Core.Data.Migrations
 
                     b.HasIndex("TypeId")
                         .HasDatabaseName("ix_documents_type_id");
+
+                    b.HasIndex("search_english")
+                        .HasDatabaseName("ix_documents_search_english");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_english"), "gin");
+
+                    b.HasIndex("search_german")
+                        .HasDatabaseName("ix_documents_search_german");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_german"), "gin");
+
+                    b.HasIndex("search_text")
+                        .HasDatabaseName("ix_documents_search_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_text"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("search_text"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("DocumentDate", "Id")
+                        .HasDatabaseName("ix_documents_document_date_id");
 
                     b.HasIndex("Source", "SourceItemId", "SourcePart")
                         .IsUnique()
@@ -400,6 +442,14 @@ namespace Kenny.Core.Data.Migrations
                     b.HasIndex("FieldId", "Kind")
                         .HasDatabaseName("ix_document_field_values_field_id_kind");
 
+                    b.HasIndex("FieldId", "WholeNumber")
+                        .HasDatabaseName("ix_document_field_values_field_id_whole_number")
+                        .HasFilter("whole_number IS NOT NULL");
+
+                    b.HasIndex("FieldId", "Currency", "Number")
+                        .HasDatabaseName("ix_document_field_values_field_id_currency_number")
+                        .HasFilter("number IS NOT NULL");
+
                     b.ToTable("document_field_values", null, t =>
                         {
                             t.HasCheckConstraint("ck_document_field_values_kind", "num_nonnulls(text, date, whole_number, number, boolean) = 1 AND\nCASE kind\n    WHEN 'Text' THEN text IS NOT NULL AND currency IS NULL\n    WHEN 'Date' THEN date IS NOT NULL AND currency IS NULL\n    WHEN 'WholeNumber' THEN whole_number IS NOT NULL AND currency IS NULL\n    WHEN 'Number' THEN number IS NOT NULL AND currency IS NULL\n    WHEN 'Boolean' THEN boolean IS NOT NULL AND currency IS NULL\n    WHEN 'Money' THEN number IS NOT NULL AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}$'\n    ELSE false\nEND");
@@ -479,8 +529,38 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("text");
 
+                    b.Property<NpgsqlTsVector>("search_english")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_english")
+                        .HasComputedColumnSql("to_tsvector('pg_catalog.english'::regconfig, text)", true);
+
+                    b.Property<NpgsqlTsVector>("search_german")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_german")
+                        .HasComputedColumnSql("to_tsvector('pg_catalog.german'::regconfig, text)", true);
+
                     b.HasKey("PageId", "Engine")
                         .HasName("pk_document_page_texts");
+
+                    b.HasIndex("Text")
+                        .HasDatabaseName("ix_document_page_texts_search_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Text"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Text"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("search_english")
+                        .HasDatabaseName("ix_document_page_texts_search_english");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_english"), "gin");
+
+                    b.HasIndex("search_german")
+                        .HasDatabaseName("ix_document_page_texts_search_german");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_german"), "gin");
 
                     b.ToTable("document_page_texts", null, t =>
                         {
