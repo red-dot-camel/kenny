@@ -37,8 +37,9 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
 
         if (!filing.Assets.Any(asset => asset.Kind == DocumentAssetKind.Original))
             throw new ArgumentException("A filing requires at least one original.", nameof(filing));
-        if (filing.Review is { By: var by } && string.IsNullOrWhiteSpace(by))
-            throw new ArgumentException("A filing review requires a reviewer.", nameof(filing));
+        if ((filing.ReviewedBy is null) != (filing.ReviewedAt is null)
+            || filing.ReviewedBy is not null && string.IsNullOrWhiteSpace(filing.ReviewedBy))
+            throw new ArgumentException("A filing review requires a reviewer and time.", nameof(filing));
 
         var document = new Document
         {
