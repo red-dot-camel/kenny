@@ -3,11 +3,10 @@
 @implements IDisposable
 @inject JobStore Store
 @inject JobRunner Runner
-@inject JobProcessor Processor
 @inject JobFolders Folders
 @inject JobEvents Events
 @inject ReviewDrafts Drafts
-@inject ArchiveContextProvider Contexts
+@inject ReviewNavigator Queue
 @inject IOptions<KennyOptions> Options
 @inject NavigationManager Navigation
 @inject DateDisplay Dates
@@ -97,6 +96,15 @@ else
                 <button class="btn btn-danger min-h-11" @onclick="CancelAsync">Discard</button>
                 <button class="btn min-h-11" @onclick="() => _confirmCancel = false">Keep</button>
             </div>
+        }
+        @if (_queue is not null && (_job.State == JobState.Review || _queue.Count > 0))
+        {
+            <ReviewQueueBar Position="_queue" InReview="@(_job.State == JobState.Review && _draft is not null)" Busy="_advancing"
+                            OnAcceptNext="AcceptAndNextAsync" OnNext="NextAsync" />
+        }
+        @if (_queueNotice is { } notice && Messages.For(notice) is { } noticeText)
+        {
+            <p class="alert @(notice.Outcome == ReviewQueueOutcome.Finished ? "alert-info" : "alert-problem")" role="alert">@noticeText</p>
         }
     </div>
 
@@ -209,7 +217,7 @@ else
                 <label for="title" class="label">Title</label>
                 <div>
                     <div class="flex flex-wrap items-center gap-3">
-                        <input id="title" class="@InputClass("title", "w-full max-w-2xl")" maxlength="200"
+                        <input id="title" @ref="_title" class="@InputClass("title", "w-full max-w-2xl")" maxlength="200"
                                aria-invalid="@AriaInvalid("title")" aria-describedby="@ErrorDescription("title")"
                                @bind="draft.Title" @bind:after="SaveDraftAsync" />
                         <span class="text-sm @(draft.Title.Length > 128 ? "font-semibold text-brick-700" : draft.Title.Length > 110 ? "font-semibold text-honey-700" : "text-ink-400")">@draft.Title.Length / 128</span>
@@ -308,7 +316,8 @@ else
                 </ul>
             }
             <div class="sticky bottom-0 -mx-5 mt-6 -mb-5 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-cream-200 bg-white/95 px-5 py-4 backdrop-blur md:-mx-7 md:-mb-7 md:px-7">
-                <button class="btn btn-primary px-6" disabled="@(!CanAccept)" @onclick="AcceptAsync">Accept</button>
+                <button class="btn btn-primary px-6" disabled="@(!CanAccept || _advancing)" @onclick="AcceptAndNextAsync"
+                        aria-keyshortcuts="Control+Enter" title="Save, accept and open the next review (Ctrl+Enter)">@(_queue?.NextId is null ? "Accept" : "Accept & next")</button>
                 @if (_confirmAnalyse)
                 {
                     <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-honey-100 px-3 py-1.5 text-honey-800">
@@ -349,7 +358,13 @@ else
                 Accepted@(_job.ReviewedBy is { } reviewer ? $" by {reviewer}" : "")@(_job.Reviewed is { } reviewed ? $" on {Dates.DateTime(reviewed)}" : "").
                 Kenny keeps the PDF, both OCR texts and the reviewed values until the archive takes them over.
             </p>
-            <a href="" class="btn btn-primary mt-2 no-underline hover:no-underline">Fetch the next paper</a>
+            <div class="mt-2 flex flex-wrap justify-center gap-3">
+                @if (_queue?.NextId is { } nextReview)
+                {
+                    <a href="jobs/@nextReview" class="btn btn-primary no-underline hover:no-underline">Review next</a>
+                }
+                <a href="" class="btn @(_queue?.NextId is null ? "btn-primary" : "") no-underline hover:no-underline">Fetch the next paper</a>
+            </div>
         </div>
     }
     else if (_job.State == JobState.Cancelled)
@@ -404,7 +419,6 @@ else
     bool _loaded;
     bool _confirmCancel;
     bool _captureCommand;
-    int _reloadVersion;
     IReadOnlyList<CapturedPage> _capturedPages = [];
     JobCommandResult? _commandProblem;
     IReadOnlyList<EnhancedPage>? _enhanced;
@@ -417,6 +431,16 @@ else
     IReadOnlyList<DraftProblem> _draftProblems = [];
     string? _newTag;
     bool _confirmAnalyse;
+    string? _shownId;
+    ReviewQueuePosition? _queue;
+    ReviewQueueStep? _queueNotice;
+    Task<ReviewSnapshot?>? _preload;
+    ReviewSnapshot? _adopt;
+    Task<bool>? _pendingSave;
+    bool _advancing;
+    bool _focusTitle;
+    ElementReference _title;
+    readonly SemaphoreSlim _reload = new(1, 1);
 
     IEnumerable<ValueCheck> HeldBackFor(TargetKind kind, string? name = null) =>
         _proposal?.Review?.Checks.Where(c =>
@@ -458,47 +482,130 @@ else
     {
         Events.Changed -= OnJobChanged;
         Events.Changed += OnJobChanged;
+        if (_shownId != Id)
+        {
+            _shownId = Id;
+            Reset();
+            // A preloaded next review is shown at once; ReloadAsync then only checks that it is still current.
+            if (_adopt is { } adopted && adopted.Job.Id == Id)
+                Apply(adopted);
+        }
         await ReloadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusTitle && _draft is not null && _job is { State: JobState.Review })
+        {
+            _focusTitle = false;
+            await _title.FocusAsync();
+        }
+    }
+
+    // The same component shows the next job after Accept & next or Skip, so nothing of the previous job may remain.
+    void Reset()
+    {
+        _job = null;
+        _loaded = false;
+        _draft = null;
+        _enhanced = null;
+        _capturedPages = [];
+        _tesseractText = null;
+        _mistralText = null;
+        _proposal = null;
+        _draftProblems = [];
+        _saveState = DraftSaveState.Saved;
+        _pendingSave = null;
+        _preload = null;
+        _queue = null;
+        _queueNotice = null;
+        _commandProblem = null;
+        _confirmCancel = false;
+        _confirmAnalyse = false;
+        _newTag = null;
     }
 
     async Task ReloadAsync()
     {
-        var version = ++_reloadVersion;
-        var job = JobFolders.IsValidId(Id) ? await Store.GetAsync(Id, CancellationToken.None) : null;
-        if (version != _reloadVersion)
-            return;
-        _job = job;
-        _capturedPages = _job is { Pages: > 0, State: JobState.Scanning or JobState.Processing or JobState.Failed }
-            ? [.. Folders.CapturedPages(Id).Take(_job.Pages)] : [];
-        _loaded = true;
-        if (_job is { State: JobState.Review } && _draft is null)
+        await _reload.WaitAsync();
+        try
         {
-            _enhanced = await Processor.PagesAsync(Id, CancellationToken.None);
-            _tesseractText = await Folders.ReadTextAsync(Id, JobFolders.TesseractText, CancellationToken.None);
-            _mistralText = await Folders.ReadTextAsync(Id, JobFolders.MistralText, CancellationToken.None);
-            _proposal = await Processor.ProposalAsync(Id, CancellationToken.None);
-            _context = Contexts.Get();
-            var opened = await Drafts.OpenAsync(Id, CancellationToken.None);
-            _draft = opened.Draft;
-            _saveState = opened.Save.Status switch
+            if (_adopt is { } adopted && adopted.Job.Id == Id)
             {
-                DraftSaveStatus.Failed => DraftSaveState.Failed,
-                DraftSaveStatus.Conflict => DraftSaveState.Conflict,
-                _ => DraftSaveState.Saved,
-            };
-            Check();
+                _adopt = null;
+                if (await Queue.RefreshAsync(adopted, CancellationToken.None) is { } fresh)
+                {
+                    if (ReferenceEquals(fresh.Draft, _draft))
+                        _job = fresh.Job;
+                    else
+                        Apply(fresh);
+                    await LoadQueueAsync();
+                    return;
+                }
+                _draft = null;
+            }
+            _job = JobFolders.IsValidId(Id) ? await Store.GetAsync(Id, CancellationToken.None) : null;
+            _capturedPages = _job is { Pages: > 0, State: JobState.Scanning or JobState.Processing or JobState.Failed }
+                ? [.. Folders.CapturedPages(Id).Take(_job.Pages)] : [];
+            _loaded = true;
+            if (_job is { State: JobState.Review } && _draft is null)
+            {
+                if (await Queue.OpenAsync(Id, CancellationToken.None) is { } snapshot)
+                    Apply(snapshot);
+            }
+            else if (_job is not { State: JobState.Review })
+            {
+                // Analyse again brings the job back with a new draft.
+                _draft = null;
+            }
+            await LoadQueueAsync();
         }
-        else if (_job is not { State: JobState.Review })
+        finally
         {
-            // Analyse again brings the job back with a new draft.
-            _draft = null;
+            _reload.Release();
         }
+    }
+
+    void Apply(ReviewSnapshot snapshot)
+    {
+        _job = snapshot.Job;
+        _loaded = true;
+        _enhanced = snapshot.Pages;
+        _tesseractText = snapshot.TesseractText;
+        _mistralText = snapshot.MistralText;
+        _proposal = snapshot.Proposal;
+        _context = snapshot.Context;
+        _draft = snapshot.Draft;
+        _saveState = snapshot.DraftStatus switch
+        {
+            DraftSaveStatus.Failed => DraftSaveState.Failed,
+            DraftSaveStatus.Conflict => DraftSaveState.Conflict,
+            _ => DraftSaveState.Saved,
+        };
+        Check();
+    }
+
+    async Task LoadQueueAsync()
+    {
+        _queue = _job is null ? null : await Queue.PositionAsync(Id, CancellationToken.None);
+        StartPreload();
+    }
+
+    // The next review is read ahead once this one's draft is committed and valid, so Accept & next opens it at once.
+    void StartPreload()
+    {
+        if (_preload is null && _job is { State: JobState.Review } && _saveState == DraftSaveState.Saved &&
+            _draftProblems.Count == 0 && _queue?.NextId is not null)
+            _preload = Queue.PreloadNextAsync(Id, CancellationToken.None);
     }
 
     void Check() =>
         _draftProblems = _draft is null ? [] : ReviewDrafts.Validate(_draft, _context);
 
-    async Task<bool> SaveDraftAsync()
+    // Tracked so a queue action waits for an edit's save that is still running.
+    Task<bool> SaveDraftAsync() => _pendingSave = SaveDraftCoreAsync();
+
+    async Task<bool> SaveDraftCoreAsync()
     {
         if (_draft is null)
             return false;
@@ -512,6 +619,7 @@ else
             _ => DraftSaveState.Failed,
         };
         Check();
+        StartPreload();
         return result.Status == DraftSaveStatus.Saved;
     }
 
@@ -520,7 +628,9 @@ else
         var opened = await Drafts.OpenAsync(Id, CancellationToken.None);
         _draft = opened.Draft;
         _saveState = opened.Save.Status == DraftSaveStatus.Saved ? DraftSaveState.Saved : DraftSaveState.Failed;
+        _queueNotice = null;
         Check();
+        StartPreload();
     }
 
     IEnumerable<DraftProblem> ProblemsFor(string fieldId) =>
@@ -621,20 +731,63 @@ else
     [CascadingParameter]
     Task<AuthenticationState>? Authentication { get; set; }
 
-    async Task AcceptAsync()
+    // Accept & next: one action, never on its own. The navigator commits and accepts only the draft on screen.
+    async Task AcceptAndNextAsync()
     {
-        if (_draft is null)
-            return;
-        if (!await SaveDraftAsync() || _draftProblems.Count > 0)
-            return;
         // The page needs a signed-in user (fallback policy), so a name is always there.
         var user = Authentication is null ? null : (await Authentication).User.Identity?.Name;
         if (string.IsNullOrEmpty(user))
             return;
-        var result = await Runner.AcceptAsync(Id, user, _draft.Revision, CancellationToken.None);
-        if (result == JobCommandResult.StaleDraft)
-            _saveState = DraftSaveState.Conflict;
-        Show(result);
+        await AdvanceAsync(draft => Queue.AcceptAndNextAsync(Id, draft, user, CancellationToken.None));
+    }
+
+    // Skip in review; elsewhere (done, failed, scanning) resume the next review.
+    async Task NextAsync()
+    {
+        if (_job is { State: JobState.Review } && _draft is not null)
+            await AdvanceAsync(draft => Queue.SkipAsync(Id, draft, CancellationToken.None));
+        else if (_queue?.NextId is { } next)
+            Navigation.NavigateTo($"jobs/{next}");
+    }
+
+    async Task AdvanceAsync(Func<ReviewDraft, Task<ReviewQueueStep>> step)
+    {
+        if (_draft is not { } draft || _advancing)
+            return;
+        _advancing = true;
+        _queueNotice = null;
+        _commandProblem = null;
+        try
+        {
+            if (_pendingSave is { IsCompleted: false } pending)
+                await pending;
+            _saveState = DraftSaveState.Saving;
+            StateHasChanged();
+            var result = await step(draft);
+            _saveState = result.Outcome switch
+            {
+                ReviewQueueOutcome.SaveFailed => DraftSaveState.Failed,
+                ReviewQueueOutcome.Conflict => DraftSaveState.Conflict,
+                _ => DraftSaveState.Saved,
+            };
+            Check();
+            if (result.NextId is { } next)
+                await OpenNextAsync(next);
+            else
+                _queueNotice = result;
+        }
+        finally
+        {
+            _advancing = false;
+        }
+    }
+
+    async Task OpenNextAsync(string next)
+    {
+        if (_preload is { } preload && await preload is { } snapshot && snapshot.Job.Id == next)
+            _adopt = snapshot;
+        _focusTitle = true;
+        Navigation.NavigateTo($"jobs/{next}");
     }
 
     async Task AnalyseAgainAsync()
@@ -650,6 +803,9 @@ else
             return;
         _ = InvokeAsync(async () =>
         {
+            // The page may have moved on to the next review meanwhile.
+            if (jobId != Id)
+                return;
             await ReloadAsync();
             StateHasChanged();
         });
@@ -685,7 +841,11 @@ else
 
     void Show(JobCommandResult result) => _commandProblem = result == JobCommandResult.Accepted ? null : result;
 
-    public void Dispose() => Events.Changed -= OnJobChanged;
+    public void Dispose()
+    {
+        Events.Changed -= OnJobChanged;
+        _reload.Dispose();
+    }
 
     enum DraftSaveState
     {

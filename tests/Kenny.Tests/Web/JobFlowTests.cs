@@ -132,6 +132,70 @@ public sealed partial class JobFlowTests
     }
 
     [Fact]
+    public async Task Review_shows_its_place_in_the_queue_with_keyboard_accept_and_next_skip_and_recovery()
+    {
+        await using var scanner = new FakeScannerFactory();
+        await using var app = new KennyWebFactory(Settings, scanner);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var first = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Erste", Date = "2024-03-01" });
+        var second = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Zweite", Date = "2024-03-02" });
+        await SeedJobAsync(app, JobState.Failed);
+
+        var html = await client.GetStringAsync(new Uri($"/jobs/{first}", UriKind.Relative), Ct);
+
+        Assert.Contains("aria-label=\"Review queue\"", html, StringComparison.Ordinal);
+        Assert.Contains("Review 1 of 2", html, StringComparison.Ordinal);
+        Assert.Contains(">Accept &amp; next</button>", html, StringComparison.Ordinal);
+        // Blazor encodes the plus sign in attributes.
+        var decoded = WebUtility.HtmlDecode(html);
+        Assert.Contains("aria-keyshortcuts=\"Control+Enter\"", decoded, StringComparison.Ordinal);
+        Assert.Contains("aria-keyshortcuts=\"Alt+N\"", decoded, StringComparison.Ordinal);
+        Assert.Contains("Skip", html, StringComparison.Ordinal);
+        Assert.Contains("1 job needs recovery", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"inbox/needs-you\"", html, StringComparison.Ordinal);
+        // Opening a review never accepts it or the one after it.
+        var store = app.Services.GetRequiredService<JobStore>();
+        Assert.Equal(JobState.Review, (await store.GetAsync(first, Ct))?.State);
+        Assert.Equal(JobState.Review, (await store.GetAsync(second, Ct))?.State);
+    }
+
+    [Fact]
+    public async Task Accepted_job_offers_the_next_waiting_review()
+    {
+        await using var scanner = new FakeScannerFactory();
+        await using var app = new KennyWebFactory(Settings, scanner);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var done = await SeedJobAsync(app, JobState.Done);
+        var waiting = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Wartet", Date = "2024-03-01" });
+
+        var html = await client.GetStringAsync(new Uri($"/jobs/{done}", UriKind.Relative), Ct);
+
+        Assert.Contains("1 ready for review", html, StringComparison.Ordinal);
+        Assert.Contains($"href=\"jobs/{waiting}\"", html, StringComparison.Ordinal);
+        Assert.Contains("Review next", html, StringComparison.Ordinal);
+    }
+
+    static async Task<string> SeedJobAsync(KennyWebFactory app, JobState state, ReviewDraft? draft = null)
+    {
+        var id = JobFolders.NewId();
+        app.Services.GetRequiredService<JobFolders>().Create(id);
+        await app.Services.GetRequiredService<JobStore>().AddAsync(new Job
+        {
+            Id = id,
+            User = "tester",
+            Scanner = "Test scanner",
+            Preset = "page-by-page",
+            State = state,
+            Pages = 1,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+        if (draft is not null)
+            await app.Services.GetRequiredService<ReviewDrafts>().SaveAsync(id, draft, Ct);
+        return id;
+    }
+
+    [Fact]
     public async Task Review_shows_the_document_with_its_pages_and_texts_beside_the_form()
     {
         await using var scanner = new FakeScannerFactory();

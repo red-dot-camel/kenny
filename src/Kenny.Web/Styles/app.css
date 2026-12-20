@@ -130,6 +130,12 @@
         @apply border-lagoon-400 bg-lagoon-50 text-lagoon-800;
     }
 
+    /* Keyboard shortcuts shown on buttons and in hints. */
+    .kbd {
+        @apply inline-block rounded border border-cream-300 bg-cream-50 px-1.5 font-mono text-xs leading-5 font-semibold
+            text-ink-700 shadow-[0_1px_0] shadow-cream-300;
+    }
+
     .badge {
         @apply inline-flex items-center rounded-full bg-lagoon-100 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap
             text-lagoon-700;

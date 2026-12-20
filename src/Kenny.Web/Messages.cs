@@ -112,6 +112,22 @@ public static class Messages
         _ => result.ToString(),
     };
 
+    /// <summary>Why the review queue stayed on the job; null when it moved on.</summary>
+    public static string? For(ReviewQueueStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        return step.Outcome switch
+        {
+            ReviewQueueOutcome.Advanced => null,
+            ReviewQueueOutcome.Finished => "No other review is ready. Good boy!",
+            ReviewQueueOutcome.SaveFailed => "Kenny stayed here: the draft could not be saved. Your edits are still here; try again.",
+            ReviewQueueOutcome.Conflict => "Kenny stayed here: the draft changed in another browser. Your edits are still here; reload the latest saved version to continue.",
+            ReviewQueueOutcome.Invalid => "Kenny stayed here: fix the problems below before accepting.",
+            ReviewQueueOutcome.Refused => "Kenny stayed here: " + (step.Command is { } command ? For(command) : "the job cannot be accepted now."),
+            _ => step.Outcome.ToString(),
+        };
+    }
+
     public static string For(JobState state) => state switch
     {
         JobState.Scanning => "Scanning",
