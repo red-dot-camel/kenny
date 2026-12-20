@@ -60,6 +60,31 @@ public sealed class SpendingTests : IAsyncDisposable
         Assert.Equal(0m, (await _spending.SummaryAsync(Ct)).TodayUsd);
     }
 
+    [Fact]
+    public async Task Spending_in_the_first_hour_after_local_midnight_counts_for_the_new_day()
+    {
+        // 23:10 UTC is 00:10 in Berlin, already the new local day but still the old day in UTC.
+        _time.Now = new DateTimeOffset(2026, 12, 19, 23, 10, 0, TimeSpan.Zero);
+        await _spending.RecordAsync("job", CostKind.Ocr, 1250, 5m, Ct);
+
+        _time.Now = _time.Now.AddMinutes(20);
+
+        Assert.Equal(5m, (await _spending.SummaryAsync(Ct)).TodayUsd);
+        Assert.False(await _spending.FitsAsync(0.004m, Ct));
+    }
+
+    [Fact]
+    public async Task Spending_before_local_midnight_does_not_count_for_the_new_day()
+    {
+        // 22:50 UTC is 23:50 in Berlin, the previous local day.
+        _time.Now = new DateTimeOffset(2026, 12, 19, 22, 50, 0, TimeSpan.Zero);
+        await _spending.RecordAsync("job", CostKind.Ocr, 1250, 5m, Ct);
+
+        _time.Now = _time.Now.AddMinutes(20);
+
+        Assert.Equal(0m, (await _spending.SummaryAsync(Ct)).TodayUsd);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _db.DisposeAsync();
