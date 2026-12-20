@@ -131,6 +131,401 @@ namespace Kenny.Core.Data.Migrations
                     b.ToTable("costs", (string)null);
                 });
 
+            modelBuilder.Entity("Kenny.Core.Documents.Correspondent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_correspondents");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_correspondents_name");
+
+                    b.ToTable("correspondents", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.Document", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("CorrespondentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("correspondent_id");
+
+                    b.Property<DateOnly?>("DocumentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("document_date");
+
+                    b.Property<bool>("HouseholdVisible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("household_visible");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceItemId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("source_item_id");
+
+                    b.Property<int>("SourcePart")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_part");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("title");
+
+                    b.Property<int?>("TypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("type_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_documents");
+
+                    b.HasIndex("CorrespondentId")
+                        .HasDatabaseName("ix_documents_correspondent_id");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_documents_owner_id");
+
+                    b.HasIndex("TypeId")
+                        .HasDatabaseName("ix_documents_type_id");
+
+                    b.HasIndex("Source", "SourceItemId", "SourcePart")
+                        .IsUnique()
+                        .HasDatabaseName("ix_documents_source_source_item_id_source_part");
+
+                    b.ToTable("documents", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_documents_source", "btrim(source) <> '' AND btrim(source_item_id) <> '' AND source_part > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("media_type");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_assets");
+
+                    b.HasAlternateKey("DocumentId", "Id")
+                        .HasName("ak_document_assets_document_id_id");
+
+                    b.ToTable("document_assets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_assets_reference", "kind IN ('Original', 'ArchivePdf', 'Preview') AND sha256 ~ '^[0-9a-f]{64}$' AND btrim(media_type) <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentAssetPage", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_id");
+
+                    b.HasKey("DocumentId", "AssetId", "Number")
+                        .HasName("pk_document_asset_pages");
+
+                    b.HasIndex("DocumentId", "PageId")
+                        .HasDatabaseName("ix_document_asset_pages_document_id_page_id");
+
+                    b.HasIndex("DocumentId", "AssetId", "PageId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_asset_pages_document_id_asset_id_page_id");
+
+                    b.ToTable("document_asset_pages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_asset_pages_number", "number > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentField", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_fields");
+
+                    b.HasAlternateKey("Id", "Kind")
+                        .HasName("ak_document_fields_id_kind");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_fields_name");
+
+                    b.ToTable("document_fields", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_fields_kind", "kind IN ('Text', 'Date', 'WholeNumber', 'Number', 'Boolean', 'Money')");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentFieldValue", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("FieldId")
+                        .HasColumnType("integer")
+                        .HasColumnName("field_id");
+
+                    b.Property<bool?>("Boolean")
+                        .HasColumnType("boolean")
+                        .HasColumnName("boolean");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly?>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal?>("Number")
+                        .HasColumnType("numeric")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.Property<long?>("WholeNumber")
+                        .HasColumnType("bigint")
+                        .HasColumnName("whole_number");
+
+                    b.HasKey("DocumentId", "FieldId")
+                        .HasName("pk_document_field_values");
+
+                    b.HasIndex("FieldId", "Kind")
+                        .HasDatabaseName("ix_document_field_values_field_id_kind");
+
+                    b.ToTable("document_field_values", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_field_values_kind", "num_nonnulls(text, date, whole_number, number, boolean) = 1 AND\nCASE kind\n    WHEN 'Text' THEN text IS NOT NULL AND currency IS NULL\n    WHEN 'Date' THEN date IS NOT NULL AND currency IS NULL\n    WHEN 'WholeNumber' THEN whole_number IS NOT NULL AND currency IS NULL\n    WHEN 'Number' THEN number IS NOT NULL AND currency IS NULL\n    WHEN 'Boolean' THEN boolean IS NOT NULL AND currency IS NULL\n    WHEN 'Money' THEN number IS NOT NULL AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}$'\n    ELSE false\nEND");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentJob", b =>
+                {
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("JobId")
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("job_id");
+
+                    b.HasKey("DocumentId", "JobId")
+                        .HasName("pk_document_jobs");
+
+                    b.HasIndex("JobId")
+                        .HasDatabaseName("ix_document_jobs_job_id");
+
+                    b.ToTable("document_jobs", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentPage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<int>("SourceNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_number");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_pages");
+
+                    b.HasAlternateKey("DocumentId", "Id")
+                        .HasName("ak_document_pages_document_id_id");
+
+                    b.HasIndex("DocumentId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_pages_document_id_number");
+
+                    b.HasIndex("DocumentId", "SourceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_pages_document_id_source_number");
+
+                    b.ToTable("document_pages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_pages_numbers", "number > 0 AND source_number > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentPageText", b =>
+                {
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_id");
+
+                    b.Property<string>("Engine")
+                        .HasColumnType("text")
+                        .HasColumnName("engine");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.HasKey("PageId", "Engine")
+                        .HasName("pk_document_page_texts");
+
+                    b.ToTable("document_page_texts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_page_texts_engine", "engine IN ('Tesseract', 'Mistral', 'Embedded')");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentTag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_tags");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_tags_name");
+
+                    b.ToTable("document_tags", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_types");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_types_name");
+
+                    b.ToTable("document_types", (string)null);
+                });
+
             modelBuilder.Entity("Kenny.Core.Jobs.Job", b =>
                 {
                     b.Property<string>("Id")
@@ -289,6 +684,177 @@ namespace Kenny.Core.Data.Migrations
                         .HasName("pk_settings");
 
                     b.ToTable("settings", (string)null);
+                });
+
+            modelBuilder.Entity("document_tag_links", b =>
+                {
+                    b.Property<Guid>("document_id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("tag_id")
+                        .HasColumnType("integer")
+                        .HasColumnName("tag_id");
+
+                    b.HasKey("document_id", "tag_id")
+                        .HasName("pk_document_tag_links");
+
+                    b.HasIndex("tag_id")
+                        .HasDatabaseName("ix_document_tag_links_tag_id");
+
+                    b.ToTable("document_tag_links", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.Document", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Correspondent", "Correspondent")
+                        .WithMany()
+                        .HasForeignKey("CorrespondentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_documents_correspondent_correspondent_id");
+
+                    b.HasOne("Kenny.Core.Access.Account", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_documents_accounts_owner_id");
+
+                    b.HasOne("Kenny.Core.Documents.DocumentType", "Type")
+                        .WithMany()
+                        .HasForeignKey("TypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_documents_document_type_type_id");
+
+                    b.Navigation("Correspondent");
+
+                    b.Navigation("Type");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentAsset", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Document", null)
+                        .WithMany("Assets")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_assets_documents_document_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentAssetPage", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.DocumentAsset", null)
+                        .WithMany("Pages")
+                        .HasForeignKey("DocumentId", "AssetId")
+                        .HasPrincipalKey("DocumentId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_asset_pages_document_assets_document_id_asset_id");
+
+                    b.HasOne("Kenny.Core.Documents.DocumentPage", "Page")
+                        .WithMany()
+                        .HasForeignKey("DocumentId", "PageId")
+                        .HasPrincipalKey("DocumentId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_asset_pages_document_pages_document_id_page_id");
+
+                    b.Navigation("Page");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentFieldValue", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Document", null)
+                        .WithMany("Fields")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_field_values_documents_document_id");
+
+                    b.HasOne("Kenny.Core.Documents.DocumentField", "Field")
+                        .WithMany()
+                        .HasForeignKey("FieldId", "Kind")
+                        .HasPrincipalKey("Id", "Kind")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_field_values_document_fields_field_id_kind");
+
+                    b.Navigation("Field");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentJob", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Document", null)
+                        .WithMany("Jobs")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_jobs_documents_document_id");
+
+                    b.HasOne("Kenny.Core.Jobs.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_jobs_jobs_job_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentPage", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Document", null)
+                        .WithMany("Pages")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_pages_documents_document_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentPageText", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.DocumentPage", null)
+                        .WithMany("Texts")
+                        .HasForeignKey("PageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_page_texts_document_pages_page_id");
+                });
+
+            modelBuilder.Entity("document_tag_links", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Document", null)
+                        .WithMany()
+                        .HasForeignKey("document_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_tag_links_documents_document_id");
+
+                    b.HasOne("Kenny.Core.Documents.DocumentTag", null)
+                        .WithMany()
+                        .HasForeignKey("tag_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_tag_links_document_tag_tag_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.Document", b =>
+                {
+                    b.Navigation("Assets");
+
+                    b.Navigation("Fields");
+
+                    b.Navigation("Jobs");
+
+                    b.Navigation("Pages");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentAsset", b =>
+                {
+                    b.Navigation("Pages");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentPage", b =>
+                {
+                    b.Navigation("Texts");
                 });
 #pragma warning restore 612, 618
         }

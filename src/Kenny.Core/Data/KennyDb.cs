@@ -1,6 +1,7 @@
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
+using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Settings;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Kenny.Core.Data;
 
 /// <summary>
-/// Kenny's PostgreSQL database: jobs, the spending ledger, the settings changed in the UI and the accounts. The schema changes only
+/// Kenny's PostgreSQL database: jobs, documents, spending, settings and accounts. The schema changes only
 /// through the migrations in <c>Data/Migrations</c>, which <see cref="DatabaseStartup"/> applies at start; no data is
 /// dropped on a schema change.
 /// </summary>
@@ -19,6 +20,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public DbSet<Cost> Costs => Set<Cost>();
     public DbSet<SettingRow> Settings => Set<SettingRow>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<Document> Documents => Set<Document>();
 
     /// <summary>The provider and conventions, shared by the host, <c>dotnet ef</c> and the tests.</summary>
     public static void Configure(DbContextOptionsBuilder builder, string connectionString)
@@ -40,6 +42,9 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<Ocr.MistralOcrProblem>().HaveConversion<string>();
         configurationBuilder.Properties<CostKind>().HaveConversion<string>();
         configurationBuilder.Properties<AnalysisProblem>().HaveConversion<string>();
+        configurationBuilder.Properties<DocumentAssetKind>().HaveConversion<string>();
+        configurationBuilder.Properties<DocumentFieldKind>().HaveConversion<string>();
+        configurationBuilder.Properties<PageTextEngine>().HaveConversion<string>();
         // DateTimeOffset maps to timestamptz. Npgsql accepts only offset zero there, so every stored time comes from
         // TimeProvider.GetUtcNow (or is converted to UTC before a query).
     }
@@ -47,6 +52,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        DocumentModel.Configure(modelBuilder);
         modelBuilder.Entity<Job>(job =>
         {
             job.HasKey(j => j.Id);

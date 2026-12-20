@@ -2,6 +2,7 @@ using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
+using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
@@ -84,6 +85,7 @@ public static class KennyServices
         services.AddSingleton<DatabaseStartup>();
         services.AddSingleton<JobEvents>();
         services.AddSingleton<JobStore>();
+        services.AddSingleton<DocumentReader>();
         services.AddSingleton<JobInbox>();
         services.AddSingleton<JobFolders>();
         services.AddSingleton<JobRunner>();
