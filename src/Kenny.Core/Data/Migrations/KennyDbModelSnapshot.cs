@@ -53,6 +53,14 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_admin");
 
+                    b.Property<string>("LastPreset")
+                        .HasColumnType("text")
+                        .HasColumnName("last_preset");
+
+                    b.Property<string>("LastScanner")
+                        .HasColumnType("text")
+                        .HasColumnName("last_scanner");
+
                     b.Property<DateTimeOffset?>("LastSignIn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_sign_in");

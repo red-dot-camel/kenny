@@ -26,10 +26,7 @@ else
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div>
             <h1>@PresetLabel · @_job.Scanner</h1>
-            <p class="muted mt-1">
-                @_job.Pages @(_job.Pages == 1 ? "page" : "pages")
-                · started @Dates.DateTime(_job.Created)
-            </p>
+            <p class="muted mt-1">Started @Dates.DateTime(_job.Created)</p>
         </div>
         @if (StepIndex is { } current)
         {
@@ -57,6 +54,29 @@ else
         }
     </div>
 
+    @if (_job.State is JobState.Scanning)
+    {
+        <p class="muted mt-2" role="status">@_job.Pages @(_job.Pages == 1 ? "page" : "pages") saved so far.</p>
+    }
+    else if (_job is { Pages: > 0, State: not JobState.Cancelled })
+    {
+        <div class="card mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div role="status">
+                <p class="font-semibold">Capture saved: @_job.Pages @(_job.Pages == 1 ? "page" : "pages").</p>
+                <p class="muted text-sm">You don't need to wait for analysis to scan another document.</p>
+            </div>
+            @if (CanRepeat)
+            {
+                <form method="post" action="jobs" data-enhance="false">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="scanner" value="@_job.Scanner" />
+                    <input type="hidden" name="preset" value="@_job.Preset" />
+                    <button type="submit" class="btn btn-primary min-h-11">Scan next document</button>
+                </form>
+            }
+        </div>
+    }
+
     <div class="mt-6 space-y-3">
         @if (_job.Scanning)
         {
@@ -70,6 +90,14 @@ else
         {
             <p class="alert alert-problem" role="alert">@Messages.For(commandProblem)</p>
         }
+        @if (_confirmCancel && _job.State is JobState.Scanning or JobState.Processing or JobState.Failed)
+        {
+            <div class="alert alert-warn flex flex-wrap items-center gap-2">
+                <span>Discard this job@(_job.Pages > 0 ? $" and its {_job.Pages} pages" : "")?</span>
+                <button class="btn btn-danger min-h-11" @onclick="CancelAsync">Discard</button>
+                <button class="btn min-h-11" @onclick="() => _confirmCancel = false">Keep</button>
+            </div>
+        }
     </div>
 
     @if (_job.State == JobState.Scanning)
@@ -77,28 +105,19 @@ else
         <div class="my-6 flex flex-wrap items-center gap-3">
             @if (_job.Mode == ScanMode.PageByPage)
             {
-                <button class="btn btn-primary" disabled="@_job.Scanning" @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan page" : "Next page")</button>
-                <button class="btn" disabled="@(_job.Scanning || _job.Pages == 0)" @onclick="() => ScanAsync(ScanAction.Rescan)">Rescan page @_job.Pages</button>
+                <button class="btn btn-primary min-h-11" disabled="@ScanControlsDisabled" aria-keyshortcuts="Space N" data-capture-key="n space"
+                        @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan page" : "Next page") <kbd class="text-xs">Space / N</kbd></button>
+                <button class="btn min-h-11" disabled="@(ScanControlsDisabled || _job.Pages == 0)" aria-keyshortcuts="R" data-capture-key="r"
+                        @onclick="() => ScanAsync(ScanAction.Rescan)">Rescan page @_job.Pages <kbd class="text-xs">R</kbd></button>
             }
             else
             {
-                <button class="btn btn-primary" disabled="@_job.Scanning" @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan" : "Scan more sheets")</button>
+                <button class="btn btn-primary min-h-11" disabled="@ScanControlsDisabled" aria-keyshortcuts="N" data-capture-key="n"
+                        @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan" : "Scan more sheets") <kbd class="text-xs">N</kbd></button>
             }
-            <button class="btn" disabled="@(_job.Scanning || _job.Pages == 0)" @onclick="FinishAsync">Done</button>
-            <span class="ml-auto">
-                @if (_confirmCancel)
-                {
-                    <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-brick-100 px-3 py-1.5 text-brick-700">
-                        Discard this job@(_job.Pages > 0 ? $" and its {_job.Pages} pages" : "")?
-                        <button class="btn btn-small btn-danger" @onclick="CancelAsync">Discard</button>
-                        <button class="btn btn-small" @onclick="() => _confirmCancel = false">Keep</button>
-                    </span>
-                }
-                else
-                {
-                    <button class="btn btn-danger" @onclick="() => _confirmCancel = true">Cancel job</button>
-                }
-            </span>
+            <button class="btn min-h-11" disabled="@(ScanControlsDisabled || _job.Pages == 0)" aria-keyshortcuts="D" data-capture-key="d"
+                    @onclick="FinishAsync">Done <kbd class="text-xs">D</kbd></button>
+            <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">Cancel job</button>
         </div>
     }
     else if (_job.State == JobState.Processing)
@@ -109,7 +128,7 @@ else
                 <p class="font-display text-lg font-semibold" role="status">@Messages.For(_job.Step ?? ProcessingStep.Waiting)</p>
                 <p class="muted text-sm">Kenny is on it. You can close this page; the job keeps running.</p>
             </div>
-            <button class="btn btn-danger ml-auto" @onclick="CancelAsync">Cancel job</button>
+            <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">Discard job</button>
         </div>
     }
     else if (_job.State == JobState.Failed)
@@ -121,7 +140,7 @@ else
             }
             <div class="flex flex-wrap items-center gap-3">
                 <button class="btn btn-primary" @onclick="ProcessAgainAsync">Process again</button>
-                <button class="btn btn-danger ml-auto" @onclick="CancelAsync">Discard job</button>
+                <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">Discard job</button>
             </div>
         </div>
     }
@@ -341,18 +360,39 @@ else
         </div>
     }
 
-    @if (_job.Pages > 0 && _job.State is JobState.Scanning or JobState.Processing or JobState.Failed)
+    @if (_capturedPages.Count > 0 && _job.State is JobState.Scanning or JobState.Processing or JobState.Failed)
     {
-        <ol class="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-            @for (var number = 1; number <= _job.Pages; number++)
+        <section class="mt-6" aria-label="Captured pages">
+            @{ var latest = _capturedPages[^1]; }
+            <p class="font-semibold">Latest page · @latest.Number</p>
+            <a href="@Source(latest)" target="_blank" rel="noopener" class="mt-2 block w-fit max-w-full">
+                @if (latest.HasImage)
+                {
+                    <img src="@Source(latest)" alt="Page @latest.Number" class="max-h-[55vh] rounded-lg object-contain" />
+                }
+                else
+                {
+                    <span class="btn min-h-11">Open page @latest.Number</span>
+                }
+            </a>
+            @if (_capturedPages.Count > 1)
             {
-                var source = $"jobs/{_job.Id}/pages/{number}?v={_job.Updated.UtcTicks}";
-                <li class="flex flex-col items-center gap-2 text-sm text-ink-500">
-                    <a href="@source" target="_blank" rel="noopener" class="w-full"><img src="@source" alt="Page @number" loading="lazy" class="page-thumb" /></a>
-                    <span>Page @number</span>
-                </li>
+                <ol class="mt-4 flex gap-3 overflow-x-auto pb-2" aria-label="Earlier pages">
+                    @foreach (var earlier in _capturedPages.Take(_capturedPages.Count - 1))
+                    {
+                        <li @key="earlier.Number" class="w-24 shrink-0 text-center text-sm">
+                            <a href="@Source(earlier)" target="_blank" rel="noopener" class="flex min-h-11 flex-col items-center gap-1">
+                                @if (earlier.HasImage)
+                                {
+                                    <img src="jobs/@_job.Id/thumbnails/@(earlier.Number)?v=@earlier.Version" alt="" loading="lazy" class="page-thumb" />
+                                }
+                                <span>Page @earlier.Number</span>
+                            </a>
+                        </li>
+                    }
+                </ol>
             }
-        </ol>
+        </section>
     }
 }
 
@@ -363,6 +403,9 @@ else
     Job? _job;
     bool _loaded;
     bool _confirmCancel;
+    bool _captureCommand;
+    int _reloadVersion;
+    IReadOnlyList<CapturedPage> _capturedPages = [];
     JobCommandResult? _commandProblem;
     IReadOnlyList<EnhancedPage>? _enhanced;
     string? _tesseractText;
@@ -404,6 +447,13 @@ else
     string PresetLabel =>
         Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase))?.Label ?? _job?.Preset ?? "";
 
+    bool CanRepeat => Options.Value.Scanners.Any(s => string.Equals(s.Name, _job?.Scanner, StringComparison.OrdinalIgnoreCase))
+        && Options.Value.Presets.Any(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase));
+
+    bool ScanControlsDisabled => _captureCommand || _confirmCancel || _job?.Scanning == true;
+
+    string Source(CapturedPage page) => $"jobs/{Id}/pages/{page.Number}?v={page.Version}";
+
     protected override async Task OnParametersSetAsync()
     {
         Events.Changed -= OnJobChanged;
@@ -413,7 +463,13 @@ else
 
     async Task ReloadAsync()
     {
-        _job = JobFolders.IsValidId(Id) ? await Store.GetAsync(Id, CancellationToken.None) : null;
+        var version = ++_reloadVersion;
+        var job = JobFolders.IsValidId(Id) ? await Store.GetAsync(Id, CancellationToken.None) : null;
+        if (version != _reloadVersion)
+            return;
+        _job = job;
+        _capturedPages = _job is { Pages: > 0, State: JobState.Scanning or JobState.Processing or JobState.Failed }
+            ? [.. Folders.CapturedPages(Id).Take(_job.Pages)] : [];
         _loaded = true;
         if (_job is { State: JobState.Review } && _draft is null)
         {
@@ -599,9 +655,25 @@ else
         });
     }
 
-    async Task ScanAsync(ScanAction action) => Show(await Runner.ScanAsync(Id, action, CancellationToken.None));
+    Task ScanAsync(ScanAction action) => CaptureCommandAsync(() => Runner.ScanAsync(Id, action, CancellationToken.None));
 
-    async Task FinishAsync() => Show(await Runner.FinishScanningAsync(Id, CancellationToken.None));
+    Task FinishAsync() => CaptureCommandAsync(() => Runner.FinishScanningAsync(Id, CancellationToken.None));
+
+    async Task CaptureCommandAsync(Func<Task<JobCommandResult>> command)
+    {
+        if (ScanControlsDisabled)
+            return;
+        _captureCommand = true;
+        try
+        {
+            Show(await command());
+            await ReloadAsync();
+        }
+        finally
+        {
+            _captureCommand = false;
+        }
+    }
 
     async Task ProcessAgainAsync() => Show(await Runner.ProcessAgainAsync(Id, CancellationToken.None));
 

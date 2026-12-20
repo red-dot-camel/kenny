@@ -88,6 +88,7 @@ public static class KennyServices
         services.AddSingleton<DocumentReader>();
         services.AddSingleton<JobInbox>();
         services.AddSingleton<JobFolders>();
+        services.AddSingleton<CapturePreviews>();
         services.AddSingleton<JobRunner>();
         services.AddHostedService(provider => provider.GetRequiredService<JobRunner>());
         return services;

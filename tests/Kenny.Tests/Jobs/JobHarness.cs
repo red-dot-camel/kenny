@@ -100,6 +100,12 @@ public sealed class JobHarness : IAsyncDisposable
         return this;
     }
 
+    public async Task StopAsync()
+    {
+        await ((IHostedService)Runner).StopAsync(Ct);
+        _started = false;
+    }
+
     /// <summary>Creates the jobs folder without the start-up work, for seeding. The database is migrated already.</summary>
     public Task PrepareAsync()
     {
@@ -135,12 +141,12 @@ public sealed class JobHarness : IAsyncDisposable
         throw new TimeoutException("Processing did not end.");
     }
 
-    /// <summary>Scans with the given preset, presses Done and waits for processing.</summary>
+    /// <summary>Scans with the given preset, finishes manual capture and waits for processing.</summary>
     public async Task<Job> ScanAndProcessAsync(string preset = PageByPage)
     {
         var id = await StartJobAsync(preset);
-        await WaitForScanAsync(id);
-        Assert.Equal(JobCommandResult.Accepted, await Runner.FinishScanningAsync(id, Ct));
+        if ((await WaitForScanAsync(id)).State == JobState.Scanning)
+            Assert.Equal(JobCommandResult.Accepted, await Runner.FinishScanningAsync(id, Ct));
         return await WaitForProcessingAsync(id);
     }
 

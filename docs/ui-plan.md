@@ -8,7 +8,6 @@ The redesign (decision 21, [design.md](design.md#look-and-feel)) gave Kenny his 
 - **Values the checks held back need context.** They belong under the field they would fill, rather than in a separate table.
 - **Saving is a background operation.** It needs visible progress and a clear recovery path if the file or browser version is stale.
 - **Problems need to point to the repair.** Each problem that blocks *Accept* should identify its field and expose the reason there.
-- **Scanning page by page needs the mouse.** The user stands at the glass, turns a page and has to click *Next page* each time.
 - **After *Accept*, the trail ends.** *Done* says who accepted the job and when, but the home page doesn't show what was filed recently, and there is no archive view yet (see the [archive and search phases](design.md#roadmap)).
 
 ## Steps
@@ -36,9 +35,10 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 
 ### 4. Hands-free scanning
 
-- Keyboard shortcuts on the scanning screen: <kbd>Space</kbd> or <kbd>N</kbd> for *Next page*, <kbd>R</kbd> for *Rescan*, <kbd>D</kbd> for *Done*, shown on the buttons.
-- A soft sound and a short highlight when a page arrives (sound can be turned off), so the user can turn the next page without looking.
-- The newest page is shown large and the earlier ones as a strip of thumbnails.
+- **Implemented:** on the platen, <kbd>Space</kbd> or <kbd>N</kbd> for *Next page*, <kbd>R</kbd> for *Rescan*, and <kbd>D</kbd> for *Done*. The buttons show the shortcuts and have at least 44 px high touch targets.
+- **Implemented:** the saved page count updates as each page arrives. The newest image is shown large, earlier images are in a scrolling thumbnail strip, and a capture with no image preview has a link to the original.
+- **Implemented:** the saved capture has its own receipt, separate from processing, and offers *Scan next document*. Home has *Scan again* for the remembered pair; all supported scanner and preset choices remain available.
+- Later: a soft sound and a short highlight when a page arrives (sound can be turned off), so the user can turn the next page without looking.
 
 ### 5. Clear progress while waiting
 
@@ -48,7 +48,7 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 ### 6. After *Accept*
 
 - The home page gets *Recently filed*: the user's last accepted jobs with title and date (an accepted job keeps its reviewed values, decision 10). Once the archive core exists, the entry links to the document.
-- *Fetch the next paper* starts a scan with the same scanner and preset directly.
+- *Scan next document* remains available after *Accept*; it does not require waiting for or accepting the review.
 
 (Written for the upload to Paperless, which went with decision 24; the Paperless link and the public Paperless address are void.)
 

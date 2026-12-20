@@ -38,12 +38,13 @@ public sealed class JobRunnerTests
 
         Assert.Equal(4, job.Pages);
         Assert.Null(job.ScanProblem);
+        Assert.NotEqual(JobState.Scanning, job.State);
     }
 
     [Fact]
     public async Task Rescan_is_refused_for_duplex_jobs()
     {
-        await using var kenny = await new JobHarness().StartAsync();
+        await using var kenny = await new JobHarness(null, null, ("JamAfterPage", "1")).StartAsync();
         var id = await kenny.StartJobAsync(JobHarness.Duplex);
         await kenny.WaitForScanAsync(id);
 
@@ -72,6 +73,8 @@ public sealed class JobRunnerTests
 
         Assert.Equal(ScanProblem.PaperJam, job.ScanProblem);
         Assert.Equal(1, job.Pages);
+        Assert.Equal(JobState.Scanning, job.State);
+        Assert.Single(kenny.Folders.Pages(job.Id));
     }
 
     [Fact]
@@ -82,6 +85,39 @@ public sealed class JobRunnerTests
         var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync());
 
         Assert.Equal(ScanProblem.Busy, job.ScanProblem);
+    }
+
+    [Fact]
+    public async Task Delayed_duplex_publishes_its_first_page_and_keeps_it_when_capture_is_interrupted()
+    {
+        await using var kenny = await new JobHarness(null, null, ("PageDelayMs", "60000")).StartAsync();
+        Assert.Equal(ScannerState.Idle, (await kenny.Client.GetStatusAsync(Ct)).State);
+        var id = await kenny.StartJobAsync(JobHarness.Duplex);
+        await kenny.Scanner.ReleasePageAsync(Ct);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        Job? live;
+        do
+        {
+            live = await kenny.Store.GetAsync(id, Ct);
+            if (live?.Pages != 1)
+                await Task.Delay(20, Ct);
+        } while (live?.Pages != 1 && DateTime.UtcNow < deadline);
+
+        Assert.True(live?.Scanning);
+        Assert.Equal(1, live?.Pages);
+        Assert.Single(kenny.Folders.CapturedPages(id));
+
+        var other = await kenny.WaitForScanAsync(await kenny.StartJobAsync());
+        Assert.Equal(ScanProblem.Busy, other.ScanProblem);
+        Assert.Equal(0, other.Pages);
+
+        await kenny.StopAsync();
+        var interrupted = await kenny.WaitForScanAsync(id);
+        Assert.Equal(JobState.Scanning, interrupted.State);
+        Assert.Equal(ScanProblem.Interrupted, interrupted.ScanProblem);
+        Assert.Equal(1, interrupted.Pages);
+        Assert.Single(kenny.Folders.Pages(id));
+        Assert.Equal(ScannerState.Idle, (await kenny.Client.GetStatusAsync(Ct)).State);
     }
 
     [Fact]

@@ -49,6 +49,14 @@ public static class JobEndpoints
             return Results.File(file, ContentType(file));
         });
 
+        app.MapGet("/jobs/{id}/thumbnails/{number:int}", (string id, int number, CapturePreviews previews, HttpContext context) =>
+        {
+            if (!JobFolders.IsValidId(id) || previews.Thumbnail(id, number) is not { } image)
+                return Results.NotFound();
+            context.Response.Headers.CacheControl = "private, no-store";
+            return Results.File(image, "image/jpeg");
+        });
+
         app.MapGet("/jobs/{id}/enhanced/{number:int}", (string id, int number, JobFolders folders, HttpContext context) =>
             JobFile(folders, context, id, JobFolders.EnhancedPage(number)));
 

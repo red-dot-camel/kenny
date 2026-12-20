@@ -42,6 +42,13 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     /// <summary>The file of page <paramref name="number"/>, or null.</summary>
     public string? Page(string jobId, int number) => Pages(jobId).FirstOrDefault(f => PageNumber(f) == number);
 
+    /// <summary>Previews follow committed source files, not processing timestamps.</summary>
+    public IReadOnlyList<CapturedPage> CapturedPages(string jobId) =>
+        Pages(jobId).Select(file => new CapturedPage(PageNumber(file), System.IO.File.GetLastWriteTimeUtc(file).Ticks,
+            IsPageImage(file))).ToList();
+
+    internal static bool IsPageImage(string file) => Path.GetExtension(file) is ".jpg" or ".png";
+
     /// <summary>Committed source pages (including scanner PDFs) and drafts protect a job from expiry.</summary>
     internal bool HasCapturedWork(string jobId)
     {
