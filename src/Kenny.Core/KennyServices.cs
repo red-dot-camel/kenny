@@ -62,6 +62,10 @@ public static class KennyServices
         services.AddSingleton<AiTaskChat>();
         services.AddSingleton<MetadataAnalyzer>();
         services.AddSingleton<JobProcessor>();
+        services.AddSingleton<PdfTools>();
+        services.AddSingleton<PdfIntake>();
+        services.AddSingleton(provider =>
+            new ArchiveBlobStore(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Archive.Folder));
         services.AddSingleton<ReviewDrafts>();
         services.AddSingleton(provider =>
             new ArchiveBlobStore(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Archive.Folder));

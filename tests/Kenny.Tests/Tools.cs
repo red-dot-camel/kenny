@@ -10,4 +10,7 @@ public static class Tools
 
     public static void SkipUnlessOcrToolsAreInstalled() =>
         Assert.SkipUnless(Has("ocrmypdf") && Has("tesseract"), "ocrmypdf and tesseract are not installed; the container smoke test covers them.");
+
+    public static void SkipUnlessPdfToolsAreInstalled() =>
+        Assert.SkipUnless(Has("pdfinfo") && Has("pdftotext") && Has("pdftoppm"), "Poppler PDF tools are not installed; the container smoke test covers them.");
 }

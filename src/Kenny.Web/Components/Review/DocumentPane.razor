@@ -22,11 +22,14 @@
             case DocumentTab.Pages:
                 @PagesView()
                 break;
+            case DocumentTab.Embedded:
+                @TextView("PDF text layer", EmbeddedText, EmbeddedText?.Length ?? 0, 0, PageTextEngine.Embedded)
+                break;
             case DocumentTab.Mistral:
-                @TextView("Mistral OCR", MistralText, Job.MistralCharacters, Job.MistralMs, OcrEngine.Mistral)
+                @TextView("Mistral OCR", MistralText, Job.MistralCharacters, Job.MistralMs, PageTextEngine.Mistral)
                 break;
             case DocumentTab.Tesseract:
-                @TextView("Tesseract", TesseractText, Job.TesseractCharacters, Job.TesseractMs, OcrEngine.Tesseract)
+                @TextView("Tesseract", TesseractText, Job.TesseractCharacters, Job.TesseractMs, PageTextEngine.Tesseract)
                 break;
             case DocumentTab.Checks:
                 @ChecksView()
@@ -45,6 +48,9 @@
     public IReadOnlyList<EnhancedPage> Pages { get; set; } = [];
 
     [Parameter]
+    public string? EmbeddedText { get; set; }
+
+    [Parameter]
     public string? MistralText { get; set; }
 
     [Parameter]
@@ -57,7 +63,7 @@
     [Parameter]
     public string? Class { get; set; }
 
-    enum DocumentTab { Pages, Mistral, Tesseract, Checks }
+    enum DocumentTab { Pages, Embedded, Mistral, Tesseract, Checks }
 
     DocumentTab _tab = DocumentTab.Pages;
     int _page;
@@ -68,9 +74,12 @@
         get
         {
             var tabs = new List<DocumentTab> { DocumentTab.Pages };
+            if (EmbeddedText is not null)
+                tabs.Add(DocumentTab.Embedded);
             if (MistralText is not null)
                 tabs.Add(DocumentTab.Mistral);
-            tabs.Add(DocumentTab.Tesseract);
+            if (TesseractText is not null)
+                tabs.Add(DocumentTab.Tesseract);
             if (Proposal is not null)
                 tabs.Add(DocumentTab.Checks);
             return tabs;
@@ -80,6 +89,7 @@
     static string TabLabel(DocumentTab tab) => tab switch
     {
         DocumentTab.Pages => "Pages",
+        DocumentTab.Embedded => "PDF text layer",
         DocumentTab.Mistral => "Mistral text",
         DocumentTab.Tesseract => "Tesseract text",
         _ => "AI checks",
@@ -114,11 +124,11 @@
                     Page="_page" PageChanged="Show" />
     };
 
-    RenderFragment TextView(string name, string? text, int characters, long milliseconds, OcrEngine engine) => __builder =>
+    RenderFragment TextView(string name, string? text, int characters, long milliseconds, PageTextEngine engine) => __builder =>
     {
         <p class="flex flex-wrap items-center gap-2 border-b border-cream-100 px-4 py-2 text-sm text-ink-500">
             <span>@characters characters · @(milliseconds / 1000.0) s</span>
-            @if ((Job.TextSource ?? OcrEngine.Tesseract) == engine)
+            @if ((Job.TextSource ?? PageTextEngine.Tesseract) == engine)
             {
                 <span class="badge">The AI read this text</span>
             }

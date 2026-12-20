@@ -76,13 +76,23 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     /// <summary>Writes a job file by temporary file and rename.</summary>
     public async Task WriteAsync(string jobId, string name, byte[] data, CancellationToken cancellationToken)
     {
+        await using var stream = new MemoryStream(data, writable: false);
+        await WriteStreamAsync(jobId, name, stream, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Writes a job file from a stream by temporary file and rename.</summary>
+    public async Task WriteStreamAsync(string jobId, string name, Stream source, CancellationToken cancellationToken)
+    {
         var target = File(jobId, name);
         var folder = Path.GetDirectoryName(target) ?? PathOf(jobId);
         CreatePrivate(folder);
         var temp = Path.Combine(folder, $".tmp-{Guid.NewGuid():N}");
         try
         {
-            await System.IO.File.WriteAllBytesAsync(temp, data, cancellationToken).ConfigureAwait(false);
+            await using var output = System.IO.File.Create(temp);
+            await source.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+            await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+            output.Close();
             System.IO.File.Move(temp, target, overwrite: true);
         }
         finally
@@ -111,27 +121,33 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     public string TemporaryFile(string jobId, string extension) => Path.Combine(PathOf(jobId), $".tmp-{Guid.NewGuid():N}{extension}");
 
     /// <summary>Removes the products of processing, so it can run again from the scanned pages.</summary>
-    public void DeleteProcessingFiles(string jobId)
+    public void DeleteProcessingFiles(string jobId, bool preserveIntake = false)
     {
         var folder = PathOf(jobId);
-        foreach (var name in new[] { PagesJson, DocumentPdf, TesseractText, TesseractPagesJson, MistralText, MistralPagesJson, AiReply, ReviewDraft })
+        var names = preserveIntake
+            ? new[] { DocumentPdf, TesseractText, TesseractPagesJson, MistralText, MistralPagesJson, AiReply, ReviewDraft }
+            : new[] { PagesJson, DocumentPdf, TesseractText, TesseractPagesJson, MistralText, MistralPagesJson, EmbeddedText, EmbeddedPagesJson, AiReply, ReviewDraft };
+        foreach (var name in names)
         {
             var file = Path.Combine(folder, name);
             if (System.IO.File.Exists(file))
                 System.IO.File.Delete(file);
         }
         var enhanced = Path.Combine(folder, EnhancedFolder);
-        if (Directory.Exists(enhanced))
+        if (!preserveIntake && Directory.Exists(enhanced))
             Directory.Delete(enhanced, recursive: true);
     }
 
     public const string EnhancedFolder = "enhanced";
     public const string PagesJson = "pages.json";
     public const string DocumentPdf = "document.pdf";
+    public const string OriginalPdf = "original.pdf";
     public const string TesseractText = "ocr-tesseract.txt";
     public const string TesseractPagesJson = "ocr-tesseract-pages.json";
     public const string MistralText = "ocr-mistral.txt";
     public const string MistralPagesJson = "ocr-mistral-pages.json";
+    public const string EmbeddedText = "ocr-embedded.txt";
+    public const string EmbeddedPagesJson = "ocr-embedded-pages.json";
 
     /// <summary>The validated metadata proposal as the model returned it (German keys); stays in the job folder only.</summary>
     public const string AiReply = "ai-reply.json";
@@ -207,7 +223,7 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     [GeneratedRegex("^[0-9a-f]{32}$")]
     private static partial Regex IdPattern();
 
-    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|ai-reply\.json|review\.json|ocr-(tesseract|mistral)(-pages\.json|\.txt))$")]
+    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|original\.pdf|ai-reply\.json|review\.json|ocr-(tesseract|mistral|embedded)(-pages\.json|\.txt))$")]
     private static partial Regex FileName();
 
     [GeneratedRegex(@"^page-(\d{3,})\.(jpg|png|pdf|bin)$")]

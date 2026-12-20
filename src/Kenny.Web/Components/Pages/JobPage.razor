@@ -11,7 +11,7 @@
 @inject NavigationManager Navigation
 @inject DateDisplay Dates
 
-<PageTitle>@(_job is null ? "Job" : PresetLabel) – Kenny</PageTitle>
+<PageTitle>@(_job is null ? "Job" : JobLabel) – Kenny</PageTitle>
 
 @if (_job is null)
 {
@@ -24,8 +24,12 @@ else
     <p class="mb-2 text-sm"><a href="">← Scanners</a></p>
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div>
-            <h1>@PresetLabel · @_job.Scanner</h1>
+            <h1>@JobLabel</h1>
             <p class="muted mt-1">Started @Dates.DateTime(_job.Created)</p>
+            @if (_job.ExactDuplicate)
+            {
+                <p class="mt-2"><span class="badge">Exact duplicate · kept as a separate job</span></p>
+            }
         </div>
         @if (StepIndex is { } current)
         {
@@ -156,7 +160,7 @@ else
     {
         <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <DocumentPane Class="order-2 lg:order-1 lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]" Job="_job" Pages="_enhanced ?? []"
-                      MistralText="@_mistralText" TesseractText="@_tesseractText" Proposal="_proposal" />
+                      EmbeddedText="@_embeddedText" MistralText="@_mistralText" TesseractText="@_tesseractText" Proposal="_proposal" />
 
         <div class="order-1 min-w-0 lg:order-2">
         <div class="mb-4 space-y-3 empty:hidden">
@@ -336,6 +340,7 @@ else
     IReadOnlyList<CapturedPage> _capturedPages = [];
     JobCommandResult? _commandProblem;
     IReadOnlyList<EnhancedPage>? _enhanced;
+    string? _embeddedText;
     string? _tesseractText;
     string? _mistralText;
     Proposal? _proposal;
@@ -384,6 +389,10 @@ else
     string PresetLabel =>
         Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase))?.Label ?? _job?.Preset ?? "";
 
+    string JobLabel => _job?.Source == JobSource.Pdf && _job.OriginalFileName is { } file
+        ? file
+        : $"{PresetLabel} · {_job?.Scanner}";
+
     bool CanRepeat => Options.Value.Scanners.Any(s => string.Equals(s.Name, _job?.Scanner, StringComparison.OrdinalIgnoreCase))
         && Options.Value.Presets.Any(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase));
 
@@ -422,6 +431,7 @@ else
         _loaded = false;
         _draft = null;
         _enhanced = null;
+        _embeddedText = null;
         _capturedPages = [];
         _tesseractText = null;
         _mistralText = null;
@@ -483,6 +493,7 @@ else
         _job = snapshot.Job;
         _loaded = true;
         _enhanced = snapshot.Pages;
+        _embeddedText = snapshot.EmbeddedText;
         _tesseractText = snapshot.TesseractText;
         _mistralText = snapshot.MistralText;
         _proposal = snapshot.Proposal;

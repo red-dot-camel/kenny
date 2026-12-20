@@ -37,6 +37,15 @@ public sealed partial class JobRunner(
     readonly CancellationTokenSource _stopping = new();
     Task _retention = Task.CompletedTask;
 
+    /// <summary>Persists a fully prepared PDF intake job and starts its existing processing pipeline.</summary>
+    public async Task<Job> EnqueuePdfAsync(Job job, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var queued = await store.AddPdfAsync(job, cancellationToken).ConfigureAwait(false);
+        StartProcessing(queued.Id);
+        return queued;
+    }
+
     /// <summary>Creates a job for <paramref name="user"/> and starts its first scan.</summary>
     public async Task<JobStart> StartAsync(string user, string scannerName, string presetId, CancellationToken cancellationToken)
     {
@@ -159,7 +168,7 @@ public sealed partial class JobRunner(
         {
             if (j.State != JobState.Failed || _running.ContainsKey(jobId))
                 return false;
-            folders.DeleteProcessingFiles(jobId);
+            folders.DeleteProcessingFiles(jobId, preserveIntake: job.Source == JobSource.Pdf);
             j.State = JobState.Processing;
             j.Step = ProcessingStep.Waiting;
             j.ProcessingProblem = null;

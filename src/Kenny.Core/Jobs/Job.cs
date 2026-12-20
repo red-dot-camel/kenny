@@ -14,6 +14,7 @@ public sealed class Job
 
     public required string Scanner { get; init; }
     public required string Preset { get; init; }
+    public JobSource Source { get; init; }
     public ScanMode Mode { get; init; }
     public JobState State { get; set; }
 
@@ -35,7 +36,16 @@ public sealed class Job
     public int BlankPages { get; set; }
 
     /// <summary>The engine whose text the AI reads: Mistral when it delivered, otherwise Tesseract.</summary>
-    public OcrEngine? TextSource { get; set; }
+    public Documents.PageTextEngine? TextSource { get; set; }
+
+    /// <summary>The user-visible name of an uploaded original, without a path.</summary>
+    public string? OriginalFileName { get; init; }
+
+    /// <summary>SHA-256 of exact uploaded source bytes in the private archive original store.</summary>
+    public string? OriginalSha256 { get; init; }
+
+    /// <summary>Another intake job already has exactly these original bytes; records remain independent.</summary>
+    public bool ExactDuplicate { get; set; }
 
     /// <summary>Why Mistral OCR gave no text; null when it was not asked or delivered.</summary>
     public Ocr.MistralOcrProblem? MistralProblem { get; set; }

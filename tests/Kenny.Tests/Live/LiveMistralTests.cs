@@ -38,7 +38,7 @@ public sealed class LiveMistralTests
         output?.WriteLine($"Mistral: {job.MistralPages} pages, {job.MistralCharacters} characters in {job.MistralMs} ms, {job.CostMicroUsd / 1_000_000m} USD");
         Assert.Equal(JobState.Review, job.State);
         Assert.Null(job.MistralProblem);
-        Assert.Equal(OcrEngine.Mistral, job.TextSource);
+        Assert.Equal(Kenny.Core.Documents.PageTextEngine.Mistral, job.TextSource);
         var text = await File.ReadAllTextAsync(kenny.Folders.File(job.Id, JobFolders.MistralText), Ct);
         Assert.Contains("Testdokument", text, StringComparison.Ordinal);
         Assert.Contains("123,45", text, StringComparison.Ordinal);

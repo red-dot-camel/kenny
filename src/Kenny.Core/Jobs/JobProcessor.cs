@@ -39,8 +39,11 @@ public sealed partial class JobProcessor(
             var pages = await EnhanceAsync(job, cancellationToken).ConfigureAwait(false);
             if (pages is null)
                 return;
-            if (!await TesseractAsync(job, pages, cancellationToken).ConfigureAwait(false))
-                return;
+            if (await ReuseEmbeddedTextAsync(job, cancellationToken).ConfigureAwait(false) is false)
+            {
+                if (!await TesseractAsync(job, pages, cancellationToken).ConfigureAwait(false))
+                    return;
+            }
             await MistralAsync(job, cancellationToken).ConfigureAwait(false);
             await AnalyseAsync(job, cancellationToken).ConfigureAwait(false);
             await store.UpdateAsync(jobId, j =>
@@ -103,7 +106,8 @@ public sealed partial class JobProcessor(
         if (json is null)
             return null;
         var reply = ModelReply.Parse(json);
-        var text = await folders.ReadTextAsync(jobId, JobFolders.MistralText, cancellationToken).ConfigureAwait(false)
+        var text = await folders.ReadTextAsync(jobId, JobFolders.EmbeddedText, cancellationToken).ConfigureAwait(false)
+            ?? await folders.ReadTextAsync(jobId, JobFolders.MistralText, cancellationToken).ConfigureAwait(false)
             ?? await folders.ReadTextAsync(jobId, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false)
             ?? "";
         var context = contexts.Get();
@@ -180,7 +184,7 @@ public sealed partial class JobProcessor(
             {
                 j.TesseractCharacters = text.Length;
                 j.TesseractMs = elapsed;
-                j.TextSource = OcrEngine.Tesseract;
+                j.TextSource = Documents.PageTextEngine.Tesseract;
             }, cancellationToken).ConfigureAwait(false);
             LogTesseract(job.Id, images.Count, text.Length, elapsed);
             return true;
@@ -195,9 +199,34 @@ public sealed partial class JobProcessor(
         }
     }
 
+    async Task<bool> ReuseEmbeddedTextAsync(Job job, CancellationToken cancellationToken)
+    {
+        if (job.Source != JobSource.Pdf || !folders.Exists(job.Id, JobFolders.EmbeddedText)
+            || !folders.Exists(job.Id, JobFolders.EmbeddedPagesJson))
+            return false;
+        var text = await folders.ReadTextAsync(job.Id, JobFolders.EmbeddedText, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The embedded PDF text disappeared.");
+        if (!folders.Exists(job.Id, JobFolders.DocumentPdf))
+        {
+            await using var original = File.OpenRead(folders.File(job.Id, JobFolders.OriginalPdf));
+            await folders.WriteStreamAsync(job.Id, JobFolders.DocumentPdf, original, cancellationToken).ConfigureAwait(false);
+        }
+        await store.UpdateAsync(job.Id, j =>
+        {
+            j.TextSource = Documents.PageTextEngine.Embedded;
+            j.TesseractCharacters = 0;
+            j.TesseractMs = 0;
+        }, cancellationToken).ConfigureAwait(false);
+        LogEmbedded(job.Id, text.Length);
+        return true;
+    }
+
     async Task MistralAsync(Job job, CancellationToken cancellationToken)
     {
         var settings = options.CurrentValue;
+        var embedded = await folders.ReadTextAsync(job.Id, JobFolders.EmbeddedText, cancellationToken).ConfigureAwait(false);
+        if (embedded is not null)
+            return;
         if (settings.Ocr.Engine == OcrEngine.Tesseract
             || folders.Exists(job.Id, JobFolders.MistralText) && folders.Exists(job.Id, JobFolders.MistralPagesJson))
             return;
@@ -265,7 +294,9 @@ public sealed partial class JobProcessor(
             j.MistralCharacters = result.Text?.Length ?? 0;
             j.CostMicroUsd += (long)Math.Ceiling(cost * 1_000_000m);
             j.MistralProblem = result.Problem;
-            j.TextSource = result.Text is null ? OcrEngine.Tesseract : OcrEngine.Mistral;
+            j.TextSource = result.Text is null
+                ? Documents.PageTextEngine.Tesseract
+                : Documents.PageTextEngine.Mistral;
         }, cancellationToken).ConfigureAwait(false);
         LogMistral(job.Id, result.Pages, result.Text?.Length ?? 0, elapsed, cost, result.Problem);
     }
@@ -279,7 +310,8 @@ public sealed partial class JobProcessor(
         if (current?.AnalysisProblem is not null)
             return;
         await SetStepAsync(job.Id, ProcessingStep.Analysing, cancellationToken).ConfigureAwait(false);
-        var text = await folders.ReadTextAsync(job.Id, JobFolders.MistralText, cancellationToken).ConfigureAwait(false)
+        var text = await folders.ReadTextAsync(job.Id, JobFolders.EmbeddedText, cancellationToken).ConfigureAwait(false)
+            ?? await folders.ReadTextAsync(job.Id, JobFolders.MistralText, cancellationToken).ConfigureAwait(false)
             ?? await folders.ReadTextAsync(job.Id, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false)
             ?? "";
         var started = Stopwatch.GetTimestamp();
@@ -314,6 +346,9 @@ public sealed partial class JobProcessor(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: Tesseract read {Pages} pages, {Characters} characters, in {ElapsedMs} ms")]
     partial void LogTesseract(string jobId, int pages, int characters, long elapsedMs);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: reused {Characters} characters from the PDF text layer")]
+    partial void LogEmbedded(string jobId, int characters);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: ocrmypdf failed with exit code {ExitCode}, timed out {TimedOut}")]
     partial void LogTesseractFailed(string jobId, int exitCode, bool timedOut);

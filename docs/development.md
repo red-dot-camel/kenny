@@ -5,14 +5,14 @@ Everything needed to build, run and test Kenny on the workstation. Kenny is buil
 ## Prerequisites
 
 - .NET 10 SDK (the version is pinned in `global.json`)
-- `tesseract` with the `deu` and `eng` language data, `ocrmypdf`, `ghostscript`
+- `tesseract` with the `deu` and `eng` language data, `ocrmypdf`, `ghostscript`, Poppler's `pdfinfo`, `pdftotext` and `pdftoppm`
 - Docker with Compose: for the development PostgreSQL, the database tests and building the container
 - Internet access on the first build: it downloads the Tailwind CSS CLI (pinned by SHA-256 in `src/Kenny.Web/Tailwind.targets`) into `src/Kenny.Web/obj/`
 
 On CachyOS/Arch:
 
 ```bash
-sudo pacman -S tesseract tesseract-data-deu tesseract-data-eng ghostscript
+sudo pacman -S tesseract tesseract-data-deu tesseract-data-eng ghostscript poppler
 uv tool install ocrmypdf
 ```
 
@@ -74,7 +74,7 @@ dotnet test                            # Microsoft Testing Platform with xUnit v
 dotnet format --verify-no-changes      # must pass before a commit
 ```
 
-`dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf` or `tesseract` skip likewise when the tool is missing.
+`dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf`, `tesseract` or Poppler skip likewise when a tool is missing.
 
 ### Local recovery rehearsal
 
@@ -135,7 +135,7 @@ Both entries start the development database first (the task *Start database*). V
 
 ## Development settings
 
-In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only), both OCR engines (`Ocr:Engine` `Compare`), the development database on `localhost:5433` and the development Paperless (`https://dev.paperless.home.arpa`, user `kenny`). Job folders and the sign-in keys go to `src/Kenny.Web/data/` (ignored by Git); jobs, costs, accounts and the settings changed in the UI are in the development database. To start afresh, delete that folder and reset the database (`down -v`).
+In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only), both OCR engines (`Ocr:Engine` `Compare`), the development database on `localhost:5433` and the development Paperless (`https://dev.paperless.home.arpa`, user `kenny`). Job folders, private content-addressed archive blobs and the sign-in keys go to `src/Kenny.Web/data/` (ignored by Git); jobs, costs, accounts and the settings changed in the UI are in the development database. To start afresh, delete that folder and reset the database (`down -v`). Use only synthetic PDFs in development and tests.
 
 `src/Kenny.Web/appsettings.Local.json` is ignored by Git and read only in the Development environment, after `appsettings.Development.json`; environment variables and the command line still win. It is the place for workstation-specific values such as the archive context below.
 

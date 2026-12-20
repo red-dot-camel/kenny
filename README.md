@@ -2,7 +2,7 @@
 
 *Kenny – fetch that paper.* Easy scanning for AirScan (eSCL) scanners: Kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and keeps the document with its texts and metadata once a person has reviewed and accepted it. Kenny is growing into a document archive of its own that replaces Paperless-ngx after a one-time import.
 
-**Status:** early development (December 2026). Kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. Reusable task chat goes through `Microsoft.Extensions.AI` with provider/task provenance and a shared concurrent daily budget; OCR remains separate. *Accept* files an independent archive document and ends the review while keeping the job folder. A repeatable maintenance command can backfill older `Done` jobs without removing their folders. The archive Core also produces read-only, access-filtered maintenance suggestions, and the P1/P2/P3 synthetic path can check Paperless coverage, map an export and resume retry-safe filing. Kenny no longer uploads to Paperless (decision 24 in [docs/design.md](docs/design.md)). Users sign in with their own Kenny accounts, which admins manage on *Settings → Accounts*. Not deployed on the NAS yet.
+**Status:** early development (December 2026). Kenny scans over eSCL or takes multiple PDFs, enhances pages, reuses usable PDF text layers or runs OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows the same review inbox for every source. Reusable task chat goes through `Microsoft.Extensions.AI` with provider/task provenance and a shared concurrent daily budget; OCR remains separate. Each uploaded PDF gets an independent job and private immutable original; exact duplicate bytes are flagged without merging records. *Accept* files an independent archive document while keeping the job folder, and a repeatable maintenance command backfills older `Done` jobs. Kenny no longer uploads to Paperless (decision 24 in [docs/design.md](docs/design.md)). Users sign in with their own Kenny accounts, which admins manage on *Settings → Accounts*. Not deployed on the NAS yet.
 
 ## Documents
 
@@ -21,7 +21,7 @@
 
 ## Quick start
 
-Prerequisites: .NET 10 SDK, `tesseract` (`deu`, `eng`), `ocrmypdf`, `ghostscript`, Docker with Compose. Details, the private files and everything else in [docs/development.md](docs/development.md).
+Prerequisites: .NET 10 SDK, `tesseract` (`deu`, `eng`), `ocrmypdf`, `ghostscript`, Poppler PDF tools, Docker with Compose. Details, the private files and everything else in [docs/development.md](docs/development.md).
 
 ```bash
 docker compose -f deploy/dev/compose.yml up -d --wait              # development database

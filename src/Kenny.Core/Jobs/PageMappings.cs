@@ -11,6 +11,8 @@ internal static class PageMappings
     {
         if (pages.Count != sourceFiles.Count)
             throw new InvalidOperationException("The enhancement and source page counts differ.");
+        if (pages.Count > 0 && pages.All(p => p.OriginalFile.Length > 0 && p.PreviewFile.Length > 0))
+            return pages;
 
         var ocrPage = 0;
         var identified = new List<EnhancedPage>(pages.Count);

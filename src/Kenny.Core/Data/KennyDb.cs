@@ -43,6 +43,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<ProcessingStep>().HaveConversion<string>();
         configurationBuilder.Properties<ProcessingProblem>().HaveConversion<string>();
         configurationBuilder.Properties<OcrEngine>().HaveConversion<string>();
+        configurationBuilder.Properties<JobSource>().HaveConversion<string>();
         configurationBuilder.Properties<Ocr.MistralOcrProblem>().HaveConversion<string>();
         configurationBuilder.Properties<CostKind>().HaveConversion<string>();
         configurationBuilder.Properties<AnalysisProblem>().HaveConversion<string>();
@@ -73,6 +74,9 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         {
             job.HasKey(j => j.Id);
             job.Property(j => j.Id).HasMaxLength(32);
+            job.Property(j => j.OriginalFileName).HasMaxLength(255);
+            job.Property(j => j.OriginalSha256).HasMaxLength(64);
+            job.HasIndex(j => j.OriginalSha256);
             // "user" is reserved in PostgreSQL; in psql, select user returns the current role instead of the column.
             job.Property(j => j.User).HasColumnName("user_name");
             job.HasIndex(j => j.State);

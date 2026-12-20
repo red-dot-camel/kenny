@@ -11,6 +11,7 @@ namespace Kenny.Core.Jobs;
 public sealed record ReviewSnapshot(
     Job Job,
     IReadOnlyList<EnhancedPage> Pages,
+    string? EmbeddedText,
     string? TesseractText,
     string? MistralText,
     Proposal? Proposal,
