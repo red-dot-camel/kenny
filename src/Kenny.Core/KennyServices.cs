@@ -6,6 +6,7 @@ using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
+using Kenny.Core.Maintenance;
 using Kenny.Core.Ocr;
 using Kenny.Core.Paperless;
 using Kenny.Core.Settings;
@@ -87,6 +88,7 @@ public static class KennyServices
         services.AddSingleton<JobStore>();
         services.AddSingleton<DocumentReader>();
         services.AddSingleton<DocumentSearch>();
+        services.AddSingleton<MaintenanceSuggestionService>();
         services.AddSingleton<JobInbox>();
         services.AddSingleton<JobFolders>();
         services.AddSingleton<CapturePreviews>();
