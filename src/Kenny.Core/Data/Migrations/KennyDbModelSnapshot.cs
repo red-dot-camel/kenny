@@ -100,6 +100,160 @@ namespace Kenny.Core.Data.Migrations
                     b.ToTable("accounts", (string)null);
                 });
 
+            modelBuilder.Entity("Kenny.Core.Ai.AiTaskCheck", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Check")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("check");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("target");
+
+                    b.Property<long>("TaskRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("task_run_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_task_checks");
+
+                    b.HasIndex("TaskRunId")
+                        .HasDatabaseName("ix_ai_task_checks_task_run_id");
+
+                    b.ToTable("ai_task_checks", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Ai.AiTaskRun", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CheckVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("check_version");
+
+                    b.Property<DateTimeOffset?>("Completed")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed");
+
+                    b.Property<int>("CompletionTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("completion_tokens");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("JobId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("job_id");
+
+                    b.Property<long>("MicroUsd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("micro_usd");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("model");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("outcome");
+
+                    b.Property<int>("PromptTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("prompt_tokens");
+
+                    b.Property<int>("PromptVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("prompt_version");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("provider");
+
+                    b.Property<int>("Requests")
+                        .HasColumnType("integer")
+                        .HasColumnName("requests");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceItemId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("source_item_id");
+
+                    b.Property<int?>("SourcePart")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_part");
+
+                    b.Property<DateTimeOffset>("Started")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_task_runs");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_ai_task_runs_document_id");
+
+                    b.HasIndex("JobId")
+                        .HasDatabaseName("ix_ai_task_runs_job_id");
+
+                    b.HasIndex("Started")
+                        .HasDatabaseName("ix_ai_task_runs_started");
+
+                    b.ToTable("ai_task_runs", (string)null);
+                });
+
             modelBuilder.Entity("Kenny.Core.Ai.Cost", b =>
                 {
                     b.Property<long>("Id")
@@ -109,8 +263,11 @@ namespace Kenny.Core.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
                     b.Property<string>("JobId")
-                        .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("job_id");
@@ -124,6 +281,26 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("micro_usd");
 
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("model");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("provider");
+
+                    b.Property<bool>("Reserved")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reserved");
+
+                    b.Property<long?>("TaskRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("task_run_id");
+
                     b.Property<DateTimeOffset>("Time")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("time");
@@ -134,6 +311,9 @@ namespace Kenny.Core.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_costs");
+
+                    b.HasIndex("TaskRunId")
+                        .HasDatabaseName("ix_costs_task_run_id");
 
                     b.HasIndex("Time")
                         .HasDatabaseName("ix_costs_time");
@@ -1059,6 +1239,25 @@ namespace Kenny.Core.Data.Migrations
                     b.ToTable("document_tag_links", (string)null);
                 });
 
+            modelBuilder.Entity("Kenny.Core.Ai.AiTaskCheck", b =>
+                {
+                    b.HasOne("Kenny.Core.Ai.AiTaskRun", null)
+                        .WithMany("Checks")
+                        .HasForeignKey("TaskRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_task_checks_ai_task_runs_task_run_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Ai.Cost", b =>
+                {
+                    b.HasOne("Kenny.Core.Ai.AiTaskRun", null)
+                        .WithMany()
+                        .HasForeignKey("TaskRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_costs_ai_task_runs_task_run_id");
+                });
+
             modelBuilder.Entity("Kenny.Core.Documents.Document", b =>
                 {
                     b.HasOne("Kenny.Core.Documents.Correspondent", "Correspondent")
@@ -1228,6 +1427,11 @@ namespace Kenny.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_document_tag_links_document_tag_tag_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Ai.AiTaskRun", b =>
+                {
+                    b.Navigation("Checks");
                 });
 
             modelBuilder.Entity("Kenny.Core.Documents.Document", b =>

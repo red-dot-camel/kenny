@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Kenny.Core.Configuration;
 using Kenny.Core.Ocr;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -16,15 +17,68 @@ namespace Kenny.Core.Ai;
 public sealed partial class MistralChatClient(
     HttpClient http,
     MistralKey key,
-    IOptionsMonitor<KennyOptions> options,
+    IOptionsMonitor<KennyOptions> settings,
     MistralTimings timings,
     ILogger<MistralChatClient> logger)
+    : IChatClient
 {
     public const double Temperature = 0;
     public const string ReasoningEffort = "high";
     public const string ResponseFormat = "json_object";
+    const int DefaultTokenLimit = 32_768;
 
-    public async Task<ChatAnswer> SendAsync(string system, string user, int maxTokens, CancellationToken cancellationToken)
+    public async Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        var input = messages.ToList();
+        if (options?.Instructions is { Length: > 0 } instructions && !input.Any(m => m.Role == ChatRole.System))
+            input.Insert(0, new ChatMessage(ChatRole.System, instructions));
+        var maxTokens = options?.MaxOutputTokens ?? DefaultTokenLimit;
+        var model = options?.ModelId ?? settings.CurrentValue.Mistral.Model;
+        var temperature = options?.Temperature ?? (float)Temperature;
+        var json = options?.ResponseFormat is ChatResponseFormatJson;
+        var answer = await SendCoreAsync(input, maxTokens, model, temperature, json, cancellationToken).ConfigureAwait(false);
+        var response = new ChatResponse(new ChatMessage(ChatRole.Assistant, answer.Content ?? ""))
+        {
+            ModelId = model,
+            FinishReason = answer.FinishReason is { Length: > 0 } finish ? new ChatFinishReason(finish) : null,
+            RawRepresentation = answer,
+            Usage = new UsageDetails
+            {
+                InputTokenCount = answer.Usage.PromptTokens,
+                OutputTokenCount = answer.Usage.CompletionTokens,
+                TotalTokenCount = answer.Usage.PromptTokens + answer.Usage.CompletionTokens,
+            },
+        };
+        return response;
+    }
+
+    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("Mistral chat is requested as a complete task response.");
+
+    public object? GetService(Type serviceType, object? serviceKey = null)
+    {
+        ArgumentNullException.ThrowIfNull(serviceType);
+        if (serviceType == typeof(ChatClientMetadata))
+            return new ChatClientMetadata("Mistral", new Uri(settings.CurrentValue.Mistral.Url), settings.CurrentValue.Mistral.Model);
+        return serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
+    }
+
+    public void Dispose() => http.Dispose();
+
+    async Task<ChatAnswer> SendCoreAsync(
+        IReadOnlyList<ChatMessage> messages,
+        int maxTokens,
+        string model,
+        float? temperature,
+        bool jsonResponse,
+        CancellationToken cancellationToken)
     {
         var apiKey = await key.ReadAsync(cancellationToken).ConfigureAwait(false);
         if (apiKey is null)
@@ -32,15 +86,18 @@ public sealed partial class MistralChatClient(
 
         var body = new JsonObject
         {
-            ["model"] = options.CurrentValue.Mistral.Model,
-            ["temperature"] = Temperature,
+            ["model"] = model,
+            ["temperature"] = temperature ?? Temperature,
             ["max_tokens"] = maxTokens,
             ["reasoning_effort"] = ReasoningEffort,
-            ["response_format"] = new JsonObject { ["type"] = ResponseFormat },
-            ["messages"] = new JsonArray(
-                new JsonObject { ["role"] = "system", ["content"] = system },
-                new JsonObject { ["role"] = "user", ["content"] = user }),
+            ["messages"] = new JsonArray(messages.Select(message => new JsonObject
+            {
+                ["role"] = message.Role == ChatRole.System ? "system" : message.Role == ChatRole.Assistant ? "assistant" : "user",
+                ["content"] = message.Text,
+            }).ToArray<JsonNode>()),
         };
+        if (jsonResponse)
+            body["response_format"] = new JsonObject { ["type"] = ResponseFormat };
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("v1/chat/completions", UriKind.Relative)) { Content = JsonContent.Create(body) };

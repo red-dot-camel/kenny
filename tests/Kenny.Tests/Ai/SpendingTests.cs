@@ -79,6 +79,33 @@ public sealed class SpendingTests : IDisposable
         Assert.Equal(0m, (await _spending.SummaryAsync(Ct)).TodayUsd);
     }
 
+    [Fact]
+    public async Task Concurrent_reservations_share_the_daily_limit_atomically()
+    {
+        var reservations = await Task.WhenAll(Enumerable.Range(1, 10).Select(i =>
+            _spending.ReserveAsync(
+                AiTaskSource.ForJob($"job-{i}"),
+                null,
+                "Mistral",
+                "chat-test",
+                i % 2 == 0 ? CostKind.Ocr : CostKind.Chat,
+                1000,
+                1m,
+                Ct)));
+
+        Assert.Equal(5, reservations.Count(r => r is not null));
+        Assert.Equal(5m, (await _spending.SummaryAsync(Ct)).TodayUsd);
+        Assert.Null(await _spending.ReserveAsync(
+            AiTaskSource.ForJob("too-much"),
+            null,
+            "Mistral",
+            "chat-test",
+            CostKind.Chat,
+            1000,
+            0.001m,
+            Ct));
+    }
+
     public void Dispose() => _database.Dispose();
 
     sealed class Monitor(KennyOptions value) : IOptionsMonitor<KennyOptions>

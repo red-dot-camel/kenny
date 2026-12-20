@@ -34,6 +34,7 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 23 | Database (2026-12-20) | PostgreSQL with `pgvector` is Kenny's only database, following decision A2 of [paperless-architecture-review.md](paperless-architecture-review.md); the two SQLite files are gone. One context (`KennyDb`), one schema, one migration history; names in `snake_case`. The schema changes only through EF Core migrations, applied at start, so no data is dropped on a schema change. Existing SQLite data is not carried over |
 | 24 | No Paperless upload (2026-12-20) | Kenny uploads nothing to Paperless and there is no parallel upload to Kenny and Paperless; this reverses A1 of [paperless-architecture-review.md](paperless-architecture-review.md). A job ends with *Accept* in the review: it becomes `Done`, records the reviewer and keeps its folder. The review works without Paperless (no Paperless catalog, no full-text choice); `Paperless:TestTargets` and the marker settings are gone. Kenny keeps the read side of its Paperless client for the later import and the sign-in. What the upload taught is in [paperless-import-notes.md](paperless-import-notes.md) |
 | 25 | Own accounts (2026-12-20) | Kenny has its own accounts in place of the Paperless sign-in (decisions 5 and 14), with no fallback to Paperless. Admins manage accounts on *Settings → Accounts*; everyone changes their own name and password. The first account, and a lost admin password, come from a command in the container (`kenny accounts …`), so nobody on the network can claim an empty Kenny. Brought forward from roadmap item 7 of [history/archive-foundation-handover.md](history/archive-foundation-handover.md) |
+| 26 | Shared AI capabilities (2026-12-20) | Mistral is first; reusable task chat goes through `Microsoft.Extensions.AI.IChatClient`, while OCR stays separate. Every logical task records its source, provider, model, prompt and check versions, safe per-value decisions and cost. Missing or local providers leave local OCR and manual review usable. OCR and chat share one concurrent daily budget |
 
 ## Architecture
 
@@ -41,8 +42,8 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 flowchart LR
     U["Browser<br/>(PC; phone as exception)"] <-->|"Blazor Server<br/>SignalR over HTTPS"| W["kenny container"]
     W -->|"eSCL over HTTP"| S["Scanner<br/>(HP 3102fdw, …)"]
-    W -->|"OCR (default)"| MO["Mistral OCR<br/>/v1/ocr"]
-    W -->|"Metadata"| MC["Mistral chat completions"]
+    W -->|"OCR (separate capability)"| MO["Mistral OCR<br/>/v1/ocr"]
+    W -->|"IChatClient task chat"| MC["Mistral chat completions"]
     W -.->|"Read only, for the later import<br/>http://webserver:8000"| P["Paperless-ngx"]
     W --- V[("Volume: jobs,<br/>data protection keys")]
     W <-->|"Npgsql"| DB[("PostgreSQL + pgvector<br/>jobs, archive, costs, settings")]
@@ -254,11 +255,25 @@ The owner allowed live Mistral OCR during development on 2026-12-19 (decision 20
 
 If Mistral OCR fails (HTTP error after retries, empty text), the job continues with Tesseract's text and the review shows which engine fed the AI. OCR pages and cost per job are logged; content never is.
 
+## Shared AI tasks
+
+Chat is a reusable task capability behind `Microsoft.Extensions.AI.IChatClient`. The Mistral adapter is registered first, but another
+provider or a local client can replace it through dependency injection. `AiTaskChat` is the only application entry point: a task starts
+with a job, document or external source identity, sends one or more provider attempts, and completes with an outcome and non-content
+checks. OCR is deliberately not part of that interface: `MistralOcrClient` remains a separate PDF/page capability, and Tesseract remains
+the local fallback.
+
+An `ai_task_runs` row keeps the task name, source IDs, provider, model, prompt/check versions, state, attempt counts, tokens, estimated
+cost and times. `ai_task_checks` keeps only check name, target (a known metadata field/tag name), decision and reason. It never keeps a
+prompt, OCR text, proposed value, quotation, reply or reasoning. Chat cost rows link to this run; OCR cost rows link only to their job or
+document. The metadata task is the first consumer, and later archive questions or maintenance tasks can use the same mechanism.
+
 ## AI metadata
 
 ### Request
 
-One request per document (decision 7), following OmNom's settings:
+The metadata task reads OCR as input and makes one chat request per document (decision 7), following OmNom's settings through `AiTaskChat`
+and `IChatClient`:
 
 - `POST https://api.mistral.ai/v1/chat/completions`, model `mistral-large-4-0`, `temperature: 0`, `response_format: {"type": "json_object"}`, `reasoning_effort: "high"`.
 - `max_tokens` 32,768; one extra attempt with 65,536 when `finish_reason` is `length`, independent of the ordinary attempts. Timeout 900 s.
@@ -275,7 +290,11 @@ entscheidung nur ausfüllen, wenn Datum, Korrespondent, Typ oder ein Betrag trot
 
 The prompts are kept in resource files under version control (`src/Kenny.Core/Ai/Prompts`: `first-pass.txt`, `single-pass.txt`) with a prompt version number (`MetadataPrompt.Version`), which is stored with each job. A parity group (`request`) captures the request OmNom's first pass would send for synthetic texts and checks that Kenny's prompt head, rules JSON and user message are identical, except for the empty `Titel bisher` that Kenny leaves out.
 
-The AI reads Mistral's OCR text when there is one, otherwise Tesseract's. Before each request the daily limit is checked with an estimate (about three characters per token in, the whole token limit out); afterwards the request's real tokens go into the ledger at the chat prices. The validated reply is stored as `ai-reply.json` in the job folder; its content never reaches the log. A first live run on a synthetic page (2026-12-19) took 39 s with 1,023 prompt and 4,289 completion tokens, about 0.01 USD, and all five values were found in the text.
+The AI reads Mistral's OCR text when there is one, otherwise Tesseract's. Before each request `AiTaskChat` reserves an estimate against the
+daily budget (about three characters per token in, the whole token limit out); afterwards the request's real tokens settle the reservation
+at the chat prices. The validated reply is stored as `ai-reply.json` in the job folder; its content never reaches the database task record
+or log. The local rule decisions are stored as names/outcomes only. A first live run on a synthetic page (2026-12-19) took 39 s with 1,023
+prompt and 4,289 completion tokens, about 0.01 USD, and all five values were found in the text.
 
 ### Reply handling
 
@@ -322,9 +341,9 @@ Without these keys Kenny behaves like OmNom minus those special cases. To keep O
 
 ### Costs
 
-Tokens and estimated cost are logged per job: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), Mistral OCR per page at `Mistral:OcrPricePerPageUsd` (0.004 USD, Mistral's list price of 4 USD per 1000 pages in December 2026). Every paid request goes into a ledger in the job store (job ID, kind, time, pages or tokens, estimated cost; no content) and is checked before it is sent, with its estimate, against one limit:
+Tokens and estimated cost are logged per job: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), Mistral OCR per page at `Mistral:OcrPricePerPageUsd` (0.004 USD, Mistral's list price of 4 USD per 1000 pages in December 2026). Every paid request goes into the spending ledger (task, job/document/source IDs, kind, provider/model, time, pages or tokens, estimated cost; no content). A PostgreSQL advisory transaction lock makes the check-and-reserve step atomic, including across concurrent OCR and chat tasks. The estimate counts while the request is in flight and is then replaced with actual reported usage. A crash or an unknown transport outcome leaves the conservative reservation counted; a response that proves no paid work occurred releases it.
 
-- a **daily limit** for all paid requests, per local day (`Mistral:DailyLimitUsd`): 2 USD in production (decision 16), 5 USD on a development day (decision 20). Raising it is the owner's decision.
+One shared **daily limit** covers all paid capabilities per local day (`Mistral:DailyLimitUsd`): 2 USD in production (decision 16), 5 USD on a development day (decision 20). Raising it is the owner's decision.
 
 A request that does not fit is not sent: the job falls back to Tesseract (later also manual filing for the AI step), and the review says why. The home page shows today's estimate against the limit. The review shows the job's estimated cost. *Re-analyse* asks for confirmation, because it is paid again.
 
@@ -435,7 +454,7 @@ The owner's real `context.json` stays on the NAS and is never in Git, the image,
 - Job images, OCR text, AI replies and review drafts (`review.json`: titles, values, summaries) remain in the job folder (mode 700) and the signed-in review UI. Explicit discard deletes the folder; automatic expiry is limited to abandoned empty jobs (see [Job lifecycle](#job-lifecycle)). An accepted job keeps its files. Acceptance copies originals and derivatives into the private archive blob store and stores document text, reviewed metadata and proposal evidence in PostgreSQL behind the document read policy. No document bytes or content are written to logs.
 - The archive context's owner-specific names and rules live in the private `archive-context` settings row and the authenticated settings UI, then in a mode-600 `context.json` export. Its values never enter logs. A synthetic example, never the imported owner data, is used by tests and is the only context kept in Git.
 - Paperless import job rows contain only counts, IDs and diagnostic codes.
-- Logs contain job IDs, user names, page counts, durations, HTTP status codes, token counts and estimated costs, never content, quotations, reasoning or secrets.
+- Logs contain job IDs, user names, page counts, durations, HTTP status codes, token counts and estimated costs, never content, quotations, reasoning or secrets. AI task provenance is subject to the same rule: it contains IDs, versions, provider/model names, target names and decisions, but no prompt, OCR text, proposed values or replies.
 - Mistral receives the OCR text (chat) and, with `Mistral` or `Compare`, the enhanced PDF (OCR). Before retention for OCR is confirmed, only test documents are scanned. Paperless receives nothing but sign-in checks (decision 24). Nothing else leaves the NAS.
 - Kenny is reachable only in the home network through the DSM reverse proxy with HTTPS; it is never exposed publicly.
 
@@ -450,7 +469,7 @@ Development runs against fakes first, then the development Paperless, and produc
 - **Paperless** as an in-process fake with state (`tests/Kenny.Tests/Paperless/FakePaperless.cs`): labels, custom fields and documents, answering the reads Kenny keeps for the import (`PaperlessReadTests`, which also checks that Kenny sends only `GET` requests). P3's synthetic source opens originals from memory and checks pause across a new runner, cancellation and restart, failed-read retry, exact SHA-256 refusal, relationship stopping, final reconciliation and unchanged counts after replay. It makes no HTTP request. The upload's tests went with it (decision 24). The draft: values from the proposal, the title without correspondent, every custom field, and every validation rule, with fields typed from `context.json` alone. *Accept*: the job files one source-keyed archive document with source pages, originals, derivatives, per-page OCR, typed reviewed values, reviewer, times and proposal evidence, then becomes `Done` and keeps its folder. Repeated acceptance, a stale revision and an injected archive write failure leave exactly one recoverable filing, or none before retry; retention never deletes a done job.
 - **Accounts and sign-in** (`tests/Kenny.Tests/Access`, `tests/Kenny.Tests/Web/AccessTests.cs`): the password stored only as a salted hash; username rules and uniqueness ignoring case; weak passwords refused; one's own password change needs the current one; a reset, a disabled account or a changed admin role ends the sessions, a new display name does not; only admins manage accounts, and never their own flags; the sign-in time recorded. Signing in: ID, name and stamp; case and spaces in the username; a wrong password and an unknown user answered alike; a disabled account refused; the throttle; no request to Paperless. The command: the first admin with the password read twice, differing or weak passwords refused, a reset, the list without secrets, and the usage for unknown commands or a password given as an argument. In the web app: an account signs in, returns to the page asked for and signs out; a wrong password (not written back); the sign-in page's hint while no account exists; a disabled account's session ends at the next request; a changed password keeps this device signed in and retires the old one; only admins reach *Settings → Accounts*; pages, job endpoints, page images and the PDF redirect to the sign-in, while the health check, the sign-in page and its assets stay open; no redirect to another site. Other web tests sign in as a synthetic admin.
 - **OmNom parity:** a small Python script in `tools/` runs OmNom's functions (`evidence`, `review`, `match_partners`, `without_party`, `amount`, `date_matches`, `period_matches`) on synthetic inputs and writes their results as JSON fixtures; the C# tests must produce the same output. The fixtures are regenerated when OmNom's rules change.
-- **Pipeline:** enhancement on synthetic test images (straight, skewed, blank with noise), the external-tool wrapper (arguments without a shell, exit codes, timeouts, missing tools), Mistral OCR against WireMock (answers, retries, errors, missing key), the spending limits, and processing end to end with `ocrmypdf` (skipped when it is not installed), including the fallback to Tesseract, the daily limit and a restart during processing. `ocrmypdf` in the container image is covered by the smoke test. The AI step against WireMock: OmNom's settings, reasoning blocks and fences dropped, format errors fed back, the larger token limit after `length`, stops on 401/402/404, retries on 429/5xx, no request without context or over the daily limit, and processing that still reaches the review when the AI fails. The context tests use only the synthetic examples: schema errors name keys without values; first import populates D2 vocabulary; a later file change is ignored; saved JSON round-trips for OmNom, reaches the provider and synchronizes vocabulary; invalid input and a read-only export directory leave the database unchanged. One paid test (`Kenny.Tests.Live`) sends a synthetic page through the whole pipeline to the real Mistral OCR and chat; it runs only with `KENNY_LIVE_MISTRAL=1` and the key file, and passed on 2026-12-19.
+- **Pipeline:** enhancement on synthetic test images (straight, skewed, blank with noise), the external-tool wrapper (arguments without a shell, exit codes, timeouts, missing tools), Mistral OCR against WireMock (answers, retries, errors, missing key), the spending limits, and processing end to end with `ocrmypdf` (skipped when it is not installed), including the fallback to Tesseract, the daily limit and a restart during processing. `ocrmypdf` in the container image is covered by the smoke test. The AI step against WireMock: OmNom's settings through `Microsoft.Extensions.AI`, reasoning blocks and fences dropped, format errors fed back, the larger token limit after `length`, stops on 401/402/404, retries on 429/5xx, no request without context or over the daily limit, and processing that still reaches the review when the AI fails. Task tests cover job/document source provenance, safe per-value checks, provider/model/prompt versions and costs without content, plus atomic concurrent reservations shared by OCR and chat. A missing provider records a skipped task, sends nothing and leaves local/manual work available. The context check: both synthetic examples pass, a missing key or a key of the wrong type is named without its value, and Kenny does not start with a missing or broken file. One paid test (`Kenny.Tests.Live`) sends a synthetic page through the whole pipeline to the real Mistral OCR and chat; it runs only with `KENNY_LIVE_MISTRAL=1` and the key file, and passed on 2026-12-19.
 - **Review queue:** the next review follows the queue order and wraps around, so a skipped review comes back; *Skip* saves an incomplete draft and leaves the job in review; *Accept & next* accepts only the job on screen and continues after its place; a validation problem, a stale revision and a failed save each block both actions and keep the edits; the read-ahead review is not accepted and is refreshed after edits or an accept elsewhere.
 - **UI:** the review page renders the saved draft for editing with *Accept*, without asking Paperless, and shows its place in the queue, the shortcuts, *Skip* and the recovery count; a done job offers the next review (prerendered HTML). bUnit tests cover the queue bar: the shortcuts, ignoring them while a save runs, *Skip* without another review and the keyboard module's registration.
 
@@ -506,7 +525,7 @@ Deliver in small steps, using the existing job runner and review rather than bui
 
 Build on the [archive document model](#archive-document-model) and the [archive blob store](#archive-blob-storage). The archive context now lives in PostgreSQL (D6, decision 22), with one-time import, vocabulary settings and an atomic OmNom-compatible export. Reuse review components for viewing and editing.
 
-File on acceptance and migrate already accepted jobs without losing their folders or creating duplicates on retry. Introduce `Microsoft.Extensions.AI` for chat, a separate OCR provider interface, Mistral first, per-value provenance and cost accounting per provider and task.
+File on acceptance and migrate already accepted jobs without losing their folders or creating duplicates on retry. Reuse the shared `Microsoft.Extensions.AI` chat task capability, separate OCR and the per-value/cost provenance now in place.
 
 **Exit check:** a previously accepted scan and a newly uploaded PDF can both be opened and edited independently of their jobs. Editing metadata leaves original bytes unchanged.
 

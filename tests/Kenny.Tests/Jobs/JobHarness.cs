@@ -128,6 +128,8 @@ public sealed class JobHarness : IAsyncDisposable
 
     public Kenny.Core.Ai.MetadataAnalyzer Analyzer => _provider.GetRequiredService<Kenny.Core.Ai.MetadataAnalyzer>();
 
+    public Kenny.Core.Ai.AiTaskChat Tasks => _provider.GetRequiredService<Kenny.Core.Ai.AiTaskChat>();
+
     public Kenny.Core.Ai.Spending Spending => _provider.GetRequiredService<Kenny.Core.Ai.Spending>();
     public JobProcessor Processor => _provider.GetRequiredService<JobProcessor>();
     public Kenny.Core.Access.SignInService SignIn => _provider.GetRequiredService<Kenny.Core.Access.SignInService>();
@@ -141,6 +143,8 @@ public sealed class JobHarness : IAsyncDisposable
         var account = await db.Accounts.SingleAsync(a => a.NormalizedUsername == "TESTER", Ct);
         return new SignedInUser(account.Id, account.Username, account.DisplayName, account.IsAdmin, account.SecurityStamp);
     }
+
+    public void RemoveMistralKey() => File.Delete(System.IO.Path.Combine(_data.Path, "mistral_key"));
 
     /// <summary>Waits until the job leaves <see cref="JobState.Processing"/> and returns it.</summary>
     public async Task<Job> WaitForProcessingAsync(string jobId)

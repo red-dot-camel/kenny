@@ -12,6 +12,7 @@ using Kenny.Core.Ocr;
 using Kenny.Core.Paperless;
 using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -57,6 +58,8 @@ public static class KennyServices
             // The timeout is per request in MistralChatClient (900 s); this is only a backstop.
             http.Timeout = TimeSpan.FromMinutes(20);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.AddSingleton<IChatClient>(provider => provider.GetRequiredService<MistralChatClient>());
+        services.AddSingleton<AiTaskChat>();
         services.AddSingleton<MetadataAnalyzer>();
         services.AddSingleton<JobProcessor>();
         services.AddSingleton<ReviewDrafts>();

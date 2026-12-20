@@ -2,6 +2,7 @@ using System.Text.Json;
 using Kenny.Core.Ai;
 using Kenny.Tests.Jobs;
 using Kenny.Tests.Ocr;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kenny.Tests.Ai;
 
@@ -42,6 +43,24 @@ public sealed class MetadataAnalyzerTests : IDisposable
         Assert.Equal(new ChatUsage(1000, 500, 250), result.Usage);
         Assert.Equal(0.00175m, result.CostUsd);
         Assert.Equal(0.00175m, (await kenny.Spending.SummaryAsync(Ct)).TodayUsd);
+        await using var db = kenny.Database();
+        var task = await db.AiTaskRuns.Include(r => r.Checks).SingleAsync(Ct);
+        Assert.Equal("job", task.JobId);
+        Assert.Equal("metadata-proposal", task.Name);
+        Assert.Equal("Mistral", task.Provider);
+        Assert.Equal("mistral-large-4-0", task.Model);
+        Assert.Equal(MetadataPrompt.Version, task.PromptVersion);
+        Assert.Equal(AiTaskState.Succeeded, task.State);
+        Assert.Equal(1, task.Requests);
+        Assert.Equal(1750, task.MicroUsd);
+        Assert.Contains(task.Checks, c => c.Check == "schema" && c.Decision == "Accepted");
+        Assert.Contains(task.Checks, c => c.Check == "review-value" && c.Target.Length > 0);
+        var cost = await db.Costs.SingleAsync(Ct);
+        Assert.Equal(task.Id, cost.TaskRunId);
+        Assert.Equal("Mistral", cost.Provider);
+        Assert.Equal("mistral-large-4-0", cost.Model);
+        Assert.False(cost.Reserved);
+        Assert.DoesNotContain(Ocr, task.Checks.Select(c => c.Target + c.Decision + c.Reason));
     }
 
     [Fact]
@@ -180,6 +199,25 @@ public sealed class MetadataAnalyzerTests : IDisposable
 
         Assert.Equal(AnalysisProblem.NoContext, (await kenny.Analyzer.AnalyseAsync("job", Ocr, Ct)).Problem);
         Assert.Empty(_mistral.ChatRequests);
+    }
+
+    [Fact]
+    public async Task Without_a_provider_the_task_is_skipped_without_sending()
+    {
+        _mistral.Chat(Ok(MistralMock.ValidReply));
+        await using var kenny = await Kenny();
+        kenny.RemoveMistralKey();
+
+        var result = await kenny.Analyzer.AnalyseAsync("job", Ocr, Ct);
+
+        Assert.Equal(AnalysisProblem.NoKey, result.Problem);
+        Assert.Empty(_mistral.ChatRequests);
+        await using var db = kenny.Database();
+        var task = await db.AiTaskRuns.SingleAsync(Ct);
+        Assert.Equal(AiTaskState.Skipped, task.State);
+        Assert.Equal("NoKey", task.Outcome);
+        Assert.Equal(0m, (await kenny.Spending.SummaryAsync(Ct)).TodayUsd);
+        Assert.Empty(await db.Costs.ToListAsync(Ct));
     }
 
     [Fact]

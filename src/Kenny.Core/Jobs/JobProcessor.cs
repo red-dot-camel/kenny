@@ -209,7 +209,16 @@ public sealed partial class JobProcessor(
         var pdf = await File.ReadAllBytesAsync(folders.File(job.Id, JobFolders.DocumentPdf), cancellationToken).ConfigureAwait(false);
         var pages = job.Pages - (current?.BlankPages ?? 0);
         var estimate = pages * settings.Mistral.OcrPricePerPageUsd;
-        if (!await spending.FitsAsync(estimate, cancellationToken).ConfigureAwait(false))
+        var reservation = await spending.ReserveAsync(
+            AiTaskSource.ForJob(job.Id),
+            null,
+            "Mistral",
+            settings.Mistral.OcrModel,
+            CostKind.Ocr,
+            pages,
+            estimate,
+            cancellationToken).ConfigureAwait(false);
+        if (reservation is null)
         {
             LogLimit(job.Id, estimate);
             await store.UpdateAsync(job.Id, j => j.MistralProblem = MistralOcrProblem.DailyLimit, cancellationToken).ConfigureAwait(false);
@@ -217,12 +226,21 @@ public sealed partial class JobProcessor(
         }
 
         var started = Stopwatch.GetTimestamp();
-        var result = await mistral.ReadAsync(pdf, cancellationToken).ConfigureAwait(false);
+        MistralOcrResult result;
+        try
+        {
+            result = await mistral.ReadAsync(pdf, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // A request may have reached the provider, so the conservative reservation remains counted.
+            throw;
+        }
         var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        var cost = result.Pages * settings.Mistral.OcrPricePerPageUsd;
-        // Recorded before the text is written: a crash in between counts the pages twice, never not at all.
-        if (result.Pages > 0)
-            await spending.RecordAsync(job.Id, CostKind.Ocr, result.Pages, cost, cancellationToken).ConfigureAwait(false);
+        var outcomeUnknown = result.Pages == 0 && result.Problem is MistralOcrProblem.Unreachable or MistralOcrProblem.InvalidResponse;
+        var cost = outcomeUnknown ? reservation.EstimateUsd : result.Pages * settings.Mistral.OcrPricePerPageUsd;
+        if (!outcomeUnknown)
+            await spending.SettleAsync(reservation, result.Pages, cost, cancellationToken).ConfigureAwait(false);
         if (result.PageTexts is { Count: > 0 })
         {
             var sourcePages = await PagesAsync(job.Id, cancellationToken).ConfigureAwait(false)
