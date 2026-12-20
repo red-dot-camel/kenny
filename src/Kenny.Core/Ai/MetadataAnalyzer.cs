@@ -1,21 +1,20 @@
 using System.Text.Json;
 using Kenny.Core.Configuration;
 using Kenny.Core.Ocr;
+using Kenny.Core.Rules;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Core.Ai;
 
 /// <summary>
-/// Asks Mistral for the metadata proposal, as OmNom's <c>request_one</c> does (docs/design.md, "Reply handling"): up to three
-/// attempts that share format errors and retryable HTTP errors, a format error fed back into the next prompt, one extra
-/// attempt with the larger token limit when the reply is cut off, and a stop at once on key, billing and model errors.
-/// Every request is checked against the daily limit first and recorded in the ledger afterwards.
+/// Asks the configured chat provider for a metadata proposal. OCR is an input, never a chat capability. Format and HTTP
+/// retry behaviour remains OmNom-compatible; the task runner shares budget reservations and safe provenance.
 /// </summary>
 public sealed partial class MetadataAnalyzer(
-    MistralChatClient chat,
+    AiTaskChat tasks,
     ArchiveContextProvider contexts,
-    Spending spending,
     IOptionsMonitor<KennyOptions> options,
     MistralTimings timings,
     Random random,
@@ -25,17 +24,28 @@ public sealed partial class MetadataAnalyzer(
     public const int TokenLimit = 32_768;
     public const int LargerTokenLimit = 65_536;
     const int Attempts = 3;
+    const string TaskName = "metadata-proposal";
+    const string CheckVersion = "review-1";
 
     public async Task<AnalysisResult> AnalyseAsync(string jobId, string ocrText, CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
         ArgumentNullException.ThrowIfNull(ocrText);
+        var task = await tasks.StartAsync(
+            new AiTaskDefinition(TaskName, AiTaskSource.ForJob(jobId), MetadataPrompt.Version, CheckVersion),
+            cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(ocrText))
+        {
+            await CompleteAsync(task, AiTaskState.Skipped, AnalysisProblem.NoText, [], cancellationToken).ConfigureAwait(false);
             return new AnalysisResult(null, AnalysisProblem.NoText, ChatUsage.None, 0, 0);
+        }
         var context = contexts.Get();
         if (context is null)
+        {
+            await CompleteAsync(task, AiTaskState.Skipped, AnalysisProblem.NoContext, [], cancellationToken).ConfigureAwait(false);
             return new AnalysisResult(null, AnalysisProblem.NoContext, ChatUsage.None, 0, 0);
+        }
 
-        var mistral = options.CurrentValue.Mistral;
         var user = MetadataPrompt.User(ocrText);
         var usage = ChatUsage.None;
         var cost = 0m;
@@ -43,74 +53,171 @@ public sealed partial class MetadataAnalyzer(
         var limit = TokenLimit;
         string? formatError = null;
         AnalysisProblem problem = AnalysisProblem.Unreachable;
-
-        for (var attempt = 1; attempt <= Attempts; attempt++)
+        try
         {
-            var system = MetadataPrompt.System(context, ocrText, formatError);
-            if (!await spending.FitsAsync(Estimate(system.Length + user.Length, limit, mistral), cancellationToken).ConfigureAwait(false))
-                return new AnalysisResult(null, AnalysisProblem.DailyLimit, usage, cost, requests);
-
-            var answer = await chat.SendAsync(system, user, limit, cancellationToken).ConfigureAwait(false);
-            if (answer.Failure == ChatFailure.NoKey)
-                return new AnalysisResult(null, AnalysisProblem.NoKey, usage, cost, requests);
-            requests++;
-            if (answer.Usage.PromptTokens + answer.Usage.CompletionTokens > 0)
+            for (var attempt = 1; attempt <= Attempts; attempt++)
             {
-                var spent = Price(answer.Usage, mistral);
-                await spending.RecordAsync(jobId, CostKind.Chat, answer.Usage.PromptTokens + answer.Usage.CompletionTokens, spent, cancellationToken).ConfigureAwait(false);
+                var system = MetadataPrompt.System(context, ocrText, formatError);
+                var reply = await tasks.SendAsync(
+                    task,
+                    [
+                        new ChatMessage(ChatRole.System, system),
+                        new ChatMessage(ChatRole.User, user),
+                    ],
+                    new ChatOptions
+                    {
+                        ModelId = options.CurrentValue.Mistral.Model,
+                        Temperature = (float)MistralChatClient.Temperature,
+                        MaxOutputTokens = limit,
+                        ResponseFormat = ChatResponseFormat.Json,
+                    },
+                    cancellationToken).ConfigureAwait(false);
+                if (reply.BudgetExceeded)
+                {
+                    await CompleteAsync(task, AiTaskState.Skipped, AnalysisProblem.DailyLimit, [], cancellationToken).ConfigureAwait(false);
+                    return new AnalysisResult(null, AnalysisProblem.DailyLimit, usage, cost, requests);
+                }
+
+                var answer = reply.ProviderAnswer ?? FromResponse(reply.Response);
+                if (answer.Failure == ChatFailure.NoKey)
+                {
+                    await CompleteAsync(task, AiTaskState.Skipped, AnalysisProblem.NoKey, [], cancellationToken).ConfigureAwait(false);
+                    return new AnalysisResult(null, AnalysisProblem.NoKey, usage, cost, requests);
+                }
+                requests++;
                 usage = usage.Add(answer.Usage);
-                cost += spent;
-            }
+                cost += reply.CostUsd;
 
-            if (answer.FinishReason == "length")
-            {
-                LogTokenLimit(jobId, limit);
-                if (limit == LargerTokenLimit)
-                    return new AnalysisResult(null, AnalysisProblem.TokenLimit, usage, cost, requests);
-                // The larger limit is an extra attempt, as in OmNom, and follows without a wait.
-                limit = LargerTokenLimit;
-                attempt--;
-                continue;
-            }
-
-            if (answer.Failure is null && answer.Content is { } content)
-            {
-                formatError = Validate(content, out var json);
-                if (formatError is null)
+                if (answer.FinishReason == "length")
                 {
-                    LogAnalysed(jobId, requests, usage.PromptTokens, usage.CompletionTokens, cost);
-                    return new AnalysisResult(json, null, usage, cost, requests);
+                    LogTokenLimit(jobId, limit);
+                    if (limit == LargerTokenLimit)
+                    {
+                        await CompleteAsync(task, AiTaskState.Failed, AnalysisProblem.TokenLimit, [], cancellationToken).ConfigureAwait(false);
+                        return new AnalysisResult(null, AnalysisProblem.TokenLimit, usage, cost, requests);
+                    }
+                    limit = LargerTokenLimit;
+                    attempt--;
+                    continue;
                 }
-                LogFormatError(jobId, attempt);
-                problem = AnalysisProblem.InvalidReply;
-            }
-            else if (answer.Failure == ChatFailure.NoText)
-            {
-                formatError = "Kein Antworttext";
-                problem = AnalysisProblem.InvalidReply;
-            }
-            else if (answer.Failure == ChatFailure.Http)
-            {
-                switch (answer.StatusCode)
-                {
-                    case 401 or 403: return new AnalysisResult(null, AnalysisProblem.Unauthorized, usage, cost, requests);
-                    case 402: return new AnalysisResult(null, AnalysisProblem.PaymentRequired, usage, cost, requests);
-                    case 404: return new AnalysisResult(null, AnalysisProblem.ModelNotFound, usage, cost, requests);
-                    case 429: problem = AnalysisProblem.RateLimited; break;
-                    case 408 or 500 or 502 or 503 or 504: problem = AnalysisProblem.ServerError; break;
-                    default: return new AnalysisResult(null, AnalysisProblem.Refused, usage, cost, requests);
-                }
-            }
-            else
-            {
-                problem = answer.Failure == ChatFailure.InvalidResponse ? AnalysisProblem.InvalidReply : AnalysisProblem.Unreachable;
-            }
 
-            if (attempt < Attempts)
-                await Task.Delay(timings.ChatRetryStep * attempt + TimeSpan.FromSeconds(random.NextDouble()), time, cancellationToken).ConfigureAwait(false);
+                if (answer.Failure is null && answer.Content is { } content)
+                {
+                    formatError = Validate(content, out var json);
+                    if (formatError is null)
+                    {
+                        var checks = Provenance(Reviewer.Review(ModelReply.Parse(json!), ocrText, context));
+                        await CompleteAsync(task, AiTaskState.Succeeded, (AnalysisProblem?)null, checks, cancellationToken).ConfigureAwait(false);
+                        LogAnalysed(jobId, requests, usage.PromptTokens, usage.CompletionTokens, cost);
+                        return new AnalysisResult(json, null, usage, cost, requests);
+                    }
+                    LogFormatError(jobId, attempt);
+                    problem = AnalysisProblem.InvalidReply;
+                }
+                else if (answer.Failure == ChatFailure.NoText)
+                {
+                    formatError = "Kein Antworttext";
+                    problem = AnalysisProblem.InvalidReply;
+                }
+                else if (answer.Failure == ChatFailure.Http)
+                {
+                    switch (answer.StatusCode)
+                    {
+                        case 401 or 403:
+                            return await FailedAsync(task, AnalysisProblem.Unauthorized, usage, cost, requests, cancellationToken).ConfigureAwait(false);
+                        case 402:
+                            return await FailedAsync(task, AnalysisProblem.PaymentRequired, usage, cost, requests, cancellationToken).ConfigureAwait(false);
+                        case 404:
+                            return await FailedAsync(task, AnalysisProblem.ModelNotFound, usage, cost, requests, cancellationToken).ConfigureAwait(false);
+                        case 429:
+                            problem = AnalysisProblem.RateLimited;
+                            break;
+                        case 408 or 500 or 502 or 503 or 504:
+                            problem = AnalysisProblem.ServerError;
+                            break;
+                        default:
+                            return await FailedAsync(task, AnalysisProblem.Refused, usage, cost, requests, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+                else
+                {
+                    problem = answer.Failure == ChatFailure.InvalidResponse ? AnalysisProblem.InvalidReply : AnalysisProblem.Unreachable;
+                }
+
+                if (attempt < Attempts)
+                    await Task.Delay(timings.ChatRetryStep * attempt + TimeSpan.FromSeconds(random.NextDouble()), time, cancellationToken).ConfigureAwait(false);
+            }
+            await CompleteAsync(task, AiTaskState.Failed, problem, [], cancellationToken).ConfigureAwait(false);
+            LogFailed(jobId, problem, requests);
+            return new AnalysisResult(null, problem, usage, cost, requests);
         }
-        LogFailed(jobId, problem, requests);
+        catch (OperationCanceledException)
+        {
+            await CompleteAsync(task, AiTaskState.Cancelled, "Cancelled", [], CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+        catch
+        {
+            await CompleteAsync(task, AiTaskState.Failed, "ProviderError", [], CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    async Task<AnalysisResult> FailedAsync(
+        AiTaskContext task,
+        AnalysisProblem problem,
+        ChatUsage usage,
+        decimal cost,
+        int requests,
+        CancellationToken cancellationToken)
+    {
+        await CompleteAsync(task, AiTaskState.Failed, problem, [], cancellationToken).ConfigureAwait(false);
         return new AnalysisResult(null, problem, usage, cost, requests);
+    }
+
+    Task CompleteAsync(
+        AiTaskContext task,
+        AiTaskState state,
+        AnalysisProblem? outcome,
+        IReadOnlyList<AiTaskCheck> checks,
+        CancellationToken cancellationToken) =>
+        tasks.CompleteAsync(task, state, outcome?.ToString() ?? "Succeeded", checks, cancellationToken);
+
+    Task CompleteAsync(
+        AiTaskContext task,
+        AiTaskState state,
+        string outcome,
+        IReadOnlyList<AiTaskCheck> checks,
+        CancellationToken cancellationToken) =>
+        tasks.CompleteAsync(task, state, outcome, checks, cancellationToken);
+
+    static ChatAnswer FromResponse(ChatResponse response)
+    {
+        var finish = response.FinishReason?.ToString();
+        var usage = new ChatUsage(
+            (int)(response.Usage?.InputTokenCount ?? 0),
+            (int)(response.Usage?.OutputTokenCount ?? 0),
+            0);
+        return string.IsNullOrWhiteSpace(response.Text)
+            ? new ChatAnswer(null, usage, finish, ChatFailure.NoText, 0)
+            : new ChatAnswer(response.Text, usage, finish, null, 0);
+    }
+
+    static List<AiTaskCheck> Provenance(ReviewResult review)
+    {
+        var decisions = new List<AiTaskCheck>
+        {
+            new() { Check = "schema", Target = "reply", Decision = "Accepted" },
+            new() { Check = "review", Target = "status", Decision = review.Status.ToString() },
+        };
+        decisions.AddRange(review.Checks.Select(check => new AiTaskCheck
+        {
+            Check = "review-value",
+            Target = check.Label.Key,
+            Decision = check.Grade.ToString(),
+            Reason = check.Reason?.ToString(),
+        }));
+        return decisions;
     }
 
     /// <summary>
@@ -157,13 +264,6 @@ public sealed partial class MetadataAnalyzer(
             return null;
         }
     }
-
-    static decimal Price(ChatUsage usage, MistralOptions mistral) =>
-        (usage.PromptTokens * mistral.ChatInputPricePerMillionUsd + usage.CompletionTokens * mistral.ChatOutputPricePerMillionUsd) / 1_000_000m;
-
-    // Before the request the tokens are unknown: about three characters per token in, the whole token limit out.
-    static decimal Estimate(int characters, int maxTokens, MistralOptions mistral) =>
-        Price(new ChatUsage(characters / 3, maxTokens, 0), mistral);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: metadata proposal after {Requests} requests, {PromptTokens} prompt and {CompletionTokens} completion tokens, estimated {CostUsd} USD")]
     partial void LogAnalysed(string jobId, int requests, int promptTokens, int completionTokens, decimal costUsd);

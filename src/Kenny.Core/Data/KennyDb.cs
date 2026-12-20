@@ -19,6 +19,8 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
 {
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<Cost> Costs => Set<Cost>();
+    public DbSet<AiTaskRun> AiTaskRuns => Set<AiTaskRun>();
+    public DbSet<AiTaskCheck> AiTaskChecks => Set<AiTaskCheck>();
     public DbSet<SettingRow> Settings => Set<SettingRow>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Document> Documents => Set<Document>();
@@ -44,6 +46,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<Ocr.MistralOcrProblem>().HaveConversion<string>();
         configurationBuilder.Properties<CostKind>().HaveConversion<string>();
         configurationBuilder.Properties<AnalysisProblem>().HaveConversion<string>();
+        configurationBuilder.Properties<AiTaskState>().HaveConversion<string>();
         configurationBuilder.Properties<DocumentAssetKind>().HaveConversion<string>();
         configurationBuilder.Properties<DocumentFieldKind>().HaveConversion<string>();
         configurationBuilder.Properties<PageTextEngine>().HaveConversion<string>();
@@ -87,8 +90,36 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         {
             cost.HasKey(c => c.Id);
             cost.Property(c => c.JobId).HasMaxLength(32);
+            cost.Property(c => c.Provider).HasMaxLength(64);
+            cost.Property(c => c.Model).HasMaxLength(256);
             // The daily limit sums the costs since local midnight.
             cost.HasIndex(c => c.Time);
+            cost.HasOne<AiTaskRun>().WithMany().HasForeignKey(c => c.TaskRunId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<AiTaskRun>(run =>
+        {
+            run.HasKey(r => r.Id);
+            run.Property(r => r.Name).HasMaxLength(100);
+            run.Property(r => r.JobId).HasMaxLength(32);
+            run.Property(r => r.Source).HasMaxLength(128);
+            run.Property(r => r.SourceItemId).HasMaxLength(256);
+            run.Property(r => r.Provider).HasMaxLength(64);
+            run.Property(r => r.Model).HasMaxLength(256);
+            run.Property(r => r.CheckVersion).HasMaxLength(32);
+            run.Property(r => r.Outcome).HasMaxLength(64);
+            run.HasIndex(r => r.JobId);
+            run.HasIndex(r => r.DocumentId);
+            run.HasIndex(r => r.Started);
+            run.HasMany(r => r.Checks).WithOne().HasForeignKey(c => c.TaskRunId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AiTaskCheck>(check =>
+        {
+            check.HasKey(c => c.Id);
+            check.Property(c => c.Check).HasMaxLength(64);
+            check.Property(c => c.Target).HasMaxLength(256);
+            check.Property(c => c.Decision).HasMaxLength(64);
+            check.Property(c => c.Reason).HasMaxLength(64);
+            check.ToTable("ai_task_checks");
         });
         modelBuilder.Entity<SettingRow>(row =>
         {

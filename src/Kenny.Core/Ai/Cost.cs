@@ -4,13 +4,18 @@ namespace Kenny.Core.Ai;
 public sealed class Cost
 {
     public long Id { get; init; }
-    public required string JobId { get; init; }
+    public string? JobId { get; init; }
+    public Guid? DocumentId { get; init; }
+    public long? TaskRunId { get; init; }
+    public string Provider { get; init; } = "Mistral";
+    public string Model { get; init; } = "unknown";
     public CostKind Kind { get; init; }
     public DateTimeOffset Time { get; init; }
+    public bool Reserved { get; set; }
 
     /// <summary>Pages for OCR, tokens for chat.</summary>
-    public int Units { get; init; }
+    public int Units { get; set; }
 
     /// <summary>Estimated cost in millionths of a US dollar, an integer so sums are exact.</summary>
-    public long MicroUsd { get; init; }
+    public long MicroUsd { get; set; }
 }
