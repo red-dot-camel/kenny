@@ -52,6 +52,25 @@ public sealed class ScanJobTests
     }
 
     [Fact]
+    public async Task Simplex_feeder_job_delivers_one_page_per_sheet()
+    {
+        await using var scanner = Scanner(("Duplex", "false"), ("PagesInFeeder", "2"));
+        var client = new EsclClient(scanner.CreateClient());
+        var request = ScanRequest.For(new PresetOptions { Id = "simplex", Mode = ScanMode.Simplex });
+        var xml = request.ToXml();
+        Assert.Contains("<pwg:InputSource>Feeder</pwg:InputSource>", xml, StringComparison.Ordinal);
+        Assert.Contains("<scan:Duplex>false</scan:Duplex>", xml, StringComparison.Ordinal);
+        var start = await client.StartJobAsync(request, Ct);
+        Assert.NotNull(start.Job);
+
+        var pages = 0;
+        while ((await client.NextDocumentAsync(start.Job, Ct)).Kind == NextDocumentKind.Page)
+            pages++;
+
+        Assert.Equal(2, pages);
+    }
+
+    [Fact]
     public async Task Empty_feeder_ends_the_job_without_pages()
     {
         await using var scanner = Scanner(("PagesInFeeder", "0"));
@@ -125,6 +144,7 @@ public sealed class ScanJobTests
 
     [Theory]
     [InlineData(ScanMode.PageByPage, InputSource.Platen, false)]
+    [InlineData(ScanMode.Simplex, InputSource.Feeder, false)]
     [InlineData(ScanMode.Duplex, InputSource.Feeder, true)]
     public void Preset_mode_chooses_source_and_duplex(ScanMode mode, InputSource source, bool duplex)
     {

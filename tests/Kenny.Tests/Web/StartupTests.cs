@@ -55,7 +55,8 @@ public sealed class StartupTests
         Assert.Contains("img/upload-pdfs", html, StringComparison.Ordinal);
         Assert.Contains("Kenny Fake Scanner", html, StringComparison.Ordinal);
         Assert.Contains("This scanner has no glass.", html, StringComparison.Ordinal);
-        Assert.Contains("Scan from feeder", html, StringComparison.Ordinal);
+        Assert.Contains("Scan from feeder (one-sided)", html, StringComparison.Ordinal);
+        Assert.Contains("Scan from feeder (two-sided)", html, StringComparison.Ordinal);
         Assert.Contains("Scan options", html, StringComparison.Ordinal);
         var document = await new HtmlParser().ParseDocumentAsync(html, TestContext.Current.CancellationToken);
         foreach (var name in new[] { "scan-paper", "upload-pdfs" })
@@ -90,7 +91,7 @@ public sealed class StartupTests
     {
         await using var scanner = new FakeScannerFactory(new Dictionary<string, string?>
         {
-            ["Duplex"] = "false",
+            ["Adf"] = "false",
             ["AdfState"] = "ScannerAdfEmpty",
         });
         var settings = new Dictionary<string, string?>(Prototype)
@@ -108,5 +109,29 @@ public sealed class StartupTests
         Assert.True(quickAction >= 0 && options > quickAction);
         Assert.DoesNotContain("feeder empty", html, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("This scanner has no duplex feeder.", html, StringComparison.Ordinal);
+        Assert.Contains("This scanner has no single-sided feeder.", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Home_offers_glass_and_one_sided_feeder_for_a_simplex_scanner()
+    {
+        await using var scanner = new FakeScannerFactory(new Dictionary<string, string?> { ["Duplex"] = "false" });
+        var settings = new Dictionary<string, string?>(Prototype)
+        {
+            ["Kenny:Scanners:0:Name"] = "Test scanner",
+            ["Kenny:Scanners:0:Url"] = "http://fake-scanner",
+        };
+        await using var app = new KennyWebFactory(settings, scanner);
+        using var client = app.CreateClient();
+
+        var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Contains("Glass - page by page", html, StringComparison.Ordinal);
+        Assert.Contains("Scan from glass", html, StringComparison.Ordinal);
+        Assert.Contains("Feeder - one-sided", html, StringComparison.Ordinal);
+        Assert.Contains("Scan from feeder (one-sided)", html, StringComparison.Ordinal);
+        Assert.Contains("Feeder - two-sided", html, StringComparison.Ordinal);
+        Assert.Contains("This scanner has no duplex feeder.", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Scan from feeder (two-sided)", html, StringComparison.Ordinal);
     }
 }

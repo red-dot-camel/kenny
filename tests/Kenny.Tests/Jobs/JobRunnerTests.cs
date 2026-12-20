@@ -1,6 +1,8 @@
+using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
+using Kenny.FakeScanner;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kenny.Tests.Jobs;
@@ -43,6 +45,50 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
+    public async Task Simplex_job_stores_one_page_per_sheet_and_moves_to_processing()
+    {
+        await using var kenny = await new JobHarness(null, null, ("Duplex", "false"), ("PagesInFeeder", "2")).StartAsync();
+
+        var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Simplex));
+
+        Assert.Equal(2, job.Pages);
+        Assert.Null(job.ScanProblem);
+        Assert.NotEqual(JobState.Scanning, job.State);
+        Assert.Equal(["page-001.jpg", "page-002.jpg"], kenny.Folders.Pages(job.Id).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Simplex_jam_keeps_pages_and_refuses_rescan()
+    {
+        await using var kenny = await new JobHarness(null, null, ("Duplex", "false"), ("JamAfterPage", "1")).StartAsync();
+        var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Simplex));
+
+        Assert.Equal(ScanProblem.PaperJam, job.ScanProblem);
+        Assert.Equal(JobState.Scanning, job.State);
+        Assert.Single(kenny.Folders.Pages(job.Id));
+        Assert.Equal(JobCommandResult.NothingToRescan, await kenny.Runner.ScanAsync(job.Id, ScanAction.Rescan, Ct));
+    }
+
+    [Fact]
+    public async Task Simplex_retry_appends_remaining_sheets_to_a_partial_capture()
+    {
+        await using var kenny = await new JobHarness(null, null, ("Duplex", "false"), ("PagesInFeeder", "2")).StartAsync();
+        var job = await Seed(kenny, scanning: false, updated: DateTimeOffset.UtcNow, pages: 1,
+            preset: JobHarness.Simplex, mode: ScanMode.Simplex);
+        var firstPage = FakePages.Jpeg(1, 300, "RGB24");
+        await kenny.Folders.WritePageAsync(job.Id, 1, firstPage, "image/jpeg", Ct);
+
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.ScanAsync(job.Id, ScanAction.Next, Ct));
+        var resumed = await kenny.WaitForScanAsync(job.Id);
+
+        Assert.Equal(3, resumed.Pages);
+        Assert.Null(resumed.ScanProblem);
+        Assert.NotEqual(JobState.Scanning, resumed.State);
+        Assert.Equal(firstPage, await File.ReadAllBytesAsync(kenny.Folders.Pages(job.Id)[0], Ct));
+        Assert.Equal(["page-001.jpg", "page-002.jpg", "page-003.jpg"], kenny.Folders.Pages(job.Id).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task Rescan_is_refused_for_duplex_jobs()
     {
         await using var kenny = await new JobHarness(null, null, ("JamAfterPage", "1")).StartAsync();
@@ -52,12 +98,14 @@ public sealed class JobRunnerTests
         Assert.Equal(JobCommandResult.NothingToRescan, await kenny.Runner.ScanAsync(id, ScanAction.Rescan, Ct));
     }
 
-    [Fact]
-    public async Task Empty_feeder_leaves_the_job_open_without_pages()
+    [Theory]
+    [InlineData(JobHarness.Simplex)]
+    [InlineData(JobHarness.Duplex)]
+    public async Task Empty_feeder_leaves_the_job_open_without_pages(string preset)
     {
         await using var kenny = await new JobHarness(null, null, ("PagesInFeeder", "0")).StartAsync();
 
-        var id = await kenny.StartJobAsync(JobHarness.Duplex);
+        var id = await kenny.StartJobAsync(preset);
         var job = await kenny.WaitForScanAsync(id);
 
         Assert.Equal(ScanProblem.FeederEmpty, job.ScanProblem);
@@ -475,14 +523,16 @@ public sealed class JobRunnerTests
         Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.CancelAsync(job.Id, Ct));
     }
 
-    static async Task<Job> Seed(JobHarness kenny, bool scanning, DateTimeOffset updated, int pages = 0, JobState state = JobState.Scanning)
+    static async Task<Job> Seed(JobHarness kenny, bool scanning, DateTimeOffset updated, int pages = 0, JobState state = JobState.Scanning,
+        string preset = JobHarness.PageByPage, ScanMode mode = ScanMode.PageByPage)
     {
         var job = new Job
         {
             Id = JobFolders.NewId(),
             User = "tester",
             Scanner = JobHarness.ScannerName,
-            Preset = JobHarness.PageByPage,
+            Preset = preset,
+            Mode = mode,
             State = state,
             Scanning = scanning,
             Pages = pages,

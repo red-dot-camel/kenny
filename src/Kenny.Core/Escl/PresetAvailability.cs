@@ -17,11 +17,18 @@ public static class PresetAvailability
         var source = preset.Mode switch
         {
             ScanMode.PageByPage => capabilities.Platen,
+            ScanMode.Simplex => capabilities.AdfSimplex,
             ScanMode.Duplex => capabilities.AdfDuplex,
-            _ => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(preset), preset.Mode, "Unknown scan mode."),
         };
         if (source is null)
-            return preset.Mode == ScanMode.PageByPage ? PresetProblem.NoGlass : PresetProblem.NoDuplexFeeder;
+            return preset.Mode switch
+            {
+                ScanMode.PageByPage => PresetProblem.NoGlass,
+                ScanMode.Simplex => PresetProblem.NoFeeder,
+                ScanMode.Duplex => PresetProblem.NoDuplexFeeder,
+                _ => throw new ArgumentOutOfRangeException(nameof(preset), preset.Mode, "Unknown scan mode."),
+            };
         if (!source.Resolutions.Contains(preset.Resolution))
             return PresetProblem.ResolutionNotSupported;
         if (!source.ColorModes.Contains(preset.Color))

@@ -4,6 +4,7 @@ namespace Kenny.Core.Escl;
 public enum PresetProblem
 {
     NoGlass,
+    NoFeeder,
     NoDuplexFeeder,
     ResolutionNotSupported,
     ColorModeNotSupported,

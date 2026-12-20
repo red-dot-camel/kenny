@@ -24,6 +24,7 @@ public sealed class JobHarness : IAsyncDisposable
 {
     public const string ScannerName = "Fake";
     public const string PageByPage = "page-by-page";
+    public const string Simplex = "simplex";
     public const string Duplex = "duplex";
 
     readonly TempFolder _data = new();
@@ -57,6 +58,7 @@ public sealed class JobHarness : IAsyncDisposable
         {
             o.Scanners.Add(new ScannerOptions { Name = ScannerName, Url = "http://localhost" });
             o.Presets.Add(new PresetOptions { Id = PageByPage, Label = "Page by page", Mode = ScanMode.PageByPage });
+            o.Presets.Add(new PresetOptions { Id = Simplex, Label = "Simplex", Mode = ScanMode.Simplex });
             o.Presets.Add(new PresetOptions { Id = Duplex, Label = "Duplex", Mode = ScanMode.Duplex });
             o.Jobs.Folder = System.IO.Path.Combine(_data.Path, "jobs");
             o.Archive.Folder = ArchiveFolder;

@@ -174,7 +174,13 @@
             _selection = choices[0];
     }
 
-    static string ScanLabel(ScanMode mode) => mode == ScanMode.PageByPage ? "Scan from glass" : "Scan from feeder";
+    static string ScanLabel(ScanMode mode) => mode switch
+    {
+        ScanMode.PageByPage => "Scan from glass",
+        ScanMode.Simplex => "Scan from feeder (one-sided)",
+        ScanMode.Duplex => "Scan from feeder (two-sided)",
+        _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+    };
     static ScannerStatus StatusFor(ScannerStatus status, ScanMode mode) =>
         mode == ScanMode.PageByPage ? status with { Adf = AdfState.None } : status;
 

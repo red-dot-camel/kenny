@@ -51,6 +51,7 @@ public static class Messages
     public static string For(PresetProblem problem) => problem switch
     {
         PresetProblem.NoGlass => "This scanner has no glass.",
+        PresetProblem.NoFeeder => "This scanner has no single-sided feeder.",
         PresetProblem.NoDuplexFeeder => "This scanner has no duplex feeder.",
         PresetProblem.ResolutionNotSupported => "Resolution not supported.",
         PresetProblem.ColorModeNotSupported => "Colour mode not supported.",
