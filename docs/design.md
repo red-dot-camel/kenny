@@ -119,6 +119,8 @@ D2 publishes a PostgreSQL model and an internal application read contract in `Ke
 
 The read contract returns metadata, text and asset references, not bytes or filesystem paths. The asset kind distinguishes the original and derivative namespaces in the [archive blob store](#archive-blob-storage). D3 is responsible for making the originals durable before publishing a document. D2 does not create records from jobs or change acceptance, backfill, import, search or AI.
 
+The [Paperless dry run](paperless-import-notes.md#offline-mapping-and-dry-run-p2) projects an independent export onto these source keys and metadata types and reports gaps without filing anything.
+
 ## Scanning (eSCL)
 
 ### Scanners and capabilities
