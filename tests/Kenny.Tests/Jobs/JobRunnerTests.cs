@@ -4,12 +4,23 @@ using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.FakeScanner;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 
 namespace Kenny.Tests.Jobs;
 
 public sealed class JobRunnerTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Stop_after_explicit_disposal_is_safe()
+    {
+        await using var kenny = await new JobHarness().StartAsync();
+
+        kenny.Runner.Dispose();
+
+        await ((IHostedService)kenny.Runner).StopAsync(CancellationToken.None);
+    }
 
     [Fact]
     public async Task Page_by_page_scans_one_page_per_command_and_rescan_replaces_the_last()
