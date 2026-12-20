@@ -7,6 +7,8 @@ public sealed record DocumentDetails(
     bool HouseholdVisible,
     DocumentDetails.SourceLink Source,
     DateTimeOffset? FiledAt,
+    string? ReviewedBy,
+    DateTimeOffset? ReviewedAt,
     string Title,
     string Summary,
     DateOnly? DocumentDate,
@@ -16,7 +18,8 @@ public sealed record DocumentDetails(
     IReadOnlyList<DocumentDetails.Field> Fields,
     IReadOnlyList<DocumentDetails.Page> Pages,
     IReadOnlyList<DocumentDetails.Asset> Assets,
-    IReadOnlyList<string> JobIds)
+    IReadOnlyList<string> JobIds,
+    IReadOnlyList<DocumentDetails.Evidence> ReviewChecks)
 {
     /// <summary>A source namespace, its item identifier and the 1-based part taken from the item.</summary>
     public sealed record SourceLink(string Namespace, string ItemId, int Part);
@@ -40,4 +43,8 @@ public sealed record DocumentDetails(
 
     /// <summary>A stable page reference and its position in the file.</summary>
     public sealed record AssetPage(Guid PageId, int Number);
+
+    /// <summary>A proposal check retained for the human acceptance.</summary>
+    public sealed record Evidence(Rules.TargetKind Target, string TargetName, string Value, string Quote,
+        Rules.EvidenceGrade EvidenceGrade, Rules.ValueGrade Grade, Rules.ReviewReason? Reason);
 }

@@ -193,6 +193,15 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("owner_id");
 
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reviewed_by");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -568,6 +577,62 @@ namespace Kenny.Core.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentReviewEvidence", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("EvidenceGrade")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("evidence_grade");
+
+                    b.Property<string>("Grade")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("grade");
+
+                    b.Property<string>("Quote")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("quote");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target");
+
+                    b.Property<string>("TargetName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_name");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_review_evidence");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_document_review_evidence_document_id");
+
+                    b.ToTable("document_review_evidence", (string)null);
+                });
+
             modelBuilder.Entity("Kenny.Core.Documents.DocumentTag", b =>
                 {
                     b.Property<int>("Id")
@@ -652,6 +717,10 @@ namespace Kenny.Core.Data.Migrations
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
 
                     b.Property<int>("MistralCharacters")
                         .HasColumnType("integer")
@@ -911,6 +980,16 @@ namespace Kenny.Core.Data.Migrations
                         .HasConstraintName("fk_document_page_texts_document_pages_page_id");
                 });
 
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentReviewEvidence", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Document", null)
+                        .WithMany("ReviewEvidence")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_review_evidence_documents_document_id");
+                });
+
             modelBuilder.Entity("document_tag_links", b =>
                 {
                     b.HasOne("Kenny.Core.Documents.Document", null)
@@ -937,6 +1016,8 @@ namespace Kenny.Core.Data.Migrations
                     b.Navigation("Jobs");
 
                     b.Navigation("Pages");
+
+                    b.Navigation("ReviewEvidence");
                 });
 
             modelBuilder.Entity("Kenny.Core.Documents.DocumentAsset", b =>

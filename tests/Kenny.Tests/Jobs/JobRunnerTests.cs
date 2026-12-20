@@ -1,3 +1,4 @@
+using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -282,10 +283,26 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
-    public async Task Accept_ends_the_review_records_the_reviewer_and_keeps_the_folder()
+    public async Task Accept_files_one_document_with_pages_assets_values_reviewer_and_evidence()
     {
-        await using var kenny = await new JobHarness().StartAsync();
-        var id = await kenny.SeedReviewAsync(new ReviewDraft { Title = "Testrechnung" }, mistralText: "Synthetischer Text");
+        await using var kenny = await new JobHarness(
+            configure: options => options.Context.File = JobHarness.ParityContext).StartAsync();
+        var id = await kenny.SeedReviewAsync(new ReviewDraft
+        {
+            Title = "Rechnung Versicherung",
+            Date = "2024-03-01",
+            Correspondent = "Musterfirma GmbH",
+            DocumentType = "Rechnung",
+            Tags = { "Versicherung" },
+            Fields = { new DraftField { Name = "Rechnungsbetrag", Value = "EUR123.45" } },
+            Summary = "Synthetische Rechnung.",
+        });
+        await kenny.Folders.WriteTextAsync(id, JobFolders.TesseractText,
+            "Musterfirma GmbH, Rechnung vom 01.03.2024, Versicherung, 123,45 EUR.", Ct);
+        await kenny.Folders.WriteTextAsync(id, JobFolders.TesseractPagesJson,
+            """[{"Number":1,"SourcePage":1,"Text":"Musterfirma GmbH, Rechnung vom 01.03.2024, Versicherung, 123,45 EUR."}]""", Ct);
+        await kenny.Folders.WriteTextAsync(id, JobFolders.AiReply,
+            """{"titel":"Rechnung Musterfirma","datum":"2024-03-01","datumsbeleg":"vom 01.03.2024","korrespondent":"Musterfirma GmbH","partnerbeleg":"Musterfirma GmbH","typ":"Rechnung","typbeleg":"Rechnung","tags":[{"name":"Versicherung","beleg":"Versicherung"}],"felder":[{"name":"Rechnungsbetrag","wert":"EUR123.45","beleg":"123,45 EUR"}],"kurz":"Synthetische Rechnung.","unsicher":"","nicht_vorhanden":[],"entscheidung":""}""", Ct);
 
         Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.AcceptAsync(id, "erika", Ct));
 
@@ -293,9 +310,31 @@ public sealed class JobRunnerTests
         Assert.Equal(JobState.Done, job?.State);
         Assert.Equal("erika", job?.ReviewedBy);
         Assert.NotNull(job?.Reviewed);
+        Assert.NotNull(job?.DocumentId);
+        var read = Assert.IsType<DocumentDetails>(
+            await kenny.Documents.GetAsync(job!.DocumentId!.Value, await kenny.TestUserAsync(), Ct));
+        Assert.Equal(job.DocumentId, read.Id);
+        Assert.Equal("erika", read.ReviewedBy);
+        Assert.Equal(job.Reviewed, read.ReviewedAt);
+        Assert.NotNull(read.FiledAt);
+        Assert.Equal("Rechnung Versicherung", read.Title);
+        Assert.Equal(new DateOnly(2024, 3, 1), read.DocumentDate);
+        Assert.Equal("Musterfirma GmbH", read.Correspondent?.Name);
+        Assert.Equal("Rechnung", read.Type?.Name);
+        Assert.Equal("Versicherung", Assert.Single(read.Tags).Name);
+        Assert.Equal(123.45m, Assert.Single(read.Fields).Number);
+        Assert.NotEmpty(read.ReviewChecks);
+        Assert.Equal([PageTextEngine.Tesseract], Assert.Single(read.Pages).Texts.Select(t => t.Engine).ToArray());
+        Assert.Equal(
+            [DocumentAssetKind.Original, DocumentAssetKind.ArchivePdf, DocumentAssetKind.Preview],
+            read.Assets.Select(a => a.Kind).Order().ToArray());
+        Assert.Equal([id], read.JobIds);
+        Assert.All(read.Assets, asset => Assert.All(asset.Pages, page => Assert.Equal(Assert.Single(read.Pages).Id, page.PageId)));
         Assert.True(kenny.Folders.Exists(id, JobFolders.DocumentPdf));
-        Assert.True(kenny.Folders.Exists(id, JobFolders.MistralText));
+        Assert.True(kenny.Folders.Exists(id, JobFolders.TesseractText));
         Assert.True(kenny.Folders.Exists(id, JobFolders.ReviewDraft));
+        await using var verify = kenny.Database();
+        Assert.Equal(1, await verify.Documents.CountAsync(Ct));
     }
 
     [Fact]
@@ -313,6 +352,8 @@ public sealed class JobRunnerTests
         Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.AcceptAsync(scanning.Id, "erika", Ct));
         Assert.Equal(JobCommandResult.NotFound, await kenny.Runner.AcceptAsync("missing", "erika", Ct));
         Assert.Equal("erika", (await kenny.Store.GetAsync(done, Ct))?.ReviewedBy);
+        await using var db = kenny.Database();
+        Assert.Equal(1, await db.Documents.CountAsync(Ct));
     }
 
     [Fact]
@@ -348,6 +389,73 @@ public sealed class JobRunnerTests
             JobCommandResult.InvalidDraft,
             await kenny.Runner.AcceptAsync(id, "erika", draft.Revision, Ct));
         Assert.Equal(JobState.Review, (await kenny.Store.GetAsync(id, Ct))?.State);
+    }
+
+    [Fact]
+    public async Task Failed_filing_leaves_the_review_recoverable_and_retry_creates_one_document()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var id = await kenny.SeedReviewAsync(new ReviewDraft { Title = "Testrechnung" });
+        var draft = await kenny.Drafts.GetAsync(id, Ct);
+        Assert.NotNull(draft);
+        await File.WriteAllTextAsync(kenny.ArchiveFolder, "not a directory", Ct);
+
+        Assert.Equal(
+            JobCommandResult.FilingFailed,
+            await kenny.Runner.AcceptAsync(id, "erika", draft.Revision, Ct));
+        var failed = await kenny.Store.GetAsync(id, Ct);
+        Assert.Equal(JobState.Review, failed?.State);
+        Assert.Null(failed?.Reviewed);
+        Assert.Null(failed?.DocumentId);
+        Assert.NotNull(await kenny.Drafts.GetAsync(id, Ct));
+        await using (var verify = kenny.Database())
+            Assert.Equal(0, await verify.Documents.CountAsync(Ct));
+
+        File.Delete(kenny.ArchiveFolder);
+        Assert.Equal(
+            JobCommandResult.Accepted,
+            await kenny.Runner.AcceptAsync(id, "erika", draft.Revision, Ct));
+        Assert.Equal(JobState.Done, (await kenny.Store.GetAsync(id, Ct))?.State);
+        await using var documents = kenny.Database();
+        Assert.Equal(1, await documents.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Lost_job_update_recovers_committed_document_without_reopening_source_files()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var id = await kenny.SeedReviewAsync(new ReviewDraft { Title = "Testrechnung" });
+        var draft = await kenny.Drafts.GetAsync(id, Ct);
+        Assert.NotNull(draft);
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.AcceptAsync(id, "erika", Ct));
+        var committed = (await kenny.Store.GetAsync(id, Ct))?.DocumentId;
+        Assert.NotNull(committed);
+        foreach (var file in new[]
+        {
+            kenny.Folders.Page(id, 1),
+            kenny.Folders.File(id, JobFolders.EnhancedPage(1)),
+            kenny.Folders.File(id, JobFolders.DocumentPdf),
+            kenny.Folders.File(id, JobFolders.PagesJson),
+        }.OfType<string>())
+            File.Delete(file);
+        await kenny.Store.UpdateAsync(id, job =>
+        {
+            job.State = JobState.Review;
+            job.ReviewedBy = null;
+            job.Reviewed = null;
+            job.DocumentId = null;
+        }, Ct);
+
+        Assert.Equal(
+            JobCommandResult.Accepted,
+            await kenny.Runner.AcceptAsync(id, "max", draft.Revision, Ct));
+        var recovered = await kenny.Store.GetAsync(id, Ct);
+        Assert.Equal(committed, recovered?.DocumentId);
+        Assert.Equal("erika", recovered?.ReviewedBy);
+        await using var db = kenny.Database();
+        Assert.Equal(1, await db.Documents.CountAsync(Ct));
     }
 
     [Fact]

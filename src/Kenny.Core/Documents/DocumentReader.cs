@@ -25,7 +25,7 @@ public sealed class DocumentReader(IDbContextFactory<KennyDb> databases)
             .Select(d => new DocumentDetails(
                 d.Id, d.OwnerId, d.HouseholdVisible,
                 new DocumentDetails.SourceLink(d.Source, d.SourceItemId, d.SourcePart),
-                d.FiledAt, d.Title, d.Summary, d.DocumentDate,
+                d.FiledAt, d.ReviewedBy, d.ReviewedAt, d.Title, d.Summary, d.DocumentDate,
                 d.Correspondent == null ? null : new DocumentDetails.Label(d.Correspondent.Id, d.Correspondent.Name),
                 d.Type == null ? null : new DocumentDetails.Label(d.Type.Id, d.Type.Name),
                 d.Tags.OrderBy(t => t.Name).ThenBy(t => t.Id)
@@ -39,7 +39,9 @@ public sealed class DocumentReader(IDbContextFactory<KennyDb> databases)
                 d.Assets.OrderBy(a => a.Kind).ThenBy(a => a.Id)
                     .Select(a => new DocumentDetails.Asset(a.Id, a.Kind, a.Sha256, a.MediaType, a.Pages.OrderBy(p => p.Number)
                         .Select(p => new DocumentDetails.AssetPage(p.PageId, p.Number)).ToList())).ToList(),
-                d.Jobs.OrderBy(j => j.JobId).Select(j => j.JobId).ToList()))
+                d.Jobs.OrderBy(j => j.JobId).Select(j => j.JobId).ToList(),
+                d.ReviewEvidence.OrderBy(e => e.Id).Select(e => new DocumentDetails.Evidence(
+                    e.Target, e.TargetName, e.Value, e.Quote, e.EvidenceGrade, e.Grade, e.Reason)).ToList()))
             .SingleOrDefaultAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return result;

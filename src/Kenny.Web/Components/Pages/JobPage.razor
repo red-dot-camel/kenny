@@ -356,7 +356,7 @@ else
             <h2 class="text-2xl">Fetched and filed. Good boy!</h2>
             <p class="max-w-xl text-ink-700">
                 Accepted@(_job.ReviewedBy is { } reviewer ? $" by {reviewer}" : "")@(_job.Reviewed is { } reviewed ? $" on {Dates.DateTime(reviewed)}" : "").
-                Kenny keeps the PDF, both OCR texts and the reviewed values until the archive takes them over.
+                The independent archive document is stored with its originals, derivatives, reviewed values and evidence.
             </p>
             <div class="mt-2 flex flex-wrap justify-center gap-3">
                 @if (_queue?.NextId is { } nextReview)
@@ -365,6 +365,10 @@ else
                 }
                 <a href="" class="btn @(_queue?.NextId is null ? "btn-primary" : "") no-underline hover:no-underline">Fetch the next paper</a>
             </div>
+            @if (_job.DocumentId is { } documentId)
+            {
+                <p class="text-sm text-ink-700">Archive document <code>@documentId</code></p>
+            }
         </div>
     }
     else if (_job.State == JobState.Cancelled)

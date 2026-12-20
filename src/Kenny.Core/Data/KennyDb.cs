@@ -45,6 +45,10 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<DocumentAssetKind>().HaveConversion<string>();
         configurationBuilder.Properties<DocumentFieldKind>().HaveConversion<string>();
         configurationBuilder.Properties<PageTextEngine>().HaveConversion<string>();
+        configurationBuilder.Properties<Rules.TargetKind>().HaveConversion<string>();
+        configurationBuilder.Properties<Rules.EvidenceGrade>().HaveConversion<string>();
+        configurationBuilder.Properties<Rules.ValueGrade>().HaveConversion<string>();
+        configurationBuilder.Properties<Rules.ReviewReason>().HaveConversion<string>();
         // DateTimeOffset maps to timestamptz. Npgsql accepts only offset zero there, so every stored time comes from
         // TimeProvider.GetUtcNow (or is converted to UTC before a query).
     }

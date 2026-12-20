@@ -109,6 +109,7 @@ public static class Messages
         JobCommandResult.NothingToRescan => "There is no page to rescan.",
         JobCommandResult.InvalidDraft => "This job has no valid saved draft. Correct the review before accepting.",
         JobCommandResult.StaleDraft => "The draft changed in another browser. Reload the latest version before continuing.",
+        JobCommandResult.FilingFailed => "Kenny could not file the document. The review is still here; try again.",
         _ => result.ToString(),
     };
 

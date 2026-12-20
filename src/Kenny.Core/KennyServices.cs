@@ -1,5 +1,6 @@
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
+using Kenny.Core.Archive;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
@@ -59,6 +60,10 @@ public static class KennyServices
         services.AddSingleton<MetadataAnalyzer>();
         services.AddSingleton<JobProcessor>();
         services.AddSingleton<ReviewDrafts>();
+        services.AddSingleton(provider =>
+            new ArchiveBlobStore(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Archive.Folder));
+        services.AddSingleton<DocumentWriter>();
+        services.AddSingleton<ReviewDocumentFiler>();
 
         services.AddSingleton<PaperlessToken>();
         // The timeout is per request in PaperlessClient (30 s); this is only a backstop.

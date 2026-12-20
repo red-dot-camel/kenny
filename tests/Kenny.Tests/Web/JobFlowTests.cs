@@ -22,6 +22,35 @@ public sealed partial class JobFlowTests
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Done_job_shows_its_filed_archive_document_identifier()
+    {
+        await using var scanner = new FakeScannerFactory();
+        await using var app = new KennyWebFactory(Settings, scanner);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var id = JobFolders.NewId();
+        var documentId = Guid.NewGuid();
+        await app.Services.GetRequiredService<JobStore>().AddAsync(new Job
+        {
+            Id = id,
+            User = TestUser.Username,
+            Scanner = "Test scanner",
+            Preset = "page-by-page",
+            State = JobState.Done,
+            DocumentId = documentId,
+            ReviewedBy = TestUser.Username,
+            Reviewed = DateTimeOffset.UtcNow,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+
+        var html = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
+
+        Assert.Contains("Archive document", html, StringComparison.Ordinal);
+        Assert.Contains(documentId.ToString(), html, StringComparison.Ordinal);
+        Assert.DoesNotContain($"/documents/{documentId}", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Scan_button_starts_a_job_whose_page_is_served_as_an_image()
     {
         await using var scanner = new FakeScannerFactory();
