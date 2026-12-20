@@ -820,6 +820,199 @@ namespace Kenny.Core.Data.Migrations
                     b.ToTable("jobs", (string)null);
                 });
 
+            modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportCheckpoint", b =>
+                {
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("SourceItemId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("source_item_id");
+
+                    b.Property<int>("SourcePart")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_part");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("Completed")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("ExpectedSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("expected_sha256");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("problem");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.HasKey("JobId", "SourceItemId", "SourcePart")
+                        .HasName("pk_paperless_import_checkpoints");
+
+                    b.HasIndex("JobId", "State")
+                        .HasDatabaseName("ix_paperless_import_checkpoints_job_id_state");
+
+                    b.ToTable("paperless_import_checkpoints", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_paperless_import_checkpoints_source", "btrim(source_item_id) <> '' AND source_part > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportIssueRow", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("field");
+
+                    b.Property<int?>("FieldId")
+                        .HasColumnType("integer")
+                        .HasColumnName("field_id");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("origin");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(96)
+                        .HasColumnType("character varying(96)")
+                        .HasColumnName("reason");
+
+                    b.Property<int?>("RelatedId")
+                        .HasColumnType("integer")
+                        .HasColumnName("related_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<int>("SourceId")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_paperless_import_issues");
+
+                    b.HasIndex("JobId", "Origin", "Source", "SourceId", "Field", "Reason")
+                        .HasDatabaseName("ix_paperless_import_issues_job_id_origin_source_source_id_fiel");
+
+                    b.ToTable("paperless_import_issues", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created");
+
+                    b.Property<int>("ExpectedDistinctOriginals")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_distinct_originals");
+
+                    b.Property<int>("ExpectedDocuments")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_documents");
+
+                    b.Property<int>("ExpectedFieldValues")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_field_values");
+
+                    b.Property<int>("ExpectedOriginalReferences")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_original_references");
+
+                    b.Property<int>("ExpectedRelationshipReferences")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_relationship_references");
+
+                    b.Property<int>("ExpectedSourceRows")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_source_rows");
+
+                    b.Property<int>("ExpectedTagAssignments")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_tag_assignments");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("PlanSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("plan_sha256");
+
+                    b.Property<string>("SourceNamespace")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("source_namespace");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("Updated")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated");
+
+                    b.HasKey("Id")
+                        .HasName("pk_paperless_import_jobs");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_paperless_import_jobs_owner_id");
+
+                    b.HasIndex("SourceNamespace")
+                        .IsUnique()
+                        .HasDatabaseName("ix_paperless_import_jobs_source_namespace");
+
+                    b.ToTable("paperless_import_jobs", (string)null);
+                });
+
             modelBuilder.Entity("Kenny.Core.Settings.SettingRow", b =>
                 {
                     b.Property<string>("Key")
@@ -990,6 +1183,36 @@ namespace Kenny.Core.Data.Migrations
                         .HasConstraintName("fk_document_review_evidence_documents_document_id");
                 });
 
+            modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportCheckpoint", b =>
+                {
+                    b.HasOne("Kenny.Core.Paperless.PaperlessImportJob", null)
+                        .WithMany("Checkpoints")
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_paperless_import_checkpoints_paperless_import_jobs_job_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportIssueRow", b =>
+                {
+                    b.HasOne("Kenny.Core.Paperless.PaperlessImportJob", null)
+                        .WithMany("Issues")
+                        .HasForeignKey("JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_paperless_import_issues_paperless_import_jobs_job_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportJob", b =>
+                {
+                    b.HasOne("Kenny.Core.Access.Account", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_paperless_import_jobs_accounts_owner_id");
+                });
+
             modelBuilder.Entity("document_tag_links", b =>
                 {
                     b.HasOne("Kenny.Core.Documents.Document", null)
@@ -1028,6 +1251,13 @@ namespace Kenny.Core.Data.Migrations
             modelBuilder.Entity("Kenny.Core.Documents.DocumentPage", b =>
                 {
                     b.Navigation("Texts");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportJob", b =>
+                {
+                    b.Navigation("Checkpoints");
+
+                    b.Navigation("Issues");
                 });
 #pragma warning restore 612, 618
         }

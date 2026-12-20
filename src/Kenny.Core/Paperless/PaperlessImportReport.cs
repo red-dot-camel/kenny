@@ -10,6 +10,9 @@ public sealed record PaperlessImportReport(
     IReadOnlyList<int[]> ExactDuplicates,
     IReadOnlyList<PaperlessImportReport.Issue> Issues)
 {
+    /// <summary>Number of source relationships checked against the complete inventory.</summary>
+    public int ExpectedRelationshipReferences { get; init; }
+
     /// <summary>Paperless IDs are scoped to their source kind.</summary>
     public enum SourceKind { Document, Correspondent, DocumentType, Tag, StoragePath, CustomField }
 

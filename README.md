@@ -2,7 +2,7 @@
 
 *Kenny – fetch that paper.* Easy scanning for AirScan (eSCL) scanners: Kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and keeps the document with its texts and metadata once a person has reviewed and accepted it. Kenny is growing into a document archive of its own that replaces Paperless-ngx after a one-time import.
 
-**Status:** early development (December 2026). Kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. *Accept* ends the review: the job is done, records who accepted it, and keeps the PDF, both OCR texts and the reviewed values. The archive Core stores independent documents and now produces read-only, access-filtered maintenance suggestions for duplicates, inconsistent correspondents, missing typed fields and poor OCR. Kenny no longer uploads to Paperless (decision 24 in [docs/design.md](docs/design.md)). Users sign in with their own Kenny accounts, which admins manage on *Settings → Accounts*. Not deployed on the NAS yet.
+**Status:** early development (December 2026). Kenny scans over eSCL, enhances the pages, runs Tesseract and Mistral OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows a review screen where every value can be edited. *Accept* files an independent archive document and ends the review while keeping the job folder. The archive Core also produces read-only, access-filtered maintenance suggestions, and the P1/P2/P3 synthetic path can check Paperless coverage, map an export and resume retry-safe filing. Kenny no longer uploads to Paperless (decision 24 in [docs/design.md](docs/design.md)). Users sign in with their own Kenny accounts, which admins manage on *Settings → Accounts*. Not deployed on the NAS yet.
 
 ## Documents
 
@@ -41,7 +41,7 @@ The real `context.json` is private and stays outside Git. Kenny imports it once 
 
 ## Container
 
-The image (`docker build -t kenny:dev .`, see [docs/development.md](docs/development.md#container)) runs as a non-root user, listens on port 8080, keeps job folders and sign-in keys in `/data` and needs a PostgreSQL (`Kenny__Database__*`). In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise).
+The image (`docker build -t kenny:dev .`, see [docs/development.md](docs/development.md#container)) runs as a non-root user, listens on port 8080, keeps jobs, archive blobs and sign-in keys in `/data` and needs a PostgreSQL (`Kenny__Database__*`). In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise).
 
 ## Deployment on the NAS
 
@@ -52,7 +52,7 @@ Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-n
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server): pages, sign-in, endpoints, hosting. No business logic |
-| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Data` (the EF Core context `KennyDb` and its migrations), `Documents` and `Archive` (the archive read/write contracts and immutable blobs), `Maintenance` (read-only suggestions), `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules` (ported from OmNom), `Paperless` (read-only client), `Settings`, `Access` (accounts and sign-in) |
+| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Data` (the EF Core context `KennyDb` and its migrations), `Documents` and `Archive` (archive read/write contracts and immutable blobs), `Maintenance` (read-only suggestions), `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules` (ported from OmNom), `Paperless` (read-only coverage and resumable synthetic import), `Settings`, `Access` (accounts and sign-in) |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tools/paperless-dev` | Creates the `kenny` user in the development Paperless |

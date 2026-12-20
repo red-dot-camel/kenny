@@ -20,6 +20,7 @@ public static class PaperlessImportDryRun
         var issues = new HashSet<Issue>();
         var inventory = new List<InventoryCount>();
         var vocabulary = new List<PaperlessImportPlan.VocabularyEntry>();
+        var relationshipReferences = 0;
         var documents = Index(source.Documents, item => item.Document.Id, SourceKind.Document);
         var correspondents = MapLabels(source.Correspondents, SourceKind.Correspondent);
         var types = MapLabels(source.DocumentTypes, SourceKind.DocumentType);
@@ -41,6 +42,7 @@ public static class PaperlessImportDryRun
 
         foreach (var tag in tags.Values.Where(tag => tag.Parent.HasValue))
         {
+            relationshipReferences++;
             issues.Add(new(IssueKind.Unsupported, SourceKind.Tag, tag.Id, "parent", "flat-target-tags", tag.Parent));
             if (tag.Parent == tag.Id)
                 issues.Add(new(IssueKind.Discrepancy, SourceKind.Tag, tag.Id, "parent", "self-reference", tag.Parent));
@@ -71,7 +73,10 @@ public static class PaperlessImportDryRun
             mapped.Values.Sum(entry => entry.Tags.Count), mapped.Values.Sum(entry => entry.Fields.Count), duplicates,
             issues.OrderBy(issue => issue.Source).ThenBy(issue => issue.Id).ThenBy(issue => issue.Kind)
                 .ThenBy(issue => issue.Field, StringComparer.Ordinal).ThenBy(issue => issue.Reason, StringComparer.Ordinal)
-                .ThenBy(issue => issue.FieldId).ThenBy(issue => issue.RelatedId).ToArray());
+                .ThenBy(issue => issue.FieldId).ThenBy(issue => issue.RelatedId).ToArray())
+        {
+            ExpectedRelationshipReferences = relationshipReferences,
+        };
         return new(vocabulary.ToArray(), mapped.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray(), report);
 
         SortedDictionary<int, T> Index<T>(IReadOnlyList<T> rows, Func<T, int> getId, SourceKind kind)
@@ -105,6 +110,8 @@ public static class PaperlessImportDryRun
                 issues.Add(new(kind, SourceKind.Document, doc.Id, field, reason, related, fieldId));
             int? MapLink<T>(SortedDictionary<int, T> targets, int? id, string field, int? fieldId = null)
             {
+                if (id.HasValue)
+                    relationshipReferences++;
                 if (Resolves(targets, id))
                     return id;
                 Add(IssueKind.UnresolvedLink, field, "missing-or-ambiguous-target", id, fieldId);
@@ -143,6 +150,7 @@ public static class PaperlessImportDryRun
             }
 
             var values = new List<DocumentDetails.Field>();
+            var documentLinks = new List<int>();
             foreach (var group in doc.CustomFields.GroupBy(field => field.Field).OrderBy(group => group.Key))
             {
                 if (group.Count() > 1)
@@ -162,7 +170,10 @@ public static class PaperlessImportDryRun
                         foreach (var link in links)
                         {
                             if (LinkId(link) is { } target)
-                                MapLink(documents, target, "documentlink", group.Key);
+                            {
+                                if (MapLink(documents, target, "documentlink", group.Key) is { } linked)
+                                    documentLinks.Add(linked);
+                            }
                             else
                                 Add(IssueKind.Discrepancy, "documentlink", "invalid-value", fieldId: group.Key);
                         }
@@ -180,7 +191,7 @@ public static class PaperlessImportDryRun
 
             return new(new(sourceNamespace, doc.Id.ToString(CultureInfo.InvariantCulture), 1), doc.Title, date, hash,
                 MapLink(correspondents, doc.Correspondent, "correspondent"), MapLink(types, doc.DocumentType, "document_type"),
-                assignedTags.ToArray(), values.ToArray());
+                assignedTags.ToArray(), values.ToArray(), documentLinks.Distinct().Order().ToArray());
         }
     }
 
