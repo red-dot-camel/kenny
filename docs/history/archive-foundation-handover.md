@@ -1,6 +1,8 @@
 # Handover: foundations for the Kenny archive
 
-Status: ready for a new session, 2026-12-20. For a coding agent (or a person) starting cold. Covers the local environment with PostgreSQL and the move of Kenny's persistence from SQLite to PostgreSQL. Later phases are listed as a roadmap and get their own handovers.
+**Status: completed, kept as history (2026-12-20).** Phases 0 to 2 are done (`feature/dev-database`, `feature/postgres`, decision 23) and roadmap item 7 as well (decision 25); the roadmap now lives in [design.md](../design.md#roadmap). Paths and links below are as they were when the handover was written.
+
+Originally: ready for a new session, 2026-12-20. For a coding agent (or a person) starting cold. Covers the local environment with PostgreSQL and the move of Kenny's persistence from SQLite to PostgreSQL. Later phases are listed as a roadmap and get their own handovers.
 
 **The current state does not need to stay stable** (owner, 2026-12-20). The deployed Kenny on the NAS keeps running its current version; development may break the scan app for a while, existing data is not carried over, and work in progress on other branches does not hold this up.
 
@@ -12,7 +14,7 @@ Paste this into a new session in `/home/uweb/git/kenny`:
 
 ## Background
 
-Kenny today is a scan app: it scans with eSCL, enhances, runs OCR, asks Mistral for metadata, lets a person review the proposal and, until 2026-12-20, uploaded to Paperless-ngx ([design.md](design.md); the upload is gone since decision 24). The owner has decided to grow it into a document archive of its own, built around AI, that replaces Paperless after a one-time import. The reasoning and the decisions are in [paperless-architecture-review.md](paperless-architecture-review.md); the decisions that matter here:
+Kenny today is a scan app: it scans with eSCL, enhances, runs OCR, asks Mistral for metadata, lets a person review the proposal and, until 2026-12-20, uploaded to Paperless-ngx ([design.md](../design.md); the upload is gone since decision 24). The owner has decided to grow it into a document archive of its own, built around AI, that replaces Paperless after a one-time import. The reasoning and the decisions are in [paperless-architecture-review.md](../paperless-architecture-review.md); the decisions that matter here:
 
 | # | Decision | Consequence for this handover |
 | --- | --- | --- |
@@ -122,4 +124,4 @@ Each item gets its own handover and branch; the order is a proposal for the owne
 
 ## Rules for this work
 
-`AGENTS.md` applies in full. In particular: ask before every commit, push, pull request and merge; Forgejo with `fj`; no secrets, real documents or the real `context.json` in Git, logs or the conversation; synthetic test data; no paid requests beyond the standing go-ahead; nothing on the NAS without the owner; update `docs/design.md` and `README.md` with each change.
+`AGENTS.md` applies in full. In particular: ask before every commit, push, pull request and merge (the repository has since moved to GitHub, see `AGENTS.md`); no secrets, real documents or the real `context.json` in Git, logs or the conversation; synthetic test data; no paid requests beyond the standing go-ahead; nothing on the NAS without the owner; update `docs/design.md` and `README.md` with each change.

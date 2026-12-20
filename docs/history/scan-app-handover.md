@@ -1,6 +1,8 @@
 # Handover: scan app (new project)
 
-Paste this into a new coding-agent session (GitHub Copilot in VS Code) in the new repository, or point the session to this file. It holds the decisions and lessons from OmNom Intelligence as of 2026-12-19.
+**Status: completed, kept as history (2026-12-20).** This is the handover that started Kenny, as written in OmNom Intelligence on 2026-12-19. Its rules went into [AGENTS.md](../../AGENTS.md), its scope and decisions into [design.md](../design.md), which has been updated since (the upload to Paperless is gone, decision 24). It stays here because it holds the OmNom background, the format of `context.json` and the Mistral prompts verbatim.
+
+The original text: paste this into a new coding-agent session in the new repository, or point the session to this file. It holds the decisions and lessons from OmNom Intelligence as of 2026-12-19.
 
 ---
 
@@ -45,7 +47,7 @@ volumes:
 
 The file is readable by `admin-user` only, so run the container with that user's UID and GID (`id -u`, `id -g` on the NAS). The path comes from configuration (`Context__Path`, default `/config/context.json`). On startup, the app checks that every key below exists and has the right type. If one is missing, it refuses to start and names the key, never a value. Reload the file when it changes, or on restart, which is enough. To see the vocabulary in readable form, run OmNom's `tools/tag_list.py`. It writes `tags.md` next to the file.
 
-**Format.** [`context.example.json`](context.example.json) is a synthetic example; copy it into the new repository as the test fixture. Every key is required:
+**Format.** [`context.example.json`](../context.example.json) is a synthetic example; copy it into the new repository as the test fixture. Every key is required:
 
 | Key | Type | Used for |
 |---|---|---|

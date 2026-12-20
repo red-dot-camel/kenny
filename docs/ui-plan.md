@@ -7,9 +7,9 @@ The redesign (decision 21, [design.md](design.md#look-and-feel)) gave Kenny his 
 - **Review: fields and pages are far apart.** The fields are at the top and the enhanced pages and the OCR text sit far below them. Checking a date or an amount against the paper means scrolling back and forth or opening the PDF in another tab. The design asks for pages and fields side by side on a PC.
 - **Values the checks held back are hard to use.** They sit in a separate table under the form, away from the field they belong to.
 - **Saving is invisible.** Every change is saved when the field loses focus, but nothing confirms it. That makes people hesitate to leave the page.
-- **Problems are hard to act on.** Problems that block the upload are listed above the buttons but don't point to their field, and the field doesn't show that it is wrong.
+- **Problems are hard to act on.** Problems that block *Accept* are listed above the buttons but don't point to their field, and the field doesn't show that it is wrong.
 - **Scanning page by page needs the mouse.** The user stands at the glass, turns a page and has to click *Next page* each time.
-- **After the upload, the trail ends.** *Done* names the Paperless document ID but doesn't link to it, and the home page doesn't show what was filed recently.
+- **After *Accept*, the trail ends.** *Done* says who accepted the job and when, but the home page doesn't show what was filed recently, and there is no archive view yet (roadmap item 4 in [design.md](design.md#roadmap)).
 
 ## Steps
 
@@ -30,7 +30,7 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 ### 3. Feedback and validation
 
 - A quiet "Saved" note with a tick after each save, and "Saving…" while it runs. If saving fails, a clear message.
-- Problems that block the upload link to their field. The field gets a red border and the reason under it (`aria-invalid`, `aria-describedby`).
+- Problems that block *Accept* link to their field. The field gets a red border and the reason under it (`aria-invalid`, `aria-describedby`).
 - The title counter turns honey at 110 characters and brick above 128.
 - Results of commands (*Retry*, *Analyse again*) appear as a short toast instead of shifting the page.
 
@@ -45,11 +45,12 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 - Processing shows its steps as a small timeline (enhance, Tesseract, Mistral OCR, analyse), with a tick and the time taken for each finished step. Kenny already records these times.
 - The browser tab title shows the state ("Ready for review – Kenny"), so a job in a background tab announces itself.
 
-### 6. After the upload
+### 6. After *Accept*
 
-- *Done* links to the document in Paperless. This needs the Paperless address as the user sees it, a new setting next to `Paperless:Url`, which may be an internal address.
-- The home page gets *Recently filed*: the user's last jobs from the metadata rows Kenny keeps after *Done* (title is not kept, so the link and date only, unless the owner decides to keep the title).
+- The home page gets *Recently filed*: the user's last accepted jobs with title and date (an accepted job keeps its reviewed values, decision 10). Once the archive core exists, the entry links to the document.
 - *Fetch the next paper* starts a scan with the same scanner and preset directly.
+
+(Written for the upload to Paperless, which went with decision 24; the Paperless link and the public Paperless address are void.)
 
 ### 7. Smaller polish
 
@@ -61,14 +62,14 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 ## Owner decisions needed
 
 1. The order of the steps. The suggested order is 1, 2, 3, then the rest.
-2. Step 6: a setting for the public Paperless address, and whether *Recently filed* may keep the document title (today `Done` keeps no content).
+2. Step 6: what *Recently filed* shows (title and date are available since decision 10).
 3. Step 4: is a sound on page arrival wanted?
 
 ## Done in the redesign branch
 
 - Name *Kenny* in the UI and the docs, the tagline, the portrait as logo, favicon and on the sign-in, processing, done and error screens.
 - Tailwind CSS with the palette in [design.md](design.md#look-and-feel). Contrast checked to WCAG AA.
-- A progress stepper on the job page (Scan, Process, Review, Upload, Done).
+- A progress stepper on the job page (Scan, Process, Review, Done; *Upload* went with decision 24).
 - Open jobs as clickable rows with a state badge. Scanners as cards with a status dot. The daily Mistral cost as a bar.
 - Confirmations (*Discard*, *Analyse again*) as tinted inline panels. One primary button per screen.
 - Reduced motion respected for the animated portrait.
