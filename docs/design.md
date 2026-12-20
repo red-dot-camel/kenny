@@ -280,7 +280,7 @@ Decision 2: every document stops here, and a person accepts it. Designed for a P
 
 ## Paperless
 
-Kenny writes nothing to Paperless (decision 24) and no longer asks it who may sign in (decision 25). It keeps the read side of its client (labels, custom fields, a document with or without its text) for the later one-time import; nothing calls it yet, and Kenny starts without the token. How the upload worked, the API's formats, the permissions and the failures it met are in [paperless-import-notes.md](paperless-import-notes.md).
+Kenny writes nothing to Paperless (decision 24) and no longer asks it who may sign in (decision 25). It keeps the read side of its client for the later one-time import, including a [fake-backed source coverage check](paperless-import-notes.md#source-read-coverage-p1). The app does not run the check or call Paperless, and Kenny starts without the token.
 
 Inside the Docker network Kenny reaches `http://webserver:8000` with `Host: localhost`, which Paperless accepts even when `PAPERLESS_URL` limits host names. The token of `kenny` is a file on the NAS with private permissions, mounted into the container; never in Git or the image.
 

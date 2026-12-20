@@ -1,4 +1,4 @@
-# Paperless: what Kenny learned about writing to it
+# Paperless: import notes
 
 Kenny uploaded reviewed documents to Paperless-ngx until 2026-12-20, when the owner removed the upload (decision 24 in [design.md](design.md), reversing A1 of [paperless-architecture-review.md](paperless-architecture-review.md)): Kenny keeps its documents itself, and there is no parallel upload to Kenny and Paperless. The Paperless archive comes into Kenny later through a one-time import (see the [roadmap](design.md#roadmap)).
 
@@ -74,3 +74,11 @@ The job row kept only IDs, the step, the problem and field names; titles, values
 - Correspondents, document types, tags and custom fields come as ID and name; map them by ID, not name, since names are not unique across kinds.
 - Documents uploaded by Kenny before 2026-12-20 went only to the development instance and carry the marker `Quelle` = `Scan-App`. The live test left one synthetic document *kenny Testupload …*, the correspondent `kenny Testfirma` and the tag `kenny-Test` there; they can be deleted.
 - The token of `kenny` has no permission on documents it did not upload; the import needs a token that can read the whole archive.
+
+### Source read coverage (P1)
+
+`PaperlessClient.CheckCoverageAsync` compares read-only REST with a complete, independent export of the same archive scope. The in-process fake supplies an exporter view directly from its synthetic stored state, separate from the permission-filtered REST handler. This proves the comparison, not compatibility with Paperless's real exporter. A paginated REST `count` is only a count of rows visible to the requesting identity, not proof of completeness.
+
+The check reconciles paginated document IDs and the correspondent, type, tag, storage path and custom field catalogs. For each document it compares full text (including legitimately empty text), title, creation date, note text, owner ID, taxonomy assignments and custom field values. It checks tag parents and document-link targets against the inventory and streams `download/?original=true` to compare SHA-256 with the export's original, not the archived derivative. A read refusal, missing record or field, pagination discrepancy, mismatched value or unresolved covered reference stops the check without returning a verified count. Diagnostics use IDs, operation names and status codes, not values. Repeatability is tested with synthetic data only.
+
+A later, separately authorised P1 check should project the **real development exporter** into this comparison, using the same stable scope for export and REST, and compare complete versus restricted read access. Verify the projection and endpoint behaviour on the development version, and account for data outside this projection (including permissions, versions, trashed documents and derivatives) before planning the import. The check is not an atomic snapshot, exporter parser, import or cutover. No live Paperless instance was used for the fake-source check.
