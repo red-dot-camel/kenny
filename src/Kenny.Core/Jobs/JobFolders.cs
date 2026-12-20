@@ -59,8 +59,16 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
         var folder = Path.GetDirectoryName(target) ?? PathOf(jobId);
         CreatePrivate(folder);
         var temp = Path.Combine(folder, $".tmp-{Guid.NewGuid():N}");
-        await System.IO.File.WriteAllBytesAsync(temp, data, cancellationToken).ConfigureAwait(false);
-        System.IO.File.Move(temp, target, overwrite: true);
+        try
+        {
+            await System.IO.File.WriteAllBytesAsync(temp, data, cancellationToken).ConfigureAwait(false);
+            System.IO.File.Move(temp, target, overwrite: true);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(temp))
+                System.IO.File.Delete(temp);
+        }
     }
 
     /// <summary>A text file of the job, or null when it does not exist.</summary>

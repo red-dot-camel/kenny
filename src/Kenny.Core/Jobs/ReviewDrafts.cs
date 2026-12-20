@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Rules;
+using Microsoft.Extensions.Logging;
 
 namespace Kenny.Core.Jobs;
 
@@ -9,9 +11,15 @@ namespace Kenny.Core.Jobs;
 /// Creates, stores and checks the <see cref="ReviewDraft"/> of a job (docs/design.md, "Review screen").
 /// The first read fills it from the AI proposal with the values the checks accepted; held-back values stay empty.
 /// </summary>
-public sealed class ReviewDrafts(JobFolders folders, JobProcessor processor, ArchiveContextProvider contexts)
+public sealed partial class ReviewDrafts(
+    JobFolders folders,
+    JobProcessor processor,
+    ArchiveContextProvider contexts,
+    JobStore store,
+    ILogger<ReviewDrafts> logger)
 {
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
 
     /// <summary>The stored draft, or null before the review screen created one.</summary>
     public async Task<ReviewDraft?> GetAsync(string jobId, CancellationToken cancellationToken)
@@ -23,16 +31,108 @@ public sealed class ReviewDrafts(JobFolders folders, JobProcessor processor, Arc
     /// <summary>The stored draft, or a new one from the proposal, stored at once so every device sees the same.</summary>
     public async Task<ReviewDraft> GetOrCreateAsync(string jobId, CancellationToken cancellationToken)
     {
-        if (await GetAsync(jobId, cancellationToken).ConfigureAwait(false) is { } draft)
-            return draft;
-        var proposal = await processor.ProposalAsync(jobId, cancellationToken).ConfigureAwait(false);
-        draft = Create(proposal, contexts.Get());
-        await SaveAsync(jobId, draft, cancellationToken).ConfigureAwait(false);
-        return draft;
+        var opened = await OpenAsync(jobId, cancellationToken).ConfigureAwait(false);
+        return opened.Save.Status switch
+        {
+            DraftSaveStatus.Saved => opened.Draft,
+            DraftSaveStatus.Conflict => throw new InvalidOperationException($"The review draft for job {jobId} changed while it was being created."),
+            _ => throw new IOException($"The review draft for job {jobId} could not be saved."),
+        };
     }
 
-    public Task SaveAsync(string jobId, ReviewDraft draft, CancellationToken cancellationToken) =>
-        folders.WriteAsync(jobId, JobFolders.ReviewDraft, JsonSerializer.SerializeToUtf8Bytes(draft, Json), cancellationToken);
+    /// <summary>Loads a draft and exposes whether creating it for the first time could be saved.</summary>
+    public async Task<(ReviewDraft Draft, DraftSaveResult Save)> OpenAsync(string jobId, CancellationToken cancellationToken)
+    {
+        var gate = _gates.GetOrAdd(jobId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (await GetAsync(jobId, cancellationToken).ConfigureAwait(false) is { } draft)
+                return (draft, new DraftSaveResult(DraftSaveStatus.Saved, draft));
+            var proposal = await processor.ProposalAsync(jobId, cancellationToken).ConfigureAwait(false);
+            draft = Create(proposal, contexts.Get());
+            var save = await SaveCoreAsync(jobId, draft, cancellationToken).ConfigureAwait(false);
+            return (draft, save);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Saves if the browser still has the stored revision. A conflict leaves the stored draft and the browser's edits unchanged.
+    /// </summary>
+    public async Task<DraftSaveResult> SaveAsync(string jobId, ReviewDraft draft, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var gate = _gates.GetOrAdd(jobId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await SaveCoreAsync(jobId, draft, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>Runs acceptance only while the expected revision is current and the complete draft is valid.</summary>
+    public async Task<JobCommandResult> AcceptIfCurrentAsync(
+        string jobId,
+        int expectedRevision,
+        Func<Task<JobCommandResult>> accept,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(accept);
+        var gate = _gates.GetOrAdd(jobId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var draft = await GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+            if (draft is null)
+                return JobCommandResult.InvalidDraft;
+            if (draft.Revision != expectedRevision)
+                return JobCommandResult.StaleDraft;
+            if (Validate(draft, contexts.Get()).Count > 0)
+                return JobCommandResult.InvalidDraft;
+            return await accept().ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    async Task<DraftSaveResult> SaveCoreAsync(string jobId, ReviewDraft draft, CancellationToken cancellationToken)
+    {
+        var current = await GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        if (job is not { State: JobState.Review } ||
+            (current is null ? draft.Revision != 0 : current.Revision != draft.Revision))
+            return new DraftSaveResult(DraftSaveStatus.Conflict, current);
+        var previous = draft.Revision;
+        draft.Revision = Math.Max(current?.Revision ?? 0, previous) + 1;
+        try
+        {
+            await folders.WriteAsync(jobId, JobFolders.ReviewDraft, JsonSerializer.SerializeToUtf8Bytes(draft, Json), cancellationToken)
+                .ConfigureAwait(false);
+            return new DraftSaveResult(DraftSaveStatus.Saved, draft);
+        }
+        catch (IOException ex)
+        {
+            draft.Revision = previous;
+            LogSaveFailed(jobId, ex);
+            return new DraftSaveResult(DraftSaveStatus.Failed);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            draft.Revision = previous;
+            LogSaveFailed(jobId, ex);
+            return new DraftSaveResult(DraftSaveStatus.Failed);
+        }
+    }
 
     /// <summary>
     /// A draft from the proposal: the title without a trailing correspondent (OmNom <c>without_party</c>), the accepted
@@ -106,4 +206,7 @@ public sealed class ReviewDrafts(JobFolders folders, JobProcessor processor, Arc
         foreach (var tag in draft.Tags.Select(Text.Clean).Where(t => t.Length > 0))
             yield return ("Tag", tag);
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not save the review draft for job {JobId}")]
+    partial void LogSaveFailed(string jobId, Exception exception);
 }

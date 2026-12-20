@@ -107,7 +107,8 @@ public static class Messages
         JobCommandResult.WrongState => "The job has moved on; this is no longer possible.",
         JobCommandResult.NoPages => "Scan at least one page first.",
         JobCommandResult.NothingToRescan => "There is no page to rescan.",
-        JobCommandResult.InvalidDraft => "Open the review first; the job has no draft yet.",
+        JobCommandResult.InvalidDraft => "This job has no valid saved draft. Correct the review before accepting.",
+        JobCommandResult.StaleDraft => "The draft changed in another browser. Reload the latest version before continuing.",
         _ => result.ToString(),
     };
 

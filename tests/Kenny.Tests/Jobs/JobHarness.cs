@@ -161,7 +161,7 @@ public sealed class JobHarness : IAsyncDisposable
         await Folders.WriteAsync(id, JobFolders.DocumentPdf, pdf ?? SyntheticPdf(id), Ct);
         if (mistralText is not null)
             await Folders.WriteTextAsync(id, JobFolders.MistralText, mistralText, Ct);
-        await Drafts.SaveAsync(id, draft, Ct);
+        Assert.Equal(DraftSaveStatus.Saved, (await Drafts.SaveAsync(id, draft, Ct)).Status);
         return id;
     }
 

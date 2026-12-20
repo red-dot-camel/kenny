@@ -163,30 +163,71 @@ else
                     <span class="badge status-@verdict.Status">@Messages.For(verdict.Status)</span>
                 }
             </h2>
+            <div class="mt-2 min-h-6 text-sm" aria-live="polite">
+                @switch (_saveState)
+                {
+                    case DraftSaveState.Saving:
+                        <span class="inline-flex items-center gap-2 text-ink-500"><span class="spinner"></span> Saving…</span>
+                        break;
+                    case DraftSaveState.Saved:
+                        <span class="text-sage-700" role="status">✓ Saved.</span>
+                        break;
+                    case DraftSaveState.Failed:
+                        <span class="inline-flex flex-wrap items-center gap-2 text-brick-700" role="alert">
+                            Saving failed. Your edits are still here.
+                            <button type="button" class="btn btn-small" @onclick="SaveDraftAsync">Try again</button>
+                        </span>
+                        break;
+                    case DraftSaveState.Conflict:
+                        <span class="inline-flex flex-wrap items-center gap-2 text-brick-700" role="alert">
+                            This draft changed in another browser. Your unsaved edits are still here.
+                            <button type="button" class="btn btn-small" @onclick="ReloadLatestAsync">Reload latest saved version</button>
+                        </span>
+                        break;
+                }
+            </div>
             <div class="form-grid mt-5">
                 <label for="title" class="label">Title</label>
-                <div class="flex flex-wrap items-center gap-3">
-                    <input id="title" class="input w-full max-w-2xl" maxlength="200" @bind="draft.Title" @bind:after="SaveDraftAsync" />
-                    <span class="text-sm @(draft.Title.Length > 128 ? "font-semibold text-brick-700" : "text-ink-400")">@draft.Title.Length / 128</span>
+                <div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input id="title" class="@InputClass("title", "w-full max-w-2xl")" maxlength="200"
+                               aria-invalid="@AriaInvalid("title")" aria-describedby="@ErrorDescription("title")"
+                               @bind="draft.Title" @bind:after="SaveDraftAsync" />
+                        <span class="text-sm @(draft.Title.Length > 128 ? "font-semibold text-brick-700" : draft.Title.Length > 110 ? "font-semibold text-honey-700" : "text-ink-400")">@draft.Title.Length / 128</span>
+                    </div>
+                    <ReviewFieldErrors FieldId="title" Problems="@(ProblemsFor("title"))" />
                 </div>
 
                 <label for="date" class="label">Date</label>
-                <div><input id="date" class="input" type="date" value="@draft.Date" @onchange="SetDateAsync" /></div>
+                <div>
+                    <input id="date" class="@InputClass("date")" type="date" value="@draft.Date"
+                           aria-invalid="@AriaInvalid("date")" aria-describedby="@ErrorDescription("date")" @onchange="SetDateAsync" />
+                    <ReviewFieldErrors FieldId="date" Problems="@(ProblemsFor("date"))" />
+                    <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.Date))" OnUse="TakeOverAsync" />
+                </div>
 
                 <label for="correspondent" class="label">Correspondent</label>
                 <div>
-                    <input id="correspondent" class="input w-full max-w-2xl" @bind="draft.Correspondent" @bind:after="SaveDraftAsync" />
+                    <input id="correspondent" class="@InputClass("correspondent", "w-full max-w-2xl")"
+                           aria-invalid="@AriaInvalid("correspondent")" aria-describedby="@ErrorDescription("correspondent")"
+                           @bind="draft.Correspondent" @bind:after="SaveDraftAsync" />
+                    <ReviewFieldErrors FieldId="correspondent" Problems="@(ProblemsFor("correspondent"))" />
+                    <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.Correspondent))" OnUse="TakeOverAsync" />
                 </div>
 
                 <label for="type" class="label">Document type</label>
                 <div>
-                    <input id="type" class="input w-full max-w-sm" list="types" @bind="draft.DocumentType" @bind:after="SaveDraftAsync" />
+                    <input id="type" class="@InputClass("type", "w-full max-w-sm")" list="types"
+                           aria-invalid="@AriaInvalid("type")" aria-describedby="@ErrorDescription("type")"
+                           @bind="draft.DocumentType" @bind:after="SaveDraftAsync" />
                     <datalist id="types">
                         @foreach (var name in DocumentTypes.All)
                         {
                             <option value="@name"></option>
                         }
                     </datalist>
+                    <ReviewFieldErrors FieldId="type" Problems="@(ProblemsFor("type"))" />
+                    <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.DocumentType))" OnUse="TakeOverAsync" />
                 </div>
 
                 <label for="tag" class="label">Tags</label>
@@ -204,7 +245,9 @@ else
                         </ul>
                     }
                     <div class="flex flex-wrap items-center gap-2">
-                        <input id="tag" class="input w-full max-w-xs" list="tags" placeholder="Add a tag" @bind="_newTag" @onkeydown="TagKeyAsync" />
+                        <input id="tag" class="@InputClass("tag", "w-full max-w-xs")" list="tags" placeholder="Add a tag"
+                               aria-invalid="@AriaInvalid("tag")" aria-describedby="@ErrorDescription("tag")"
+                               @bind="_newTag" @onkeydown="TagKeyAsync" />
                         <button class="btn btn-small" @onclick="AddTagAsync" disabled="@string.IsNullOrWhiteSpace(_newTag)">Add</button>
                     </div>
                     <datalist id="tags">
@@ -213,6 +256,8 @@ else
                             <option value="@name"></option>
                         }
                     </datalist>
+                    <ReviewFieldErrors FieldId="tag" Problems="@(ProblemsFor("tag"))" />
+                    <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.Tag))" OnUse="TakeOverAsync" />
                 </div>
 
                 @foreach (var field in draft.Fields)
@@ -220,7 +265,11 @@ else
                     var id = "field-" + draft.Fields.IndexOf(field);
                     <label for="@id" class="label">@field.Name</label>
                     <div>
-                        <input id="@id" class="input w-full max-w-sm" @bind="field.Value" @bind:after="SaveDraftAsync" placeholder="@FieldHint(field.Name)" />
+                        <input id="@id" class="@InputClass(id, "w-full max-w-sm")"
+                               aria-invalid="@AriaInvalid(id)" aria-describedby="@ErrorDescription(id)"
+                               @bind="field.Value" @bind:after="SaveDraftAsync" placeholder="@FieldHint(field.Name)" />
+                        <ReviewFieldErrors FieldId="@id" Problems="@(ProblemsFor(id))" />
+                        <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.Field, field.Name))" OnUse="TakeOverAsync" />
                     </div>
                 }
 
@@ -230,43 +279,17 @@ else
                 </div>
 
             </div>
-
-            @if (HeldBack.Count > 0)
-            {
-                <div class="mt-8 rounded-xl bg-honey-100/60 p-4">
-                    <h3>Held back by the checks</h3>
-                    <p class="muted mb-3 text-sm">Not filled in. If you can confirm a value in the document, take it over.</p>
-                    <div class="overflow-x-auto">
-                        <table class="table">
-                            <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Reason</th><th></th></tr></thead>
-                            <tbody>
-                            @foreach (var check in HeldBack)
-                            {
-                                <tr>
-                                    <td>@Messages.For(check.Target)</td>
-                                    <td class="font-medium">@check.Value</td>
-                                    <td class="text-ink-500 italic">@check.Quote</td>
-                                    <td>@(check.Reason is { } reason ? Messages.For(reason) : "")</td>
-                                    <td class="text-right"><button class="btn btn-small" @onclick="() => TakeOverAsync(check)">Use</button></td>
-                                </tr>
-                            }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            }
-
             @if (_draftProblems.Count > 0)
             {
                 <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
                     @foreach (var problem in _draftProblems)
                     {
-                        <li>@Messages.For(problem)</li>
+                        <li><a href="#@ProblemField(problem)" class="font-medium underline">@Messages.For(problem)</a></li>
                     }
                 </ul>
             }
             <div class="sticky bottom-0 -mx-5 mt-6 -mb-5 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-cream-200 bg-white/95 px-5 py-4 backdrop-blur md:-mx-7 md:-mb-7 md:px-7">
-                <button class="btn btn-primary px-6" disabled="@(_draftProblems.Count > 0)" @onclick="AcceptAsync">Accept</button>
+                <button class="btn btn-primary px-6" disabled="@(!CanAccept)" @onclick="AcceptAsync">Accept</button>
                 @if (_confirmAnalyse)
                 {
                     <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-honey-100 px-3 py-1.5 text-honey-800">
@@ -346,13 +369,19 @@ else
     string? _mistralText;
     Proposal? _proposal;
     ReviewDraft? _draft;
+    DraftSaveState _saveState = DraftSaveState.Saved;
     ArchiveContext? _context;
     IReadOnlyList<DraftProblem> _draftProblems = [];
     string? _newTag;
     bool _confirmAnalyse;
 
-    IReadOnlyList<ValueCheck> HeldBack =>
-        _proposal?.Review?.Checks.Where(c => c.Grade == ValueGrade.HeldBack).ToList() ?? [];
+    IEnumerable<ValueCheck> HeldBackFor(TargetKind kind, string? name = null) =>
+        _proposal?.Review?.Checks.Where(c =>
+            c.Grade == ValueGrade.HeldBack &&
+            c.Target.Kind == kind &&
+            (name is null || c.Target.Name == name)) ?? [];
+
+    bool CanAccept => _draftProblems.Count == 0 && _saveState == DraftSaveState.Saved;
 
     // The names the checks accept as tags (context.json).
     IEnumerable<string> TagVocabulary =>
@@ -393,7 +422,14 @@ else
             _mistralText = await Folders.ReadTextAsync(Id, JobFolders.MistralText, CancellationToken.None);
             _proposal = await Processor.ProposalAsync(Id, CancellationToken.None);
             _context = Contexts.Get();
-            _draft = await Drafts.GetOrCreateAsync(Id, CancellationToken.None);
+            var opened = await Drafts.OpenAsync(Id, CancellationToken.None);
+            _draft = opened.Draft;
+            _saveState = opened.Save.Status switch
+            {
+                DraftSaveStatus.Failed => DraftSaveState.Failed,
+                DraftSaveStatus.Conflict => DraftSaveState.Conflict,
+                _ => DraftSaveState.Saved,
+            };
             Check();
         }
         else if (_job is not { State: JobState.Review })
@@ -406,13 +442,56 @@ else
     void Check() =>
         _draftProblems = _draft is null ? [] : ReviewDrafts.Validate(_draft, _context);
 
-    async Task SaveDraftAsync()
+    async Task<bool> SaveDraftAsync()
     {
         if (_draft is null)
-            return;
-        await Drafts.SaveAsync(Id, _draft, CancellationToken.None);
+            return false;
+        _saveState = DraftSaveState.Saving;
+        StateHasChanged();
+        var result = await Drafts.SaveAsync(Id, _draft, CancellationToken.None);
+        _saveState = result.Status switch
+        {
+            DraftSaveStatus.Saved => DraftSaveState.Saved,
+            DraftSaveStatus.Conflict => DraftSaveState.Conflict,
+            _ => DraftSaveState.Failed,
+        };
+        Check();
+        return result.Status == DraftSaveStatus.Saved;
+    }
+
+    async Task ReloadLatestAsync()
+    {
+        var opened = await Drafts.OpenAsync(Id, CancellationToken.None);
+        _draft = opened.Draft;
+        _saveState = opened.Save.Status == DraftSaveStatus.Saved ? DraftSaveState.Saved : DraftSaveState.Failed;
         Check();
     }
+
+    IEnumerable<DraftProblem> ProblemsFor(string fieldId) =>
+        _draftProblems.Where(problem => ProblemField(problem) == fieldId);
+
+    string ProblemField(DraftProblem problem) => problem.Kind switch
+    {
+        DraftProblemKind.TitleMissing or DraftProblemKind.TitleTooLong => "title",
+        DraftProblemKind.DateInvalid => "date",
+        DraftProblemKind.FieldInvalid => "field-" + (_draft?.Fields.FindIndex(f => f.Name == problem.Name) ?? -1),
+        DraftProblemKind.NameTooLong => problem.Name switch
+        {
+            "Korrespondent" => "correspondent",
+            "Typ" => "type",
+            _ => "tag",
+        },
+        _ => "title",
+    };
+
+    bool HasProblems(string fieldId) => ProblemsFor(fieldId).Any();
+
+    string AriaInvalid(string fieldId) => HasProblems(fieldId) ? "true" : "false";
+
+    string? ErrorDescription(string fieldId) => HasProblems(fieldId) ? fieldId + "-error" : null;
+
+    string InputClass(string fieldId, string? width = null) =>
+        $"input {width} {(HasProblems(fieldId) ? "input-invalid" : "")}";
 
     string FieldHint(string name) => ReviewDrafts.FieldType(name, _context) switch
     {
@@ -490,15 +569,16 @@ else
     {
         if (_draft is null)
             return;
-        await Drafts.SaveAsync(Id, _draft, CancellationToken.None);
-        Check();
-        if (_draftProblems.Count > 0)
+        if (!await SaveDraftAsync() || _draftProblems.Count > 0)
             return;
         // The page needs a signed-in user (fallback policy), so a name is always there.
         var user = Authentication is null ? null : (await Authentication).User.Identity?.Name;
         if (string.IsNullOrEmpty(user))
             return;
-        Show(await Runner.AcceptAsync(Id, user, CancellationToken.None));
+        var result = await Runner.AcceptAsync(Id, user, _draft.Revision, CancellationToken.None);
+        if (result == JobCommandResult.StaleDraft)
+            _saveState = DraftSaveState.Conflict;
+        Show(result);
     }
 
     async Task AnalyseAgainAsync()
@@ -534,4 +614,12 @@ else
     void Show(JobCommandResult result) => _commandProblem = result == JobCommandResult.Accepted ? null : result;
 
     public void Dispose() => Events.Changed -= OnJobChanged;
+
+    enum DraftSaveState
+    {
+        Saving,
+        Saved,
+        Failed,
+        Conflict,
+    }
 }

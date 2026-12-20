@@ -54,7 +54,12 @@ public sealed partial class JobFlowTests
         await using var app = new KennyWebFactory(Settings, scanner);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var id = JobFolders.NewId();
-        app.Services.GetRequiredService<JobFolders>().Create(id);
+        var folders = app.Services.GetRequiredService<JobFolders>();
+        folders.Create(id);
+        await folders.WriteTextAsync(id, JobFolders.TesseractText, "Synthetischer Text", Ct);
+        await folders.WriteTextAsync(id, JobFolders.AiReply,
+            """{"titel":"Rechnung Musterfirma","datum":"2024-03-01","datumsbeleg":"vom 01.03.2024","korrespondent":"Musterfirma GmbH","partnerbeleg":"Musterfirma GmbH","typ":"Rechnung","typbeleg":"Rechnung","tags":[],"felder":[],"kurz":"Rechnung der Musterfirma.","unsicher":"","nicht_vorhanden":[],"entscheidung":""}""",
+            Ct);
         await app.Services.GetRequiredService<JobStore>().AddAsync(new Job
         {
             Id = id,
@@ -66,13 +71,23 @@ public sealed partial class JobFlowTests
             Created = DateTimeOffset.UtcNow,
             Updated = DateTimeOffset.UtcNow,
         }, Ct);
-        await app.Services.GetRequiredService<ReviewDrafts>().SaveAsync(id, new ReviewDraft { Title = "Rechnung Stuhl", Tags = { "Versicherung" } }, Ct);
+        await app.Services.GetRequiredService<ReviewDrafts>().SaveAsync(
+            id,
+            new ReviewDraft { Title = "Rechnung Stuhl", Date = "01.03.2024", Tags = { "Versicherung" } },
+            Ct);
 
         var html = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
 
         Assert.Contains("value=\"Rechnung Stuhl\"", html, StringComparison.Ordinal);
         Assert.Contains("Versicherung", html, StringComparison.Ordinal);
         Assert.Contains(">Accept</button>", html, StringComparison.Ordinal);
+        Assert.Contains("✓ Saved.", html, StringComparison.Ordinal);
+        Assert.Contains("aria-invalid=\"true\"", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"#date\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"date-error\"", html, StringComparison.Ordinal);
+        Assert.Contains("Checks held back:", html, StringComparison.Ordinal);
+        Assert.Contains("2024-03-01", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Held back by the checks", html, StringComparison.Ordinal);
         // The review no longer reads Paperless's catalog (decision 24), so a missing token is not its concern.
         Assert.DoesNotContain("No Paperless API token", html, StringComparison.Ordinal);
     }

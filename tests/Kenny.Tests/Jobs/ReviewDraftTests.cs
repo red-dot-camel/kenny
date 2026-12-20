@@ -115,4 +115,48 @@ public sealed class ReviewDraftTests
 
         Assert.Equal("Geändert", (await harness.Drafts.GetOrCreateAsync(id, TestContext.Current.CancellationToken)).Title);
     }
+
+    [Fact]
+    public async Task Save_from_a_stale_browser_does_not_overwrite_the_newer_draft()
+    {
+        await using var harness = new JobHarness();
+        await harness.PrepareAsync();
+        var id = await harness.SeedReviewAsync(Valid());
+        var first = await harness.Drafts.GetAsync(id, TestContext.Current.CancellationToken);
+        var second = await harness.Drafts.GetAsync(id, TestContext.Current.CancellationToken);
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+
+        first.Title = "Neuere Fassung";
+        var saved = await harness.Drafts.SaveAsync(id, first, TestContext.Current.CancellationToken);
+        second.Title = "Veraltete Fassung";
+        var stale = await harness.Drafts.SaveAsync(id, second, TestContext.Current.CancellationToken);
+
+        Assert.Equal(DraftSaveStatus.Saved, saved.Status);
+        Assert.Equal(DraftSaveStatus.Conflict, stale.Status);
+        var current = await harness.Drafts.GetAsync(id, TestContext.Current.CancellationToken);
+        Assert.Equal("Neuere Fassung", current?.Title);
+        Assert.Equal(first.Revision, current?.Revision);
+    }
+
+    [Fact]
+    public async Task Failed_save_keeps_the_draft_revision_and_reports_failure()
+    {
+        await using var harness = new JobHarness();
+        await harness.PrepareAsync();
+        var id = await harness.SeedReviewAsync(Valid());
+        var draft = await harness.Drafts.GetAsync(id, TestContext.Current.CancellationToken);
+        Assert.NotNull(draft);
+        harness.Folders.Remove(id, JobFolders.ReviewDraft);
+        Directory.CreateDirectory(harness.Folders.File(id, JobFolders.ReviewDraft));
+        draft.Revision = 0;
+        draft.Title = "Unsaved";
+
+        var result = await harness.Drafts.SaveAsync(id, draft, TestContext.Current.CancellationToken);
+
+        Assert.Equal(DraftSaveStatus.Failed, result.Status);
+        Assert.Equal(0, draft.Revision);
+        Assert.Equal("Unsaved", draft.Title);
+        Assert.Empty(Directory.EnumerateFiles(Path.GetDirectoryName(harness.Folders.File(id, JobFolders.ReviewDraft)) ?? "", ".tmp-*"));
+    }
 }
