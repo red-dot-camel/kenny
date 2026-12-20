@@ -45,7 +45,7 @@ flowchart LR
     W -->|"Metadata"| MC["Mistral chat completions"]
     W -.->|"Read only, for the later import<br/>http://webserver:8000"| P["Paperless-ngx"]
     W --- V[("Volume: jobs,<br/>data protection keys")]
-    W <-->|"Npgsql"| DB[("PostgreSQL + pgvector<br/>jobs, costs, settings")]
+    W <-->|"Npgsql"| DB[("PostgreSQL + pgvector<br/>jobs, archive, costs, settings")]
     C["context.json<br/>(private, read-only mount)"] --> W
 ```
 
@@ -105,7 +105,17 @@ The archive store (D1 in the [development plan](development-plan.md#2-archive-op
 - Exact source bytes go to `originals/<sha256>`; generated PDFs, images and other derivatives go to `derivatives/<sha256>`, using the derivative's own digest. Keys are lowercase SHA-256 with no extension or source filename. Even identical original and derivative bytes are stored separately.
 - The store streams into a private `.tmp-*` file in the destination directory, hashes the input, flushes the file and verifies its SHA-256 before renaming it into place. Publication checks for an existing blob under a process-wide lock, so concurrent writers in Kenny never replace one. Reuse requires an exact byte match. A mismatch fails without replacing the stored file, and reads verify SHA-256 before returning a read-only stream.
 - An error or cancellation before publication does not publish a file. A process killed during a write may leave private `.tmp-*` files; retries ignore them, and they may be removed when no writer is running. An interruption after publication may leave an unreferenced complete blob, which a retry can reuse. This prevents partial publication on process interruption; it is not a power-loss or filesystem backup guarantee.
-- The digest identifies bytes, not a document or a permission. Distinct documents can refer to the same original without merging. The future document model owns those references and access checks; the future filing writer must persist a verified blob before committing its reference and key retries by source identity, not by hash alone.
+- The digest identifies bytes, not a document or a permission. Distinct documents can refer to the same original without merging. The [archive document model](#archive-document-model) owns those references and access checks; the future filing writer must persist a verified blob before committing its reference and key retries by source identity, not by hash alone.
+
+## Archive document model
+
+D2 publishes a PostgreSQL model and an internal application read contract in `Kenny.Core/Documents`. `DocumentReader.GetAsync` takes a stable document ID and the authenticated `SignedInUser` and returns a detached `DocumentDetails` or `null`. Missing and inaccessible documents are indistinguishable. A current, enabled account can read its own documents and those marked household-visible. Documents default to private, and the account-admin role does not bypass that boundary. The reader rechecks the account's security stamp and reads the document and its collections in one database snapshot. There is no archive endpoint yet.
+
+- **Identity and provenance.** Document and page IDs are UUIDs independent of file names, content hashes and page order. A unique source key is the source namespace, item ID and 1-based part (for example `scan`, the capture job ID, and part 2). A later import can use a separate namespace for each source collection. The many-to-many job links are separate: a capture can yield several documents and later jobs can work on any of them. Deleting a job removes only its job links, not the source key or archive records.
+- **Pages and assets.** Pages have a 1-based document order and a separate 1-based source number from the I6 manifest. Original files, archive PDFs and previews are separate references to archive bytes by SHA-256 and media type, never paths into a job folder. Each file can map its own 1-based positions to stable page IDs in the same document. For an omitted blank, the original and preview can still map to that page while the archive PDF does not. Text is stored once per page and engine (Tesseract, Mistral or embedded); an absent result is distinct from an empty one.
+- **Metadata.** A document has a title, summary and optional document date, correspondent and type, with shared vocabulary for correspondents, types, tags and custom field definitions. Each field value matches its definition and is stored in a native text, date, integer, decimal, boolean or money column shape (money is decimal plus a three-letter currency code). Missing fields have no value row.
+
+The read contract returns metadata, text and asset references, not bytes or filesystem paths. The asset kind distinguishes the original and derivative namespaces in the [archive blob store](#archive-blob-storage). D3 is responsible for making the originals durable before publishing a document. D2 does not create records from jobs or change acceptance, backfill, import, search or AI.
 
 ## Scanning (eSCL)
 
@@ -360,7 +370,7 @@ The owner's real `context.json` stays on the NAS and is never in Git, the image 
 
 ## Privacy and logging
 
-- Document images, OCR text, AI replies, the review draft (`review.json`: titles, values, summaries) exist only in the job folder (mode 700) and in the review UI for signed-in users. Explicit discard deletes the folder; automatic expiry is limited to abandoned empty jobs (see [Job lifecycle](#job-lifecycle)). An accepted job keeps its files for the archive (decision 24).
+- Job images, OCR text, AI replies and review drafts (`review.json`: titles, values, summaries) remain in the job folder (mode 700) and the signed-in review UI. Explicit discard deletes the folder; automatic expiry is limited to abandoned empty jobs (see [Job lifecycle](#job-lifecycle)). An accepted job keeps its files for the archive (decision 24). The independent archive model stores document text and metadata in PostgreSQL behind its own read policy; no jobs are filed there yet.
 - Logs contain job IDs, user names, page counts, durations, HTTP status codes, token counts and estimated costs, never content, quotations, reasoning or secrets.
 - Mistral receives the OCR text (chat) and, with `Mistral` or `Compare`, the enhanced PDF (OCR). Before retention for OCR is confirmed, only test documents are scanned. Paperless receives nothing but sign-in checks (decision 24). Nothing else leaves the NAS.
 - Kenny is reachable only in the home network through the DSM reverse proxy with HTTPS; it is never exposed publicly.
@@ -429,7 +439,7 @@ Deliver in small steps, using the existing job runner and review rather than bui
 
 ### 2. File independent archive documents
 
-Create a PostgreSQL `Document` model with originals, derivatives, content per OCR engine, correspondents, types, tags and typed custom fields. Move archive context from `context.json` into these tables (decision 22). Use the [archive blob store](#archive-blob-storage) for originals and derivatives. Reuse review components for viewing and editing.
+Build on the [archive document model](#archive-document-model) and the [archive blob store](#archive-blob-storage). Move archive context from `context.json` into the database (decision 22). Reuse review components for viewing and editing.
 
 File on acceptance and migrate already accepted jobs without losing their folders or creating duplicates on retry. Introduce `Microsoft.Extensions.AI` for chat, a separate OCR provider interface, Mistral first, per-value provenance and cost accounting per provider and task.
 

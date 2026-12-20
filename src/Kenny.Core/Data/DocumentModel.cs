@@ -1,0 +1,116 @@
+using Kenny.Core.Access;
+using Kenny.Core.Documents;
+using Kenny.Core.Jobs;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kenny.Core.Data;
+
+internal static class DocumentModel
+{
+    public static void Configure(ModelBuilder model)
+    {
+        model.Entity<Document>(document =>
+        {
+            document.ToTable("documents", table => table.HasCheckConstraint("ck_documents_source",
+                "btrim(source) <> '' AND btrim(source_item_id) <> '' AND source_part > 0"));
+            document.HasOne<Account>().WithMany().HasForeignKey(d => d.OwnerId).OnDelete(DeleteBehavior.Restrict);
+            document.HasOne(d => d.Correspondent).WithMany().HasForeignKey(d => d.CorrespondentId).OnDelete(DeleteBehavior.Restrict);
+            document.HasOne(d => d.Type).WithMany().HasForeignKey(d => d.TypeId).OnDelete(DeleteBehavior.Restrict);
+            document.Property(d => d.Source).HasMaxLength(128);
+            document.Property(d => d.SourceItemId).HasMaxLength(256);
+            document.Property(d => d.Title).HasMaxLength(128);
+            document.HasIndex(d => new { d.Source, d.SourceItemId, d.SourcePart }).IsUnique();
+            document.HasMany(d => d.Tags).WithMany().UsingEntity("document_tag_links",
+                right => right.HasOne(typeof(DocumentTag)).WithMany().HasForeignKey("tag_id"),
+                left => left.HasOne(typeof(Document)).WithMany().HasForeignKey("document_id"));
+        });
+
+        model.Entity<DocumentJob>(job =>
+        {
+            job.ToTable("document_jobs");
+            job.HasKey(j => new { j.DocumentId, j.JobId });
+            job.HasOne<Job>().WithMany().HasForeignKey(j => j.JobId);
+        });
+
+        model.Entity<DocumentPage>(page =>
+        {
+            page.ToTable("document_pages", table => table.HasCheckConstraint("ck_document_pages_numbers",
+                "number > 0 AND source_number > 0"));
+            page.HasAlternateKey(p => new { p.DocumentId, p.Id });
+            page.HasIndex(p => new { p.DocumentId, p.Number }).IsUnique();
+            page.HasIndex(p => new { p.DocumentId, p.SourceNumber }).IsUnique();
+            page.HasMany(p => p.Texts).WithOne().HasForeignKey(t => t.PageId);
+        });
+        model.Entity<DocumentPageText>(text =>
+        {
+            text.ToTable("document_page_texts", table => table.HasCheckConstraint("ck_document_page_texts_engine",
+                "engine IN ('Tesseract', 'Mistral', 'Embedded')"));
+            text.HasKey(t => new { t.PageId, t.Engine });
+        });
+        model.Entity<DocumentAsset>(asset =>
+        {
+            asset.ToTable("document_assets", table => table.HasCheckConstraint("ck_document_assets_reference",
+                "kind IN ('Original', 'ArchivePdf', 'Preview') AND sha256 ~ '^[0-9a-f]{64}$' AND btrim(media_type) <> ''"));
+            asset.Property(a => a.Sha256).HasMaxLength(64);
+            asset.Property(a => a.MediaType).HasMaxLength(128);
+            asset.HasAlternateKey(a => new { a.DocumentId, a.Id });
+            asset.HasMany(a => a.Pages).WithOne()
+                .HasForeignKey(p => new { p.DocumentId, p.AssetId })
+                .HasPrincipalKey(a => new { a.DocumentId, a.Id });
+        });
+        model.Entity<DocumentAssetPage>(page =>
+        {
+            page.ToTable("document_asset_pages", table => table.HasCheckConstraint("ck_document_asset_pages_number", "number > 0"));
+            page.HasKey(p => new { p.DocumentId, p.AssetId, p.Number });
+            page.HasIndex(p => new { p.DocumentId, p.AssetId, p.PageId }).IsUnique();
+            page.HasOne(p => p.Page).WithMany()
+                .HasForeignKey(p => new { p.DocumentId, p.PageId })
+                .HasPrincipalKey(p => new { p.DocumentId, p.Id });
+        });
+
+        model.Entity<Correspondent>(correspondent =>
+        {
+            correspondent.ToTable("correspondents");
+            correspondent.Property(c => c.Name).HasMaxLength(128);
+            correspondent.HasIndex(c => c.Name).IsUnique();
+        });
+        model.Entity<DocumentType>(type =>
+        {
+            type.ToTable("document_types");
+            type.Property(t => t.Name).HasMaxLength(128);
+            type.HasIndex(t => t.Name).IsUnique();
+        });
+        model.Entity<DocumentTag>(tag =>
+        {
+            tag.ToTable("document_tags");
+            tag.Property(t => t.Name).HasMaxLength(128);
+            tag.HasIndex(t => t.Name).IsUnique();
+        });
+        model.Entity<DocumentField>(field =>
+        {
+            field.ToTable("document_fields", table => table.HasCheckConstraint("ck_document_fields_kind",
+                "kind IN ('Text', 'Date', 'WholeNumber', 'Number', 'Boolean', 'Money')"));
+            field.Property(f => f.Name).HasMaxLength(128);
+            field.HasIndex(f => f.Name).IsUnique();
+        });
+        model.Entity<DocumentFieldValue>(field =>
+        {
+            field.ToTable("document_field_values", table => table.HasCheckConstraint("ck_document_field_values_kind", """
+                num_nonnulls(text, date, whole_number, number, boolean) = 1 AND
+                CASE kind
+                    WHEN 'Text' THEN text IS NOT NULL AND currency IS NULL
+                    WHEN 'Date' THEN date IS NOT NULL AND currency IS NULL
+                    WHEN 'WholeNumber' THEN whole_number IS NOT NULL AND currency IS NULL
+                    WHEN 'Number' THEN number IS NOT NULL AND currency IS NULL
+                    WHEN 'Boolean' THEN boolean IS NOT NULL AND currency IS NULL
+                    WHEN 'Money' THEN number IS NOT NULL AND currency IS NOT NULL AND currency ~ '^[A-Z]{3}$'
+                    ELSE false
+                END
+                """));
+            field.HasKey(f => new { f.DocumentId, f.FieldId });
+            field.HasOne(f => f.Field).WithMany().HasForeignKey(f => new { f.FieldId, f.Kind })
+                .HasPrincipalKey(f => new { f.Id, f.Kind }).OnDelete(DeleteBehavior.Restrict);
+            field.Property(f => f.Currency).HasMaxLength(3);
+        });
+    }
+}
