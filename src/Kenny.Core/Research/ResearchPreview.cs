@@ -11,4 +11,5 @@ public sealed record ResearchPreview(
     string? Correspondent,
     string? Type,
     Guid? PreviewAssetId,
-    DocumentSearchHit.Passage? Match);
+    DocumentSearchHit.Passage? Match,
+    IReadOnlyList<string> Tags);

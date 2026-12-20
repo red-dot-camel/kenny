@@ -44,7 +44,7 @@
     </div>
 </header>
 
-<main class="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8">
+<main class="mx-auto @(IsResearchExplorer() ? "max-w-none" : "max-w-7xl") px-4 py-6 md:px-8 md:py-8">
     @Body
 </main>
 
@@ -56,6 +56,9 @@
 
 @code {
     static string Initial(string name) => name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
+
+    bool IsResearchExplorer() => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0]
+        .TrimEnd('/').Equals("research", StringComparison.OrdinalIgnoreCase);
 
     bool IsActive(string destination)
     {

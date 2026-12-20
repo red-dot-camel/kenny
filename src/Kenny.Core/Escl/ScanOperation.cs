@@ -1,4 +1,5 @@
 using System.Xml;
+using Kenny.Core.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace Kenny.Core.Escl;
@@ -15,6 +16,7 @@ public sealed partial class ScanOperation(TimeProvider time, ScanTimings timings
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(onPage);
+        LogScanStarted(request.Source, request.Duplex, request.Color, request.Resolution);
         var pages = 0;
         Uri? job = null;
         try
@@ -37,6 +39,7 @@ public sealed partial class ScanOperation(TimeProvider time, ScanTimings timings
                     case NextDocumentKind.Page:
                         await onPage(next, cancellationToken).ConfigureAwait(false);
                         pages++;
+                        LogPageCommitted(pages);
                         lastProgress = time.GetUtcNow();
                         wait = timings.PagePollInitial;
                         break;
@@ -169,4 +172,10 @@ public sealed partial class ScanOperation(TimeProvider time, ScanTimings timings
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Cancelling the scan job failed: {Error}")]
     partial void LogCancelFailed(string error);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "eSCL scan started: source {Source}, duplex {Duplex}, color {Color}, resolution {Resolution}")]
+    partial void LogScanStarted(InputSource source, bool duplex, ColorMode color, int resolution);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "eSCL page {PageNumber} committed")]
+    partial void LogPageCommitted(int pageNumber);
 }

@@ -1,10 +1,14 @@
 using System.Net;
 using System.Text.Json;
+using Bunit;
 using Kenny.Core.Access;
 using Kenny.Core.Archive;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Research;
+using Kenny.Web.Access;
+using Kenny.Web.Components.Pages;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,7 +22,7 @@ public sealed class ResearchTests
         ["Kenny:Paperless:Url"] = "http://paperless-dev-webserver-1:8000",
         ["Kenny:Ocr:TestDocumentsOnly"] = "true",
     };
-    static CancellationToken Ct => TestContext.Current.CancellationToken;
+    static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task Research_page_resumes_the_saved_selection_and_download_routes_are_private()
@@ -67,6 +71,7 @@ public sealed class ResearchTests
             Sha256 = sha256,
             MediaType = "application/pdf",
         });
+        document.Tags.Add(new DocumentTag { Name = "Synthetic tag" });
         await using (var db = await databases.CreateDbContextAsync(Ct))
         {
             db.Documents.Add(document);
@@ -87,7 +92,9 @@ public sealed class ResearchTests
         Assert.Contains("Research", html, StringComparison.Ordinal);
         Assert.Contains("1 selected", html, StringComparison.Ordinal);
         Assert.Contains("Synthetic research page", html, StringComparison.Ordinal);
-        Assert.Contains("review drafts are excluded", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Synthetic tag", html, StringComparison.Ordinal);
+        Assert.Contains("Search documents", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Search and save", html, StringComparison.Ordinal);
         Assert.Contains("Export selection", html, StringComparison.Ordinal);
         Assert.Contains("Download originals", html, StringComparison.Ordinal);
 
@@ -102,5 +109,202 @@ public sealed class ResearchTests
         Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.True(download.Headers.CacheControl?.NoStore);
         Assert.Equal("application/zip", download.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Explorer_keeps_unsubmitted_filters_when_selection_and_view_are_saved()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 42,
+                Username = TestUser.Username,
+                NormalizedUsername = "TESTER",
+                DisplayName = "Test User",
+                IsAdmin = true,
+                SecurityStamp = "test",
+            });
+            var document = new Document
+            {
+                OwnerId = 42,
+                Source = "synthetic-web",
+                SourceItemId = "explorer",
+                Title = "Synthetic explorer document",
+            };
+            document.Tags.Add(new DocumentTag { Name = "Alpha" });
+            document.Tags.Add(new DocumentTag { Name = "Beta" });
+            document.Tags.Add(new DocumentTag { Name = "Gamma" });
+            db.Documents.Add(document);
+            await db.SaveChangesAsync(Ct);
+        }
+        var workspace = app.Services.GetRequiredService<ResearchWorkspaceService>();
+        using var context = new BunitContext();
+        context.Services.AddSingleton(workspace);
+        context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.Contains("Synthetic explorer document", page.Markup, StringComparison.Ordinal));
+
+        page.Find("#research-search").Input("not yet submitted");
+        Assert.Empty(page.FindAll("[aria-label='Active filters']"));
+        await page.Find("input[aria-label='Select Synthetic explorer document']").ChangeAsync(true);
+        await page.Find("button[aria-pressed='false']").ClickAsync();
+
+        var saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Null(saved.State.Filters.Text);
+        Assert.Single(saved.State.SelectedIds);
+        Assert.Equal(ResearchView.List, saved.State.View);
+        Assert.Contains("Unsaved changes", page.Markup, StringComparison.Ordinal);
+        Assert.Equal("not yet submitted", page.Find("#research-search").GetAttribute("value"));
+        Assert.Contains("+1", page.Markup, StringComparison.Ordinal);
+
+        await page.Find("[data-research-preview]").ClickAsync();
+        Assert.Contains("No preview is available", page.Markup, StringComparison.Ordinal);
+        await page.Find("[data-research-close]").ClickAsync();
+        Assert.DoesNotContain(page.FindAll("select")[2].QuerySelectorAll("option"), option => option.GetAttribute("value") == "Correspondent");
+        await page.FindAll("select")[2].ChangeAsync("Type");
+        var group = page.Find("button[aria-expanded='true']");
+        Assert.Contains("No document type (1)", group.TextContent, StringComparison.Ordinal);
+        await group.ClickAsync();
+        Assert.DoesNotContain("Synthetic explorer document", page.Markup, StringComparison.Ordinal);
+        await page.Find("button[aria-expanded='false']").ClickAsync();
+
+        await page.FindAll("button").Single(b => b.TextContent == "Custom range…").ClickAsync();
+        Assert.Equal(2, page.FindAll("input[type=date]").Count);
+        await page.FindAll("button").Single(b => b.TextContent == "Last month").ClickAsync();
+        Assert.Empty(page.FindAll("input[type=date]"));
+        var beta = page.FindAll("label").Single(l => l.TextContent.Trim() == "Beta").QuerySelector("input");
+        Assert.NotNull(beta);
+        await beta.ChangeAsync(true);
+        Assert.Contains("Tags (1)", page.Markup, StringComparison.Ordinal);
+        saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Null(saved.State.Filters.Text);
+        Assert.Equal(new DateOnly(2026, 2, 1), saved.State.Filters.FromDate);
+        Assert.Single(saved.State.Filters.TagIds);
+
+        await page.Find("form").SubmitAsync();
+        saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Equal("not yet submitted", saved.State.Filters.Text);
+        Assert.Equal(new DateOnly(2026, 2, 1), saved.State.Filters.FromDate);
+        Assert.Equal(new DateOnly(2026, 2, 28), saved.State.Filters.ThroughDate);
+        Assert.Single(saved.State.Filters.TagIds);
+        Assert.Single(saved.State.SelectedIds);
+
+        page.Find("#research-search").Input("another draft");
+        Assert.Contains("not yet submitted", page.Find("[aria-label='Active filters']").TextContent, StringComparison.Ordinal);
+        await page.Find("button[aria-label='Remove Beta tag filter']").ClickAsync();
+        saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Equal("not yet submitted", saved.State.Filters.Text);
+        Assert.Empty(saved.State.Filters.TagIds);
+        Assert.Equal("another draft", page.Find("#research-search").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Changing_filters_immediately_updates_results_and_preserves_pending_text_and_selection()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var typeB = new DocumentType { Name = "Synthetic type B" };
+        var sharedTag = new DocumentTag { Name = "Shared tag" };
+        var first = new Document
+        {
+            OwnerId = 42,
+            Source = "synthetic-web",
+            SourceItemId = "filter-a",
+            Title = "Synthetic result A",
+            Correspondent = new Correspondent { Name = "Synthetic sender A" },
+            Type = new DocumentType { Name = "Synthetic type A" },
+            DocumentDate = new DateOnly(2026, 2, 15),
+        };
+        first.Tags.Add(new DocumentTag { Name = "Selected tag" });
+        first.Tags.Add(sharedTag);
+        var second = new Document
+        {
+            OwnerId = 42,
+            Source = "synthetic-web",
+            SourceItemId = "filter-b",
+            Title = "Synthetic result B",
+            Correspondent = new Correspondent { Name = "Synthetic sender B" },
+            Type = typeB,
+            DocumentDate = new DateOnly(2025, 1, 15),
+        };
+        second.Tags.Add(sharedTag);
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 42,
+                Username = TestUser.Username,
+                NormalizedUsername = "TESTER",
+                DisplayName = "Test User",
+                IsAdmin = true,
+                SecurityStamp = "test",
+            });
+            db.Documents.AddRange(first, second);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var workspace = app.Services.GetRequiredService<ResearchWorkspaceService>();
+        using var context = new BunitContext();
+        context.Services.AddSingleton(workspace);
+        context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.Contains("Synthetic result A", page.Markup, StringComparison.Ordinal));
+        await page.Find("input[aria-label='Select Synthetic result A']").ChangeAsync(true);
+        page.Find("#research-search").Input("pending query");
+
+        await page.FindAll("button").Single(b => b.TextContent == "Synthetic sender A").ClickAsync();
+        Assert.Contains("Synthetic result A", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Synthetic result B", page.Markup, StringComparison.Ordinal);
+        var saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Null(saved.State.Filters.Text);
+        Assert.NotNull(first.Correspondent);
+        Assert.Equal(first.Correspondent.Id, saved.State.Filters.CorrespondentId);
+        Assert.Equal([first.Id], saved.State.SelectedIds);
+
+        await page.FindAll("button").Single(b => b.TextContent == "Any correspondent").ClickAsync();
+        await page.FindAll("select")[0].ChangeAsync(typeB.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.DoesNotContain("Synthetic result A", page.Markup, StringComparison.Ordinal);
+        Assert.Contains("Synthetic result B", page.Markup, StringComparison.Ordinal);
+        await page.FindAll("select")[0].ChangeAsync("");
+
+        var selectedTag = page.FindAll("label").Single(l => l.TextContent.Trim() == "Selected tag").QuerySelector("input");
+        Assert.NotNull(selectedTag);
+        await selectedTag.ChangeAsync(true);
+        Assert.Contains("Synthetic result A", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Synthetic result B", page.Markup, StringComparison.Ordinal);
+        var common = page.FindAll("label").Single(l => l.TextContent.Trim() == "Shared tag").QuerySelector("input");
+        Assert.NotNull(common);
+        await common.ChangeAsync(true);
+        saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Equal(2, saved.State.Filters.TagIds.Count);
+        var tagsMenu = page.FindAll("details").Single(d => d.QuerySelector("summary")?.TextContent.StartsWith("Tags", StringComparison.Ordinal) == true);
+        var clearTags = tagsMenu.QuerySelector("button");
+        Assert.NotNull(clearTags);
+        await clearTags.ClickAsync();
+        Assert.Contains("Synthetic result B", page.Markup, StringComparison.Ordinal);
+
+        await page.FindAll("button").Single(b => b.TextContent == "Last month").ClickAsync();
+        Assert.Contains("Synthetic result A", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Synthetic result B", page.Markup, StringComparison.Ordinal);
+        await page.FindAll("button").Single(b => b.TextContent == "Custom range…").ClickAsync();
+        await page.FindAll("input[type=date]")[0].ChangeAsync("2026-03-01");
+        Assert.Contains("The start date must not be after the end date", page.Markup, StringComparison.Ordinal);
+        saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Equal(new DateOnly(2026, 2, 1), saved.State.Filters.FromDate);
+        await page.FindAll("input[type=date]")[1].ChangeAsync("2026-03-31");
+        Assert.Contains("No matches found", page.Markup, StringComparison.Ordinal);
+        saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Equal(new DateOnly(2026, 3, 1), saved.State.Filters.FromDate);
+        Assert.Equal(new DateOnly(2026, 3, 31), saved.State.Filters.ThroughDate);
+        Assert.Null(saved.State.Filters.Text);
+        Assert.Equal([first.Id], saved.State.SelectedIds);
+        Assert.Equal("pending query", page.Find("#research-search").GetAttribute("value"));
     }
 }

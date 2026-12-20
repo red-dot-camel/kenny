@@ -26,6 +26,7 @@ public sealed partial class ExternalTool(ILogger<ExternalTool> logger)
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
+        LogStarting(tool, start.ArgumentList.Count);
 
         using var process = new Process { StartInfo = start };
         var stderr = new StringBuilder();
@@ -78,4 +79,7 @@ public sealed partial class ExternalTool(ILogger<ExternalTool> logger)
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Tool} was stopped after the timeout of {TimeoutSeconds} s")]
     partial void LogTimeout(string tool, long timeoutSeconds);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "External tool {Tool} starting with {ArgumentCount} arguments")]
+    partial void LogStarting(string tool, int argumentCount);
 }

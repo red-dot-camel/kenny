@@ -1,24 +1,9 @@
 @page "/research"
 @rendermode InteractiveServer
 @inject ResearchWorkspaceService Workspace
+@inject TimeProvider Time
 
 <PageTitle>Research – Kenny</PageTitle>
-
-<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
-    <div>
-        <h1>Research</h1>
-        <p class="muted mt-1">Find filed archive documents, keep a selection and return to it from another browser.</p>
-        <p class="mt-1 text-sm text-ink-500">Only accepted archive documents appear; review drafts are excluded.</p>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-        <span class="badge">@_selected.Count selected</span>
-        <a class="btn btn-primary no-underline hover:no-underline" href="research/ask">Ask Kenny</a>
-        <a class="btn no-underline hover:no-underline @(_selected.Count == 0 ? "pointer-events-none opacity-50" : "")"
-           href="research/selection.json">Export selection</a>
-        <a class="btn no-underline hover:no-underline @(_selected.Count == 0 ? "pointer-events-none opacity-50" : "")"
-           href="research/selection.zip">Download originals</a>
-    </div>
-</div>
 
 @if (!_loaded)
 {
@@ -30,355 +15,441 @@ else if (_snapshot is null)
 }
 else
 {
-    <section class="card mb-6" aria-labelledby="research-filters">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="research-filters">Filters</h2>
-            <span class="text-sm text-ink-500">Saved for this account</span>
-        </div>
-        <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <label class="xl:col-span-2">
-                <span class="mb-1 block text-sm font-semibold">Search text</span>
-                <input class="input w-full" @bind="_text" placeholder="Title, summary or page text" />
-            </label>
-            <label>
-                <span class="mb-1 block text-sm font-semibold">Correspondent</span>
-                <select class="input w-full" @bind="_correspondentId">
-                    <option value="">Any</option>
-                    @foreach (var option in _snapshot.Options.Correspondents)
+    <div class="research-explorer">
+        <div class="research-toolbar">
+            <form class="flex flex-wrap items-center gap-2" @onsubmit="ApplyAsync" @onsubmit:preventDefault>
+                <div class="relative min-w-48 flex-1">
+                    <input id="research-search" class="input w-full pr-10" type="search" aria-label="Search documents"
+                           placeholder="Search titles, summaries and document text" @bind="_text" @bind:event="oninput" />
+                    @if (!string.IsNullOrEmpty(_text))
                     {
-                        <option value="@option.Id">@option.Name</option>
-                    }
-                </select>
-            </label>
-            <label>
-                <span class="mb-1 block text-sm font-semibold">Document type</span>
-                <select class="input w-full" @bind="_typeId">
-                    <option value="">Any</option>
-                    @foreach (var option in _snapshot.Options.Types)
-                    {
-                        <option value="@option.Id">@option.Name</option>
-                    }
-                </select>
-            </label>
-            <label>
-                <span class="mb-1 block text-sm font-semibold">From date</span>
-                <input class="input w-full" type="date" @bind="_fromDate" />
-            </label>
-            <label>
-                <span class="mb-1 block text-sm font-semibold">Through date</span>
-                <input class="input w-full" type="date" @bind="_throughDate" />
-            </label>
-            <label>
-                <span class="mb-1 block text-sm font-semibold">Order</span>
-                <select class="input w-full" @bind="_sort">
-                    @foreach (var sort in Enum.GetValues<DocumentSearchSort>())
-                    {
-                        <option value="@sort">@SortLabel(sort)</option>
-                    }
-                </select>
-            </label>
-            <label>
-                <span class="mb-1 block text-sm font-semibold">Group by</span>
-                <select class="input w-full" @bind="_groupBy">
-                    @foreach (var group in Enum.GetValues<ResearchGroupBy>())
-                    {
-                        <option value="@group">@GroupByLabel(group)</option>
-                    }
-                </select>
-            </label>
-        </div>
-
-        @if (_snapshot.Options.Tags.Count > 0)
-        {
-            <fieldset class="mt-4">
-                <legend class="text-sm font-semibold">Tags (match every selected tag)</legend>
-                <div class="mt-2 flex flex-wrap gap-x-5 gap-y-2">
-                    @foreach (var tag in _snapshot.Options.Tags)
-                    {
-                        <label class="inline-flex items-center gap-2">
-                            <input type="checkbox" checked="@_tagIds.Contains(tag.Id)" @onchange="() => ToggleTag(tag.Id)" />
-                            <span>@tag.Name</span>
-                        </label>
+                        <button type="button" class="absolute inset-y-0 right-2 px-2 text-ink-700" aria-label="Clear search text"
+                                @onclick="() => _text = null">×</button>
                     }
                 </div>
-            </fieldset>
-        }
+                <button class="btn btn-primary" type="submit" disabled="@(_busy || InvalidDates)">Search</button>
+                <a class="btn no-underline hover:no-underline" href="research/ask">✧ Ask Kenny</a>
+                <span class="ml-auto text-sm text-ink-500" role="status">@(FiltersChanged ? "Unsaved changes" : "✓ Saved")</span>
+            </form>
 
-        <div class="mt-5 flex flex-wrap items-center gap-3">
-            <button class="btn btn-primary" disabled="@_busy" @onclick="ApplyAsync">Search and save</button>
-            <button class="btn" disabled="@_busy" @onclick="ResetFiltersAsync">Reset filters</button>
-        </div>
-    </section>
-
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-ink-500">@_snapshot.ResultCount results on this page · @_selected.Count selected in total</p>
-        <div class="flex flex-wrap gap-2">
-            <button class="btn btn-small" disabled="@(_busy || _snapshot.ResultCount == 0)" @onclick="SelectPageAsync">
-                Select this page
-            </button>
-            <button class="btn btn-small" disabled="@(_busy || _selected.Count == 0)" @onclick="ClearSelectionAsync">
-                Clear selection
-            </button>
-        </div>
-    </div>
-
-    @if (_snapshot.Groups.Count == 0)
-    {
-        <section class="card text-center">
-            <span class="mx-auto mb-3 grid size-14 place-items-center rounded-xl bg-violet-100 text-violet-900" aria-hidden="true">
-                <svg viewBox="0 0 24 24" class="size-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10v13H5zM8 8h4M8 11h3" /><circle cx="15" cy="15" r="4" /><path d="m18 18 3 3" /></svg>
-            </span>
-            <h2>No matches found</h2>
-            <p class="muted mt-1">Try another phrase or remove one of the filters.</p>
-        </section>
-    }
-    else
-    {
-        @foreach (var group in _snapshot.Groups)
-        {
-            <section class="mb-8" aria-labelledby="@GroupId(group)">
-                <div class="mb-3 flex items-baseline gap-3">
-                    <h2 id="@GroupId(group)">@GroupLabel(group, _snapshot.State.GroupBy)</h2>
-                    <span class="muted text-sm">@group.Previews.Count</span>
-                </div>
-                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    @foreach (var preview in group.Previews)
-                    {
-                        <article class="card flex min-w-0 flex-col @(_selected.Contains(preview.DocumentId) ? "ring-2 ring-lagoon-500" : "")">
-                            <div class="flex items-start gap-3">
-                                <input class="mt-1 size-5" type="checkbox" checked="@_selected.Contains(preview.DocumentId)"
-                                       aria-label="@($"Select {preview.Title}")" @onchange="() => ToggleSelectionAsync(preview.DocumentId)" />
-                                <div class="min-w-0 flex-1">
-                                    <h3 class="text-lg"><a href="archive/@preview.DocumentId">@preview.Title</a></h3>
-                                    <p class="muted mt-1 text-sm">
-                                        @(preview.DocumentDate?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "Undated")
-                                        @if (preview.Correspondent is not null)
-                                        {
-                                            <text> · @preview.Correspondent</text>
-                                        }
-                                    </p>
-                                </div>
-                            </div>
-                            @if (preview.PreviewAssetId is { } asset)
+            <div class="mt-2 flex flex-wrap items-start gap-2">
+                <details class="research-menu">
+                    <summary class="btn btn-small">Correspondent @(CorrespondentName is null ? "" : $"· {CorrespondentName}") ▾</summary>
+                    <div class="research-popover">
+                        <input class="input w-full" type="search" placeholder="Find a correspondent" aria-label="Find a correspondent"
+                               @bind="_correspondentSearch" @bind:event="oninput" />
+                        <div class="research-options">
+                            <button type="button" class="research-option" data-research-select disabled="@_busy" @onclick="() => ChangeCorrespondentAsync(null)">Any correspondent</button>
+                            @foreach (var option in _snapshot.Options.Correspondents.Where(c => Matches(c.Name, _correspondentSearch)))
                             {
-                                <a href="archive/@preview.DocumentId" class="mt-4 block overflow-hidden rounded-lg bg-cream-100">
-                                    <img class="aspect-[3/2] w-full object-contain" loading="lazy"
-                                         src="archive/@preview.DocumentId/assets/@asset" alt="" />
-                                </a>
+                                <button type="button" class="research-option" data-research-select disabled="@_busy" @onclick="() => ChangeCorrespondentAsync(option.Id)">@option.Name</button>
                             }
-                            @if (preview.Match is { } match)
+                        </div>
+                    </div>
+                </details>
+                <label>
+                    <span class="sr-only">Document type</span>
+                    <select class="input text-sm" disabled="@_busy" @bind="_typeId" @bind:after="ApplyTypeAsync">
+                        <option value="">Document type</option>
+                        @foreach (var option in _snapshot.Options.Types)
+                        {
+                            <option value="@option.Id">@option.Name</option>
+                        }
+                    </select>
+                </label>
+                <details class="research-menu">
+                    <summary class="btn btn-small">Date range ▾</summary>
+                    <div class="research-popover">
+                        @foreach (var preset in DatePresets)
+                        {
+                            <button type="button" class="research-option" disabled="@_busy" data-research-select="@(preset.Key != "custom" ? "" : null)" @onclick="() => SetDatePresetAsync(preset.Key)">@preset.Label</button>
+                        }
+                        @if (_customDates)
+                        {
+                            <label class="mt-2 block text-sm">From <input class="input mt-1 w-full" type="date" disabled="@_busy" @bind="_fromDate" @bind:after="ApplyDatesAsync" /></label>
+                            <label class="mt-2 block text-sm">Through <input class="input mt-1 w-full" type="date" disabled="@_busy" @bind="_throughDate" @bind:after="ApplyDatesAsync" /></label>
+                            @if (InvalidDates)
                             {
-                                <p class="mt-4 text-sm leading-relaxed">
-                                    @foreach (var span in match.Spans)
+                                <p class="mt-2 text-sm text-brick-700" role="alert">The start date must not be after the end date.</p>
+                            }
+                        }
+                    </div>
+                </details>
+                <details class="research-menu">
+                    <summary class="btn btn-small">Tags@(_tagIds.Count > 0 ? $" ({_tagIds.Count})" : "") ▾</summary>
+                    <div class="research-popover">
+                        <input class="input w-full" type="search" placeholder="Find a tag" aria-label="Find a tag"
+                               @bind="_tagSearch" @bind:event="oninput" />
+                        <p class="mt-2 text-xs text-ink-700">Documents must match every selected tag.</p>
+                        <button type="button" class="mt-2 text-sm font-semibold text-lagoon-700" disabled="@_busy" @onclick="ClearTagsAsync">Clear selection</button>
+                        <div class="research-options">
+                            @foreach (var tag in _snapshot.Options.Tags.Where(t => Matches(t.Name, _tagSearch))
+                                .OrderByDescending(t => _tagIds.Contains(t.Id)).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase))
+                            {
+                                <label @key="tag.Id" class="research-option flex items-center gap-2">
+                                    <input type="checkbox" disabled="@_busy" checked="@_tagIds.Contains(tag.Id)" @onchange="() => ToggleTagAsync(tag.Id)" />
+                                    @tag.Name
+                                </label>
+                            }
+                        </div>
+                    </div>
+                </details>
+                <button type="button" class="btn btn-small" disabled="@_busy" @onclick="ResetFiltersAsync">Reset</button>
+            </div>
+            @if (HasFilters(_snapshot.State.Filters))
+            {
+                <div class="mt-2 flex flex-wrap items-center gap-2" aria-label="Active filters">
+                    @if (!string.IsNullOrWhiteSpace(_snapshot.State.Filters.Text))
+                    {
+                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { Text = null }, () => _text = null)" aria-label="Remove search text filter">@_snapshot.State.Filters.Text ×</button>
+                    }
+                    @if (_snapshot.State.Filters.CorrespondentId is { } correspondentId)
+                    {
+                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { CorrespondentId = null }, () => _correspondentId = null)" aria-label="Remove correspondent filter">@_snapshot.Options.Correspondents.FirstOrDefault(c => c.Id == correspondentId)?.Name ×</button>
+                    }
+                    @if (_snapshot.State.Filters.TypeId is { } typeId)
+                    {
+                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { TypeId = null }, () => _typeId = null)" aria-label="Remove document type filter">@_snapshot.Options.Types.FirstOrDefault(t => t.Id == typeId)?.Name ×</button>
+                    }
+                    @if (_snapshot.State.Filters.FromDate is not null || _snapshot.State.Filters.ThroughDate is not null)
+                    {
+                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { FromDate = null, ThroughDate = null }, ClearDates)" aria-label="Remove date filter">@DateLabel(_snapshot.State.Filters) ×</button>
+                    }
+                    @foreach (var tag in _snapshot.Options.Tags.Where(t => _snapshot.State.Filters.TagIds.Contains(t.Id)))
+                    {
+                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { TagIds = f.TagIds.Where(id => id != tag.Id).ToArray() }, () => _tagIds.Remove(tag.Id))" aria-label="@($"Remove {tag.Name} tag filter")">@tag.Name ×</button>
+                    }
+                    @if (_snapshot.State.Filters.NumericRanges.Count > 0)
+                    {
+                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { NumericRanges = [] }, () => _numericRanges = [])">Numeric filters ×</button>
+                    }
+                    <button class="text-sm font-semibold text-lagoon-700 underline" @onclick="ResetFiltersAsync">Clear all</button>
+                </div>
+            }
+        </div>
+
+        <div class="my-3 flex flex-wrap items-center gap-3 border-b border-cream-300 pb-3 text-sm">
+            <button class="btn btn-small" disabled="@(_busy || _snapshot.ResultCount == 0)" @onclick="SelectPageAsync">Select this page</button>
+            <span class="font-semibold">@_snapshot.ResultCount documents on this page</span>
+            @if (_selected.Count > 0)
+            {
+                <span>@_selected.Count selected</span>
+                <details class="research-menu">
+                    <summary class="btn btn-small">Actions ▾</summary>
+                    <div class="research-popover">
+                        <a class="research-option" href="research/selection.json">Export selection</a>
+                        <a class="research-option" href="research/selection.zip">Download originals</a>
+                        <button class="research-option" @onclick="ClearSelectionAsync">Clear selection</button>
+                    </div>
+                </details>
+            }
+            <div class="ml-auto flex flex-wrap items-center gap-2">
+                <label><span class="sr-only">Order</span>
+                    <select class="input text-sm" value="@_sort" disabled="@_busy" @onchange="ChangeSortAsync">
+                        @foreach (var sort in Enum.GetValues<DocumentSearchSort>())
+                        {
+                            <option value="@sort">@SortLabel(sort)</option>
+                        }
+                    </select>
+                </label>
+                <label><span class="sr-only">Group by</span>
+                    <select class="input text-sm" value="@_groupBy" disabled="@_busy" @onchange="ChangeGroupAsync">
+                        @foreach (var group in Enum.GetValues<ResearchGroupBy>().Where(g => g != ResearchGroupBy.Correspondent))
+                        {
+                            <option value="@group">Group by: @GroupByLabel(group)</option>
+                        }
+                    </select>
+                </label>
+                <div class="flex" aria-label="Result view">
+                    <button class="btn btn-small @(_view == ResearchView.Grid ? "btn-primary" : "")" disabled="@_busy" aria-pressed="@(_view == ResearchView.Grid ? "true" : "false")" @onclick="() => ChangeViewAsync(ResearchView.Grid)">Grid</button>
+                    <button class="btn btn-small @(_view == ResearchView.List ? "btn-primary" : "")" disabled="@_busy" aria-pressed="@(_view == ResearchView.List ? "true" : "false")" @onclick="() => ChangeViewAsync(ResearchView.List)">List</button>
+                </div>
+            </div>
+        </div>
+
+        @if (_snapshot.Groups.Count == 0)
+        {
+            <section class="card text-center">
+                <h2>No matches found</h2>
+                <p class="muted mt-1">Try another phrase or remove one of the filters.</p>
+            </section>
+        }
+        else
+        {
+            @foreach (var group in _snapshot.Groups)
+            {
+                <section class="mb-4">
+                    @if (_snapshot.State.GroupBy != ResearchGroupBy.None)
+                    {
+                        <button class="mb-2 font-semibold" aria-expanded="@(_collapsed.Contains(GroupId(group)) ? "false" : "true")"
+                                @onclick="() => ToggleGroup(group)">
+                            @(_collapsed.Contains(GroupId(group)) ? "▸" : "▾") @GroupLabel(group, _snapshot.State.GroupBy) (@group.Previews.Count)
+                        </button>
+                    }
+                    @if (_snapshot.State.GroupBy == ResearchGroupBy.None || !_collapsed.Contains(GroupId(group)))
+                    {
+                        <div class="@(_view == ResearchView.Grid ? "research-grid" : "research-list")">
+                            @foreach (var preview in group.Previews)
+                            {
+                                <article class="research-result @(_selected.Contains(preview.DocumentId) ? "research-selected" : "")">
+                                    <input class="research-check" type="checkbox" disabled="@_busy" checked="@_selected.Contains(preview.DocumentId)"
+                                           aria-label="@($"Select {preview.Title}")" @onchange="() => ToggleSelectionAsync(preview.DocumentId)" />
+                                    @if (_view == ResearchView.Grid)
                                     {
-                                        if (span.Highlighted)
+                                        @if (preview.PreviewAssetId is { } asset)
                                         {
-                                            <mark class="rounded bg-honey-200 px-0.5">@span.Text</mark>
+                                            <img class="research-thumb" loading="lazy" src="archive/@preview.DocumentId/assets/@asset" alt="" />
                                         }
                                         else
                                         {
-                                            @span.Text
+                                            <span class="research-thumb research-placeholder" aria-hidden="true">▤</span>
                                         }
                                     }
-                                </p>
-                                @if (match.PageNumber is { } page)
-                                {
-                                    <p class="mt-2 text-xs font-semibold text-lagoon-700">Source page @(page)</p>
-                                }
+                                    else
+                                    {
+                                        <span class="text-xl text-lagoon-700" aria-hidden="true">▤</span>
+                                    }
+                                    <div class="research-metadata">
+                                        <a class="research-result-link font-semibold" href="archive/@preview.DocumentId" data-research-document>@preview.Title</a>
+                                        <span class="research-correspondent">@(preview.Correspondent ?? "No correspondent")</span>
+                                        <span class="research-date">@(preview.DocumentDate?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "Undated")</span>
+                                        <span class="research-tags">
+                                            @foreach (var tag in preview.Tags.Take(2))
+                                            {
+                                                <span class="badge" title="@tag">@tag</span>
+                                            }
+                                            @if (preview.Tags.Count > 2)
+                                            {
+                                                <span class="badge" title="@string.Join(", ", preview.Tags.Skip(2))">+@(preview.Tags.Count - 2)</span>
+                                            }
+                                        </span>
+                                    </div>
+                                    <button class="sr-only" data-research-preview @onclick="() => _preview = preview">Preview @preview.Title</button>
+                                </article>
                             }
-                            else if (preview.Summary.Length > 0)
-                            {
-                                <p class="mt-4 text-sm text-ink-700">@preview.Summary</p>
-                            }
-                            <div class="mt-auto pt-4">
-                                <a class="font-semibold" href="archive/@preview.DocumentId">Open document →</a>
-                            </div>
-                        </article>
+                        </div>
                     }
-                </div>
-            </section>
+                </section>
+            }
         }
-    }
 
-    <div class="mt-6 flex items-center justify-between">
-        <button class="btn" disabled="@(_busy || _snapshot.State.Filters.Offset == 0)" @onclick="PreviousAsync">Previous</button>
-        <span class="text-sm text-ink-500">Page @((_snapshot.State.Filters.Offset / _snapshot.State.Filters.Limit) + 1)</span>
-        <button class="btn" disabled="@(_busy || _snapshot.ResultCount < _snapshot.State.Filters.Limit)" @onclick="NextAsync">Next</button>
+        <div class="mt-4 flex items-center justify-between">
+            <button class="btn btn-small" disabled="@(_busy || _snapshot.State.Filters.Offset == 0)" @onclick="PreviousAsync">Previous</button>
+            <span class="text-sm text-ink-500">Page @((_snapshot.State.Filters.Offset / _snapshot.State.Filters.Limit) + 1)</span>
+            <button class="btn btn-small" disabled="@(_busy || _snapshot.ResultCount < _snapshot.State.Filters.Limit)" @onclick="NextAsync">Next</button>
+        </div>
+        @if (_preview is { } current)
+        {
+            <div class="research-modal" role="dialog" aria-modal="true" aria-label="@($"Preview {current.Title}")">
+                <div class="card max-h-[90vh] w-full max-w-2xl overflow-auto">
+                    <div class="flex items-center justify-between gap-4">
+                        <h2>@current.Title</h2>
+                        <button class="btn btn-small" data-research-close @onclick="() => _preview = null">Close</button>
+                    </div>
+                    @if (current.PreviewAssetId is { } asset)
+                    {
+                        <img class="mx-auto mt-4 max-h-[70vh] max-w-full object-contain" src="archive/@current.DocumentId/assets/@asset" alt="" />
+                    }
+                    else
+                    {
+                        <p class="muted mt-4">No preview is available.</p>
+                    }
+                    <a class="btn mt-4 no-underline" href="archive/@current.DocumentId">Open document</a>
+                </div>
+            </div>
+        }
     </div>
 }
 
 @code {
-    [CascadingParameter]
-    Task<AuthenticationState>? Authentication { get; set; }
+    [CascadingParameter] Task<AuthenticationState>? Authentication { get; set; }
 
     ResearchWorkspaceSnapshot? _snapshot;
+    ResearchPreview? _preview;
     List<Guid> _selected = [];
     HashSet<int> _tagIds = [];
-    bool _loaded;
-    bool _busy;
-    string? _text;
-    int? _correspondentId;
-    int? _typeId;
-    DateOnly? _fromDate;
-    DateOnly? _throughDate;
+    readonly HashSet<string> _collapsed = [];
+    bool _loaded, _busy, _customDates;
+    string? _text, _correspondentSearch, _tagSearch;
+    int? _correspondentId, _typeId;
+    DateOnly? _fromDate, _throughDate;
     DocumentSearchSort _sort;
     ResearchGroupBy _groupBy;
+    ResearchView _view;
     IReadOnlyList<DocumentNumericRange> _numericRanges = [];
+
+    static readonly (string Key, string Label)[] DatePresets =
+    [
+        ("any", "Any time"), ("30", "Last 30 days"), ("month", "This month"), ("last-month", "Last month"),
+        ("year", "This year"), ("last-year", "Last year"), ("custom", "Custom range…"),
+    ];
+
+    bool InvalidDates => _fromDate is { } from && _throughDate is { } through && from > through;
+    static bool HasFilters(DocumentSearchRequest filters) => !string.IsNullOrWhiteSpace(filters.Text)
+        || filters.CorrespondentId is not null || filters.TypeId is not null || filters.TagIds.Count > 0
+        || filters.FromDate is not null || filters.ThroughDate is not null || filters.NumericRanges.Count > 0;
+    string? CorrespondentName => _snapshot?.Options.Correspondents.FirstOrDefault(c => c.Id == _correspondentId)?.Name;
+    static string DateLabel(DocumentSearchRequest filters) =>
+        $"{filters.FromDate?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "Any"} – {filters.ThroughDate?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "Any"}";
+    bool FiltersChanged => _snapshot is { } s && (_text != s.State.Filters.Text || _correspondentId != s.State.Filters.CorrespondentId
+        || _typeId != s.State.Filters.TypeId || !_tagIds.SetEquals(s.State.Filters.TagIds)
+        || _fromDate != s.State.Filters.FromDate || _throughDate != s.State.Filters.ThroughDate
+        || _sort != s.State.Filters.Sort || !_numericRanges.SequenceEqual(s.State.Filters.NumericRanges));
 
     protected override async Task OnInitializedAsync()
     {
-        await ReloadAsync();
+        _snapshot = await Workspace.GetAsync(await CallerAsync(), CancellationToken.None);
+        if (_snapshot is { } snapshot)
+        {
+            var state = snapshot.State;
+            _text = state.Filters.Text;
+            _correspondentId = state.Filters.CorrespondentId;
+            _typeId = state.Filters.TypeId;
+            _tagIds = [.. state.Filters.TagIds];
+            _fromDate = state.Filters.FromDate;
+            _throughDate = state.Filters.ThroughDate;
+            _customDates = false;
+            _sort = state.Filters.Sort;
+            _groupBy = state.GroupBy;
+            _view = state.View;
+            _numericRanges = state.Filters.NumericRanges;
+            _selected = [.. state.SelectedIds];
+        }
         _loaded = true;
     }
 
-    async Task ReloadAsync()
+    async Task SetDatePresetAsync(string preset)
     {
-        var caller = await CallerAsync();
-        _snapshot = await Workspace.GetAsync(caller, CancellationToken.None);
-        if (_snapshot is null)
+        if (preset == "custom")
+        {
+            _customDates = true;
             return;
-        var state = _snapshot.State;
-        _text = state.Filters.Text;
-        _correspondentId = state.Filters.CorrespondentId;
-        _typeId = state.Filters.TypeId;
-        _tagIds = [.. state.Filters.TagIds];
-        _fromDate = state.Filters.FromDate;
-        _throughDate = state.Filters.ThroughDate;
-        _sort = state.Filters.Sort;
-        _groupBy = state.GroupBy;
-        _numericRanges = state.Filters.NumericRanges;
-        _selected = [.. state.SelectedIds];
+        }
+        _customDates = false;
+        var today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+        var month = new DateOnly(today.Year, today.Month, 1);
+        var year = new DateOnly(today.Year, 1, 1);
+        (_fromDate, _throughDate) = preset switch
+        {
+            "30" => (today.AddDays(-29), today),
+            "month" => (month, month.AddMonths(1).AddDays(-1)),
+            "last-month" => (month.AddMonths(-1), month.AddDays(-1)),
+            "year" => (year, year.AddYears(1).AddDays(-1)),
+            "last-year" => (year.AddYears(-1), year.AddDays(-1)),
+            _ => ((DateOnly?)null, (DateOnly?)null),
+        };
+        await ApplyDatesAsync();
     }
 
-    async Task ApplyAsync() => await SaveAsync(offset: 0);
-
+    void ClearDates() { _fromDate = null; _throughDate = null; _customDates = false; }
+    static bool Matches(string value, string? search) => string.IsNullOrWhiteSpace(search) || value.Contains(search, StringComparison.CurrentCultureIgnoreCase);
+    async Task ChangeCorrespondentAsync(int? id)
+    {
+        _correspondentId = id;
+        await ApplyFilterAsync(f => f with { CorrespondentId = id });
+    }
+    Task ApplyTypeAsync() => ApplyFilterAsync(f => f with { TypeId = _typeId });
+    Task ApplyDatesAsync() => InvalidDates ? Task.CompletedTask
+        : ApplyFilterAsync(f => f with { FromDate = _fromDate, ThroughDate = _throughDate });
+    async Task ToggleTagAsync(int id)
+    {
+        if (!_tagIds.Add(id)) _tagIds.Remove(id);
+        await ApplyTagsAsync();
+    }
+    async Task ClearTagsAsync() { _tagIds.Clear(); await ApplyTagsAsync(); }
+    Task ApplyTagsAsync() => ApplyFilterAsync(f => f with { TagIds = _tagIds.Order().ToArray() });
+    Task ApplyFilterAsync(Func<DocumentSearchRequest, DocumentSearchRequest> update) =>
+        _snapshot is null ? Task.CompletedTask : SaveAsync(0, applyFilters: false, filtersOverride: update(_snapshot.State.Filters));
+    void ToggleGroup(ResearchGroup group) { if (!_collapsed.Add(GroupId(group))) _collapsed.Remove(GroupId(group)); }
+    async Task ApplyAsync() => await SaveAsync(0);
+    async Task RemoveFilterAsync(Func<DocumentSearchRequest, DocumentSearchRequest> update, Action removeDraft)
+    {
+        if (_snapshot is null || _busy) return;
+        var filters = update(_snapshot.State.Filters);
+        removeDraft();
+        await SaveAsync(0, applyFilters: false, filtersOverride: filters);
+    }
     async Task ResetFiltersAsync()
     {
-        _text = null;
-        _correspondentId = null;
-        _typeId = null;
-        _tagIds = [];
-        _fromDate = null;
-        _throughDate = null;
-        _sort = DocumentSearchSort.Relevance;
-        _numericRanges = [];
-        await SaveAsync(offset: 0);
+        _text = null; _correspondentId = null; _typeId = null; _tagIds.Clear(); ClearDates();
+        _sort = DocumentSearchSort.Relevance; _numericRanges = [];
+        await SaveAsync(0);
     }
-
+    async Task ChangeSortAsync(ChangeEventArgs args) { if (Enum.TryParse<DocumentSearchSort>(args.Value?.ToString(), out var value)) { _sort = value; await SaveAsync(0, applyFilters: false, sort: value); } }
+    async Task ChangeGroupAsync(ChangeEventArgs args) { if (Enum.TryParse<ResearchGroupBy>(args.Value?.ToString(), out var value)) { _groupBy = value; _collapsed.Clear(); await SaveAsync(0, applyFilters: false); } }
+    async Task ChangeViewAsync(ResearchView view) { _view = view; await SaveAsync(_snapshot?.State.Filters.Offset ?? 0, applyFilters: false); }
     async Task ToggleSelectionAsync(Guid id)
     {
-        if (_selected.Remove(id))
-            await SaveAsync(_snapshot?.State.Filters.Offset ?? 0);
-        else
-        {
-            _selected.Add(id);
-            await SaveAsync(_snapshot?.State.Filters.Offset ?? 0);
-        }
+        if (!_selected.Remove(id)) _selected.Add(id);
+        await SaveAsync(_snapshot?.State.Filters.Offset ?? 0, applyFilters: false);
     }
-
     async Task SelectPageAsync()
     {
-        foreach (var group in _snapshot?.Groups ?? [])
-            foreach (var preview in group.Previews)
-                if (!_selected.Contains(preview.DocumentId))
-                    _selected.Add(preview.DocumentId);
-        await SaveAsync(_snapshot?.State.Filters.Offset ?? 0);
+        foreach (var preview in _snapshot?.Groups.SelectMany(g => g.Previews) ?? [])
+            if (!_selected.Contains(preview.DocumentId)) _selected.Add(preview.DocumentId);
+        await SaveAsync(_snapshot?.State.Filters.Offset ?? 0, applyFilters: false);
     }
+    async Task ClearSelectionAsync() { _selected.Clear(); await SaveAsync(_snapshot?.State.Filters.Offset ?? 0, applyFilters: false); }
+    Task PreviousAsync() => SaveAsync(Math.Max(0, (_snapshot?.State.Filters.Offset ?? 0) - (_snapshot?.State.Filters.Limit ?? 25)), applyFilters: false);
+    Task NextAsync() => SaveAsync((_snapshot?.State.Filters.Offset ?? 0) + (_snapshot?.State.Filters.Limit ?? 25), applyFilters: false);
 
-    async Task ClearSelectionAsync()
+    async Task SaveAsync(int offset, bool applyFilters = true, DocumentSearchSort? sort = null,
+        DocumentSearchRequest? filtersOverride = null)
     {
-        _selected = [];
-        await SaveAsync(_snapshot?.State.Filters.Offset ?? 0);
-    }
-
-    Task PreviousAsync() => SaveAsync(Math.Max(0, (_snapshot?.State.Filters.Offset ?? 0) - (_snapshot?.State.Filters.Limit ?? 25)));
-    Task NextAsync() => SaveAsync((_snapshot?.State.Filters.Offset ?? 0) + (_snapshot?.State.Filters.Limit ?? 25));
-
-    async Task SaveAsync(int offset)
-    {
-        if (_busy)
-            return;
+        if (_busy || (applyFilters && InvalidDates) || _snapshot is null) return;
         _busy = true;
         try
         {
             var state = new ResearchWorkspaceState
             {
-                Filters = new DocumentSearchRequest
+                Filters = applyFilters ? new DocumentSearchRequest
                 {
-                    Text = _text,
-                    CorrespondentId = _correspondentId,
-                    TypeId = _typeId,
-                    TagIds = _tagIds.Order().ToArray(),
-                    FromDate = _fromDate,
-                    ThroughDate = _throughDate,
-                    NumericRanges = _numericRanges,
-                    Sort = _sort,
-                    Offset = offset,
-                    Limit = 25,
-                },
-                SelectedIds = _selected.ToArray(),
-                GroupBy = _groupBy,
+                    Text = _text, CorrespondentId = _correspondentId, TypeId = _typeId, TagIds = _tagIds.Order().ToArray(),
+                    FromDate = _fromDate, ThroughDate = _throughDate, NumericRanges = _numericRanges, Sort = _sort,
+                    Offset = offset, Limit = 25,
+                } : (filtersOverride ?? _snapshot.State.Filters) with { Offset = offset, Sort = sort ?? _snapshot.State.Filters.Sort },
+                SelectedIds = _selected.ToArray(), GroupBy = _groupBy, View = _view,
             };
-            var caller = await CallerAsync();
-            _snapshot = await Workspace.SaveAsync(state, caller, CancellationToken.None);
+            _snapshot = await Workspace.SaveAsync(state, await CallerAsync(), CancellationToken.None);
             if (_snapshot is not null)
             {
                 _selected = [.. _snapshot.State.SelectedIds];
-                _tagIds = [.. _snapshot.State.Filters.TagIds];
-                _numericRanges = _snapshot.State.Filters.NumericRanges;
+                if (applyFilters)
+                {
+                    _tagIds = [.. _snapshot.State.Filters.TagIds];
+                    _numericRanges = _snapshot.State.Filters.NumericRanges;
+                }
             }
         }
-        finally
-        {
-            _busy = false;
-        }
+        finally { _busy = false; }
     }
-
-    Task ToggleTag(int id)
-    {
-        if (!_tagIds.Add(id))
-            _tagIds.Remove(id);
-        return Task.CompletedTask;
-    }
-
     async Task<SignedInUser?> CallerAsync()
     {
         var state = Authentication is null ? null : await Authentication;
         return state is null ? null : KennyClaims.SignedIn(state.User);
     }
-
     static string SortLabel(DocumentSearchSort sort) => sort switch
     {
-        DocumentSearchSort.Relevance => "Best match",
-        DocumentSearchSort.Newest => "Newest first",
-        DocumentSearchSort.Oldest => "Oldest first",
-        DocumentSearchSort.Title => "Title",
-        _ => sort.ToString(),
+        DocumentSearchSort.Relevance => "Best match", DocumentSearchSort.Newest => "Newest first",
+        DocumentSearchSort.Oldest => "Oldest first", DocumentSearchSort.Title => "Title", _ => sort.ToString(),
     };
-
     static string GroupByLabel(ResearchGroupBy group) => group switch
     {
-        ResearchGroupBy.None => "No grouping",
-        ResearchGroupBy.Correspondent => "Correspondent",
-        ResearchGroupBy.Type => "Document type",
-        ResearchGroupBy.Month => "Month",
-        _ => group.ToString(),
+        ResearchGroupBy.None => "None",
+        ResearchGroupBy.Type => "Document type", ResearchGroupBy.Month => "Month", _ => group.ToString(),
     };
-
     static string GroupLabel(ResearchGroup group, ResearchGroupBy groupBy)
     {
-        if (group.Month is { } month)
-            return month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+        if (group.Month is { } month) return month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
         return group.Label ?? groupBy switch
         {
-            ResearchGroupBy.Correspondent => "No correspondent",
             ResearchGroupBy.Type => "No document type",
-            ResearchGroupBy.Month => "Undated",
-            _ => "All results",
+            ResearchGroupBy.Month => "Undated", _ => "All results",
         };
     }
-
     static string GroupId(ResearchGroup group) =>
         "research-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
-            System.Text.Encoding.UTF8.GetBytes(group.Label ?? group.Month?.ToString("yyyy-MM", CultureInfo.InvariantCulture) ?? "other")))[..12];
+            System.Text.Encoding.UTF8.GetBytes(group.Label is { } label ? "label:" + label
+                : group.Month is { } month ? "month:" + month.ToString("yyyy-MM", CultureInfo.InvariantCulture)
+                : "missing")))[..12];
 }

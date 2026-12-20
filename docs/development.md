@@ -76,6 +76,10 @@ dotnet format --verify-no-changes      # must pass before a commit
 
 `dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf`, `tesseract` or Poppler skip likewise when a tool is missing.
 
+### Logging
+
+Development logging is trace-heavy for Kenny's own namespaces and debug-heavy for ASP.NET routing, hosting diagnostics, HTTP clients and EF Core database commands. Normal builds use debug for Kenny and EF Core, information for framework hosting and HTTP handling. Logs describe jobs, users, counts, states, durations, status codes and costs; they do not contain document text, PDF bytes, OCR output, AI replies or secrets.
+
 After `dotnet build`, open `tests/Kenny.Tests/Web/Fixtures/pdf-intake.html` in a browser to run the synthetic PDF selection and upload fixture. It reports `PASS` or a failure on the page; it is separate from `dotnet test` and makes no network requests.
 
 ### Local recovery rehearsal

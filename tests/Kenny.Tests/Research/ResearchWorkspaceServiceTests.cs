@@ -34,7 +34,8 @@ public sealed class ResearchWorkspaceServiceTests
         {
             Filters = new DocumentSearchRequest { Text = "research needle", Sort = DocumentSearchSort.Title },
             SelectedIds = [alpha],
-            GroupBy = ResearchGroupBy.Correspondent,
+            GroupBy = ResearchGroupBy.Type,
+            View = ResearchView.List,
         }, Session(owner), Ct));
         Assert.Equal(["Association A", "Association B"], saved.Groups.Select(g => g.Label));
         Assert.All(saved.Groups.SelectMany(g => g.Previews), preview =>
@@ -45,14 +46,41 @@ public sealed class ResearchWorkspaceServiceTests
         var resumedSnapshot = Assert.IsType<ResearchWorkspaceSnapshot>(resumed);
         Assert.Equal("research needle", resumedSnapshot.State.Filters.Text);
         Assert.Equal(DocumentSearchSort.Title, resumedSnapshot.State.Filters.Sort);
-        Assert.Equal(ResearchGroupBy.Correspondent, resumedSnapshot.State.GroupBy);
+        Assert.Equal(ResearchGroupBy.Type, resumedSnapshot.State.GroupBy);
+        Assert.Equal(ResearchView.List, resumedSnapshot.State.View);
         Assert.Equal([alpha], resumedSnapshot.State.SelectedIds);
 
         var independent = Assert.IsType<ResearchWorkspaceSnapshot>(
             await Service(database, folder.Path).GetAsync(Session(other), Ct));
         Assert.Null(independent.State.Filters.Text);
         Assert.Empty(independent.State.SelectedIds);
+        Assert.Equal(ResearchGroupBy.None, independent.State.GroupBy);
+        Assert.Equal(ResearchView.Grid, independent.State.View);
         Assert.Equal(0, independent.ResultCount);
+
+        var legacy = Assert.IsType<ResearchWorkspaceSnapshot>(await first.SaveAsync(new()
+        {
+            GroupBy = ResearchGroupBy.Correspondent,
+            SelectedIds = [alpha],
+        }, Session(owner), Ct));
+        Assert.Equal(ResearchGroupBy.None, legacy.State.GroupBy);
+        Assert.Equal(ResearchGroupBy.None, Assert.IsType<ResearchWorkspaceSnapshot>(
+            await first.GetAsync(Session(owner), Ct)).State.GroupBy);
+        await using (var db = database.CreateDbContext())
+        {
+            var stored = await db.ResearchWorkspaces.SingleAsync(w => w.AccountId == owner.Id, Ct);
+            stored.StateJson = JsonSerializer.Serialize(new { groupBy = "Correspondent", selectedIds = new[] { alpha } });
+            await db.SaveChangesAsync(Ct);
+        }
+        var migrated = Assert.IsType<ResearchWorkspaceSnapshot>(await first.GetAsync(Session(owner), Ct));
+        Assert.Equal(ResearchGroupBy.None, migrated.State.GroupBy);
+        Assert.Equal([alpha], migrated.State.SelectedIds);
+        await using (var db = database.CreateDbContext())
+        {
+            var stored = await db.ResearchWorkspaces.SingleAsync(w => w.AccountId == owner.Id, Ct);
+            using var json = JsonDocument.Parse(stored.StateJson);
+            Assert.Equal("None", json.RootElement.GetProperty("groupBy").GetString());
+        }
     }
 
     [Fact]
@@ -172,6 +200,7 @@ public sealed class ResearchWorkspaceServiceTests
                 SourceItemId = value.Title,
                 Title = value.Title,
                 Correspondent = new Correspondent { Name = value.Correspondent },
+                Type = new DocumentType { Name = value.Correspondent },
             };
             var page = new DocumentPage
             {
