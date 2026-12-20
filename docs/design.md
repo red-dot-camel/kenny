@@ -8,7 +8,7 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 
 | # | Question | Decision |
 | --- | --- | --- |
-| 1 | Repository | `kenny` on GitHub, `github.com/kameli-dev/kenny` (moved 2026-12-20); the Forgejo repository `git.home.arpa/uwe/kenny` stays as the backup remote `local-backup` |
+| 1 | Repository | `kenny` on GitHub, `github.com/red-dot-camel/kenny` (moved 2026-12-20); the Forgejo repository `git.home.arpa/uwe/kenny` stays as the backup remote `local-backup` |
 | 2 | Review screen | Every document is reviewed before it is accepted (changed on 2026-12-20 from before upload, decision 24) |
 | 3 | UI language | English only; more languages later (changed on 2026-12-19 from German and English) |
 | 4 | Devices | PC first; a phone is the exception and gets a usable, simpler layout. No PWA for now (changed on 2026-12-19 from phone and PC as a PWA) |
