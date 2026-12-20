@@ -5,4 +5,5 @@ public enum CostKind
 {
     Ocr,
     Chat,
+    Embedding,
 }

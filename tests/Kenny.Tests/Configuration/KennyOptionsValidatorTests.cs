@@ -42,6 +42,21 @@ public sealed class KennyOptionsValidatorTests
         Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("Kenny:Archive:Folder", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Embedding_configuration_must_match_the_pgvector_column_and_have_a_price()
+    {
+        var options = Valid();
+        options.Mistral.EmbeddingModel = "";
+        options.Mistral.EmbeddingDimensions = 768;
+        options.Mistral.EmbeddingPricePerMillionUsd = 0;
+
+        var errors = KennyOptionsValidator.Check(options);
+
+        Assert.Contains(errors, e => e.Contains("EmbeddingModel", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("EmbeddingDimensions", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("EmbeddingPricePerMillionUsd", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("dd.MM.yyyy")]
     [InlineData("yyyy-MM-dd")]

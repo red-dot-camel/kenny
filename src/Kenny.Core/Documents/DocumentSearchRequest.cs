@@ -10,6 +10,7 @@ public sealed record DocumentSearchRequest
     public DateOnly? FromDate { get; init; }
     public DateOnly? ThroughDate { get; init; }
     public IReadOnlyList<DocumentNumericRange> NumericRanges { get; init; } = [];
+    public IReadOnlyList<Guid> DocumentIds { get; init; } = [];
     public DocumentSearchSort Sort { get; init; }
     public int Offset { get; init; }
     public int Limit { get; init; } = 25;

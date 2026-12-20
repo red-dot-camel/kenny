@@ -9,6 +9,7 @@ using Kenny.Core.Paperless;
 using Kenny.Core.Research;
 using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
+using Pgvector.EntityFrameworkCore;
 
 namespace Kenny.Core.Data;
 
@@ -27,6 +28,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<CorrectionRule> CorrectionRules => Set<CorrectionRule>();
+    public DbSet<DocumentEmbedding> DocumentEmbeddings => Set<DocumentEmbedding>();
     public DbSet<PaperlessImportJob> PaperlessImportJobs => Set<PaperlessImportJob>();
     public DbSet<ResearchWorkspace> ResearchWorkspaces => Set<ResearchWorkspace>();
     public DbSet<MaintenanceSession> MaintenanceSessions => Set<MaintenanceSession>();
@@ -35,7 +37,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public static void Configure(DbContextOptionsBuilder builder, string connectionString)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
+        builder.UseNpgsql(connectionString, postgres => postgres.UseVector()).UseSnakeCaseNamingConvention();
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

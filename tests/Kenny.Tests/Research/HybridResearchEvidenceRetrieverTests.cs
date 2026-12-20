@@ -6,12 +6,12 @@ using Kenny.Tests.Data;
 
 namespace Kenny.Tests.Research;
 
-public sealed class ClassicResearchEvidenceRetrieverTests
+public sealed class HybridResearchEvidenceRetrieverTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Selection_only_retrieves_visible_documents_and_survives_filter_changes()
+    public async Task Selection_only_retrieves_visible_documents_that_match_current_filters()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
         await using var db = database.CreateDbContext();
@@ -23,13 +23,14 @@ public sealed class ClassicResearchEvidenceRetrieverTests
         var privateDocument = AddDocument(other, "Private receipt", "private", "EUR 99.00", new(2026, 1, 3));
         db.Documents.AddRange(visible, household, privateDocument);
         await db.SaveChangesAsync(Ct);
-        var retriever = new ClassicResearchEvidenceRetriever(new DocumentSearch(database), new DocumentReader(database));
+        var retriever = new HybridResearchEvidenceRetriever(new DocumentSearch(database), new DocumentReader(database));
         var workspace = new ResearchWorkspaceState
         {
             Filters = new DocumentSearchRequest
             {
                 Text = "receipt",
-                FromDate = new(2027, 1, 1),
+                FromDate = new(2026, 1, 1),
+                ThroughDate = new(2026, 1, 2),
                 Limit = 25,
             },
             SelectedIds = [visible.Id, household.Id, privateDocument.Id],

@@ -1,14 +1,23 @@
 using System.Text.RegularExpressions;
 using Kenny.Core.Access;
+using Kenny.Core.Ai;
 using Kenny.Core.Data;
 using Microsoft.EntityFrameworkCore;
+using Pgvector;
+using Pgvector.EntityFrameworkCore;
 
 namespace Kenny.Core.Documents;
 
-/// <summary>Queries the archive without depending on OCR providers, jobs, AI or embeddings.</summary>
-public sealed partial class DocumentSearch(IDbContextFactory<KennyDb> databases)
+/// <summary>Queries the archive with classic search and, when vectors exist, scoped reciprocal-rank fusion.</summary>
+public sealed partial class DocumentSearch(
+    IDbContextFactory<KennyDb> databases,
+    AiTaskEmbeddings? embeddings = null)
 {
-    /// <summary>Returns a bounded page of results for the authenticated session, not a caller-supplied account.</summary>
+    const int RankFusionConstant = 60;
+    const int MinimumCandidatePool = 400;
+    const int SourcesPerDocument = 4;
+
+    /// <summary>Returns a bounded page of visible results, with the same access and filters for every rank.</summary>
     public async Task<IReadOnlyList<DocumentSearchHit>> SearchAsync(
         DocumentSearchRequest request, SignedInUser? caller, CancellationToken cancellationToken)
     {
@@ -18,60 +27,197 @@ public sealed partial class DocumentSearch(IDbContextFactory<KennyDb> databases)
 
         var text = request.Text?.Trim() ?? "";
         Validate(request, text);
-        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var documents = Filter(DocumentReader.VisibleTo(db, caller), request);
+        if (text.Length == 0)
+            return await BrowseAsync(documents, request, cancellationToken).ConfigureAwait(false);
 
-        IQueryable<Candidate> candidates = text.Length == 0
-            ? documents.Select(d => new Candidate
-            {
-                DocumentId = d.Id,
-                Title = d.Title,
-                DocumentDate = d.DocumentDate,
-                Body = null,
-                Mode = null,
-            })
-            : from d in documents
-              join match in Matches(db, text) on d.Id equals match.DocumentId
-              select new Candidate
-              {
-                  DocumentId = d.Id,
-                  Title = d.Title,
-                  DocumentDate = d.DocumentDate,
-                  Score = match.Score,
-                  PageId = match.PageId,
-                  PageNumber = match.PageNumber,
-                  Body = match.Body,
-                  Mode = match.Mode,
-              };
+        var pool = CandidatePool(request);
+        var classic = await ClassicCandidatesAsync(db, documents, text, pool, cancellationToken).ConfigureAwait(false);
+        var semantic = await SemanticCandidatesAsync(db, documents, text, pool, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<Candidate> candidates = semantic.Count == 0 ? classic : Fuse(classic, semantic);
 
         var sorted = request.Sort switch
         {
-            DocumentSearchSort.Relevance when text.Length == 0 => candidates.OrderBy(c => c.DocumentId),
-            DocumentSearchSort.Relevance => candidates.OrderByDescending(c => c.Score).ThenBy(c => c.DocumentId),
-            DocumentSearchSort.Newest => candidates.OrderBy(c => c.DocumentDate == null).ThenByDescending(c => c.DocumentDate)
-                .ThenBy(c => c.DocumentId),
-            DocumentSearchSort.Oldest => candidates.OrderBy(c => c.DocumentDate == null).ThenBy(c => c.DocumentDate)
-                .ThenBy(c => c.DocumentId),
-            DocumentSearchSort.Title => candidates.OrderBy(c => c.Title).ThenBy(c => c.DocumentId),
+            DocumentSearchSort.Relevance => candidates
+                .OrderByDescending(candidate => candidate.FusedScore)
+                .ThenBy(candidate => candidate.DocumentId),
+            DocumentSearchSort.Newest => candidates
+                .OrderBy(candidate => candidate.DocumentDate is null)
+                .ThenByDescending(candidate => candidate.DocumentDate)
+                .ThenBy(candidate => candidate.DocumentId),
+            DocumentSearchSort.Oldest => candidates
+                .OrderBy(candidate => candidate.DocumentDate is null)
+                .ThenBy(candidate => candidate.DocumentDate)
+                .ThenBy(candidate => candidate.DocumentId),
+            DocumentSearchSort.Title => candidates
+                .OrderBy(candidate => candidate.Title)
+                .ThenBy(candidate => candidate.DocumentId),
             _ => throw new ArgumentOutOfRangeException(nameof(request)),
         };
-
-        var page = await sorted.Skip(request.Offset).Take(request.Limit)
-            .Select(c => new
-            {
-                c.DocumentId,
-                c.Title,
-                c.DocumentDate,
-                c.PageId,
-                c.PageNumber,
-                Headline = c.Body != null && c.Mode != null ? DocumentSearchModel.Passage(c.Body, text, c.Mode) : null,
-            }).ToListAsync(cancellationToken);
-        return page.Select(c => new DocumentSearchHit(c.DocumentId, c.Title, c.DocumentDate,
-            c.Headline is null ? null : new(c.PageId, c.PageNumber, ParseSpans(c.Headline)))).ToArray();
+        return sorted.Skip(request.Offset).Take(request.Limit).Select(ToHit).ToArray();
     }
+
+    static async Task<IReadOnlyList<DocumentSearchHit>> BrowseAsync(
+        IQueryable<Document> documents, DocumentSearchRequest request, CancellationToken cancellationToken)
+    {
+        var ordered = request.Sort switch
+        {
+            DocumentSearchSort.Relevance => documents.OrderBy(d => d.Id),
+            DocumentSearchSort.Newest => documents.OrderBy(d => d.DocumentDate == null)
+                .ThenByDescending(d => d.DocumentDate).ThenBy(d => d.Id),
+            DocumentSearchSort.Oldest => documents.OrderBy(d => d.DocumentDate == null)
+                .ThenBy(d => d.DocumentDate).ThenBy(d => d.Id),
+            DocumentSearchSort.Title => documents.OrderBy(d => d.Title).ThenBy(d => d.Id),
+            _ => throw new ArgumentOutOfRangeException(nameof(request)),
+        };
+        var page = await ordered.Skip(request.Offset).Take(request.Limit)
+            .Select(d => new { d.Id, d.Title, d.DocumentDate })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return page.Select(row => new DocumentSearchHit(row.Id, row.Title, row.DocumentDate, null)).ToArray();
+    }
+
+    static async Task<List<Candidate>> ClassicCandidatesAsync(
+        KennyDb db,
+        IQueryable<Document> documents,
+        string text,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var query =
+            from document in documents
+            join match in Matches(db, text) on document.Id equals match.DocumentId
+            orderby match.Score descending, document.Id
+            select new Candidate
+            {
+                DocumentId = document.Id,
+                Title = document.Title,
+                DocumentDate = document.DocumentDate,
+                PageId = match.PageId,
+                PageNumber = match.PageNumber,
+                Headline = DocumentSearchModel.Passage(match.Body, text, match.Mode),
+                FusedScore = match.Score,
+            };
+        return await query.Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    async Task<List<Candidate>> SemanticCandidatesAsync(
+        KennyDb db,
+        IQueryable<Document> documents,
+        string text,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        if (embeddings is null)
+            return [];
+        var model = embeddings.Model;
+        var hasVectors =
+            from embedding in db.DocumentEmbeddings
+            join document in documents on embedding.DocumentId equals document.Id
+            where embedding.Model == model
+            select embedding.Id;
+        if (!await hasVectors.AnyAsync(cancellationToken).ConfigureAwait(false))
+            return [];
+
+        var generated = await embeddings.GenerateAsync(
+            [text],
+            new AiTaskSource(Source: "research", SourceItemId: "embedding-query", SourcePart: 1),
+            cancellationToken).ConfigureAwait(false);
+        if (generated.Count == 0)
+            return [];
+        var query = new Vector(generated[0].ToArray());
+        var sources =
+            from embedding in db.DocumentEmbeddings
+            join document in documents on embedding.DocumentId equals document.Id
+            where embedding.Model == model
+                && (embedding.PageId != null || embedding.DocumentRevision == document.Revision)
+                && (embedding.PageId == null || db.Set<DocumentPageText>().Any(source =>
+                    source.PageId == embedding.PageId && source.Engine == embedding.Engine))
+            select new
+            {
+                embedding.DocumentId,
+                document.Title,
+                document.DocumentDate,
+                document.Summary,
+                embedding.SourceId,
+                embedding.PageId,
+                embedding.Engine,
+                PageNumber = embedding.PageId == null ? (int?)null
+                    : db.Set<DocumentPage>().Where(page => page.Id == embedding.PageId)
+                        .Select(page => (int?)page.Number).Single(),
+                Body = embedding.PageId == null
+                    ? document.Title + "\n" + document.Summary
+                    : db.Set<DocumentPageText>()
+                        .Where(source => source.PageId == embedding.PageId && source.Engine == embedding.Engine)
+                        .Select(source => source.Text).Single(),
+                Distance = embedding.Vector.CosineDistance(query),
+            };
+        var rows = await sources.OrderBy(row => row.Distance)
+            .ThenBy(row => row.DocumentId).ThenBy(row => row.SourceId)
+            .Take(Math.Min(int.MaxValue / SourcesPerDocument, limit) * SourcesPerDocument)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.GroupBy(row => row.DocumentId)
+            .Select(group => group.OrderBy(row => row.Distance).ThenBy(row => row.SourceId).First())
+            .OrderBy(row => row.Distance).ThenBy(row => row.DocumentId)
+            .Take(limit)
+            .Select(row => new Candidate
+            {
+                DocumentId = row.DocumentId,
+                Title = row.Title,
+                DocumentDate = row.DocumentDate,
+                PageId = row.PageId,
+                PageNumber = row.PageNumber,
+                Headline = Excerpt(row.Body),
+                FusedScore = 1 - row.Distance,
+                Semantic = true,
+            }).ToList();
+    }
+
+    static Candidate[] Fuse(
+        IReadOnlyList<Candidate> classic, IReadOnlyList<Candidate> semantic)
+    {
+        var merged = new Dictionary<Guid, Candidate>();
+        for (var index = 0; index < classic.Count; index++)
+        {
+            var candidate = classic[index];
+            candidate.FusedScore = RankContribution(index);
+            merged[candidate.DocumentId] = candidate;
+        }
+        for (var index = 0; index < semantic.Count; index++)
+        {
+            var candidate = semantic[index];
+            var contribution = RankContribution(index);
+            if (merged.TryGetValue(candidate.DocumentId, out var existing))
+                existing.FusedScore += contribution;
+            else
+            {
+                candidate.FusedScore = contribution;
+                merged[candidate.DocumentId] = candidate;
+            }
+        }
+        return merged.Values.ToArray();
+    }
+
+    static double RankContribution(int zeroBasedRank) => 1d / (RankFusionConstant + zeroBasedRank + 1);
+
+    static DocumentSearchHit ToHit(Candidate candidate) =>
+        new(candidate.DocumentId, candidate.Title, candidate.DocumentDate,
+            candidate.Headline is null
+                ? null
+                : new DocumentSearchHit.Passage(
+                    candidate.PageId,
+                    candidate.PageNumber,
+                    candidate.Semantic
+                        ? [new DocumentSearchHit.Span(candidate.Headline, false)]
+                        : ParseSpans(candidate.Headline)));
 
     static IQueryable<Document> Filter(IQueryable<Document> documents, DocumentSearchRequest request)
     {
+        if (request.DocumentIds.Count > 0)
+        {
+            var selection = request.DocumentIds.Distinct().ToArray();
+            documents = documents.Where(d => selection.Contains(d.Id));
+        }
         if (request.CorrespondentId is int correspondent)
             documents = documents.Where(d => d.CorrespondentId == correspondent);
         if (request.TypeId is int type)
@@ -85,7 +231,6 @@ public sealed partial class DocumentSearch(IDbContextFactory<KennyDb> databases)
         foreach (var range in request.NumericRanges)
         {
             var (fieldId, minimum, maximum, currency) = range;
-            // Round the bounds, not the indexed column. This preserves bigint precision and fractional bounds.
             var wholePossible = currency is null && (minimum is null || minimum <= long.MaxValue)
                 && (maximum is null || maximum >= long.MinValue);
             var lower = (long)Math.Clamp(decimal.Ceiling(minimum ?? long.MinValue), long.MinValue, long.MaxValue);
@@ -102,6 +247,7 @@ public sealed partial class DocumentSearch(IDbContextFactory<KennyDb> databases)
     {
         if (text.Length > 256 || text.AsSpan().ContainsAny('\0', '\u0001', '\u0002') ||
             request.Limit is < 1 or > 100 || request.Offset < 0 ||
+            request.DocumentIds.Any(id => id == Guid.Empty) || request.DocumentIds.Count > 10_000 ||
             request.FromDate > request.ThroughDate || !Enum.IsDefined(request.Sort) ||
             request.NumericRanges.Any(r => r.FieldId <= 0 || r.Minimum > r.Maximum ||
                 (r.Currency is not null && !CurrencyCode().IsMatch(r.Currency))))
@@ -115,7 +261,6 @@ public sealed partial class DocumentSearch(IDbContextFactory<KennyDb> databases)
                 .Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%"
             : null;
         var fuzzy = FuzzyWord().IsMatch(text);
-        // The predicate stays on the indexed columns. Ranking and passage selection only follow candidate matching.
         return db.Database.SqlQuery<RankedMatch>($"""
             WITH terms AS (
                 SELECT {text}::text AS term, {pattern}::text AS pattern, {fuzzy} AS fuzzy,
@@ -146,6 +291,22 @@ public sealed partial class DocumentSearch(IDbContextFactory<KennyDb> databases)
             FROM matches
             ORDER BY document_id, score DESC, page_number NULLS FIRST, engine COLLATE "C", page_id
             """);
+    }
+
+    static int CandidatePool(DocumentSearchRequest request)
+    {
+        var needed = (long)request.Offset + request.Limit;
+        return (int)Math.Min(Math.Max(MinimumCandidatePool, needed), int.MaxValue / SourcesPerDocument);
+    }
+
+    static string Excerpt(string body)
+    {
+        const int length = 400;
+        var text = body.ReplaceLineEndings(" ").Trim();
+        if (text.Length <= length)
+            return text;
+        var end = text.LastIndexOf(' ', length);
+        return text[..(end > length / 2 ? end : length)] + "…";
     }
 
     static List<DocumentSearchHit.Span> ParseSpans(string headline)
@@ -193,8 +354,8 @@ public sealed partial class DocumentSearch(IDbContextFactory<KennyDb> databases)
         public DateOnly? DocumentDate { get; init; }
         public Guid? PageId { get; init; }
         public int? PageNumber { get; init; }
-        public string? Body { get; init; }
-        public string? Mode { get; init; }
-        public float Score { get; init; }
+        public string? Headline { get; init; }
+        public double FusedScore { get; set; }
+        public bool Semantic { get; init; }
     }
 }

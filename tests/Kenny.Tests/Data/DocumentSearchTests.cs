@@ -1,10 +1,14 @@
 using Kenny.Core.Access;
+using Kenny.Core.Ai;
+using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Data;
 
@@ -258,6 +262,120 @@ public sealed class DocumentSearchTests
         Assert.Contains("%>>", explanation, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Hybrid_search_adds_the_known_semantic_answer_that_classic_search_misses()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var answer = NewDocument(owner, "Synthetic energy evidence", "energy");
+        var page = AddPage(answer, "Photovoltaic modules were recorded on the south elevation.");
+        var classic = NewDocument(owner, "Rooftop module warranty", "classic");
+        db.Documents.AddRange(answer, classic);
+        await db.SaveChangesAsync(Ct);
+        var options = new Monitor();
+        var generator = new SyntheticEmbeddingGenerator();
+        var tasks = new AiTaskEmbeddings(
+            generator, new Spending(database, options,
+                new FixedTime(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero))), options);
+        var index = new DocumentEmbeddingIndex(database, tasks, TimeProvider.System);
+        Assert.Equal(2, await index.IndexAsync(answer.Id, Session(owner), Ct));
+        var request = new DocumentSearchRequest { Text = "rooftop module warranty" };
+
+        var classicOnly = Assert.Single(await new DocumentSearch(database).SearchAsync(request, Session(owner), Ct));
+        Assert.Equal(classic.Id, classicOnly.DocumentId);
+        var hybrid = await new DocumentSearch(database, tasks).SearchAsync(request, Session(owner), Ct);
+
+        Assert.Equal(new[] { answer.Id, classic.Id }.Order().ToArray(),
+            hybrid.Select(hit => hit.DocumentId).Order().ToArray());
+        var semantic = hybrid.Single(hit => hit.DocumentId == answer.Id);
+        AssertPassage(semantic, page);
+        Assert.False(Assert.IsType<DocumentSearchHit.Passage>(semantic.Match).Spans.Single().Highlighted);
+    }
+
+    [Fact]
+    public async Task Hybrid_search_applies_selection_and_document_access_before_similarity_ranking()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var admin = await AddAccountAsync(db, "admin", admin: true);
+        var privateDocument = NewDocument(owner, "Synthetic private solar", "private");
+        var sharedDocument = NewDocument(owner, "Synthetic shared solar", "shared");
+        sharedDocument.HouseholdVisible = true;
+        AddPage(privateDocument, "Photovoltaic coverage 17");
+        AddPage(sharedDocument, "Photovoltaic coverage 18");
+        db.Documents.AddRange(privateDocument, sharedDocument);
+        await db.SaveChangesAsync(Ct);
+        var options = new Monitor();
+        var generator = new SyntheticEmbeddingGenerator();
+        var tasks = new AiTaskEmbeddings(
+            generator, new Spending(database, options, TimeProvider.System), options);
+        var index = new DocumentEmbeddingIndex(database, tasks, TimeProvider.System);
+        await index.IndexAsync(privateDocument.Id, Session(owner), Ct);
+        await index.IndexAsync(sharedDocument.Id, Session(owner), Ct);
+        var search = new DocumentSearch(database, tasks);
+        var request = new DocumentSearchRequest { Text = "rooftop module", DocumentIds = [privateDocument.Id, sharedDocument.Id] };
+
+        var adminHit = Assert.Single(await search.SearchAsync(request, Session(admin), Ct));
+        Assert.Equal(sharedDocument.Id, adminHit.DocumentId);
+        var selected = Assert.Single(await search.SearchAsync(
+            request with { DocumentIds = [privateDocument.Id] }, Session(owner), Ct));
+        Assert.Equal(privateDocument.Id, selected.DocumentId);
+        Assert.Empty(await search.SearchAsync(
+            request with { DocumentIds = [privateDocument.Id] }, Session(admin), Ct));
+        Assert.Empty(await search.SearchAsync(request, Session(admin) with { SecurityStamp = "stale" }, Ct));
+    }
+
+    [Fact]
+    public async Task Search_uses_classic_results_without_calling_a_generator_when_embeddings_are_missing()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var document = NewDocument(owner, "Calibration record", "classic-only");
+        db.Documents.Add(document);
+        await db.SaveChangesAsync(Ct);
+        var options = new Monitor();
+        var generator = new SyntheticEmbeddingGenerator();
+        var tasks = new AiTaskEmbeddings(
+            generator, new Spending(database, options, TimeProvider.System), options);
+        var search = new DocumentSearch(database, tasks);
+
+        var hit = Assert.Single(await search.SearchAsync(new() { Text = "calibration" }, Session(owner), Ct));
+        Assert.Equal(document.Id, hit.DocumentId);
+        Assert.Equal(0, generator.Calls);
+    }
+
+    [Fact]
+    public async Task Search_keeps_classic_results_when_an_existing_embedding_cannot_generate_a_query_vector()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var document = NewDocument(owner, "Synthetic calibration record", "fallback");
+        db.Documents.Add(document);
+        db.DocumentEmbeddings.Add(new DocumentEmbedding
+        {
+            DocumentId = document.Id,
+            SourceId = "metadata",
+            Model = new MistralOptions().EmbeddingModel,
+            DocumentRevision = document.Revision,
+            Vector = SyntheticEmbeddingGenerator.Vector("calibration"),
+            IndexedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero),
+        });
+        await db.SaveChangesAsync(Ct);
+        var options = new Monitor();
+        var unavailable = new SyntheticEmbeddingGenerator(false);
+        var tasks = new AiTaskEmbeddings(
+            unavailable, new Spending(database, options, TimeProvider.System), options);
+
+        var hit = Assert.Single(await new DocumentSearch(database, tasks)
+            .SearchAsync(new() { Text = "calibration" }, Session(owner), Ct));
+        Assert.Equal(document.Id, hit.DocumentId);
+        Assert.Equal(1, unavailable.Calls);
+    }
+
     static async Task<Account> AddAccountAsync(KennyDb db, string name, bool admin = false)
     {
         var account = new Account
@@ -301,5 +419,53 @@ public sealed class DocumentSearchTests
         Assert.Equal(page?.Id, passage.PageId);
         Assert.Equal(page?.Number, passage.PageNumber);
         Assert.Equal(highlights, passage.Spans.Where(s => s.Highlighted).Select(s => s.Text));
+    }
+
+    sealed class Monitor(KennyOptions? value = null) : IOptionsMonitor<KennyOptions>
+    {
+        readonly KennyOptions _value = value ?? new KennyOptions();
+        public KennyOptions CurrentValue => _value;
+        public KennyOptions Get(string? name) => _value;
+        public IDisposable? OnChange(Action<KennyOptions, string?> listener) => null;
+    }
+
+    sealed class SyntheticEmbeddingGenerator(bool available = true)
+        : IEmbeddingGenerator<string, Embedding<float>>
+    {
+        public int Calls { get; private set; }
+
+        public Task<GeneratedEmbeddings<Embedding<float>>> GenerateAsync(
+            IEnumerable<string> values,
+            EmbeddingGenerationOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(values);
+            Calls++;
+            return Task.FromResult(available
+                ? new GeneratedEmbeddings<Embedding<float>>(values.Select(value =>
+                    new Embedding<float>(Vector(value).ToArray()) { ModelId = options?.ModelId }))
+                : new GeneratedEmbeddings<Embedding<float>>());
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null)
+        {
+            ArgumentNullException.ThrowIfNull(serviceType);
+            if (serviceType == typeof(EmbeddingGeneratorMetadata))
+                return new EmbeddingGeneratorMetadata("synthetic", null, "mistral-embed", 1024);
+            return serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
+        }
+
+        public void Dispose() { }
+
+        public static Pgvector.Vector Vector(string text)
+        {
+            var values = new float[1024];
+            values[ContainsAny(text, "photovoltaic", "rooftop module") ? 0
+                : ContainsAny(text, "calibration", "service") ? 1 : 2] = 1;
+            return new Pgvector.Vector(values);
+        }
+
+        static bool ContainsAny(string text, params string[] terms) =>
+            terms.Any(term => text.Contains(term, StringComparison.OrdinalIgnoreCase));
     }
 }

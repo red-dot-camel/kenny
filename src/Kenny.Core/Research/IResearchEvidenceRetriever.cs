@@ -3,8 +3,7 @@ using Kenny.Core.Access;
 namespace Kenny.Core.Research;
 
 /// <summary>
-/// Retrieves answer evidence inside the authenticated research scope. Q1 can replace the R1 implementation without
-/// changing cited-answer validation or the UI.
+/// Retrieves answer evidence inside the authenticated R2 scope without coupling citation validation or the UI to Q1.
 /// </summary>
 public interface IResearchEvidenceRetriever
 {
