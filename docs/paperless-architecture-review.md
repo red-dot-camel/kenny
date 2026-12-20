@@ -1,6 +1,6 @@
 # Paperless-ngx: architecture review and lessons for Kenny as an archive
 
-Status: discussion draft, 2026-12-20. No decisions yet; questions for the owner are at the end. No code.
+Status: draft, 2026-12-20. The owner answered all eight questions on the same day ([section 7](#7-owner-decisions-2026-12-20)). No code.
 
 Kenny began as a scan and ingestion front end for Paperless-ngx. The new goal is a document archive of its own, built around AI: Mistral first, with other providers (Lumo, local models) behind the same interface, and high-quality ingestion with reviewed metadata at the centre rather than at the edge. This document looks at how Paperless-ngx is built, what it stores where and why, and where a new design can do better. Kenny should learn from Paperless, not copy it.
 
@@ -188,7 +188,7 @@ The gain: a new document is searchable by keyword and by meaning in the same tra
 
 The alternatives, for the record: SQLite with FTS5 and sqlite-vec keeps one file and no extra container, but has weaker German stemming and a single writer; Lucene.NET is the closest thing to Tantivy in .NET but has been a beta (4.8) for years and is a second store again.
 
-**Proposal:** PostgreSQL with `pgvector` as the only database, using its features directly (EF Core with Npgsql), no attempt to stay portable across engines.
+**Decided (A2):** PostgreSQL with `pgvector` as the only database, using its features directly (EF Core with Npgsql), no attempt to stay portable across engines. SQLite goes, and tests that need the database run against a real PostgreSQL.
 
 ### 5.3 Files: content-addressed and never renamed
 
@@ -201,14 +201,14 @@ Paperless names files after their metadata, so every metadata change moves files
 The existing Kenny job lifecycle generalises into the archive's front door:
 
 - **Every source is a job.** Scanner (now), upload, mail, consume folder, API. Same pipeline: enhance → OCR (one or more engines) → AI proposal → **review** → file.
-- **Review is the normal state, not an afterthought.** A document is *proposed* until a person accepts it; automatic filing can be allowed per rule once the proposals for a kind of document have proven reliable (with a confidence threshold), so review effort falls over time.
+- **Review is the normal state, not an afterthought.** A document is *proposed* until a person accepts it. Review is required for every document for now (A5). Automatic filing per rule, once the proposals for a kind of document have proven reliable (with a confidence threshold), comes later; the design keeps room for it, so review effort can fall over time.
 - **AI-assisted splitting and dedupe.** A stack of pages from the feeder becomes several documents by proposal (page boundaries, blank pages, barcodes as a hint), checked in the review.
 - **Corrections teach.** Instead of an hourly retrained classifier, every accepted or corrected proposal becomes an example: similar past documents and their final metadata go into the prompt (few-shot through the vector index). The archive context stays the explicit, editable rule set.
 
 ### 5.5 An AI layer that is part of the domain
 
-- **Provider abstraction:** `Microsoft.Extensions.AI` (`IChatClient`, `IEmbeddingGenerator`) with Mistral as the first implementation, then local models (Ollama, llama.cpp, vLLM: all OpenAI-compatible) and others. Whether Lumo offers an API usable this way must be checked before it is planned.
-- **Routing per task and per document:** OCR, extraction, embeddings and chat can use different providers and models. A privacy level per document or per source (for example *local only* for medical or tax papers) decides which providers may see it.
+- **Provider abstraction:** `Microsoft.Extensions.AI` (`IChatClient`, `IEmbeddingGenerator`) with Mistral as the only implementation in the first version (A4). Lumo, which now has an API, and local models on the owner's desktop (Ollama, llama.cpp, vLLM: all OpenAI-compatible) follow later. Modular, but no second provider is built before it is needed.
+- **Routing per task:** OCR, extraction, embeddings and chat can use different providers and models. Routing by privacy level per document or source (for example *local only* for medical or tax papers) is not planned for now (A4a: only trusted providers are used), but nothing in the design should prevent it.
 - **Structured extraction:** the JSON schema Kenny already uses (title, summary, type, tags, typed fields) grows into custom field definitions that the schema is generated from, so every custom field can be proposed, not only the built-in ones.
 - **Provenance:** every proposed value records its source (model, prompt version, OCR engine, person) and the reviewer's decision. This answers "where did this come from?" and gives the data for judging models against each other.
 - **Costs and limits:** Kenny's daily limit becomes a ledger per provider, per task and per document.
@@ -217,7 +217,7 @@ The existing Kenny job lifecycle generalises into the archive's front door:
 ### 5.6 Smaller lessons
 
 - **Keep from Paperless:** original plus PDF/A archive copy; OCRmyPDF; typed custom fields; nested tags; saved views; share links; mail rules; trash with a retention period; the sanity check (simpler with content-addressed files); a documented export format; Gotenberg/Tika as optional helpers for office files rather than reinventing conversion.
-- **Permissions:** Paperless has object-level permissions for every object (`django-guardian`). For a household archive, owner plus groups on documents may be enough; to be decided, not copied.
+- **Permissions:** Paperless has object-level permissions for every object (`django-guardian`). Kenny starts with the household case and keeps it simple (A3), but every document carries an owner and the permission checks go through one service, so private documents and real multi-user access can be added later without changing the data model.
 - **Settings:** Paperless has settings in environment variables and a second set in the database (`ApplicationConfiguration`). Kenny already has one clear precedence rule (decision 22); keep it.
 - **Background schedule:** Celery beat becomes hosted services driven by `TimeProvider`, which tests can control.
 - **Image size:** Paperless's local embeddings bring PyTorch into the image. Kenny should call local models as a separate service (Ollama or similar), not embed them.
@@ -233,21 +233,25 @@ flowchart LR
     K -->|"IMAP"| M["Mail"]
     K -->|"OCR, extraction,<br/>embeddings, chat"| AI["AI providers<br/>Mistral · local (Ollama, …) · others"]
     K -.->|"office files, optional"| TG["Gotenberg / Tika"]
-    K -.->|"import, mirror"| P["Paperless-ngx<br/>(during migration)"]
+    K -.->|"one-time import"| P["Paperless-ngx<br/>(until the import)"]
 ```
 
-Two containers in the minimal set-up (Kenny, PostgreSQL), three with a local model server.
+Two containers on the NAS (Kenny, PostgreSQL). Local models, when they come, run on the owner's desktop and are called over the network.
 
-## 7. Questions for the owner
+## 7. Owner decisions (2026-12-20)
 
-1. **Scope and transition.** Does Kenny replace Paperless, or run beside it for a long time? Possible path: (a) today, Kenny files into Paperless; (b) Kenny keeps its own archive and still uploads to Paperless as a mirror; (c) a one-time import of the existing Paperless archive (through its exporter's manifest or the REST API), then Paperless is switched off.
-2. **Database.** PostgreSQL with pgvector as the only store (proposal 5.2), accepting that SQLite goes and tests need a PostgreSQL?
-3. **Users.** One household with a few users, or proper multi-user with private documents? This decides how much of Paperless's permission model is needed.
-4. **Providers.** Which ones in the first version besides Mistral? Is there hardware on the NAS (or elsewhere on the network) for a local model, and how fast must it be? Does Lumo have an API?
-5. **Privacy levels.** Should some sources or document types be limited to local models?
-6. **Automatic filing.** Is review always required (decision 2), or may proven rules file without review later?
-7. **Compatibility.** Is a Paperless-compatible REST API wanted (so its mobile apps and tools keep working), or only import?
-8. **Repository.** Continue in `kenny`, or a new repository or name for the archive, with the scanner part as one module?
+Numbered A1 to A7 to keep them apart from the scan app's decisions in [design.md](design.md).
+
+| # | Question | Decision |
+| --- | --- | --- |
+| A1 | Scope and transition | Paperless stays the archive for now; Kenny is developed beside it. When Kenny's archive is ready, the existing Paperless archive is imported once and Paperless is switched off. Until then, Kenny keeps uploading to Paperless as it does today |
+| A2 | Database | PostgreSQL with `pgvector` as the only store (5.2). SQLite goes; tests that need the database use a real PostgreSQL |
+| A3 | Users | The personal and household case first, kept simple. The permission model must be extensible to real multi-user use with private documents later (5.6) |
+| A4 | Providers | Mistral only in the first version. Lumo (which has released an API) and local models on the owner's desktop come later. The AI layer is modular, but only what is needed gets built |
+| A4a | Privacy levels | Not now: only trusted providers are used. Routing by privacy level may come with local models |
+| A5 | Automatic filing | Review is required for every document (as decision 2 of the scan app). Fully automatic filing may be added later |
+| A6 | Paperless compatibility | A Paperless-compatible REST API is not a priority, only nice to have. The import (A1) is required |
+| A7 | Repository | The archive is developed in this repository, `kenny` |
 
 ## Sources
 
