@@ -57,6 +57,15 @@ dotnet ef migrations add <Name> --project src/Kenny.Core --startup-project src/K
 
 To undo every settings change made in the UI, run `delete from settings;` in the `psql` shell and restart Kenny; the configuration files apply again.
 
+### Classic search benchmark
+
+Measure the [R1 search contract](design.md#classic-archive-search) against a disposable local PostgreSQL database on the pinned development image. Do not seed it with private archive material.
+
+1. Use a fixed seed and report the generator revision and seed. Start with 10,000 documents of 1–8 synthetic pages, approximately half German and half English, with title, summary, date, labels and typed fields. Mix private and household-visible documents across at least two accounts, vary page text length and term frequency, and include a second engine on some pages. Repeat at a size representative of the intended archive. Run `ANALYZE` after seeding.
+2. Define fixed requests with known visible results: rare and common stems in both languages, an interior substring, a one-edit typo, combined tag/date/numeric filters, and a filter-only date sort. Include a no-hit and a private-only term. Check IDs, order and page citations before timing. Use the first 25 hits and the same caller and request list on each run.
+3. In a Release build, time `DocumentSearch.SearchAsync` from the server with `Stopwatch`, including the database round trip, sorting and passage materialization but excluding UI and container startup. Warm up each request 20 times, then collect at least 100 samples per request, cycling through the same list with one search in flight. Repeat while a separate worker commits batches of synthetic documents and page text; report the batch size and write rate. Keep the expected result set stable by having the worker use different terms and filter values.
+4. Record CPU, memory, PostgreSQL version and locale, document/page/text-row counts, table and index sizes, and median and p95 per request for both runs. Compare typical queries against the roadmap's 200 ms server-side target. Diagnose slow cases with `EXPLAIN (ANALYZE, BUFFERS)` on the parameterized SQL with normal planner settings in the synthetic database. The integration test verifies that the search operators can use the GIN indexes, not that the planner must choose them on a tiny dataset or that production meets the latency target.
+
 ## Build, test, run
 
 ```bash
