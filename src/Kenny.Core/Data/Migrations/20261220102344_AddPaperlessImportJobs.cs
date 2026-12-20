@@ -98,12 +98,12 @@ namespace Kenny.Core.Data.Migrations
             migrationBuilder.CreateIndex(
                 name: "ix_paperless_import_checkpoints_job_id_state",
                 table: "paperless_import_checkpoints",
-                columns: new[] { "job_id", "state" });
+                columns: ["job_id", "state"]);
 
             migrationBuilder.CreateIndex(
                 name: "ix_paperless_import_issues_job_id_origin_source_source_id_fiel",
                 table: "paperless_import_issues",
-                columns: new[] { "job_id", "origin", "source", "source_id", "field", "reason" });
+                columns: ["job_id", "origin", "source", "source_id", "field", "reason"]);
 
             migrationBuilder.CreateIndex(
                 name: "ix_paperless_import_jobs_owner_id",
