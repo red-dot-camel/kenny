@@ -99,6 +99,7 @@ public static class KennyServices
         services.AddSingleton<DocumentSearch>();
         services.AddSingleton<MaintenanceSuggestionService>();
         services.AddSingleton<PaperlessImporter>();
+        services.AddSingleton<DoneJobBackfill>();
         services.AddSingleton<JobInbox>();
         services.AddSingleton<JobFolders>();
         services.AddSingleton<CapturePreviews>();

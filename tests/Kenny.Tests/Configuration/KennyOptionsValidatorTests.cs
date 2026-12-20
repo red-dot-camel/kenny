@@ -128,4 +128,14 @@ public sealed class KennyOptionsValidatorTests
 
         Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("at least one preset", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Archive_and_job_folders_must_be_separate()
+    {
+        var options = Valid();
+        options.Jobs.Folder = "/data/kenny";
+        options.Archive.Folder = "/data/kenny/archive";
+
+        Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("Archive:Folder", StringComparison.Ordinal));
+    }
 }

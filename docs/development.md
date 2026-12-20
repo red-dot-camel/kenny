@@ -106,6 +106,16 @@ dotnet run --project tools/Kenny.FakeScanner     # http://localhost:5199
 dotnet watch --project src/Kenny.Web             # http://localhost:5080
 ```
 
+### Backfill accepted jobs
+
+After the database migrations and a Kenny account exist, file all accepted `Done` jobs into the independent archive:
+
+```bash
+dotnet run --project src/Kenny.Web -- archive backfill-done
+```
+
+The command prints JSON only with job/document IDs, outcomes, issue codes and artifact or field names. It uses `Archive:Folder` (development: `src/Kenny.Web/data/archive`), never changes job folders and is safe to repeat after interruption: already filed source keys report `AlreadyFiled`. The exit code is 1 when at least one job is skipped for required material; fix the reported gap and rerun. Missing per-page OCR or derivative mappings remain explicit report issues, and flattened OCR text is never attached to a page without an exact source-page reference.
+
 Nobody can sign in until an account exists; see [Sign-in](#sign-in).
 
 Every build turns `src/Kenny.Web/Styles/app.css` into `wwwroot/app.css` with Tailwind. Hot reload does not, so when you add Tailwind classes under `dotnet watch`, run the CSS watcher in a third terminal:
