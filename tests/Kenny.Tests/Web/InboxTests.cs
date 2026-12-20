@@ -1,4 +1,5 @@
 using System.Net;
+using AngleSharp.Html.Parser;
 using Kenny.Core.Jobs;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,42 @@ public sealed class InboxTests
     };
 
     static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Global_navigation_shows_positive_activity_counts_and_one_research_link()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        using var client = app.CreateClient();
+        var parser = new HtmlParser();
+
+        var empty = await parser.ParseDocumentAsync(
+            await client.GetStringAsync(new Uri("/inbox/needs-you", UriKind.Relative), Ct), Ct);
+        var emptyNav = Assert.Single(empty.QuerySelectorAll("nav[aria-label='Kenny']"));
+        var emptyNeedsYou = Assert.Single(emptyNav.QuerySelectorAll("a[href='inbox/needs-you']"));
+        var emptyWorking = Assert.Single(emptyNav.QuerySelectorAll("a[href='inbox/working']"));
+        Assert.Equal("Needs you", emptyNeedsYou.TextContent.Trim());
+        Assert.Equal("Working", emptyWorking.TextContent.Trim());
+        Assert.Empty(emptyNeedsYou.QuerySelectorAll("span"));
+        Assert.Empty(emptyWorking.QuerySelectorAll("span"));
+        Assert.Single(emptyNav.QuerySelectorAll("a[href='research']"));
+        Assert.Empty(emptyNav.QuerySelectorAll("a[href='continue']"));
+        Assert.DoesNotContain("Review next document", empty.Body?.TextContent, StringComparison.Ordinal);
+
+        var ready = await AddAsync(app, JobState.Review);
+        await AddAsync(app, JobState.Failed);
+        await AddAsync(app, JobState.Processing);
+
+        var populatedHtml = await client.GetStringAsync(new Uri("/inbox/needs-you", UriKind.Relative), Ct);
+        var populated = await parser.ParseDocumentAsync(populatedHtml, Ct);
+        var nav = Assert.Single(populated.QuerySelectorAll("nav[aria-label='Kenny']"));
+        var needsYou = Assert.Single(nav.QuerySelectorAll("a[href='inbox/needs-you']"));
+        var working = Assert.Single(nav.QuerySelectorAll("a[href='inbox/working']"));
+        Assert.Equal("2", Assert.Single(needsYou.QuerySelectorAll("span")).TextContent);
+        Assert.Equal("1", Assert.Single(working.QuerySelectorAll("span")).TextContent);
+        Assert.DoesNotContain("@Count", nav.TextContent, StringComparison.Ordinal);
+        Assert.Contains($"href=\"jobs/{ready.Id}\" class=\"btn btn-primary no-underline hover:no-underline\">Review next document</a>",
+            populatedHtml, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task Inbox_pages_separate_ready_recovery_working_and_history_and_surface_global_navigation()
@@ -32,7 +69,7 @@ public sealed class InboxTests
         Assert.Contains("aria-label=\"Kenny\"", needsYou, StringComparison.Ordinal);
         Assert.Contains("href=\"inbox/needs-you\"", needsYou, StringComparison.Ordinal);
         Assert.Contains("href=\"inbox/working\"", needsYou, StringComparison.Ordinal);
-        Assert.Contains("href=\"continue\"", needsYou, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"continue\"", needsYou, StringComparison.Ordinal);
         Assert.Contains("href=\"inbox/history\"", needsYou, StringComparison.Ordinal);
         Assert.Contains($"jobs/{ready.Id}", needsYou, StringComparison.Ordinal);
         Assert.Contains($"jobs/{failed.Id}", needsYou, StringComparison.Ordinal);
