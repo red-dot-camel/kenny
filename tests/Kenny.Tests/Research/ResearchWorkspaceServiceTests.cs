@@ -159,6 +159,47 @@ public sealed class ResearchWorkspaceServiceTests
         var result = Assert.IsType<ResearchSelectionResult>(await service.ExportAsync(Session(owner), Ct));
         Assert.Equal(ResearchSelectionStatus.SelectionChanged, result.Status);
         Assert.Empty(result.Content);
+
+        var download = Assert.IsType<ResearchSelectionResult>(await service.DownloadAsync(Session(owner), Ct));
+        Assert.Equal(ResearchSelectionStatus.SelectionChanged, download.Status);
+        Assert.Empty(download.Content);
+    }
+
+    [Fact]
+    public async Task Duplicate_legacy_selection_is_normalized_before_export_and_download()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var blobs = new ArchiveBlobStore(folder.Path);
+        var owner = await AddAccountAsync(database, 1, "owner");
+        var documents = await AddDocumentsWithOriginalsAsync(database, blobs, owner, ("Selected", "Synthetic selected"));
+        var selected = documents["Selected"];
+        await using (var db = database.CreateDbContext())
+        {
+            var state = JsonSerializer.Serialize(new ResearchWorkspaceState
+            {
+                SelectedIds = [selected, selected],
+            }, Json);
+            db.ResearchWorkspaces.Add(new ResearchWorkspace
+            {
+                AccountId = owner.Id,
+                StateJson = state,
+                Changed = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero),
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        var service = Service(database, folder.Path);
+
+        var export = Assert.IsType<ResearchSelectionResult>(await service.ExportAsync(Session(owner), Ct));
+        Assert.Equal(ResearchSelectionStatus.Ready, export.Status);
+        var payload = Assert.IsType<ResearchExport>(JsonSerializer.Deserialize<ResearchExport>(export.Content, Json));
+        Assert.Equal([selected], payload.Documents.Select(document => document.Id));
+
+        var download = Assert.IsType<ResearchSelectionResult>(await service.DownloadAsync(Session(owner), Ct));
+        Assert.Equal(ResearchSelectionStatus.Ready, download.Status);
+        await using var archive = new MemoryStream(download.Content);
+        using var zip = new ZipArchive(archive, ZipArchiveMode.Read);
+        Assert.Single(zip.Entries);
     }
 
     static ResearchWorkspaceService Service(TestDatabase database, string root) =>

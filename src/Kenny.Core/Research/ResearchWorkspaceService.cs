@@ -58,12 +58,13 @@ public sealed class ResearchWorkspaceService(
             return null;
         var (session, workspace) = state.Value;
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var documents = await VisibleSelection(db, workspace.SelectedIds, session, cancellationToken).ConfigureAwait(false);
-        if (documents.Count != workspace.SelectedIds.Count)
+        var selected = workspace.SelectedIds.Distinct().ToArray();
+        var documents = await VisibleSelection(db, selected, session, cancellationToken).ConfigureAwait(false);
+        if (documents.Count != selected.Length)
             return new(ResearchSelectionStatus.SelectionChanged, []);
 
         var byId = documents.ToDictionary(d => d.Id);
-        var ordered = workspace.SelectedIds.Select(id => byId[id]).Select(ToExport).ToArray();
+        var ordered = selected.Select(id => byId[id]).Select(ToExport).ToArray();
         var export = new ResearchExport(1, time.GetUtcNow(), ordered);
         return new(ResearchSelectionStatus.Ready, JsonSerializer.SerializeToUtf8Bytes(export, Json));
     }
@@ -76,15 +77,16 @@ public sealed class ResearchWorkspaceService(
             return null;
         var (session, workspace) = state.Value;
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var documents = await VisibleSelection(db, workspace.SelectedIds, session, cancellationToken).ConfigureAwait(false);
-        if (documents.Count != workspace.SelectedIds.Count)
+        var selected = workspace.SelectedIds.Distinct().ToArray();
+        var documents = await VisibleSelection(db, selected, session, cancellationToken).ConfigureAwait(false);
+        if (documents.Count != selected.Length)
             return new(ResearchSelectionStatus.SelectionChanged, []);
 
         var byId = documents.ToDictionary(d => d.Id);
         var output = new MemoryStream();
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
         {
-            foreach (var id in workspace.SelectedIds)
+            foreach (var id in selected)
             {
                 var originals = byId[id].Assets.Where(a => a.Kind == DocumentAssetKind.Original)
                     .OrderBy(a => a.Id).ToArray();
@@ -213,9 +215,9 @@ public sealed class ResearchWorkspaceService(
     }
 
     static async Task<IReadOnlyList<Document>> VisibleSelection(
-        KennyDb db, IReadOnlyList<Guid> selected, SignedInUser caller, CancellationToken cancellationToken)
+        KennyDb db, Guid[] selected, SignedInUser caller, CancellationToken cancellationToken)
     {
-        if (selected.Count == 0)
+        if (selected.Length == 0)
             return [];
         return await DocumentReader.VisibleTo(db, caller).AsNoTracking().AsSplitQuery()
             .Where(d => selected.Contains(d.Id))
