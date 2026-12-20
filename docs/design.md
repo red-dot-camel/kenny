@@ -96,6 +96,15 @@ Every step records its result before the next one starts, so a container restart
 
 **Implemented so far: job inbox.** Global activity navigation separates *Needs you* (ready reviews and recovery), *Working* (capture and processing), and *History* (accepted jobs). *Continue* opens the oldest ready review, so a second browser or device can resume without searching the list. Failed processing and interrupted scans stay in recovery with their reason; cancelled jobs are not listed. The shared inbox reads the persisted job rows, so it follows restarted work and does not depend on a browser session.
 
+## Archive blob storage
+
+The archive store (D1 in the [development plan](development-plan.md#2-archive-open-a-document-without-its-job)) is independent of jobs and the database. Its caller supplies a dedicated local root outside the web root and job folders, under a trusted parent and owned by Kenny's service account. Only one Kenny process may write to a root. On Unix the store creates directories with mode 700 and files with mode 600, and refuses archive directories with group or other permissions. On Windows the root must inherit a private ACL. The store has no web endpoint, and job acceptance and retention do not yet use it.
+
+- Exact source bytes go to `originals/<sha256>`; generated PDFs, images and other derivatives go to `derivatives/<sha256>`, using the derivative's own digest. Keys are lowercase SHA-256 with no extension or source filename. Even identical original and derivative bytes are stored separately.
+- The store streams into a private `.tmp-*` file in the destination directory, hashes the input, flushes the file and verifies its SHA-256 before renaming it into place. Publication checks for an existing blob under a process-wide lock, so concurrent writers in Kenny never replace one. Reuse requires an exact byte match. A mismatch fails without replacing the stored file, and reads verify SHA-256 before returning a read-only stream.
+- An error or cancellation before publication does not publish a file. A process killed during a write may leave private `.tmp-*` files; retries ignore them, and they may be removed when no writer is running. An interruption after publication may leave an unreferenced complete blob, which a retry can reuse. This prevents partial publication on process interruption; it is not a power-loss or filesystem backup guarantee.
+- The digest identifies bytes, not a document or a permission. Distinct documents can refer to the same original without merging. The future document model owns those references and access checks; the future filing writer must persist a verified blob before committing its reference and key retries by source identity, not by hash alone.
+
 ## Scanning (eSCL)
 
 ### Scanners and capabilities
@@ -420,7 +429,7 @@ Deliver in small steps, using the existing job runner and review rather than bui
 
 ### 2. File independent archive documents
 
-Create a PostgreSQL `Document` model with originals, derivatives, content per OCR engine, correspondents, types, tags and typed custom fields. Move archive context from `context.json` into these tables (decision 22). Store immutable originals by SHA-256 with atomic writes (architecture review 5.3). Reuse review components for viewing and editing.
+Create a PostgreSQL `Document` model with originals, derivatives, content per OCR engine, correspondents, types, tags and typed custom fields. Move archive context from `context.json` into these tables (decision 22). Use the [archive blob store](#archive-blob-storage) for originals and derivatives. Reuse review components for viewing and editing.
 
 File on acceptance and migrate already accepted jobs without losing their folders or creating duplicates on retry. Introduce `Microsoft.Extensions.AI` for chat, a separate OCR provider interface, Mistral first, per-value provenance and cost accounting per provider and task.
 
