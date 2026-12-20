@@ -1,0 +1,11 @@
+﻿Datei;Dokumenttyp;Absender;Datum;Referenz;Betrag in EUR;Bedeutung;Seiten;Textschicht;Prüfmerkmal
+K001.pdf;Rechnung;Radwerk Föhrenau;03.02.2026;RE-2026-0148;178,50;Rechnungsbetrag;1;ja;Original zu K002
+K002.pdf;Rechnung;Radwerk Föhrenau;03.02.2026;RE-2026-0148;178,50;Rechnungsbetrag;1;nein;Schräglage 1,55°, inhaltlich identisch mit K001
+K003.pdf;Kassenbon;Marktladen am Wehr;14.03.2026;B-009823;18,64;Einkauf;1;nein;Blasser Thermodruck
+K004.pdf;Stromabrechnung;Flussbogen Energie;12.01.2026;ST-25-90371;56,40;Guthaben;2;ja;Zwei Seiten, Verbrauchsgrafik und Zählerstände
+K005.pdf;Anmeldung;Kulturwerk Mühlenhof;08.04.2026;K-26-017;;;1;nein;Handschriftähnliche Schrift und Kästchen
+K006.pdf;Kontoauszug;Uferbogen Testbank;30.06.2026;KA-2026-06;1.842,30;Endsaldo;1;ja;Querformat, Soll und Haben
+K007.pdf;Terminbestätigung;Praxis am Lindenhain;18.08.2026;T-0818-54;;;1;nein;Um 180° gedreht, Ausstellungs- und Termindatum
+K008.pdf;Lieferschein;Holz & Haken Versand;22.09.2026;LS-026-04412;;;1;ja;Strichcode Code 128, Teillieferung
+K009.pdf;Vereinszeitung;Föhrenauer Gartenrunde;05.10.2026;Ausgabe 04/2026;;;1;ja;Zweispaltiger Satz, Lesereihenfolge
+K010.pdf;Eintrittskarte;Bühne am Fluss;02.11.2026;EK-7129-8842;32,00;Eintrittspreis;1;ja;Farbflächen, Datum und Veranstaltungsort
