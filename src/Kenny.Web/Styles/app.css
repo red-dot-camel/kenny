@@ -109,6 +109,10 @@
             focus:ring-lagoon-200;
     }
 
+    .input-invalid {
+        @apply border-brick-700 bg-brick-100/30 focus:border-brick-700 focus:ring-brick-700/20;
+    }
+
     /* Messages: a coloured bar on the left so they read at a glance. */
     .alert {
         @apply rounded-xl border-l-4 px-4 py-3;

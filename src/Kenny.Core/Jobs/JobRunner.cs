@@ -19,6 +19,7 @@ public sealed partial class JobRunner(
     EsclClientFactory clients,
     ScanOperation scans,
     JobProcessor processor,
+    ReviewDrafts drafts,
     ScanTimings timings,
     IOptionsMonitor<KennyOptions> options,
     TimeProvider time,
@@ -156,23 +157,50 @@ public sealed partial class JobRunner(
     /// </summary>
     public async Task<JobCommandResult> AcceptAsync(string jobId, string reviewer, CancellationToken cancellationToken)
     {
+        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        if (job is null)
+            return JobCommandResult.NotFound;
+        if (job.State != JobState.Review || _running.ContainsKey(jobId))
+            return JobCommandResult.WrongState;
+        var draft = await drafts.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        return draft is null
+            ? JobCommandResult.InvalidDraft
+            : await AcceptAsync(jobId, reviewer, draft.Revision, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Accepts only the draft revision the review browser loaded and validated.</summary>
+    public async Task<JobCommandResult> AcceptAsync(
+        string jobId,
+        string reviewer,
+        int expectedRevision,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(reviewer);
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
         if (job.State != JobState.Review || _running.ContainsKey(jobId))
             return JobCommandResult.WrongState;
-        if (!folders.Exists(jobId, JobFolders.ReviewDraft))
-            return JobCommandResult.InvalidDraft;
-        var now = time.GetUtcNow();
-        await store.UpdateAsync(jobId, j =>
+        return await drafts.AcceptIfCurrentAsync(jobId, expectedRevision, async () =>
         {
-            j.State = JobState.Done;
-            j.ReviewedBy = reviewer;
-            j.Reviewed = now;
+            var now = time.GetUtcNow();
+            var accepted = false;
+            var pages = 0;
+            await store.UpdateAsync(jobId, j =>
+            {
+                if (j.State != JobState.Review || _running.ContainsKey(jobId))
+                    return;
+                accepted = true;
+                pages = j.Pages;
+                j.State = JobState.Done;
+                j.ReviewedBy = reviewer;
+                j.Reviewed = now;
+            }, cancellationToken).ConfigureAwait(false);
+            if (!accepted)
+                return JobCommandResult.WrongState;
+            LogAccepted(jobId, reviewer, pages);
+            return JobCommandResult.Accepted;
         }, cancellationToken).ConfigureAwait(false);
-        LogAccepted(jobId, reviewer, job.Pages);
-        return JobCommandResult.Accepted;
     }
 
     /// <summary>Runs the AI step again on a job in review (paid); the OCR results are kept, the draft starts over.</summary>

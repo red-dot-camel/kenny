@@ -19,6 +19,9 @@ public enum JobCommandResult
     /// <summary>Rescan needs a page to replace and the page-by-page mode.</summary>
     NothingToRescan,
 
-    /// <summary>The job has no review draft yet; the review screen creates it.</summary>
+    /// <summary>The job has no review draft or its saved draft does not pass validation.</summary>
     InvalidDraft,
+
+    /// <summary>The browser is trying to save or accept a draft revision superseded by another browser.</summary>
+    StaleDraft,
 }

@@ -5,9 +5,9 @@ The redesign (decision 21, [design.md](design.md#look-and-feel)) gave Kenny his 
 ## Where it hurts today
 
 - **Review: fields and pages are far apart.** The fields are at the top and the enhanced pages and the OCR text sit far below them. Checking a date or an amount against the paper means scrolling back and forth or opening the PDF in another tab. The design asks for pages and fields side by side on a PC.
-- **Values the checks held back are hard to use.** They sit in a separate table under the form, away from the field they belong to.
-- **Saving is invisible.** Every change is saved when the field loses focus, but nothing confirms it. That makes people hesitate to leave the page.
-- **Problems are hard to act on.** Problems that block *Accept* are listed above the buttons but don't point to their field, and the field doesn't show that it is wrong.
+- **Values the checks held back need context.** They belong under the field they would fill, rather than in a separate table.
+- **Saving is a background operation.** It needs visible progress and a clear recovery path if the file or browser version is stale.
+- **Problems need to point to the repair.** Each problem that blocks *Accept* should identify its field and expose the reason there.
 - **Scanning page by page needs the mouse.** The user stands at the glass, turns a page and has to click *Next page* each time.
 - **After *Accept*, the trail ends.** *Done* says who accepted the job and when, but the home page doesn't show what was filed recently, and there is no archive view yet (see the [archive and search phases](design.md#roadmap)).
 
@@ -23,16 +23,16 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 
 ### 2. Suggestions where they belong
 
-- A held-back value appears under its own field as a suggestion chip: "Checks held back: 2026-12-01 · *Use*", with the quotation on hover. The separate table goes away.
+- **Implemented for held-back evidence:** a held-back value appears under its field as a suggestion with its quotation and reason, and a *Use* action. The separate table is gone.
 - A field filled from a value the checks accepted gets a small tick ("found in the text") that shows the quotation on hover, so the user knows which values need a closer look.
 - The correspondent field shows the match (*existing*, *new*, *unclear*) inside the field, and for *unclear*, the existing names to choose from.
 
 ### 3. Feedback and validation
 
-- A quiet "Saved" note with a tick after each save, and "Saving…" while it runs. If saving fails, a clear message.
-- Problems that block *Accept* link to their field. The field gets a red border and the reason under it (`aria-invalid`, `aria-describedby`).
-- The title counter turns honey at 110 characters and brick above 128.
-- Results of commands (*Retry*, *Analyse again*) appear as a short toast instead of shifting the page.
+- **Implemented:** a quiet "Saved" note after each save, "Saving…" while it runs and a recoverable inline failure. A revision conflict keeps the local edits and offers to reload the latest saved version.
+- **Implemented:** problems that block *Accept* link to their field. The field gets a red border and the reason below it (`aria-invalid`, `aria-describedby`).
+- **Implemented:** the title counter turns honey at 110 characters and brick above 128.
+- Results of other commands (*Retry*, *Analyse again*) will appear as a short toast instead of shifting the page.
 
 ### 4. Hands-free scanning
 

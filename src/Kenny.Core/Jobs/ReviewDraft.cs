@@ -6,6 +6,9 @@ namespace Kenny.Core.Jobs;
 /// </summary>
 public sealed class ReviewDraft
 {
+    /// <summary>The saved revision. Saving starts with the revision loaded by this browser and increments it atomically.</summary>
+    public int Revision { get; set; }
+
     public string Title { get; set; } = "";
 
     /// <summary>Issue date as <c>YYYY-MM-DD</c>, or empty.</summary>

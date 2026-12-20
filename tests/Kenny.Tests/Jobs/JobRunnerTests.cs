@@ -216,6 +216,41 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
+    public async Task Accept_is_refused_when_the_browser_has_a_stale_draft_revision()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var id = await kenny.SeedReviewAsync(new ReviewDraft { Title = "Testrechnung" });
+        var stale = await kenny.Drafts.GetAsync(id, Ct);
+        var newer = await kenny.Drafts.GetAsync(id, Ct);
+        Assert.NotNull(stale);
+        Assert.NotNull(newer);
+        newer.Title = "Aktualisierte Testrechnung";
+        Assert.Equal(DraftSaveStatus.Saved, (await kenny.Drafts.SaveAsync(id, newer, Ct)).Status);
+
+        Assert.Equal(
+            JobCommandResult.StaleDraft,
+            await kenny.Runner.AcceptAsync(id, "erika", stale.Revision, Ct));
+        Assert.Equal(JobState.Review, (await kenny.Store.GetAsync(id, Ct))?.State);
+        Assert.Null((await kenny.Store.GetAsync(id, Ct))?.Reviewed);
+    }
+
+    [Fact]
+    public async Task Accept_rechecks_validation_on_the_server()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var id = await kenny.SeedReviewAsync(new ReviewDraft { Title = " " });
+        var draft = await kenny.Drafts.GetAsync(id, Ct);
+        Assert.NotNull(draft);
+
+        Assert.Equal(
+            JobCommandResult.InvalidDraft,
+            await kenny.Runner.AcceptAsync(id, "erika", draft.Revision, Ct));
+        Assert.Equal(JobState.Review, (await kenny.Store.GetAsync(id, Ct))?.State);
+    }
+
+    [Fact]
     public async Task Done_job_is_never_deleted_by_retention()
     {
         await using var kenny = new JobHarness();
