@@ -9,6 +9,7 @@ public sealed class Document
     public required string Source { get; init; }
     public required string SourceItemId { get; init; }
     public int SourcePart { get; init; } = 1;
+    public DateTimeOffset? FiledAt { get; init; }
     public required string Title { get; set; }
     public string Summary { get; set; } = "";
     public DateOnly? DocumentDate { get; set; }

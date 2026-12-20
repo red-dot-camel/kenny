@@ -179,6 +179,10 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("document_date");
 
+                    b.Property<DateTimeOffset?>("FiledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("filed_at");
+
                     b.Property<bool>("HouseholdVisible")
                         .HasColumnType("boolean")
                         .HasColumnName("household_visible");
