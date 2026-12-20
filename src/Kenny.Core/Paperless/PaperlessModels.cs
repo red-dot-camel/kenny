@@ -31,9 +31,3 @@ public sealed record PaperlessDocument(
     IReadOnlyList<PaperlessFieldValue> CustomFields,
     IReadOnlyList<string> Notes,
     string? Content);
-
-/// <summary>A user's own profile, read with their credentials at sign-in.</summary>
-public sealed record PaperlessProfile(string FirstName, string LastName);
-
-/// <summary>A Paperless user as the service token sees it: ID, exact username, group IDs.</summary>
-public sealed record PaperlessUser(int Id, string Username, IReadOnlyList<int> Groups, bool IsActive);

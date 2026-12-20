@@ -94,12 +94,12 @@ public sealed class KennyOptionsValidatorTests
     }
 
     [Fact]
-    public void Sign_in_group_is_required()
+    public void Kenny_starts_without_a_paperless_token_or_sign_in_group()
     {
         var options = Valid();
-        options.Paperless.SignInGroup = " ";
+        options.Paperless.TokenFile = "";
 
-        Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("SignInGroup", StringComparison.Ordinal));
+        Assert.Empty(KennyOptionsValidator.Check(options));
     }
 
     [Fact]

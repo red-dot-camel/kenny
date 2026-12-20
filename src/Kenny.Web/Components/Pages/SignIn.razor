@@ -2,6 +2,7 @@
 @attribute [AllowAnonymous]
 @layout BareLayout
 @inject SignInService Access
+@inject AccountService Accounts
 @inject NavigationManager Navigation
 
 <PageTitle>Sign in – Kenny</PageTitle>
@@ -16,7 +17,16 @@
         </div>
 
         <div class="px-6 pt-5 pb-7">
-            <p class="muted">Sign in with your Paperless username and password.</p>
+            <p class="muted">Sign in with your Kenny account.</p>
+
+            @if (_noAccounts)
+            {
+                @* The first account is created in the container, so nobody on the network can claim it (decision 25). *@
+                <p class="alert alert-info mt-4" role="status">
+                    Kenny has no accounts yet. Create the first one in the container:
+                    <code class="mt-1 block font-mono text-sm">kenny accounts add &lt;username&gt; --admin</code>
+                </p>
+            }
 
             @if (_outcome is { } outcome)
             {
@@ -47,6 +57,10 @@
     string? ReturnUrl { get; set; }
 
     SignInOutcome? _outcome;
+    bool _noAccounts;
+
+    protected override async Task OnInitializedAsync() =>
+        _noAccounts = !await Accounts.AnyAsync(HttpContext?.RequestAborted ?? default);
 
     // Null on the first visit, filled from the post otherwise.
     SignInForm Form => Posted ??= new();

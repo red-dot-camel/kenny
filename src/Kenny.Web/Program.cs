@@ -1,8 +1,10 @@
 using Kenny.Core;
+using Kenny.Core.Access;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Settings;
 using Kenny.Web;
+using Kenny.Web.Access;
 using Kenny.Web.Components;
 using Kenny.Web.Endpoints;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -12,9 +14,15 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 
-var builder = WebApplication.CreateBuilder(args);
+// `kenny accounts …` (AccountCommand) migrates the database, runs against it and exits instead of serving. Its arguments
+// are not configuration: the command-line provider would read "--admin" as a setting.
+string[]? command = args is [AccountCommand.Name, .. var rest] ? rest : null;
+var builder = WebApplication.CreateBuilder(command is null ? args : []);
+if (command is not null)
+    builder.Logging.AddFilter<ConsoleLoggerProvider>(null, LogLevel.Warning);
 
 // Development: an optional, Git-ignored appsettings.Local.json holds this machine's settings, such as the path to the
 // owner's real context.json. It goes right after appsettings.Development.json, so environment variables and the
@@ -57,7 +65,7 @@ builder.Services.PostConfigure<KennyOptions>(options =>
     options.SignIn.KeyFolder = Path.GetFullPath(HomePath.Expand(options.SignIn.KeyFolder), builder.Environment.ContentRootPath);
 });
 
-// Sign-in (docs/design.md, "Sign-in and access"): an encrypted cookie whose keys live in a private folder on the
+// Sign-in with Kenny's own accounts (docs/design.md, "Sign-in and access"): an encrypted cookie whose keys live in a private folder on the
 // volume, so a new container keeps the sessions. Every page needs a signed-in user unless it allows anonymous access.
 builder.Services.AddDataProtection().SetApplicationName("kenny");
 builder.Services.AddOptions<KeyManagementOptions>().Configure<IOptions<KennyOptions>, ILoggerFactory>((keys, kenny, logs) =>
@@ -86,6 +94,8 @@ builder.Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDef
         cookie.Cookie.SameSite = SameSiteMode.Lax;
         // HTTPS behind the DSM proxy (forwarded headers make the request secure); plain HTTP on the workstation.
         cookie.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        // Every request checks the account: a new password, a changed admin role or a disabled account ends the session.
+        cookie.Events.OnValidatePrincipal = KennyClaims.ValidateAsync;
     });
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
@@ -110,6 +120,10 @@ var app = builder.Build();
 // hosted services start. Kenny refuses to start without it; DatabaseStartup has logged why.
 if (await app.Services.GetRequiredService<DatabaseStartup>().RunAsync(app.Lifetime.ApplicationStopping).ConfigureAwait(false) != DatabaseStartResult.Ready)
     return 1;
+
+if (command is not null)
+    return await new AccountCommand(app.Services.GetRequiredService<AccountService>(), Console.In, Console.Out, interactive: !Console.IsInputRedirected)
+        .RunAsync(command, app.Lifetime.ApplicationStopping).ConfigureAwait(false);
 
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())

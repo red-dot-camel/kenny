@@ -65,6 +65,7 @@ public static class KennyServices
             http.Timeout = TimeSpan.FromMinutes(5);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddSingleton<SignInThrottle>();
+        services.AddSingleton<AccountService>();
         services.AddSingleton<SignInService>();
 
         // Settings changed in the UI override the configuration files; a save rebuilds the options (docs/design.md, "Settings").

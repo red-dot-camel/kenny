@@ -42,7 +42,7 @@ public sealed class JobHarness : IAsyncDisposable
         services.AddSingleton(live ? new MistralTimings() : new MistralTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(30), ChatRetryStep = TimeSpan.FromMilliseconds(10), ChatTimeout = TimeSpan.FromSeconds(30) });
         // Jitter of up to a second per retry would slow the tests; a fixed source that returns 0 keeps them fast and deterministic.
         services.AddSingleton<Random>(new ZeroRandom());
-        // Sign-in runs against the fake Paperless; short waits keep its error tests fast.
+        // The Paperless client reads the fake Paperless; short waits keep its error tests fast.
         services.AddSingleton(new PaperlessTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(10) });
         services.AddOptions<KennyOptions>().Configure(o =>
         {
@@ -75,7 +75,7 @@ public sealed class JobHarness : IAsyncDisposable
 
     public FakeScannerFactory Scanner { get; }
 
-    /// <summary>The Paperless the sign-in asks; empty until a test adds users and groups.</summary>
+    /// <summary>The Paperless the client reads; empty until a test adds labels, fields or documents.</summary>
     public FakePaperless Paperless { get; } = new();
 
     public ReviewDrafts Drafts => _provider.GetRequiredService<ReviewDrafts>();
@@ -112,6 +112,7 @@ public sealed class JobHarness : IAsyncDisposable
     public Kenny.Core.Ai.Spending Spending => _provider.GetRequiredService<Kenny.Core.Ai.Spending>();
     public JobProcessor Processor => _provider.GetRequiredService<JobProcessor>();
     public Kenny.Core.Access.SignInService SignIn => _provider.GetRequiredService<Kenny.Core.Access.SignInService>();
+    public Kenny.Core.Access.AccountService Accounts => _provider.GetRequiredService<Kenny.Core.Access.AccountService>();
     public PaperlessClient PaperlessClient => _provider.GetRequiredService<PaperlessClient>();
 
     /// <summary>Waits until the job leaves <see cref="JobState.Processing"/> and returns it.</summary>

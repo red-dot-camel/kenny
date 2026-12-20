@@ -1,8 +1,6 @@
 using Kenny.Core.Escl;
-using Kenny.Core.Paperless;
 using Kenny.Tests.Data;
 using Kenny.Tests.Escl;
-using Kenny.Tests.Paperless;
 using Kenny.Web.Components;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -17,13 +15,12 @@ namespace Kenny.Tests.Web;
 /// With a <see cref="FakeScannerFactory"/>, eSCL requests go to the in-memory fake scanner.
 /// Jobs live in a temporary folder and the data in a database of its own (skipped without Docker); both are deleted afterwards.
 /// With <paramref name="signedIn"/> every request is signed in as <see cref="TestUser"/>; without it the real cookie
-/// sign-in applies, against <paramref name="paperless"/> when given.
+/// sign-in applies, with the accounts a test creates.
 /// </summary>
 public sealed class KennyWebFactory(
     IReadOnlyDictionary<string, string?> settings,
     FakeScannerFactory? scanner = null,
-    bool signedIn = true,
-    FakePaperless? paperless = null) : WebApplicationFactory<App>
+    bool signedIn = true) : WebApplicationFactory<App>
 {
     readonly TempFolder _data = new();
     readonly TestDatabase _database = PostgresFixture.Instance.CreateDatabase();
@@ -46,16 +43,6 @@ public sealed class KennyWebFactory(
             builder.ConfigureTestServices(services => services
                 .AddAuthentication(o => o.DefaultScheme = TestUser.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestUser>(TestUser.SchemeName, _ => { }));
-        }
-
-        if (paperless is not null)
-        {
-            var token = Path.Combine(_data.Path, "paperless_token");
-            File.WriteAllText(token, FakePaperless.Token);
-            builder.UseSetting("Kenny:Paperless:TokenFile", token);
-            builder.ConfigureTestServices(services => services
-                .AddHttpClient<PaperlessClient>()
-                .ConfigurePrimaryHttpMessageHandler(() => paperless));
         }
 
         if (scanner is not null)

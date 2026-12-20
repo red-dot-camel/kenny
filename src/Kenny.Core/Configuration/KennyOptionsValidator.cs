@@ -24,9 +24,6 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         var paperless = options.Paperless;
         var ocr = options.Ocr;
 
-        if (string.IsNullOrWhiteSpace(paperless.SignInGroup))
-            errors.Add("Kenny:Paperless:SignInGroup is required: only members of this Paperless group may sign in.");
-
         if (string.IsNullOrWhiteSpace(options.SignIn.KeyFolder))
             errors.Add("Kenny:SignIn:KeyFolder is required: the keys that encrypt the sign-in cookie live there.");
 
