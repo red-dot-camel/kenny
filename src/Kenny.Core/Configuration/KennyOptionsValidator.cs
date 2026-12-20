@@ -88,6 +88,18 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
             && (IsSameOrChild(options.Archive.Folder, options.Jobs.Folder)
                 || IsSameOrChild(options.Jobs.Folder, options.Archive.Folder)))
             errors.Add("Kenny:Archive:Folder must be separate from Kenny:Jobs:Folder.");
+        if (options.Jobs.PdfMaxBytes is < 1 or > 1_000_000_000)
+            errors.Add("Kenny:Jobs:PdfMaxBytes must be between 1 and 1000000000.");
+        if (options.Jobs.PdfMaxFiles is < 1 or > 100)
+            errors.Add("Kenny:Jobs:PdfMaxFiles must be between 1 and 100.");
+        if (options.Jobs.PdfMaxPages is < 1 or > 10_000)
+            errors.Add("Kenny:Jobs:PdfMaxPages must be between 1 and 10000.");
+        if (string.IsNullOrWhiteSpace(options.Archive.Folder))
+            errors.Add("Kenny:Archive:Folder is required.");
+        else if (!string.IsNullOrWhiteSpace(options.Jobs.Folder)
+            && (IsSameOrChild(options.Archive.Folder, options.Jobs.Folder)
+                || IsSameOrChild(options.Jobs.Folder, options.Archive.Folder)))
+            errors.Add("Kenny:Archive:Folder must be separate from Kenny:Jobs:Folder.");
         errors.AddRange(CheckDatabase(options.Database));
 
         return errors;

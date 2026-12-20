@@ -48,11 +48,12 @@ public sealed partial class ReviewNavigator(
         if (job is not { State: JobState.Review })
             return null;
         var pages = await processor.PagesAsync(jobId, cancellationToken).ConfigureAwait(false) ?? [];
+        var embedded = await folders.ReadTextAsync(jobId, JobFolders.EmbeddedText, cancellationToken).ConfigureAwait(false);
         var tesseract = await folders.ReadTextAsync(jobId, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false);
         var mistral = await folders.ReadTextAsync(jobId, JobFolders.MistralText, cancellationToken).ConfigureAwait(false);
         var proposal = await processor.ProposalAsync(jobId, cancellationToken).ConfigureAwait(false);
         var (draft, save) = await drafts.OpenAsync(jobId, cancellationToken).ConfigureAwait(false);
-        return new ReviewSnapshot(job, pages, tesseract, mistral, proposal, contexts.Get(), draft, save.Status);
+        return new ReviewSnapshot(job, pages, embedded, tesseract, mistral, proposal, contexts.Get(), draft, save.Status);
     }
 
     /// <summary>

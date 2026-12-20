@@ -132,6 +132,10 @@ public sealed class JobHarness : IAsyncDisposable
 
     public Kenny.Core.Ai.Spending Spending => _provider.GetRequiredService<Kenny.Core.Ai.Spending>();
     public JobProcessor Processor => _provider.GetRequiredService<JobProcessor>();
+    public PdfIntake PdfIntake => _provider.GetRequiredService<PdfIntake>();
+    public Kenny.Core.Archive.ArchiveBlobStore Archive => _provider.GetRequiredService<Kenny.Core.Archive.ArchiveBlobStore>();
+    public string ArchiveRoot => System.IO.Path.Combine(_data.Path, "archive");
+    public T GetRequired<T>() where T : notnull => _provider.GetRequiredService<T>();
     public Kenny.Core.Access.SignInService SignIn => _provider.GetRequiredService<Kenny.Core.Access.SignInService>();
     public Kenny.Core.Access.AccountService Accounts => _provider.GetRequiredService<Kenny.Core.Access.AccountService>();
     public PaperlessClient PaperlessClient => _provider.GetRequiredService<PaperlessClient>();

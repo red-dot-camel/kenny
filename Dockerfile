@@ -12,7 +12,7 @@ RUN dotnet publish src/Kenny.Web/Kenny.Web.csproj -c Release -o /app --no-restor
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ocrmypdf tesseract-ocr-deu tesseract-ocr-eng ghostscript \
+    && apt-get install -y --no-install-recommends ocrmypdf poppler-utils tesseract-ocr-deu tesseract-ocr-eng ghostscript \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .

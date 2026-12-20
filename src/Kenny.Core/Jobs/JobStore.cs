@@ -44,6 +44,23 @@ public sealed class JobStore(IDbContextFactory<KennyDb> databases, JobEvents eve
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    internal async Task<Job> AddPdfAsync(Job job, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        if (job.OriginalSha256 is not { Length: 64 } sha256)
+            throw new ArgumentException("A PDF intake job needs an original SHA-256.", nameof(job));
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({sha256}, 0))", cancellationToken).ConfigureAwait(false);
+        job.ExactDuplicate = await db.Jobs.AnyAsync(j => j.OriginalSha256 == sha256, cancellationToken).ConfigureAwait(false);
+        db.Jobs.Add(job);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        events.Raise(job.Id);
+        return job.Copy();
+    }
+
     public async Task<Job?> GetAsync(string jobId, CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);

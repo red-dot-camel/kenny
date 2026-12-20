@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Logging.Console;
@@ -109,6 +110,8 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHealthChecks();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
+builder.Services.Configure<FormOptions>(form => form.MultipartBodyLengthLimit = 1_000_000_000);
 
 // TLS ends at the DSM reverse proxy. The container port is bound to 127.0.0.1 on the NAS,
 // so only the proxy can reach it and its forwarded headers are trusted.
@@ -150,6 +153,7 @@ app.MapHealthChecks("/healthz").AllowAnonymous();
 app.MapAccessEndpoints();
 app.MapJobEndpoints();
 app.MapArchiveEndpoints();
+app.MapPdfEndpoints();
 app.MapStaticAssets().AllowAnonymous();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

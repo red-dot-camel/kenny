@@ -29,13 +29,18 @@ public sealed partial class ExternalTool(ILogger<ExternalTool> logger)
 
         using var process = new Process { StartInfo = start };
         var stderr = new StringBuilder();
+        var stdout = new StringBuilder();
         process.ErrorDataReceived += (_, e) =>
         {
             // Bounded, so a chatty tool cannot fill memory.
             if (e.Data is not null && stderr.Length < 64 * 1024)
                 stderr.AppendLine(e.Data);
         };
-        process.OutputDataReceived += (_, _) => { };
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is not null && stdout.Length < 64 * 1024)
+                stdout.AppendLine(e.Data);
+        };
         try
         {
             process.Start();
@@ -61,11 +66,11 @@ public sealed partial class ExternalTool(ILogger<ExternalTool> logger)
             cancellationToken.ThrowIfCancellationRequested();
             var seconds = (long)timeout.TotalSeconds;
             LogTimeout(tool, seconds);
-            return new ToolResult(-1, true, stderr.ToString());
+            return new ToolResult(-1, true, stderr.ToString(), stdout.ToString());
         }
         var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         LogFinished(tool, process.ExitCode, elapsed);
-        return new ToolResult(process.ExitCode, false, stderr.ToString());
+        return new ToolResult(process.ExitCode, false, stderr.ToString(), stdout.ToString());
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Tool} exited with {ExitCode} after {ElapsedMs} ms")]

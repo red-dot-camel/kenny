@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
+using Kenny.Core.Documents;
 using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
@@ -34,7 +35,7 @@ public sealed class JobProcessingTests
         var job = await kenny.ScanAndProcessAsync();
 
         Assert.Equal(JobState.Review, job.State);
-        Assert.Equal(OcrEngine.Tesseract, job.TextSource);
+        Assert.Equal(PageTextEngine.Tesseract, job.TextSource);
         Assert.Null(job.MistralProblem);
         Assert.True(kenny.Folders.Exists(job.Id, JobFolders.DocumentPdf));
         Assert.True(kenny.Folders.Exists(job.Id, JobFolders.EnhancedPage(1)));
@@ -54,7 +55,7 @@ public sealed class JobProcessingTests
         var job = await kenny.ScanAndProcessAsync();
 
         Assert.Equal(JobState.Review, job.State);
-        Assert.Equal(OcrEngine.Mistral, job.TextSource);
+        Assert.Equal(PageTextEngine.Mistral, job.TextSource);
         Assert.Equal(1, job.MistralPages);
         Assert.Equal(4000, job.CostMicroUsd);
         Assert.Equal("# Synthetisches Testdokument", await File.ReadAllTextAsync(kenny.Folders.File(job.Id, JobFolders.MistralText), Ct));
@@ -108,7 +109,7 @@ public sealed class JobProcessingTests
         var job = await kenny.ScanAndProcessAsync();
 
         Assert.Equal(JobState.Review, job.State);
-        Assert.Equal(OcrEngine.Tesseract, job.TextSource);
+        Assert.Equal(PageTextEngine.Tesseract, job.TextSource);
         Assert.Equal(MistralOcrProblem.ServerError, job.MistralProblem);
         Assert.Equal(0, job.CostMicroUsd);
     }
@@ -123,7 +124,7 @@ public sealed class JobProcessingTests
         var job = await kenny.ScanAndProcessAsync();
 
         Assert.Equal(MistralOcrProblem.DailyLimit, job.MistralProblem);
-        Assert.Equal(OcrEngine.Tesseract, job.TextSource);
+        Assert.Equal(PageTextEngine.Tesseract, job.TextSource);
         Assert.Equal(0, mistral.OcrRequests);
     }
 
