@@ -12,9 +12,10 @@
     </div>
     <div class="flex flex-wrap items-center gap-2">
         <span class="badge">@_selected.Count selected</span>
+        <a class="btn btn-primary no-underline hover:no-underline" href="research/ask">Ask Kenny</a>
         <a class="btn no-underline hover:no-underline @(_selected.Count == 0 ? "pointer-events-none opacity-50" : "")"
            href="research/selection.json">Export selection</a>
-        <a class="btn btn-primary no-underline hover:no-underline @(_selected.Count == 0 ? "pointer-events-none opacity-50" : "")"
+        <a class="btn no-underline hover:no-underline @(_selected.Count == 0 ? "pointer-events-none opacity-50" : "")"
            href="research/selection.zip">Download originals</a>
     </div>
 </div>

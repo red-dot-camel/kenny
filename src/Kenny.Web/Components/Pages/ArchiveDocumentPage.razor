@@ -126,6 +126,9 @@ else
     [Parameter]
     public Guid Id { get; set; }
 
+    [SupplyParameterFromQuery(Name = "page")]
+    public Guid? CitationPage { get; set; }
+
     [CascadingParameter]
     Task<AuthenticationState>? Authentication { get; set; }
 
@@ -158,6 +161,9 @@ else
                 _draft.Metadata.Fields.Add(new DraftField { Name = definition.Name });
             _draft.Metadata.Fields.Sort((a, b) => StringComparer.Ordinal.Compare(a.Name, b.Name));
         }
+        _page = CitationPage is Guid pageId
+            ? Math.Max(0, _snapshot?.Document.Pages.OrderBy(p => p.Number).ToList().FindIndex(p => p.Id == pageId) ?? 0)
+            : 0;
         _dirty = false;
         _loaded = true;
     }
