@@ -15,7 +15,7 @@
 | [AGENTS.md](AGENTS.md) | Working rules and coding conventions, for people and coding agents |
 | [docs/ui-plan.md](docs/ui-plan.md) | Plan for the screens, step by step |
 | [docs/paperless-architecture-review.md](docs/paperless-architecture-review.md) | How Paperless-ngx is built and what Kenny does differently as an archive; the owner's decisions A1 to A8 |
-| [docs/paperless-import-notes.md](docs/paperless-import-notes.md) | What the former upload taught about Paperless's API, for the import |
+| [docs/paperless-import-notes.md](docs/paperless-import-notes.md) | Paperless API lessons, source read coverage and offline import dry run |
 | [docs/history/](docs/history/) | Completed handovers: the scan app from OmNom Intelligence, the move to PostgreSQL |
 | [examples/context.example.json](examples/context.example.json) | The archive context, with synthetic data |
 
