@@ -400,13 +400,49 @@ None while Kenny uploads nothing (decision 24). With the upload, OmNom's `replan
 
 ## Roadmap
 
-The first plan (skeleton, ported rules, pipeline, AI step and review, development Paperless) is done; the real HP scanner is checked, production waits for the deployment. The owner decided on 2026-12-20 to grow Kenny into a document archive of its own, built around AI, that replaces Paperless after a one-time import ([paperless-architecture-review.md](paperless-architecture-review.md), decisions A1 to A8). The foundations, PostgreSQL and Kenny's own accounts, are in place ([history/archive-foundation-handover.md](history/archive-foundation-handover.md)). What follows is a proposal; the owner picks the order, and an overall concept for the archive comes first.
+The scan pipeline, rules, AI proposals and review are in place. The real HP scanner has been checked. PostgreSQL and accounts are in place ([foundation handover](history/archive-foundation-handover.md)). The [product vision](vision.md) sets the direction; the [architecture review](paperless-architecture-review.md) records the archive decisions.
 
-1. **Archive core.** A `Document` model in PostgreSQL (originals and derived files, content per OCR engine, taxonomy: correspondents, document types, tags, typed custom fields) and a content-addressed blob store (SHA-256, immutable, temp file then rename; review 5.3). A finished job files a `Document` in Kenny; jobs accepted before this keep their folders and are filed from them. The archive context moves from `context.json` into these tables (decision 22).
-2. **AI layer.** `Microsoft.Extensions.AI` (`IChatClient`) with Mistral as the first implementation; the OCR client becomes a provider too. Provenance per proposed value (model, prompt version, reviewer's decision) and the cost ledger per provider and task (review 5.5).
-3. **Search.** PostgreSQL full text (`german` and `english`, `pg_trgm`), then embeddings with `pgvector` and hybrid ranking (review 5.2).
-4. **Archive UI.** Browse, search and view documents; edit metadata with the review's components.
-5. **Paperless import.** One-time import through the Paperless exporter or REST API, with a dry run and a report of counts ([paperless-import-notes.md](paperless-import-notes.md)).
-6. **More sources.** Upload, consume folder, mail, all as jobs through the same review.
-7. **Review and scanning screens** as planned in [ui-plan.md](ui-plan.md), and page editing in the review (rotate, delete, reorder, restore, rescan, append).
-8. **Deployment on the NAS** (above), then production with the owner's go-ahead.
+This is a proposed development plan, not a change to current behaviour. Each phase ends with a user-visible outcome. Confirm the relevant [open product choices](vision.md#10-product-choices-to-confirm-before-implementation) before changing existing decisions.
+
+### 1. Capture a pile of mail and review it later
+
+Deliver in small steps, using the existing job runner and review rather than building a generic workflow engine up front.
+
+1. **Protect captured work.** Resolve decision 16 first. Separate disposable artefacts from captured pages and drafts. Verify that captured work survives the retention interval, restart and a failed analysis, while explicit discard still works.
+2. **Scan continuously.** Remember scanner and preset, confirm capture, offer *Scan next document* as soon as the scanner is free and group jobs by session. Test with deliberately slow analysis and the fake scanner. Include page-by-page controls and feedback from the [UI plan](ui-plan.md).
+3. **Resume and review.** Separate processing, review and recovery in the inbox. Add visible autosave, inline evidence, keyboard navigation, *Skip* and *Accept & next*. Verify that another browser can resume a draft and that a failed save cannot advance the queue.
+4. **Upload PDFs.** Separate capture source from shared processing. Preserve originals, handle existing text and multiple files, and surface failures per file. Use the same review inbox.
+
+**Exit check:** capture several sets without waiting for AI, close the browser, then finish on another device. Check the [interaction budgets](vision.md#8-speed-and-friction-budgets). Continue improving page editing (rotate, delete, reorder, restore, rescan, append) and mixed-stack splitting beyond this first loop.
+
+### 2. File independent archive documents
+
+Create a PostgreSQL `Document` model with originals, derivatives, content per OCR engine, correspondents, types, tags and typed custom fields. Move archive context from `context.json` into these tables (decision 22). Store immutable originals by SHA-256 with atomic writes (architecture review 5.3). Reuse review components for viewing and editing.
+
+File on acceptance and migrate already accepted jobs without losing their folders or creating duplicates on retry. Introduce `Microsoft.Extensions.AI` for chat, a separate OCR provider interface, Mistral first, per-value provenance and cost accounting per provider and task.
+
+**Exit check:** a previously accepted scan and a newly uploaded PDF can both be opened and edited independently of their jobs. Editing metadata leaves original bytes unchanged.
+
+### 3. Find and retrieve documents without AI
+
+Build German and English PostgreSQL full-text search with `pg_trgm`, filters, saved searches, previews, highlights, download and export. Preserve research selections and context across devices.
+
+**Exit check:** with AI offline, find a document by text and metadata, inspect the matching passage and export a selection. Measure indexed search against a representative synthetic archive.
+
+### 4. Bring the Paperless archive home
+
+Use the development instance to evaluate the exporter or read-only REST API ([import notes](paperless-import-notes.md)). Build inventory, mapping, dry run, resumable import, duplicate detection, reconciliation and a report. Keep optional quality assessment and AI enrichment separate.
+
+**Exit check:** interrupt and repeat a development import, reconcile counts and file integrity, and account for unsupported data. Before production cutover, complete [NAS deployment](#deployment-on-the-nas), verify backup and restore of the database and files together, and obtain the owner's go-ahead. Do not retire Paperless until the migration is verified.
+
+### 5. Ask questions of the archive
+
+Add embeddings with `pgvector`, hybrid retrieval, scoped conversations, page citations, structured queries, deterministic calculations and document comparison. Let users move between filters and chat without losing their selection.
+
+**Exit check:** answer a comparative question over a selected synthetic collection, reproduce the calculation from cited documents and identify missing evidence.
+
+### 6. Improve the archive a little at a time
+
+Build optional maintenance sessions for duplicates, correspondent consolidation, metadata corrections and poor OCR. Preview bulk changes, preserve decisions and reuse accepted examples. Extend provider coverage to Lumo and local models as needed. Later sources (consume folder, mail, API) should reuse the ingest workflow.
+
+**Exit check:** stop mid-session, resume without repeating accepted work and verify the scope of a proposed bulk correction. Check that background work does not starve capture or interactive search.

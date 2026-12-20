@@ -1,6 +1,6 @@
 # Paperless: what Kenny learned about writing to it
 
-Kenny uploaded reviewed documents to Paperless-ngx until 2026-12-20, when the owner removed the upload (decision 24 in [design.md](design.md), reversing A1 of [paperless-architecture-review.md](paperless-architecture-review.md)): Kenny keeps its documents itself, and there is no parallel upload to Kenny and Paperless. The Paperless archive comes into Kenny later through a one-time import (item 5 of the [roadmap](design.md#roadmap)).
+Kenny uploaded reviewed documents to Paperless-ngx until 2026-12-20, when the owner removed the upload (decision 24 in [design.md](design.md), reversing A1 of [paperless-architecture-review.md](paperless-architecture-review.md)): Kenny keeps its documents itself, and there is no parallel upload to Kenny and Paperless. The Paperless archive comes into Kenny later through a one-time import (see the [roadmap](design.md#roadmap)).
 
 This note keeps what the upload taught, so the import and any later export do not have to find it out again. The code is in Git history: the last version with the upload is the merge of pull request #18 (`97022a8`), with `src/Kenny.Core/Paperless/DocumentUploader.cs`, `src/Kenny.Core/Jobs/UploadStep.cs`, `tests/Kenny.Tests/Paperless/UploadTests.cs` and `tests/Kenny.Tests/Live/LivePaperlessTests.cs`.
 

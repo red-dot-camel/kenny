@@ -8,6 +8,7 @@
 
 | Document | Contents |
 | --- | --- |
+| [docs/vision.md](docs/vision.md) | Product vision: Ingest, Research and Maintenance, connected by resumable jobs |
 | [docs/design.md](docs/design.md) | The design, the owner's decisions, the configuration table and the roadmap. Read it before changing behaviour |
 | [docs/development.md](docs/development.md) | Developer set-up: prerequisites, private files, database, build, test, run, debugging, scanners, development Paperless |
 | [AGENTS.md](AGENTS.md) | Working rules and coding conventions, for people and coding agents |

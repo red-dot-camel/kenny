@@ -9,7 +9,7 @@ The redesign (decision 21, [design.md](design.md#look-and-feel)) gave Kenny his 
 - **Saving is invisible.** Every change is saved when the field loses focus, but nothing confirms it. That makes people hesitate to leave the page.
 - **Problems are hard to act on.** Problems that block *Accept* are listed above the buttons but don't point to their field, and the field doesn't show that it is wrong.
 - **Scanning page by page needs the mouse.** The user stands at the glass, turns a page and has to click *Next page* each time.
-- **After *Accept*, the trail ends.** *Done* says who accepted the job and when, but the home page doesn't show what was filed recently, and there is no archive view yet (roadmap item 4 in [design.md](design.md#roadmap)).
+- **After *Accept*, the trail ends.** *Done* says who accepted the job and when, but the home page doesn't show what was filed recently, and there is no archive view yet (see the [archive and search phases](design.md#roadmap)).
 
 ## Steps
 
