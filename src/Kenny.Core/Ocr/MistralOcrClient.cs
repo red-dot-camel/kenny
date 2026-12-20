@@ -80,12 +80,19 @@ public sealed partial class MistralOcrClient(
         }
         if (answer?.Pages is not { } pages)
             return new MistralOcrResult(null, 0, MistralOcrProblem.InvalidResponse, code);
-        var text = string.Join("\n\n", pages.OrderBy(p => p.Index).Select(p => p.Markdown?.Trim() ?? "")).Trim();
+        var pageTexts = pages
+            .OrderBy(p => p.Index)
+            .Select(p => new OcrPageText(p.Index + 1, p.Markdown?.Trim() ?? ""))
+            .ToList();
+        if (pageTexts.Select(p => p.Number).Distinct().Count() != pageTexts.Count
+            || pageTexts.Where((page, index) => page.Number != index + 1).Any())
+            return new MistralOcrResult(null, 0, MistralOcrProblem.InvalidResponse, code);
+        var text = string.Join("\n\n", pageTexts.Select(p => p.Text)).Trim();
         var charged = answer.Usage?.PagesProcessed ?? pages.Count;
         LogRead(charged, text.Length);
         return text.Length == 0
-            ? new MistralOcrResult(null, charged, MistralOcrProblem.EmptyText, code)
-            : new MistralOcrResult(text, charged, null, code);
+            ? new MistralOcrResult(null, charged, MistralOcrProblem.EmptyText, code, pageTexts)
+            : new MistralOcrResult(text, charged, null, code, pageTexts);
     }
 
     TimeSpan Delay(int attempt, TimeSpan? retryAfter)

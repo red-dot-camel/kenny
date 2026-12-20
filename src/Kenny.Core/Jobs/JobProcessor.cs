@@ -74,7 +74,23 @@ public sealed partial class JobProcessor(
         if (!folders.Exists(jobId, JobFolders.PagesJson))
             return null;
         await using var stream = File.OpenRead(folders.File(jobId, JobFolders.PagesJson));
-        return await JsonSerializer.DeserializeAsync<List<EnhancedPage>>(stream, Json, cancellationToken).ConfigureAwait(false);
+        var pages = await JsonSerializer.DeserializeAsync<List<EnhancedPage>>(stream, Json, cancellationToken).ConfigureAwait(false);
+        return pages is null ? null : PageMappings.Identify(pages, folders.Pages(jobId));
+    }
+
+    /// <summary>The OCR page texts and their source-page references for <paramref name="engine"/>.</summary>
+    public async Task<IReadOnlyList<OcrPage>?> OcrPagesAsync(string jobId, OcrEngine engine, CancellationToken cancellationToken)
+    {
+        var name = engine switch
+        {
+            OcrEngine.Tesseract => JobFolders.TesseractPagesJson,
+            OcrEngine.Mistral => JobFolders.MistralPagesJson,
+            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Not one OCR engine."),
+        };
+        if (!folders.Exists(jobId, name))
+            return null;
+        await using var stream = File.OpenRead(folders.File(jobId, name));
+        return await JsonSerializer.DeserializeAsync<List<OcrPage>>(stream, Json, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -120,6 +136,7 @@ public sealed partial class JobProcessor(
         // A job of blank pages only keeps them all: an empty PDF helps no one.
         if (pages.All(p => p.Blank))
             pages = [.. pages.Select(p => p with { Blank = false })];
+        pages = [.. PageMappings.Identify(pages, scans)];
         await folders.WriteAsync(job.Id, JobFolders.PagesJson, JsonSerializer.SerializeToUtf8Bytes(pages, Json), cancellationToken).ConfigureAwait(false);
         var blank = pages.Count(p => p.Blank);
         await store.UpdateAsync(job.Id, j => j.BlankPages = blank, cancellationToken).ConfigureAwait(false);
@@ -131,7 +148,9 @@ public sealed partial class JobProcessor(
 
     async Task<bool> TesseractAsync(Job job, IReadOnlyList<EnhancedPage> pages, CancellationToken cancellationToken)
     {
-        if (folders.Exists(job.Id, JobFolders.DocumentPdf) && folders.Exists(job.Id, JobFolders.TesseractText))
+        if (folders.Exists(job.Id, JobFolders.DocumentPdf)
+            && folders.Exists(job.Id, JobFolders.TesseractText)
+            && folders.Exists(job.Id, JobFolders.TesseractPagesJson))
             return true;
         await SetStepAsync(job.Id, ProcessingStep.Tesseract, cancellationToken).ConfigureAwait(false);
         var images = pages.Where(p => !p.Blank).Select(p => folders.File(job.Id, JobFolders.EnhancedPage(p.Number))).ToList();
@@ -150,8 +169,11 @@ public sealed partial class JobProcessor(
                 return false;
             }
             var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            // Tesseract marks page breaks with form feeds; they mean nothing to the AI or the review.
-            var text = (await File.ReadAllTextAsync(sidecar, cancellationToken).ConfigureAwait(false)).Replace('\f', '\n').Trim();
+            var sidecarText = await File.ReadAllTextAsync(sidecar, cancellationToken).ConfigureAwait(false);
+            var ocrPages = PageMappings.Tesseract(sidecarText, pages);
+            // The combined file keeps its existing shape for AI and OmNom parity; page boundaries stay in the JSON record.
+            var text = sidecarText.Replace('\f', '\n').Trim();
+            await folders.WriteAsync(job.Id, JobFolders.TesseractPagesJson, JsonSerializer.SerializeToUtf8Bytes(ocrPages, Json), cancellationToken).ConfigureAwait(false);
             await folders.WriteTextAsync(job.Id, JobFolders.TesseractText, text, cancellationToken).ConfigureAwait(false);
             folders.MoveInto(job.Id, output, JobFolders.DocumentPdf);
             await store.UpdateAsync(job.Id, j =>
@@ -176,7 +198,8 @@ public sealed partial class JobProcessor(
     async Task MistralAsync(Job job, CancellationToken cancellationToken)
     {
         var settings = options.CurrentValue;
-        if (settings.Ocr.Engine == OcrEngine.Tesseract || folders.Exists(job.Id, JobFolders.MistralText))
+        if (settings.Ocr.Engine == OcrEngine.Tesseract
+            || folders.Exists(job.Id, JobFolders.MistralText) && folders.Exists(job.Id, JobFolders.MistralPagesJson))
             return;
         var current = await store.GetAsync(job.Id, cancellationToken).ConfigureAwait(false);
         if (current?.MistralProblem is not null)
@@ -200,6 +223,21 @@ public sealed partial class JobProcessor(
         // Recorded before the text is written: a crash in between counts the pages twice, never not at all.
         if (result.Pages > 0)
             await spending.RecordAsync(job.Id, CostKind.Ocr, result.Pages, cost, cancellationToken).ConfigureAwait(false);
+        if (result.PageTexts is { Count: > 0 })
+        {
+            var sourcePages = await PagesAsync(job.Id, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("Mistral OCR ran before the page manifest existed.");
+            if (result.PageTexts.Count == sourcePages.Count(p => !p.Blank)
+                && result.PageTexts.Select(p => p.Number).SequenceEqual(Enumerable.Range(1, result.PageTexts.Count)))
+            {
+                var ocrPages = PageMappings.Mistral(result.PageTexts, sourcePages);
+                await folders.WriteAsync(job.Id, JobFolders.MistralPagesJson, JsonSerializer.SerializeToUtf8Bytes(ocrPages, Json), cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                result = result with { Text = null, Problem = MistralOcrProblem.InvalidResponse };
+            }
+        }
         if (result.Text is { } text)
             await folders.WriteTextAsync(job.Id, JobFolders.MistralText, text, cancellationToken).ConfigureAwait(false);
         await store.UpdateAsync(job.Id, j =>

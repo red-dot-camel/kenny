@@ -37,12 +37,28 @@ public sealed class MistralOcrClientTests : IDisposable
 
         Assert.Equal("# Seite eins\n\nSeite zwei", result.Text);
         Assert.Equal(2, result.Pages);
+        Assert.Equal(
+            [new OcrPageText(1, "# Seite eins"), new OcrPageText(2, "Seite zwei")],
+            result.PageTexts);
         Assert.Null(result.Problem);
         var request = Assert.Single(_mistral.Server.LogEntries).RequestMessage ?? throw new InvalidOperationException("No request.");
         Assert.Equal("Bearer test-key", request.Headers?["Authorization"].Single());
         using var body = JsonDocument.Parse(request.Body ?? "{}");
         Assert.Equal("mistral-ocr-test", body.RootElement.GetProperty("model").GetString());
         Assert.Equal("data:application/pdf;base64,AQID", body.RootElement.GetProperty("document").GetProperty("document_url").GetString());
+    }
+
+    [Fact]
+    public async Task Engine_page_indexes_are_ordered_and_kept_for_source_mapping()
+    {
+        _mistral.Ocr(200, """{"pages":[{"index":1,"markdown":"Seite zwei"},{"index":0,"markdown":"Seite eins"}]}""");
+
+        var result = await Client().ReadAsync([1], Ct);
+
+        Assert.Equal("Seite eins\n\nSeite zwei", result.Text);
+        Assert.Equal(
+            [new OcrPageText(1, "Seite eins"), new OcrPageText(2, "Seite zwei")],
+            result.PageTexts);
     }
 
     [Fact]
