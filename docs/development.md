@@ -108,6 +108,8 @@ In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP a
 
 *Settings* in the header changes the general settings while Kenny runs (date format, Mistral limit, job retention, session length) and the database-backed archive context; admins also see *Accounts*. General values override `appsettings*.json` and environment variables; archive-context saves update the provider and export `context.json` ([design.md](design.md#settings)). The complete settings table is in [design.md](design.md#configuration).
 
+Archive originals and derivatives use `Kenny:Archive:Folder` (`data/archive` in development). This folder is distinct from job folders, private to the Kenny process and ignored by Git. The P3 Paperless importer is exercised only through synthetic in-process sources in `PaperlessImportTests`; it does not need a Paperless token, makes no Paperless request and makes no Mistral request.
+
 ### Mistral
 
 ```bash
@@ -208,4 +210,4 @@ docker run --rm --entrypoint /app/smoke-test.sh kenny:dev    # checks the OCR to
 docker run --rm -p 127.0.0.1:8080:8080 kenny:dev             # http://localhost:8080/healthz
 ```
 
-The image is based on `mcr.microsoft.com/dotnet/aspnet:10.0` (Ubuntu 24.04), runs as a non-root user, listens on port 8080 and keeps its job folders and sign-in keys in `/data`; it needs a PostgreSQL (`Kenny__Database__*`) to start. The Dockerfile avoids BuildKit-only features, so it also builds with the Docker on the NAS. Deployment is described in the [README](../README.md#deployment-on-the-nas) and [design.md](design.md#deployment-on-the-nas).
+The image is based on `mcr.microsoft.com/dotnet/aspnet:10.0` (Ubuntu 24.04), runs as a non-root user, listens on port 8080 and keeps jobs, archive blobs and sign-in keys in `/data`; it needs a PostgreSQL (`Kenny__Database__*`) to start. The Dockerfile avoids BuildKit-only features, so it also builds with the Docker on the NAS. Deployment is described in the [README](../README.md#deployment-on-the-nas) and [design.md](design.md#deployment-on-the-nas).

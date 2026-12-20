@@ -92,3 +92,15 @@ The report contains only counts, source IDs, field identifiers and diagnostic co
 The report flags unsupported custom fields, document-wide OCR without page attribution, notes, storage paths, tag parents and the need to assign a Kenny owner. Document links have no target field but are still checked against the source inventory. A resolved source link is not a persisted Kenny link. No page, media type, permission or owner is inferred. The plan itself contains private values; only the report may be shared.
 
 The dry run does not contact REST, prove coverage, parse the real export, read original bytes, inspect an existing Kenny archive or write to either system. P1 remains the separate check for REST/export discrepancies. No job, UI, live run, filing, enrichment or cutover is part of P2.
+
+### Resumable execution and reconciliation (P3)
+
+`PaperlessImporter` combines the P2 plan with a source that can open the supplied original bytes. The P3 interface is read-only and has no Paperless HTTP client. Tests use the in-process fake export and in-memory originals, make no Paperless requests and never invoke Mistral.
+
+One PostgreSQL job is prepared per stable source namespace and P2 plan fingerprint. It stores counts and one checkpoint for every mapped `(namespace, Paperless document ID, part 1)` source key. Checkpoints contain the expected lowercase SHA-256 and diagnostic state; titles, full text, notes, values and original bytes stay out of job rows. Pause, cancellation, failed reads and retries leave completed checkpoints untouched. A fresh importer instance can resume the job after process restart. Replaying a completed job returns the same document IDs and does not increase archive or vocabulary counts.
+
+Before D3 filing, the importer verifies the source stream's complete digest against the independent export and rewinds it for the writer. The media type must come from the source. P3 does not infer page identity and does not persist Paperless' document-wide OCR text. After the writer commits, P3 checks the source key, owner, mapped metadata, native fields, tags and the one original reference. A retry after a lost answer is still resolved by D3's source-key idempotency.
+
+The result reconciles every projected source document and original reference, distinct blobs, tag and field assignments, and P2's count of checked relationships. Correspondents, document types, custom fields, tags, document links, tag parents and storage paths are all checked against source inventories. Discrepancies, unresolved links and repeated or invalid source IDs stop filing; unsupported target shapes are retained as explicit issues. A resolved document link, tag parent or storage-path link is not falsely presented as a Kenny relationship. Vocabulary is created or reused by kind and exact name, never merged after a collision.
+
+This is a synthetic rehearsal, not a real exporter parser, a live development import or cutover. A later step must separately authorise and project the complete development export, prove matching REST scope and decide how unsupported values are handled before using the runner with real originals.

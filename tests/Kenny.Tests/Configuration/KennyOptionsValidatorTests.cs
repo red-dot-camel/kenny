@@ -24,11 +24,13 @@ public sealed class KennyOptionsValidatorTests
         var options = Valid();
         options.Jobs.RetentionDays = 366;
         options.Mistral.DailyLimitUsd = 1001;
+        options.Archive.Folder = "";
 
         var errors = KennyOptionsValidator.Check(options);
 
         Assert.Contains(errors, e => e.Contains("Kenny:Jobs:RetentionDays", StringComparison.Ordinal));
         Assert.Contains(errors, e => e.Contains("Kenny:Mistral:DailyLimitUsd", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("Kenny:Archive:Folder", StringComparison.Ordinal));
     }
 
     [Theory]

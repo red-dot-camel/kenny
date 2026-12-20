@@ -1,0 +1,240 @@
+using Kenny.Core.Access;
+using Kenny.Core.Archive;
+using Kenny.Core.Data;
+using Kenny.Core.Documents;
+using Kenny.Core.Paperless;
+using Kenny.Tests.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kenny.Tests.Paperless;
+
+public sealed class PaperlessImportTests
+{
+    const string SourceNamespace = "paperless:synthetic-p3";
+    static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_paused_import_resumes_after_restart_without_repeating_filed_documents()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithRelationships();
+        var importer = Importer(database, folder.Path);
+
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        var first = await importer.RunNextAsync(prepared.JobId, source, Ct);
+        Assert.Equal(PaperlessImportJobState.Running, first.State);
+        Assert.Equal(1, first.FiledDocuments);
+        Assert.Equal(1, first.PendingDocuments);
+        var paused = await importer.PauseAsync(prepared.JobId, Ct);
+        Assert.Equal(PaperlessImportJobState.Paused, paused.State);
+
+        var restarted = Importer(database, folder.Path);
+        var completed = await restarted.ResumeAsync(prepared.JobId, source, Ct);
+        Assert.Equal(PaperlessImportJobState.Completed, completed.State);
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(2, completed.FiledDocuments);
+        Assert.Equal(completed.ExpectedOriginalReferences, completed.VerifiedOriginalReferences);
+        Assert.Equal(completed.ExpectedRelationshipReferences, completed.VerifiedRelationshipReferences);
+        Assert.All(completed.Checkpoints, checkpoint =>
+        {
+            Assert.Equal(PaperlessImportCheckpointState.Filed, checkpoint.State);
+            Assert.Equal(1, checkpoint.Attempts);
+        });
+
+        var replay = await restarted.StartAsync(owner, SourceNamespace, source, Ct);
+        var repeated = await restarted.ResumeAsync(replay.JobId, source, Ct);
+        Assert.Equal(completed.JobId, repeated.JobId);
+        Assert.Equal(2, repeated.FiledDocuments);
+        Assert.All(repeated.Checkpoints, checkpoint => Assert.Equal(1, checkpoint.Attempts));
+        await using var verify = database.CreateDbContext();
+        Assert.Equal(2, await verify.Documents.CountAsync(Ct));
+        Assert.Equal(1, await verify.Set<Correspondent>().CountAsync(Ct));
+        Assert.Equal(1, await verify.Set<DocumentType>().CountAsync(Ct));
+        Assert.Equal(1, await verify.Set<DocumentTag>().CountAsync(Ct));
+        Assert.Equal(1, await verify.Set<DocumentField>().CountAsync(Ct));
+        Assert.Empty(source.Paperless.Requests);
+    }
+
+    [Fact]
+    public async Task A_failed_source_read_retries_only_its_checkpoint_after_restart()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var importer = Importer(database, folder.Path);
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        var failingId = source.Paperless.Documents[1].Id;
+        source.Failures.Add(failingId);
+
+        await Assert.ThrowsAsync<IOException>(() => importer.RunAsync(prepared.JobId, source, Ct));
+        var failed = await importer.GetAsync(prepared.JobId, Ct);
+        Assert.Equal(PaperlessImportJobState.Failed, failed.State);
+        Assert.Equal(1, failed.FiledDocuments);
+        Assert.Equal(1, failed.FailedDocuments);
+        Assert.Equal(1, failed.ExecutionIssues);
+        Assert.Contains(failed.Checkpoints, checkpoint =>
+            checkpoint.SourceItemId == failingId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            && checkpoint.Problem == "source-read-failed");
+
+        source.Failures.Clear();
+        var restarted = Importer(database, folder.Path);
+        var completed = await restarted.RetryAsync(prepared.JobId, source, Ct);
+        Assert.Equal(PaperlessImportJobState.Completed, completed.State);
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(0, completed.ExecutionIssues);
+        Assert.Equal(1, completed.Checkpoints[0].Attempts);
+        Assert.Equal(2, completed.Checkpoints[1].Attempts);
+        await using var verify = database.CreateDbContext();
+        Assert.Equal(2, await verify.Documents.CountAsync(Ct));
+        Assert.Empty(source.Paperless.Requests);
+    }
+
+    [Fact]
+    public async Task A_cancelled_item_resumes_from_its_pending_checkpoint_in_a_new_runner()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var importer = Importer(database, folder.Path);
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        var interruptedId = source.Paperless.Documents[1].Id;
+        source.Cancellations.Add(interruptedId);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => importer.RunAsync(prepared.JobId, source, Ct));
+        var interrupted = await importer.GetAsync(prepared.JobId, Ct);
+        Assert.Equal(PaperlessImportJobState.Running, interrupted.State);
+        Assert.Equal(1, interrupted.FiledDocuments);
+        Assert.Equal(1, interrupted.PendingDocuments);
+        Assert.Equal(0, interrupted.FailedDocuments);
+
+        source.Cancellations.Clear();
+        var completed = await Importer(database, folder.Path).ResumeAsync(prepared.JobId, source, Ct);
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(2, completed.FiledDocuments);
+        Assert.Equal(1, completed.Checkpoints[0].Attempts);
+        Assert.Equal(2, completed.Checkpoints[1].Attempts);
+        await using var verify = database.CreateDbContext();
+        Assert.Equal(2, await verify.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task An_original_with_a_different_hash_is_refused_before_filing()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var importer = Importer(database, folder.Path);
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        source.ChangedOriginals[source.Paperless.Documents[0].Id] = "changed synthetic original"u8.ToArray();
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => importer.RunAsync(prepared.JobId, source, Ct));
+        var result = await importer.GetAsync(prepared.JobId, Ct);
+        Assert.Equal(PaperlessImportJobState.Failed, result.State);
+        Assert.Equal(0, result.FiledDocuments);
+        Assert.Equal(1, result.FailedDocuments);
+        Assert.Equal(0, result.VerifiedOriginalReferences);
+        await using var verify = database.CreateDbContext();
+        Assert.Empty(await verify.Documents.ToListAsync(Ct));
+        Assert.False(Directory.Exists(Path.Combine(folder.Path, "originals")));
+        Assert.Empty(source.Paperless.Requests);
+    }
+
+    [Fact]
+    public async Task An_unresolved_source_relationship_stops_without_silently_omitting_it()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var paperless = new FakePaperless();
+        var first = paperless.AddDocument("Synthetic first");
+        var tag = paperless.AddLabel(paperless.Tags, "Synthetic tag");
+        first.Tags.Add(tag.Id);
+        first.Tags.Add(9999);
+        var source = new SyntheticImportSource(paperless);
+        var importer = Importer(database, folder.Path);
+
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        var result = await importer.RunNextAsync(prepared.JobId, source, Ct);
+        Assert.Equal(PaperlessImportJobState.Failed, result.State);
+        Assert.Equal(1, result.DryRunDiscrepancies);
+        Assert.Equal(1, result.ExecutionIssues);
+        Assert.False(result.IsReconciled);
+        await using var verify = database.CreateDbContext();
+        Assert.Empty(await verify.Documents.ToListAsync(Ct));
+        Assert.Empty(source.Paperless.Requests);
+    }
+
+    static PaperlessImporter Importer(TestDatabase database, string root)
+    {
+        var blobs = new ArchiveBlobStore(root);
+        return new PaperlessImporter(database, new DocumentWriter(database, blobs, TimeProvider.System), TimeProvider.System);
+    }
+
+    static SyntheticImportSource SourceWithDocuments()
+    {
+        var paperless = new FakePaperless();
+        paperless.AddDocument("Synthetic first").Original = "synthetic first original"u8.ToArray();
+        paperless.AddDocument("Synthetic second").Original = "synthetic second original"u8.ToArray();
+        return new(paperless);
+    }
+
+    static SyntheticImportSource SourceWithRelationships()
+    {
+        var source = SourceWithDocuments();
+        var correspondent = source.Paperless.AddLabel(source.Paperless.Correspondents, "Synthetic correspondent");
+        var type = source.Paperless.AddLabel(source.Paperless.DocumentTypes, "Synthetic type");
+        var tag = source.Paperless.AddLabel(source.Paperless.Tags, "Synthetic tag");
+        var field = source.Paperless.AddField("Synthetic source", "string");
+        var link = source.Paperless.AddField("Synthetic links", "documentlink");
+        var first = source.Paperless.Documents[0];
+        var second = source.Paperless.Documents[1];
+        first.Correspondent = correspondent.Id;
+        first.DocumentType = type.Id;
+        first.Tags.Add(tag.Id);
+        first.Fields[field.Id] = "Synthetic mapped value";
+        first.Fields[link.Id] = new System.Text.Json.Nodes.JsonArray(second.Id);
+        return source;
+    }
+
+    static async Task<int> AddOwnerAsync(TestDatabase database)
+    {
+        await using var db = database.CreateDbContext();
+        var owner = new Account
+        {
+            Username = "importer",
+            NormalizedUsername = "IMPORTER",
+            SecurityStamp = "synthetic",
+        };
+        db.Accounts.Add(owner);
+        await db.SaveChangesAsync(Ct);
+        return owner.Id;
+    }
+
+    sealed class SyntheticImportSource(FakePaperless paperless) : IPaperlessImportSource
+    {
+        public FakePaperless Paperless { get; } = paperless;
+        public HashSet<int> Failures { get; } = [];
+        public HashSet<int> Cancellations { get; } = [];
+        public Dictionary<int, byte[]> ChangedOriginals { get; } = [];
+
+        public PaperlessCoverageSource Export() => Paperless.Export();
+
+        public Task<PaperlessImportOriginal> OpenOriginalAsync(int sourceId, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Failures.Contains(sourceId))
+                throw new IOException("Synthetic source interruption.");
+            if (Cancellations.Contains(sourceId))
+                throw new OperationCanceledException("Synthetic process interruption.", cancellationToken);
+            var bytes = ChangedOriginals.TryGetValue(sourceId, out var changed)
+                ? changed
+                : Paperless.Documents.Single(document => document.Id == sourceId).Original;
+            return Task.FromResult(new PaperlessImportOriginal("application/pdf", new MemoryStream(bytes, writable: false)));
+        }
+    }
+}
