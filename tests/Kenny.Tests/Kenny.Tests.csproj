@@ -31,6 +31,7 @@
     <ProjectReference Include="..\..\src\Kenny.Core\Kenny.Core.csproj" />
     <ProjectReference Include="..\..\src\Kenny.Web\Kenny.Web.csproj" />
     <ProjectReference Include="..\..\tools\Kenny.FakeScanner\Kenny.FakeScanner.csproj" />
+    <ProjectReference Include="..\..\tools\Kenny.RecoveryRehearsal\Kenny.RecoveryRehearsal.csproj" />
   </ItemGroup>
 
   <ItemGroup>

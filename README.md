@@ -45,7 +45,18 @@ The image (`docker build -t kenny:dev .`, see [docs/development.md](docs/develop
 
 ## Deployment on the NAS
 
-Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-nas): a Compose project in `/volume1/docker/kenny` based on [deploy/docker-compose.yml](deploy/docker-compose.yml), with Kenny and its PostgreSQL (data in `./postgres`, password in `./postgres_password`, a nightly `pg_dump` into the backup), behind the DSM reverse proxy as `kenny.home.arpa` with a certificate from the existing mkcert CA. The exact commands will be added here, written so that they print no secrets, can be repeated safely and run unattended.
+Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-nas): a Compose project in `/volume1/docker/kenny` based on [deploy/docker-compose.yml](deploy/docker-compose.yml), with Kenny and its PostgreSQL (data in `./postgres`, password in `./postgres_password`, a nightly `pg_dump` into the backup), behind the DSM reverse proxy as `kenny.home.arpa` with a certificate from the existing mkcert CA. The exact deployment commands will be added here, written so that they print no secrets, can be repeated safely and run unattended.
+
+The local P4 rehearsal is implemented with [tools/recovery-rehearsal.sh](tools/recovery-rehearsal.sh) and [docs/development.md](docs/development.md#local-recovery-rehearsal). It restores synthetic database, job and archive data into an empty local environment; it does not exercise or certify a NAS restore.
+
+Before cutover, the owner must separately rehearse one real NAS backup:
+
+1. Stop writes while taking the database dump and copying the matching committed job folders and archive blob root into one private, dated backup set.
+2. Restore that set into a separate empty PostgreSQL database and separate `/data` tree, never over the live service or its volumes.
+3. Start a separate Kenny instance, open a representative draft and accepted history item, verify original and derivative SHA-256 values, and retrieve and search a representative document.
+4. Treat any missing or mismatched file, row, draft, blob or read as a failed rehearsal. Keep Kenny and Paperless unchanged, record only counts and IDs, and do not continue to cutover.
+
+That NAS step is owner-run and has not been performed by the local tooling or this change.
 
 ## Project layout
 
@@ -54,6 +65,7 @@ Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-n
 | `src/Kenny.Web` | Blazor Web App (interactive server): pages, sign-in, endpoints, hosting. No business logic |
 | `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Data` (the EF Core context `KennyDb` and its migrations), `Documents` and `Archive` (archive read/write contracts and immutable blobs), `Maintenance` (read-only suggestions), `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules` (ported from OmNom), `Paperless` (read-only coverage and resumable synthetic import), `Settings`, `Access` (accounts and sign-in) |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
+| `tools/Kenny.RecoveryRehearsal` | Synthetic database, job and archive restore verifier; used by `tools/recovery-rehearsal.sh` |
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tools/paperless-dev` | Creates the `kenny` user in the development Paperless |
 | `tests/Kenny.Tests` | All tests |
