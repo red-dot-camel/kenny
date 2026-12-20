@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using ImageMagick;
+using Kenny.Core.Access;
 using Kenny.Core.Jobs;
 using Kenny.Tests.Escl;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -45,6 +47,43 @@ public sealed partial class JobFlowTests
         using var image = await WaitForPageAsync(client, jobPage + "/pages/1");
         Assert.Equal("image/jpeg", image.Content.Headers.ContentType?.MediaType);
         Assert.Contains("no-store", image.Headers.CacheControl?.ToString() ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Duplex_shows_saved_pages_and_a_repeat_action_and_remembers_the_selection()
+    {
+        await using var scanner = new FakeScannerFactory(new Dictionary<string, string?> { ["PageDelayMs"] = "60000", ["PagesInFeeder"] = "1" });
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(Settings) { ["Kenny:Mistral:DailyLimitUsd"] = "0" }, scanner);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var accounts = app.Services.GetRequiredService<AccountService>();
+        Assert.True((await accounts.CreateAsync(TestUser.Username, null, "Synthetic account passphrase", true, null, Ct)).Succeeded);
+        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        Assert.DoesNotContain("Scan again", home, StringComparison.Ordinal);
+        var path = await PostScanAsync(client, home);
+        await scanner.ReleasePageAsync(Ct);
+
+        var live = await WaitForMarkupAsync(client, path, "1 page saved so far.");
+        Assert.Contains("Latest page", live, StringComparison.Ordinal);
+        Assert.DoesNotContain("Scan next document", live, StringComparison.Ordinal);
+        await scanner.ReleasePageAsync(Ct);
+
+        var saved = await WaitForMarkupAsync(client, path, "Capture saved: 2 pages.");
+        Assert.Contains("Scan next document", saved, StringComparison.Ordinal);
+        Assert.Contains($"{path.TrimStart('/')}/thumbnails/1", saved, StringComparison.Ordinal);
+        using var thumbnail = await client.GetAsync(new Uri(path + "/thumbnails/1", UriKind.Relative), Ct);
+        thumbnail.EnsureSuccessStatusCode();
+        Assert.True(thumbnail.Headers.CacheControl?.NoStore);
+        using var image = new MagickImage(await thumbnail.Content.ReadAsByteArrayAsync(Ct));
+        Assert.InRange(image.Width, 1u, 240u);
+        Assert.InRange(image.Height, 1u, 320u);
+
+        using var anotherBrowser = app.CreateClient();
+        var remembered = await anotherBrowser.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        Assert.Contains("Scan again", remembered, StringComparison.Ordinal);
+        var store = app.Services.GetRequiredService<JobStore>();
+        Assert.Equal(new CaptureSelection("Test scanner", "duplex"), await store.LastCaptureAsync(TestUser.Username, Ct));
+        Assert.Null(await store.LastCaptureAsync("someone-else", Ct));
+        Assert.NotEqual(path, await PostScanAsync(client, saved));
     }
 
     [Fact]
@@ -168,6 +207,7 @@ public sealed partial class JobFlowTests
     [InlineData("/jobs/not-a-job/pages/1")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef/pages/1")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef/enhanced/1")]
+    [InlineData("/jobs/0123456789abcdef0123456789abcdef/thumbnails/1")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef/document.pdf")]
     [InlineData("/jobs/..%2F..%2Fetc/document.pdf")]
     public async Task Page_image_of_an_unknown_job_is_not_found(string path)
@@ -191,6 +231,36 @@ public sealed partial class JobFlowTests
             response.Dispose();
             await Task.Delay(50, Ct);
         }
+    }
+
+    static async Task<string> PostScanAsync(HttpClient client, string html)
+    {
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(AntiforgeryField().Match(html).Groups[1].Value),
+            ["scanner"] = "Test scanner",
+            ["preset"] = "duplex",
+        });
+        using var response = await client.PostAsync(new Uri("/jobs", UriKind.Relative), form, Ct);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var path = response.Headers.Location?.OriginalString ?? "";
+        Assert.Matches("^/jobs/[0-9a-f]{32}$", path);
+        return path;
+    }
+
+    static async Task<string> WaitForMarkupAsync(HttpClient client, string path, string text)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        string html;
+        do
+        {
+            html = await client.GetStringAsync(new Uri(path, UriKind.Relative), Ct);
+            if (html.Contains(text, StringComparison.Ordinal))
+                return html;
+            await Task.Delay(50, Ct);
+        } while (DateTime.UtcNow < deadline);
+        Assert.Contains(text, html, StringComparison.Ordinal);
+        return html;
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]

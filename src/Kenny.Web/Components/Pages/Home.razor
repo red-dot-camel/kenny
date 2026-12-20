@@ -3,6 +3,7 @@
 @inject IOptions<KennyOptions> Options
 @inject ScannerProbe Probe
 @inject Spending Spending
+@inject JobStore Store
 
 <PageTitle>Kenny – fetch that paper</PageTitle>
 
@@ -17,6 +18,19 @@
 @if (_problem is { } problem)
 {
     <p class="alert alert-problem mb-6" role="alert">@Messages.For(problem)</p>
+}
+
+@if (_lastCapture is { } last)
+{
+    <section class="card mb-6 flex flex-wrap items-center justify-between gap-3" aria-label="Last scan selection">
+        <p><strong>@last.Preset</strong><span class="muted"> · @last.Scanner</span></p>
+        <form method="post" action="jobs">
+            <AntiforgeryToken />
+            <input type="hidden" name="scanner" value="@last.Scanner" />
+            <input type="hidden" name="preset" value="@last.PresetId" />
+            <button type="submit" class="btn btn-primary min-h-11">Scan again</button>
+        </form>
+    </section>
 }
 
 <section aria-labelledby="scanners">
@@ -78,7 +92,7 @@
                                         <AntiforgeryToken />
                                         <input type="hidden" name="scanner" value="@result.Scanner.Name" />
                                         <input type="hidden" name="preset" value="@check.Preset.Id" />
-                                        <button type="submit" class="btn btn-primary">Scan</button>
+                                        <button type="submit" class="btn btn-primary min-h-11">Scan</button>
                                     </form>
                                 }
                             </li>
@@ -109,6 +123,10 @@
     JobCommandResult? _problem;
     List<ScannerProbeResult>? _results;
     SpendingSummary? _spending;
+    (string Scanner, string Preset, string PresetId)? _lastCapture;
+
+    [CascadingParameter]
+    Task<AuthenticationState>? Authentication { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -117,6 +135,11 @@
         var options = Options.Value;
         var probes = options.Scanners.Select(s => Probe.ProbeAsync(s, options.Presets, CancellationToken.None));
         _results = [.. await Task.WhenAll(probes)];
+        if (Authentication is not null && (await Authentication).User.Identity?.Name is { } user
+            && await Store.LastCaptureAsync(user, CancellationToken.None) is { } last
+            && _results.FirstOrDefault(r => string.Equals(r.Scanner.Name, last.Scanner, StringComparison.OrdinalIgnoreCase)) is { Failure: null } scanner
+            && scanner.Presets.FirstOrDefault(p => p.Problem is null && string.Equals(p.Preset.Id, last.Preset, StringComparison.OrdinalIgnoreCase)) is { } available)
+            _lastCapture = (scanner.Scanner.Name, available.Preset.Label, available.Preset.Id);
     }
 
     static string StatusDot(ScannerState state) => state switch

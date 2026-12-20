@@ -58,7 +58,7 @@ public sealed partial class JobRunner(
             Updated = now,
         };
         folders.Create(job.Id);
-        await store.AddAsync(job, cancellationToken).ConfigureAwait(false);
+        await store.AddCaptureAsync(job, cancellationToken).ConfigureAwait(false);
         LogCreated(job.Id, user, scanner.Name, preset.Id);
         return new JobStart(job.Id, await ScanAsync(job.Id, ScanAction.Next, cancellationToken).ConfigureAwait(false));
     }
@@ -71,6 +71,8 @@ public sealed partial class JobRunner(
             return JobCommandResult.NotFound;
         if (job.State != JobState.Scanning)
             return JobCommandResult.WrongState;
+        if (job.Scanning)
+            return JobCommandResult.ScanRunning;
         if (action == ScanAction.Rescan && (job.Mode != ScanMode.PageByPage || folders.Pages(jobId).Count == 0))
             return JobCommandResult.NothingToRescan;
         var settings = options.CurrentValue;
@@ -91,7 +93,7 @@ public sealed partial class JobRunner(
         {
             var started = await store.UpdateIfAsync(jobId, j =>
             {
-                if (j.State != JobState.Scanning)
+                if (j.State != JobState.Scanning || j.Scanning)
                     return false;
                 j.Scanning = true;
                 j.ScanProblem = null;
@@ -131,9 +133,7 @@ public sealed partial class JobRunner(
         {
             if (j.State != JobState.Scanning || j.Scanning || _running.ContainsKey(jobId))
                 return false;
-            j.State = JobState.Processing;
-            j.Step = ProcessingStep.Waiting;
-            j.Pages = pages;
+            QueueCapturedJob(j, pages);
             return true;
         }, cancellationToken).ConfigureAwait(false);
         if (updated is null)
@@ -339,15 +339,33 @@ public sealed partial class JobRunner(
 
         // A stop of kenny is not the user's cancel: the job stays open and says it was interrupted.
         var problem = outcome.Problem == ScanProblem.Cancelled && _stopping.IsCancellationRequested ? ScanProblem.Interrupted : outcome.Problem;
+        var queued = false;
+        var released = false;
         try
         {
             var pages = folders.Pages(job.Id).Count;
-            await store.UpdateAsync(job.Id, j =>
+            // A clean feeder batch is a whole document. A partial batch stays open for recovery.
+            var complete = job.Mode == ScanMode.Duplex && problem is null && outcome.Pages > 0;
+            var updated = await store.UpdateIfAsync(job.Id, j =>
             {
                 j.Scanning = false;
                 j.ScanProblem = problem;
                 j.Pages = pages;
+                if (complete)
+                    QueueCapturedJob(j, pages);
+                return true;
+            }, () =>
+            {
+                // Publish manual controls only after the old run is no longer blocking them.
+                if (!complete)
+                {
+                    ReleaseWork(job.Id);
+                    released = true;
+                }
             }, CancellationToken.None).ConfigureAwait(false);
+            queued = updated is { State: JobState.Processing };
+            if (queued)
+                LogFinished(job.Id, pages);
         }
         catch (Exception ex)
         {
@@ -355,11 +373,26 @@ public sealed partial class JobRunner(
         }
         finally
         {
-            if (_running.TryRemove(job.Id, out var run))
-                run.Dispose();
+            if (!queued && !released)
+                ReleaseWork(job.Id);
         }
         var elapsed = (long)time.GetElapsedTime(started).TotalMilliseconds;
         LogScanEnded(job.Id, scanner.Name, outcome.Pages, problem, elapsed);
+        if (queued)
+            await RunProcessingAsync(job.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    static void QueueCapturedJob(Job job, int pages)
+    {
+        job.State = JobState.Processing;
+        job.Step = ProcessingStep.Waiting;
+        job.Pages = pages;
+    }
+
+    void ReleaseWork(string jobId)
+    {
+        if (_running.TryRemove(jobId, out var run))
+            run.Dispose();
     }
 
     async Task<ScanOutcome> ScanWithScannerLockAsync(Job job, ScannerOptions scanner, PresetOptions preset, ScanAction action, CancellationToken cancellationToken)

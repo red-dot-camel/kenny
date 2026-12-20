@@ -32,4 +32,7 @@ public sealed class Account
     public DateTimeOffset Changed { get; set; }
 
     public DateTimeOffset? LastSignIn { get; set; }
+
+    public string? LastScanner { get; set; }
+    public string? LastPreset { get; set; }
 }

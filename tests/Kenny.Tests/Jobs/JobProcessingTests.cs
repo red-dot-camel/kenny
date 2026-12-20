@@ -6,6 +6,8 @@ using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
 using Kenny.FakeScanner;
 using Kenny.Tests.Ocr;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
 
 namespace Kenny.Tests.Jobs;
 
@@ -137,6 +139,34 @@ public sealed class JobProcessingTests
         var pages = await kenny.Processor.PagesAsync(job.Id, Ct);
         Assert.Equal(4, pages?.Count);
         Assert.Equal(0, job.BlankPages);
+    }
+
+    [Fact]
+    public async Task Another_duplex_document_is_saved_while_the_first_is_waiting_for_analysis()
+    {
+        Tools.SkipUnlessOcrToolsAreInstalled();
+        using var mistral = new MistralMock().Ocr(200, MistralMock.Answer("Synthetic OCR"));
+        mistral.Server.Given(Request.Create().WithPath("/v1/chat/completions").UsingPost())
+            .RespondWith(Response.Create().WithDelay(TimeSpan.FromSeconds(20)).WithStatusCode(200)
+                .WithBody(MistralMock.ChatAnswer(MistralMock.ValidReply)));
+        await using var kenny = await Compare(mistral, scanner: [("PagesInFeeder", "1")]).StartAsync();
+        var first = await kenny.StartJobAsync(JobHarness.Duplex);
+        var deadline = DateTime.UtcNow.AddSeconds(25);
+        Job? analysing;
+        do
+        {
+            analysing = await kenny.Store.GetAsync(first, Ct);
+            if (analysing?.Step != ProcessingStep.Analysing)
+                await Task.Delay(50, Ct);
+        } while (analysing?.Step != ProcessingStep.Analysing && DateTime.UtcNow < deadline);
+        Assert.Equal(ProcessingStep.Analysing, analysing?.Step);
+
+        var next = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Duplex));
+
+        Assert.Equal(2, kenny.Folders.Pages(next.Id).Count);
+        Assert.Equal(JobState.Processing, next.State);
+        Assert.Equal(ProcessingStep.Waiting, next.Step);
+        Assert.Equal(JobState.Processing, (await kenny.Store.GetAsync(first, Ct))?.State);
     }
 
     [Fact]

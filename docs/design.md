@@ -74,7 +74,7 @@ One ASP.NET Core process in one Docker container on the NAS:
 stateDiagram-v2
     [*] --> Scanning
     Scanning --> Scanning: next page (manual mode)
-    Scanning --> Processing: done
+    Scanning --> Processing: Done or complete duplex batch
     Scanning --> Cancelled
     Processing --> Review: enhance, OCR, AI done
     Processing --> Failed
@@ -88,7 +88,9 @@ stateDiagram-v2
 
 Every step records its result before the next one starts, so a container restart resumes a job where it stopped.
 
-**Implemented so far: scanning.** A job's row (table `jobs`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If Kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* moves the job to `Processing`.
+**Implemented so far: scanning.** A job's row (table `jobs`) holds its ID, user, scanner, preset, mode, state, page count, whether a scan is running, and why the last scan ended early. The page images live in the job folder as `page-001.jpg`, … (mode 700, written by temporary file and rename); the files are the record of which pages exist. A scan runs in the background on the server, so a closed tab does not stop it; the job page follows it live. If Kenny restarts during a scan, the job stays open with the pages received so far and the note *interrupted*. *Done* on a platen or partial capture, or the end of a successful duplex batch, moves the job to `Processing`, even if it has to wait in the processing queue.
+
+**Continuous capture.** Opening a capture remembers the configured scanner and preset on the signed-in account, including across devices and after job expiry. Home offers that pair again when the current scanner probe says it is supported. Page counts follow committed files, and previews are independent of enhancement. The scanner lock is released before processing is queued: *Capture saved* acknowledges the stored originals and *Scan next document* starts a new job with the same pair while OCR or analysis can still be running. An empty, busy, jammed or interrupted capture does not auto-finish; recover it in place or explicitly finish the pages already saved.
 
 **Implemented so far: processing.** One job at a time runs enhancement, `ocrmypdf`, Mistral OCR and the AI step; the job page shows the step. Each step writes its result to the job folder (`enhanced/page-001.jpg`, `pages.json`, `document.pdf`, `ocr-tesseract.txt`, `ocr-tesseract-pages.json`, `ocr-mistral.txt`, `ocr-mistral-pages.json`, `ai-reply.json`) and is skipped when it exists, so a restart resumes processing. `pages.json` identifies every ordered source page and maps it to its enhanced preview and 1-based PDF/OCR page; a page left out as blank has no OCR page. The two engine JSON files keep page text and source references without replacing the combined text files used by the AI and local checks. A job then waits in `Review` (see [Review screen](#review-screen)). The checks run again each time the page loads, so a corrected `context.json` applies at once. A failure (`ocrmypdf` missing or failing, a page format Kenny cannot read) puts the job in `Failed` with *Process again* and *Discard*. The schema changes only through EF Core migrations (decision 23).
 
@@ -431,7 +433,7 @@ This is a proposed development plan, not a change to current behaviour. Each pha
 Deliver in small steps, using the existing job runner and review rather than building a generic workflow engine up front.
 
 1. **Protect captured work.** Decision 16 now limits expiry to abandoned empty jobs; see [Job lifecycle](#job-lifecycle).
-2. **Scan continuously.** Remember scanner and preset, confirm capture, offer *Scan next document* as soon as the scanner is free and group jobs by session. Test with deliberately slow analysis and the fake scanner. Include page-by-page controls and feedback from the [UI plan](ui-plan.md).
+2. **Scan continuously.** See [Continuous capture](#job-lifecycle) and the [scan controls](ui-plan.md#4-hands-free-scanning). Dedicated session grouping remains a follow-up.
 3. **Resume and review.** Separate processing, review and recovery in the inbox. Add visible autosave, inline evidence, keyboard navigation, *Skip* and *Accept & next*. Verify that another browser can resume a draft and that a failed save cannot advance the queue.
 4. **Upload PDFs.** Separate capture source from shared processing. Preserve originals, handle existing text and multiple files, and surface failures per file. Use the same review inbox.
 

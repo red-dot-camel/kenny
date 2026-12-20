@@ -6,16 +6,42 @@ namespace Kenny.Core.Jobs;
 /// <summary>Reads and changes job rows. Every change is saved before it is announced through <see cref="JobEvents"/>.</summary>
 public sealed class JobStore(IDbContextFactory<KennyDb> databases, JobEvents events, TimeProvider time)
 {
-    public async Task<Job> AddAsync(Job job, CancellationToken cancellationToken)
+    public Task<Job> AddAsync(Job job, CancellationToken cancellationToken) =>
+        AddAsync(job, rememberCapture: false, cancellationToken);
+
+    internal Task<Job> AddCaptureAsync(Job job, CancellationToken cancellationToken) =>
+        AddAsync(job, rememberCapture: true, cancellationToken);
+
+    async Task<Job> AddAsync(Job job, bool rememberCapture, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
         await using (var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             db.Jobs.Add(job);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (rememberCapture)
+            {
+                var username = job.User.ToUpperInvariant();
+                await db.Accounts.Where(a => a.NormalizedUsername == username)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.LastScanner, job.Scanner)
+                        .SetProperty(a => a.LastPreset, job.Preset), cancellationToken).ConfigureAwait(false);
+            }
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
         events.Raise(job.Id);
         return job.Copy();
+    }
+
+    /// <summary>Returns the account's last capture selection, independently of job retention.</summary>
+    public async Task<CaptureSelection?> LastCaptureAsync(string user, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var username = user.ToUpperInvariant();
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await db.Accounts.Where(a => a.NormalizedUsername == username)
+            .Select(a => a.LastScanner != null && a.LastPreset != null ? new CaptureSelection(a.LastScanner, a.LastPreset) : null)
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<Job?> GetAsync(string jobId, CancellationToken cancellationToken)
@@ -50,7 +76,10 @@ public sealed class JobStore(IDbContextFactory<KennyDb> databases, JobEvents eve
     }
 
     /// <summary>Checks and changes a locked job. A rejected change leaves its timestamp and notifications alone.</summary>
-    internal async Task<Job?> UpdateIfAsync(string jobId, Func<Job, bool> change, CancellationToken cancellationToken)
+    internal Task<Job?> UpdateIfAsync(string jobId, Func<Job, bool> change, CancellationToken cancellationToken) =>
+        UpdateIfAsync(jobId, change, afterCommit: null, cancellationToken);
+
+    internal async Task<Job?> UpdateIfAsync(string jobId, Func<Job, bool> change, Action? afterCommit, CancellationToken cancellationToken)
     {
         Job job;
         await using (var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
@@ -65,6 +94,7 @@ public sealed class JobStore(IDbContextFactory<KennyDb> databases, JobEvents eve
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             job = found.Copy();
         }
+        afterCommit?.Invoke();
         events.Raise(jobId);
         return job;
     }
