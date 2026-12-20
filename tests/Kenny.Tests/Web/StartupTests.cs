@@ -50,15 +50,39 @@ public sealed class StartupTests
 
         var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
 
+        Assert.Contains("How can Kenny help?", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("What shall we fetch today?", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Fetch that paper", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Prototype – scan test documents only", html, StringComparison.Ordinal);
         Assert.Contains("img/scan-paper", html, StringComparison.Ordinal);
         Assert.Contains("img/upload-pdfs", html, StringComparison.Ordinal);
+        Assert.Contains("Search archive", html, StringComparison.Ordinal);
         Assert.Contains("Kenny Fake Scanner", html, StringComparison.Ordinal);
         Assert.Contains("This scanner has no glass.", html, StringComparison.Ordinal);
         Assert.Contains("Scan from feeder (one-sided)", html, StringComparison.Ordinal);
         Assert.Contains("Scan from feeder (two-sided)", html, StringComparison.Ordinal);
         Assert.Contains("Scan options", html, StringComparison.Ordinal);
         var document = await new HtmlParser().ParseDocumentAsync(html, TestContext.Current.CancellationToken);
+        var actions = document.QuerySelectorAll("main section.card");
+        Assert.Equal(3, actions.Length);
+        Assert.Equal("Scan", actions[0].QuerySelector("h2")?.TextContent);
+        Assert.Equal("Upload", actions[1].QuerySelector("h2")?.TextContent);
+        Assert.Equal("Research", actions[2].QuerySelector("h2")?.TextContent);
+        Assert.Single(actions[2].QuerySelectorAll("a[href='research']"));
+        var actionGrid = Assert.Single(document.QuerySelectorAll("main > div.grid"));
+        Assert.Contains("grid-cols-1", actionGrid.ClassList);
+        Assert.Contains("md:grid-cols-3", actionGrid.ClassList);
+        foreach (var action in actions)
+        {
+            Assert.Contains("h-full", action.ClassList);
+            Assert.NotNull(action.QuerySelector(".mt-auto"));
+            var illustration = Assert.Single(action.QuerySelectorAll("img, svg"));
+            Assert.Contains("h-48", illustration.ClassList);
+            Assert.Contains("sm:h-52", illustration.ClassList);
+        }
+        Assert.True(Assert.Single(document.QuerySelectorAll("#pdf-intake-about")).HasAttribute("hidden"));
+        var upload = Assert.Single(document.QuerySelectorAll("#pdf-intake > button[type=submit]"));
+        Assert.True(upload.HasAttribute("hidden"));
         foreach (var name in new[] { "scan-paper", "upload-pdfs" })
         {
             var image = Assert.Single(document.QuerySelectorAll($"img[src*='{name}']"));
