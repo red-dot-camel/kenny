@@ -28,6 +28,7 @@ Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesser
 | Reset it (deletes all data) | `docker compose -f deploy/dev/compose.yml down -v` |
 | `psql` shell in it | `docker compose -f deploy/dev/compose.yml exec postgres psql -U kenny` |
 | Run the fake scanner | `dotnet run --project tools/Kenny.FakeScanner` |
+| Create the first account (nobody can sign in without one) | `dotnet run --project src/Kenny.Web -- accounts add <username> --admin` |
 | Run Kenny with hot reload | `dotnet watch --project src/Kenny.Web` |
 | Rebuild the CSS while editing markup | `dotnet msbuild src/Kenny.Web -t:TailwindWatch` |
 | Debug in VS Code | F5: *Kenny*, or *Kenny + fake scanner* (`.vscode/launch.json`); both start the database first |
