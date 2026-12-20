@@ -10,6 +10,7 @@ using Kenny.Core.Escl;
 using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
+using Kenny.Core.Settings;
 using Kenny.Tests.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -55,7 +56,8 @@ public sealed class DoneJobBackfillTests
         var amount = Assert.Single(document.Fields);
         Assert.Equal(12.35m, amount.Number);
         Assert.Equal("EUR", amount.Currency);
-        Assert.Equal(new DocumentDetails.ReviewInfo("reviewer", job.Reviewed!.Value), document.Review);
+        Assert.Equal("reviewer", document.ReviewedBy);
+        Assert.Equal(job.Reviewed, document.ReviewedAt);
         Assert.Equal([job.Id], document.JobIds);
         Assert.Equal(filedAt, document.FiledAt);
         Assert.Equal(["Synthetic local text", "Synthetic local blank text"], document.Pages
@@ -171,7 +173,9 @@ public sealed class DoneJobBackfillTests
     {
         var store = new JobStore(database, new JobEvents(), time);
         var writer = new DocumentWriter(database, new ArchiveBlobStore(archive), time);
-        var context = new ArchiveContextProvider(new StaticMonitor(options), NullLogger<ArchiveContextProvider>.Instance);
+        var contextStore = new ArchiveContextStore(database, new StaticMonitor(options), time,
+            NullLogger<ArchiveContextStore>.Instance);
+        var context = new ArchiveContextProvider(contextStore, new StaticMonitor(options), NullLogger<ArchiveContextProvider>.Instance);
         return new DoneJobBackfill(database, store, folders, writer, context);
     }
 
