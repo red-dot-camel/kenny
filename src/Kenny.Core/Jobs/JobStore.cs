@@ -39,18 +39,27 @@ public sealed class JobStore(IDbContextFactory<KennyDb> databases, JobEvents eve
     /// save, so concurrent changes to the same job (the scan loop, a cancel, processing) apply one after the other and none
     /// is lost; changes to different jobs do not wait for each other.
     /// </summary>
-    public async Task<Job?> UpdateAsync(string jobId, Action<Job> change, CancellationToken cancellationToken)
+    public Task<Job?> UpdateAsync(string jobId, Action<Job> change, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(change);
+        return UpdateIfAsync(jobId, job =>
+        {
+            change(job);
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>Checks and changes a locked job. A rejected change leaves its timestamp and notifications alone.</summary>
+    internal async Task<Job?> UpdateIfAsync(string jobId, Func<Job, bool> change, CancellationToken cancellationToken)
+    {
         Job job;
         await using (var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             var found = await db.Jobs.FromSql($"SELECT * FROM jobs WHERE id = {jobId} FOR UPDATE")
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-            if (found is null)
+            if (found is null || !change(found))
                 return null;
-            change(found);
             found.Updated = time.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

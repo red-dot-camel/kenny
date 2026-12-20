@@ -276,7 +276,7 @@ public static class Messages
         SettingsProblem.DateFormat => "The date format must show day, month and year, such as dd.MM.yyyy.",
         SettingsProblem.TimeFormat => "The time format is not a valid .NET format, such as HH:mm.",
         SettingsProblem.DailyLimit => "The daily Mistral limit must be between $0 and $1,000.",
-        SettingsProblem.RetentionDays => "Unfinished jobs must be kept between 1 and 365 days.",
+        SettingsProblem.RetentionDays => "Empty job retention must be between 1 and 365 days.",
         SettingsProblem.SessionDays => "The session length must be between 1 and 365 days.",
         SettingsProblem.InvalidConfiguration => "These settings would make Kenny's configuration invalid. The log names the setting.",
         _ => problem.ToString(),

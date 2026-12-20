@@ -42,6 +42,20 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     /// <summary>The file of page <paramref name="number"/>, or null.</summary>
     public string? Page(string jobId, int number) => Pages(jobId).FirstOrDefault(f => PageNumber(f) == number);
 
+    /// <summary>Committed source pages (including scanner PDFs) and drafts protect a job from expiry.</summary>
+    internal bool HasCapturedWork(string jobId)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(PathOf(jobId)).Any(file =>
+                PageNumber(file) > 0 || Path.GetFileName(file) == ReviewDraft);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>A file of the job other than a scanned page, such as <see cref="DocumentPdf"/> or an enhanced page.</summary>
     public string File(string jobId, string name)
     {

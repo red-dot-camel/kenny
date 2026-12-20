@@ -29,11 +29,17 @@ public sealed class JobHarness : IAsyncDisposable
     bool _started;
 
     public JobHarness(ScanTimings? timings = null, Action<KennyOptions>? configure = null, params (string Key, string Value)[] scannerSettings)
+        : this(TimeProvider.System, timings, configure, scannerSettings)
+    {
+    }
+
+    public JobHarness(TimeProvider time, ScanTimings? timings, Action<KennyOptions>? configure, params (string Key, string Value)[] scannerSettings)
     {
         _database = PostgresFixture.Instance.CreateDatabase();
         Scanner = new FakeScannerFactory(scannerSettings.ToDictionary(s => s.Key, s => (string?)s.Value));
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton(time);
         services.AddSingleton(timings ?? Fast);
         // Against the real Mistral (the live tests) the real timeouts apply: a chat with high reasoning takes minutes.
         var probe = new KennyOptions();
