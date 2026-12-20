@@ -85,6 +85,7 @@ public sealed class JobHarness : IAsyncDisposable
     public FakePaperless Paperless { get; } = new();
 
     public ReviewDrafts Drafts => _provider.GetRequiredService<ReviewDrafts>();
+    public ReviewNavigator Navigator => _provider.GetRequiredService<ReviewNavigator>();
     public JobRunner Runner => _provider.GetRequiredService<JobRunner>();
     public JobStore Store => _provider.GetRequiredService<JobStore>();
     public JobFolders Folders => _provider.GetRequiredService<JobFolders>();

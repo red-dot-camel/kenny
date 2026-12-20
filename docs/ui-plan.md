@@ -32,6 +32,7 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 - **Implemented:** problems that block *Accept* link to their field. The field gets a red border and the reason below it (`aria-invalid`, `aria-describedby`).
 - **Implemented:** the title counter turns honey at 110 characters and brick above 128.
 - Results of other commands (*Retry*, *Analyse again*) will appear as a short toast instead of shifting the page.
+- **Implemented:** a keyboard review queue. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> for *Accept & next*, <kbd>Alt</kbd>+<kbd>N</kbd> for *Skip* or, outside a review, *Review next*; the shortcuts are shown on the buttons, the queue bar shows *Review 2 of 5* and links to jobs needing recovery. A failed save, a stale draft or a problem keeps the review on screen. Details in [design.md](design.md#review-screen).
 
 ### 4. Hands-free scanning
 

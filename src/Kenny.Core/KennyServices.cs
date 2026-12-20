@@ -90,6 +90,7 @@ public static class KennyServices
         services.AddSingleton<JobFolders>();
         services.AddSingleton<CapturePreviews>();
         services.AddSingleton<JobRunner>();
+        services.AddSingleton<ReviewNavigator>();
         services.AddHostedService(provider => provider.GetRequiredService<JobRunner>());
         return services;
     }
