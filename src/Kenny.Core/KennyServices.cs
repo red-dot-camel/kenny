@@ -107,6 +107,7 @@ public static class KennyServices
         services.AddSingleton<DocumentSearch>();
         services.AddSingleton<ResearchWorkspaceService>();
         services.AddSingleton<MaintenanceSuggestionService>();
+        services.AddSingleton<CorrectionReuseService>();
         services.AddSingleton<PaperlessImporter>();
         services.AddSingleton<DoneJobBackfill>();
         services.AddSingleton<JobInbox>();

@@ -1079,6 +1079,64 @@ namespace Kenny.Core.Data.Migrations
                     b.ToTable("jobs", (string)null);
                 });
 
+            modelBuilder.Entity("Kenny.Core.Maintenance.CorrectionRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("HouseholdVisible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("household_visible");
+
+                    b.Property<string>("Match")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("match");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Replacement")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("replacement");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target");
+
+                    b.Property<string>("TargetName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("target_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_correction_rules");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_correction_rules_owner_id");
+
+                    b.ToTable("correction_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_correction_rules_target", "target IN ('Title', 'Date', 'Correspondent', 'DocumentType', 'Tag', 'CustomField')\nAND btrim(match) <> '' AND btrim(replacement) <> ''\nAND (target = 'CustomField' AND btrim(target_name) <> ''\n     OR target <> 'CustomField' AND btrim(target_name) = '')");
+                        });
+                });
+
             modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportCheckpoint", b =>
                 {
                     b.Property<Guid>("JobId")
@@ -1497,6 +1555,16 @@ namespace Kenny.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_document_review_evidence_documents_document_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Maintenance.CorrectionRule", b =>
+                {
+                    b.HasOne("Kenny.Core.Access.Account", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correction_rules_accounts_owner_id");
                 });
 
             modelBuilder.Entity("Kenny.Core.Paperless.PaperlessImportCheckpoint", b =>
