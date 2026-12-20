@@ -171,6 +171,33 @@ R1 adds `DocumentSearch.SearchAsync`, an application contract in `Kenny.Core/Doc
 
 See [the synthetic benchmark method](development.md#classic-search-benchmark) for measuring the research latency target.
 
+## Ask Kenny with cited evidence
+
+Q2 adds `/research` for the R1 search contract and `/research/ask` for a scoped conversation. The R1 filters and selected
+document IDs travel in a URL-safe, content-free scope value. Search and selection survive navigation to and from the
+conversation; follow-up questions stay in the browser circuit and are not written to archive or AI-task rows. Selecting
+none means the visible R1 result scope, while a selection narrows that scope exactly to the selected IDs that still match
+the filters and the D2 access predicate.
+
+`IResearchEvidenceRetriever` is the provider boundary. `ClassicResearchEvidenceRetriever` uses R1 today and intersects
+question ranking with the already-visible scope; Q1 can replace it with hybrid vector/classic retrieval without changing
+the answer validator or UI. It chooses at most one page-text engine in the order Embedded, Mistral, Tesseract and refuses
+an over-large evidence set rather than silently omitting part of a selection. Missing embeddings therefore cannot make
+classic search unavailable.
+
+The provider receives only visible page evidence and the conversation messages. Its reply is an intermediate proposal:
+every claim needs one or more exact page quotations, and every citation must identify a supplied document and stable page
+ID. Kenny rejects a quotation outside that page, a model calculation and mixed currencies it cannot verify. For a
+calculation proposal, each decimal is parsed locally from an exact cited literal and Kenny computes `sum`, `difference`
+or `average`; the provider cannot supply the final total. The UI shows the local result and links each citation to the
+archive page.
+
+Ambiguous, missing or inaccessible evidence produces an explicit insufficient-evidence answer, never a guessed claim.
+Unavailable chat or an exhausted daily budget reports that classic search still works. D7 records the logical task,
+prompt/check versions, provider/model, request usage and safe citation/calculation decisions, but never the question,
+follow-up, prompt, evidence, quotation or answer. Tests replace the chat client and use synthetic documents; no paid
+request is made.
+
 ## Maintenance suggestions
 
 M1 is the read-only Core entry point for archive maintenance. `MaintenanceSuggestionService.GetAsync` accepts the authenticated `SignedInUser` and returns one `MaintenanceSuggestionReport` with the number of visible documents and a ranked list. There is no endpoint or UI yet. The service reads archive rows with `AsNoTracking` in one repeatable-read PostgreSQL snapshot; it does not open blobs, call a provider, use chat, save a record or require a complete archive inventory.
