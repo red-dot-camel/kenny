@@ -1,6 +1,6 @@
 # Kenny: instructions for coding agents and contributors
 
-Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral and keeps them, with their texts and metadata, once a person has reviewed and accepted them. It no longer uploads to Paperless-ngx (decision 24); the Paperless archive comes in later through a one-time import. Read [docs/design.md](docs/design.md) before changing behaviour; it records the owner's decisions. [docs/scan-app-handover.md](docs/scan-app-handover.md) holds the background and the rules carried over from OmNom Intelligence (`~/git/omnom-intelligence`), whose `intelligence.sh` and `tests/test_offline.py` are the specification for the ported rules.
+Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral and keeps them, with their texts and metadata, once a person has reviewed and accepted them. It no longer uploads to Paperless-ngx (decision 24); the Paperless archive comes in later through a one-time import. Read [docs/design.md](docs/design.md) before changing behaviour; it records the owner's decisions. The background and the rules carried over from OmNom Intelligence (`~/git/omnom-intelligence`) are in [docs/history/scan-app-handover.md](docs/history/scan-app-handover.md); OmNom's `intelligence.sh` and `tests/test_offline.py` are the specification for the ported rules. [docs/development.md](docs/development.md) has the developer set-up.
 
 ## Working rules
 
@@ -10,46 +10,19 @@ Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes met
 - **Paperless:** the development instance `https://dev.paperless.home.arpa` first; production only with the owner's go-ahead.
 - **The NAS:** the owner runs commands there in a short interactive SSH session (`admin-user@omnom`; `git` only in a login shell, `sudo` needs a terminal). Long tasks must run unattended. Commands for the owner print no secrets and are safe to repeat.
 - **Language:** English throughout: code, comments, docs, commit messages and the UI. More UI languages come later, not now. Two exceptions, because the archive is German: document metadata (titles, summaries, document types, tags, custom field names) and the Mistral prompt and JSON schema keys, as in OmNom.
-- Keep changes focused. Update `docs/design.md` and `README.md` when behaviour, configuration or deployment changes. Do not claim something works on the NAS or with a real scanner unless it was observed there.
+- Keep changes focused. Update `docs/design.md` when behaviour or configuration changes, `docs/development.md` when the developer set-up changes, and `README.md` when status, deployment or layout change; each fact lives in one document, the others link to it. Do not claim something works on the NAS or with a real scanner unless it was observed there.
 
-## Development loop
+## Development loop and layout
 
-Kenny builds, runs and is tested **locally**. The Docker image is built only on request and for deployment.
+Kenny builds, runs and is tested **locally**; the Docker image is built only on request. Every command, the private files in `~/.config/kenny/`, the development database, VS Code debugging, the fake scanner and the development Paperless are described once, in [docs/development.md](docs/development.md); the project layout is in the [README](README.md#project-layout). The essentials:
 
-Prerequisites on the workstation: .NET 10 SDK (pinned in `global.json`), `tesseract` with the `deu` and `eng` data, `ocrmypdf`, `ghostscript`, and Docker with Compose, which runs the development PostgreSQL and the database tests. The first build downloads the Tailwind CSS CLI (pinned by SHA-256 in `src/Kenny.Web/Tailwind.targets`). The database password is read from `~/.config/kenny/postgres_password` (mode 600), which the owner creates; no `psql` is needed on the workstation.
+```bash
+docker compose -f deploy/dev/compose.yml up -d --wait   # development database
+dotnet build && dotnet test && dotnet format --verify-no-changes
+dotnet watch --project src/Kenny.Web                    # with the fake scanner: dotnet run --project tools/Kenny.FakeScanner
+```
 
-| Task | Command |
-| --- | --- |
-| Build | `dotnet build` |
-| Test (Microsoft Testing Platform, set in `global.json`) | `dotnet test` |
-| Format check (must pass before a commit) | `dotnet format --verify-no-changes` |
-| Start the development database (PostgreSQL with `pgvector`, `127.0.0.1:5433`) | `docker compose -f deploy/dev/compose.yml up -d --wait` |
-| Stop it (data kept) | `docker compose -f deploy/dev/compose.yml down` |
-| Reset it (deletes all data) | `docker compose -f deploy/dev/compose.yml down -v` |
-| `psql` shell in it | `docker compose -f deploy/dev/compose.yml exec postgres psql -U kenny` |
-| Run the fake scanner | `dotnet run --project tools/Kenny.FakeScanner` |
-| Create the first account (nobody can sign in without one) | `dotnet run --project src/Kenny.Web -- accounts add <username> --admin` |
-| Run Kenny with hot reload | `dotnet watch --project src/Kenny.Web` |
-| Rebuild the CSS while editing markup | `dotnet msbuild src/Kenny.Web -t:TailwindWatch` |
-| Debug in VS Code | F5: *Kenny*, or *Kenny + fake scanner* (`.vscode/launch.json`); both start the database first |
-| Build the container (on request) | `docker build -t kenny:dev .` |
-| Smoke-test the container's tools | `docker run --rm --entrypoint /app/smoke-test.sh kenny:dev` |
-| Add a migration after a model change (no database needed; commit it with the change) | `dotnet tool restore && dotnet ef migrations add <Name> --project src/Kenny.Core --startup-project src/Kenny.Core --output-dir Data/Migrations` |
-
-`appsettings.Development.json` points Kenny at the development database (`localhost:5433`), the HP and the development Paperless `https://dev.paperless.home.arpa` with the token of its user `kenny` (the *Kenny + fake scanner* launch adds the fake scanner), with `Ocr:Engine` `Compare` (Tesseract and Mistral OCR). Local secrets (Mistral key, Paperless token, database password) live in files outside the repository, such as `~/.config/kenny/mistral_key`; settings name the file, never the secret.
-
-## Project layout
-
-| Path | Contents |
-| --- | --- |
-| `src/Kenny.Web` | Blazor Web App (interactive server): pages, sign-in, endpoints, hosting. No business logic |
-| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Data` (the EF Core context `KennyDb` and its migrations), `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules`, `Paperless`, `Access` (sign-in) |
-| `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
-| `tests/Kenny.Tests` | All tests |
-| `examples/` | Synthetic examples, such as `context.example.json` |
-| `deploy/` | Compose file and deployment templates for the NAS |
-
-A new project needs a reason; prefer a folder in `Kenny.Core`.
+A new project needs a reason; prefer a folder in `Kenny.Core`, named after its namespace. `Kenny.Web` holds no business logic.
 
 ## C# conventions
 
@@ -94,7 +67,7 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 - Unit tests do not touch the network or real services: the fake scanner (in-process), WireMock.Net for Mistral, the in-process fake Paperless (`tests/Kenny.Tests/Paperless/FakePaperless.cs`), temporary folders for jobs. Database tests use the PostgreSQL that Testcontainers starts for the test run (`tests/Kenny.Tests/Data/PostgresFixture.cs`), each in a database of its own; they skip with a clear message when Docker is missing.
 - Tests that need `ocrmypdf` or `tesseract` skip with a clear message when the tool is missing; the container smoke test covers them in the image.
 - Every bug fix comes with a test that fails without it.
-- Synthetic data only. Parity fixtures for the OmNom rules are generated from OmNom's functions: `python3 -I tools/omnom-parity/generate.py` (needs `~/git/omnom-intelligence`). Add a case to `tests/Kenny.Tests/Rules/Parity/cases.json` for every rule change, regenerate, and commit `expected.json` with it.
+- Synthetic data only. Parity fixtures for the OmNom rules are generated from OmNom's functions ([docs/development.md](docs/development.md#parity-fixtures)). Add a case to `tests/Kenny.Tests/Rules/Parity/cases.json` for every rule change, regenerate, and commit `expected.json` with it.
 
 ## Git
 

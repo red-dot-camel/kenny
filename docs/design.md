@@ -1,8 +1,8 @@
 # Kenny: design
 
-Status: draft for the owner's approval, 2026-12-19. Open points from the first draft answered the same day. No code yet.
+Status: living document. Written on 2026-12-19 as the draft the owner approved, and kept current with every change in behaviour or configuration since; the decisions table records what changed and when. Developer set-up is in [development.md](development.md), the plan for the screens in [ui-plan.md](ui-plan.md).
 
-Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral, lets a person review the proposal and keeps the accepted document with its texts and metadata. Kenny no longer uploads to Paperless-ngx (decision 24); the Paperless archive comes into Kenny later through a one-time import. The decisions and lessons carried over from OmNom Intelligence are in [scan-app-handover.md](scan-app-handover.md).
+Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs OCR, proposes metadata with Mistral, lets a person review the proposal and keeps the accepted document with its texts and metadata. Kenny no longer uploads to Paperless-ngx (decision 24); the Paperless archive comes into Kenny later through a one-time import. The decisions and lessons carried over from OmNom Intelligence are in [history/scan-app-handover.md](history/scan-app-handover.md).
 
 ## Owner decisions (2026-12-19)
 
@@ -33,7 +33,7 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 22 | Settings in the UI | Settings pages for general settings, scanners and presets, and the archive context. Changes are stored in Kenny's database and override the configuration files; every user who may sign in may change them. The archive context moves into the database and is exported to `context.json` after every change, for OmNom. The safety gates of decision 18 and all secrets stay in the files |
 | 23 | Database (2026-12-20) | PostgreSQL with `pgvector` is Kenny's only database, following decision A2 of [paperless-architecture-review.md](paperless-architecture-review.md); the two SQLite files are gone. One context (`KennyDb`), one schema, one migration history; names in `snake_case`. The schema changes only through EF Core migrations, applied at start, so no data is dropped on a schema change. Existing SQLite data is not carried over |
 | 24 | No Paperless upload (2026-12-20) | Kenny uploads nothing to Paperless and there is no parallel upload to Kenny and Paperless; this reverses A1 of [paperless-architecture-review.md](paperless-architecture-review.md). A job ends with *Accept* in the review: it becomes `Done`, records the reviewer and keeps its folder. The review works without Paperless (no Paperless catalog, no full-text choice); `Paperless:TestTargets` and the marker settings are gone. Kenny keeps the read side of its Paperless client for the later import and the sign-in. What the upload taught is in [paperless-import-notes.md](paperless-import-notes.md) |
-| 25 | Own accounts (2026-12-20) | Kenny has its own accounts in place of the Paperless sign-in (decisions 5 and 14), with no fallback to Paperless. Admins manage accounts on *Settings → Accounts*; everyone changes their own name and password. The first account, and a lost admin password, come from a command in the container (`kenny accounts …`), so nobody on the network can claim an empty Kenny. Brought forward from roadmap item 7 of [archive-foundation-handover.md](archive-foundation-handover.md) |
+| 25 | Own accounts (2026-12-20) | Kenny has its own accounts in place of the Paperless sign-in (decisions 5 and 14), with no fallback to Paperless. Admins manage accounts on *Settings → Accounts*; everyone changes their own name and password. The first account, and a lost admin password, come from a command in the container (`kenny accounts …`), so nobody on the network can claim an empty Kenny. Brought forward from roadmap item 7 of [history/archive-foundation-handover.md](history/archive-foundation-handover.md) |
 
 ## Architecture
 
@@ -67,22 +67,6 @@ One ASP.NET Core process in one Docker container on the NAS:
 | Styling | Tailwind CSS v4 through its standalone CLI, run by MSBuild before each build | Decision 21. No Node in the build: the CLI is one binary, pinned by version and SHA-256 |
 | Persistence | PostgreSQL 19 with `pgvector` through EF Core and Npgsql, `snake_case` names (`EFCore.NamingConventions`), EF Core migrations | Decision 23 (A2): one store for records now, full text and vectors later; times as `timestamptz` in UTC, settings as `jsonb`, enums as text |
 | Tests | xUnit v3, WireMock.Net for Mistral, an in-process fake Paperless and fake eSCL scanner, bUnit for components | See [Tests](#tests) |
-
-### Repository layout (planned)
-
-```
-kenny.sln
-src/Kenny.Web/            Blazor UI, sign-in, endpoints, hosting
-src/Kenny.Core/           Jobs and the job runner; Escl/, Imaging/, Ocr/, Ai/, Rules/, Paperless/, Access/
-tests/Kenny.Tests/        Unit and integration tests, OmNom parity fixtures
-tools/Kenny.FakeScanner/  Simulated eSCL scanner, usable in tests and as a standalone dev server
-examples/context.example.json   Synthetic domain context in OmNom's format
-docs/context.example.json       The handover's synthetic context, the format reference
-deploy/docker-compose.yml       Compose template for the NAS (Kenny and PostgreSQL)
-deploy/dev/compose.yml          PostgreSQL for development; the tests run the same image
-deploy/smoke-test.sh            Checks the OCR tools inside the image
-Dockerfile
-```
 
 ## Job lifecycle
 
@@ -385,15 +369,15 @@ Development runs against fakes first, then the development Paperless, and produc
 
 ### Development Paperless
 
-The later import reads `https://dev.paperless.home.arpa` first (OmNom's development instance, a copy of the production archive; see OmNom's `docs/dev-instance.md`), with `Paperless:HostHeader` empty because the address is HTTPS behind the DSM reverse proxy. Its user `kenny` was created by `tools/paperless-dev/kenny_user.py`, run in the Paperless container, with the permissions the upload needed (listed in [paperless-import-notes.md](paperless-import-notes.md)). The script also created the marker field `Quelle` and the group `kenny-users` of the former sign-in, and refuses to run anywhere but the development instance. The token goes from the container into a private file on the NAS and from there over SSH into `~/.config/kenny/paperless_token`, never through a terminal or the conversation (commands in the README).
+The later import reads `https://dev.paperless.home.arpa` first (OmNom's development instance, a copy of the production archive; see OmNom's `docs/dev-instance.md`), with `Paperless:HostHeader` empty because the address is HTTPS behind the DSM reverse proxy. Its user `kenny` was created by `tools/paperless-dev/kenny_user.py`, run in the Paperless container, with the permissions the upload needed (listed in [paperless-import-notes.md](paperless-import-notes.md)). The script also created the marker field `Quelle` and the group `kenny-users` of the former sign-in, and refuses to run anywhere but the development instance. The token goes from the container into a private file on the NAS and from there over SSH into `~/.config/kenny/paperless_token`, never through a terminal or the conversation (commands in [development.md](development.md#development-paperless)).
 
 ## Development loop
 
-Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation (`dotnet watch`, `dotnet test`), with `tesseract` and `ocrmypdf` installed there. The Docker image is built only on request and for deployment; a smoke test checks the tools inside it. The development PostgreSQL with `pgvector` (decision A2 of [paperless-architecture-review.md](paperless-architecture-review.md)) runs in Docker from `deploy/dev/compose.yml`, pinned by version and digest, on `127.0.0.1:5433`, with its password in `~/.config/kenny/postgres_password`. Commands and conventions are in [AGENTS.md](../AGENTS.md).
+Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation, with `tesseract` and `ocrmypdf` installed there; the Docker image is built only on request and for deployment, and a smoke test checks the tools inside it. The development PostgreSQL with `pgvector` runs in Docker from `deploy/dev/compose.yml`, pinned by version and digest. Commands and set-up: [development.md](development.md); rules and conventions: [AGENTS.md](../AGENTS.md).
 
 ## Deployment on the NAS
 
-- **Image:** multi-stage Dockerfile; runtime `mcr.microsoft.com/dotnet/aspnet:10.0` (Ubuntu 24.04) with `ocrmypdf`, `tesseract-ocr-deu`, `tesseract-ocr-eng` and `ghostscript` from apt (ocrmypdf 15.2 there, while the workstation has 17.x); the Dockerfile avoids BuildKit-only features; built for `linux/amd64` (DS918+). Built on the workstation or the NAS and pushed to or pulled from the Forgejo container registry.
+- **Image:** multi-stage Dockerfile; runtime `mcr.microsoft.com/dotnet/aspnet:10.0` (Ubuntu 24.04) with `ocrmypdf`, `tesseract-ocr-deu`, `tesseract-ocr-eng` and `ghostscript` from apt (ocrmypdf 15.2 there, while the workstation has 17.x); the Dockerfile avoids BuildKit-only features; built for `linux/amd64` (DS918+). Built on the NAS from the repository, or on the workstation and transferred as an image; a registry (GitHub Container Registry or the Forgejo one) is chosen with the first deployment.
 - **Compose project:** `/volume1/docker/kenny`, two services. `kenny` is joined to the Paperless network (`paperless_default`; for testing, `paperless-dev_default` with its own token file) and the project's own network, with port `127.0.0.1:<port>` for the reverse proxy, volumes for `/data` and read-only mounts for `context.json` and the secret files. `postgres` (container `kenny-postgres`) runs the same pinned `pgvector/pgvector` image as development, with its data in `./postgres`, the password from `./postgres_password` and no published port; `kenny` waits for its health check.
 - **Backup:** the database and the job folders are the state. A nightly `pg_dump` (for example a DSM scheduled task running `docker exec kenny-postgres pg_dump -U kenny -Fc kenny > /volume1/backup/kenny/kenny-$(date +%F).dump`, kept for a few weeks) goes into the existing backup; the dump holds no secrets but job metadata, so the target folder is private. The folder is taken out of the Synology ACL and made private, as in OmNom's `dev-instance.md`.
 - **Hostname:** `kenny.home.arpa` (decision 17) through an AdGuard DNS rewrite, a DSM reverse proxy entry and an mkcert certificate from the existing CA. DSM assigns new proxy entries to the default certificate, so pick the right one. Blazor Server needs WebSockets: add the WebSocket headers in the proxy entry (*Custom Header → Create → WebSocket*).
@@ -414,10 +398,15 @@ None while Kenny uploads nothing (decision 24). With the upload, OmNom's `replan
 3. **Development instance (Paperless 3.5.1, API version 10):** what the upload found there is in [paperless-import-notes.md](paperless-import-notes.md).
 4. **First accounts:** on the NAS, create the first admin with `docker exec -it kenny /app/kenny accounts add <username> --admin` once Kenny is deployed; the family members who scan get their accounts on *Settings → Accounts*. The group `kenny-users` and the permissions `view_user` and `view_group` of the Paperless user `kenny` are no longer needed and may be removed.
 
-## Next steps after approval
+## Roadmap
 
-1. Solution skeleton: projects, the fake scanner, the test project, the Dockerfile and the README with build and deployment commands.
-2. Port of the rules with parity fixtures.
-3. Scan → enhance → OCR pipeline against the fake scanner.
-4. AI step against the Mistral mock; review screen; upload against the Paperless mock.
-5. Development Paperless, then the real HP scanner, then production with the owner's go-ahead.
+The first plan (skeleton, ported rules, pipeline, AI step and review, development Paperless) is done; the real HP scanner is checked, production waits for the deployment. The owner decided on 2026-12-20 to grow Kenny into a document archive of its own, built around AI, that replaces Paperless after a one-time import ([paperless-architecture-review.md](paperless-architecture-review.md), decisions A1 to A8). The foundations, PostgreSQL and Kenny's own accounts, are in place ([history/archive-foundation-handover.md](history/archive-foundation-handover.md)). What follows is a proposal; the owner picks the order, and an overall concept for the archive comes first.
+
+1. **Archive core.** A `Document` model in PostgreSQL (originals and derived files, content per OCR engine, taxonomy: correspondents, document types, tags, typed custom fields) and a content-addressed blob store (SHA-256, immutable, temp file then rename; review 5.3). A finished job files a `Document` in Kenny; jobs accepted before this keep their folders and are filed from them. The archive context moves from `context.json` into these tables (decision 22).
+2. **AI layer.** `Microsoft.Extensions.AI` (`IChatClient`) with Mistral as the first implementation; the OCR client becomes a provider too. Provenance per proposed value (model, prompt version, reviewer's decision) and the cost ledger per provider and task (review 5.5).
+3. **Search.** PostgreSQL full text (`german` and `english`, `pg_trgm`), then embeddings with `pgvector` and hybrid ranking (review 5.2).
+4. **Archive UI.** Browse, search and view documents; edit metadata with the review's components.
+5. **Paperless import.** One-time import through the Paperless exporter or REST API, with a dry run and a report of counts ([paperless-import-notes.md](paperless-import-notes.md)).
+6. **More sources.** Upload, consume folder, mail, all as jobs through the same review.
+7. **Review and scanning screens** as planned in [ui-plan.md](ui-plan.md), and page editing in the review (rotate, delete, reorder, restore, rescan, append).
+8. **Deployment on the NAS** (above), then production with the owner's go-ahead.
