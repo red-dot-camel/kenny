@@ -66,7 +66,7 @@ One ASP.NET Core process in one Docker container on the NAS:
 | Local OCR and PDF | `ocrmypdf` with Tesseract (`deu`, `eng`) as command-line tools in the image | Produces PDF/A with a text layer; also the OCR fallback |
 | HTTP | `HttpClient` via `IHttpClientFactory`, typed clients for eSCL, Mistral and Paperless | Testable against fakes |
 | Styling | Tailwind CSS v4 through its standalone CLI, run by MSBuild before each build | Decision 21. No Node in the build: the CLI is one binary, pinned by version and SHA-256 |
-| Persistence | PostgreSQL 19 with `pgvector` and `pg_trgm` through EF Core and Npgsql, `snake_case` names (`EFCore.NamingConventions`), EF Core migrations | Decision 23 (A2): one store for records, full text and later embeddings; times as `timestamptz` in UTC, settings as `jsonb`, enums as text |
+| Persistence | PostgreSQL 19 with `pgvector` and `pg_trgm` through EF Core and Npgsql, `snake_case` names (`EFCore.NamingConventions`), EF Core migrations | Decision 23 (A2): one store for records, full text and embeddings; times as `timestamptz` in UTC, settings as `jsonb`, enums as text |
 | Tests | xUnit v3, WireMock.Net for Mistral, an in-process fake Paperless and fake eSCL scanner, bUnit for components | See [Tests](#tests) |
 
 ## Job lifecycle
@@ -183,6 +183,26 @@ The page has two actions, both generated from the persisted selection rather tha
 - **Download originals** returns one non-cacheable ZIP containing every original asset for exactly those selected documents. A selected document without an original is an explicit failure rather than a partial archive.
 
 Neither action adds permanent tags or changes document metadata. The generated files stay outside the archive and are not retained by Kenny after the response.
+## Hybrid archive retrieval
+
+Q1 keeps classic search as the no-embedding and provider-unavailable fallback. `DocumentEmbeddingIndex` may index one visible
+document without joining the capture critical path: it sends its title/summary and every engine's page text through the
+replaceable `IEmbeddingGenerator<string, Embedding<float>>`, then atomically replaces that model's sources for the document.
+The generated values contain no original text. Each `document_embeddings` row records the stable document/page source, OCR engine,
+document revision, provider model and a fixed 1024-element pgvector. A `hnsw` index uses cosine distance. Missing keys, local
+providers and an exhausted daily budget do not produce an indexing failure or make classic retrieval unavailable.
+
+`DocumentSearch` first applies `DocumentReader`'s account, current security stamp and owner/household access check plus the exact
+same metadata filters and optional selected-document IDs. Only that visible scope may enter classic or similarity ranking, and
+metadata embeddings from older document revisions are ignored. The two best-per-document rank lists are combined with reciprocal
+rank fusion (constant 60). A classic hit keeps its highlighted R1 passage; a similarity-only hit cites the matching page and a
+plain-text excerpt. Missing embeddings never trigger a paid query-embedding request. If no vectors exist, or query generation
+is unavailable, the result is the unchanged classic page, including its explicit date/title sorting and paging.
+
+Mistral embeddings use `/v1/embeddings` and `mistral-embed`; tests inject a synthetic generator and never make paid calls.
+Embedding token usage and estimated cost use the same atomic daily spending ledger and limit as OCR and chat. Content is never
+stored in the task/cost record or logged. - Embedding generation is injectable through Microsoft.Extensions.AI so a local provider
+can replace Mistral without changing retrieval.
 
 ## Maintenance suggestions
 
@@ -391,7 +411,7 @@ Without these keys Kenny behaves like OmNom minus those special cases. To keep O
 
 ### Costs
 
-Tokens and estimated cost are logged per job: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), Mistral OCR per page at `Mistral:OcrPricePerPageUsd` (0.004 USD, Mistral's list price of 4 USD per 1000 pages in December 2026). Every paid request goes into the spending ledger (task, job/document/source IDs, kind, provider/model, time, pages or tokens, estimated cost; no content). A PostgreSQL advisory transaction lock makes the check-and-reserve step atomic, including across concurrent OCR and chat tasks. The estimate counts while the request is in flight and is then replaced with actual reported usage. A crash or an unknown transport outcome leaves the conservative reservation counted; a response that proves no paid work occurred releases it.
+Tokens and estimated cost are logged per task: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), embeddings at 0.10 USD per million input tokens, and Mistral OCR per page at `Mistral:OcrPricePerPageUsd` (0.004 USD, Mistral's list price of 4 USD per 1000 pages in December 2026). Every paid request goes into the spending ledger (task, job/document/source IDs, kind, provider/model, time, pages or tokens, estimated cost; no content). A PostgreSQL advisory transaction lock makes the check-and-reserve step atomic, including across concurrent OCR, chat and embedding tasks. The estimate counts while the request is in flight and is then replaced with actual reported usage. A crash or an unknown transport outcome leaves the conservative reservation counted; a response that proves no paid work occurred releases it.
 
 One shared **daily limit** covers all paid capabilities per local day (`Mistral:DailyLimitUsd`): 2 USD in production (decision 16), 5 USD on a development day (decision 20). Raising it is the owner's decision.
 
@@ -482,6 +502,7 @@ To undo every general-settings change made in the UI, delete only that row: `del
 | `Database:PasswordFile` | `/run/secrets/postgres_password` | Private file (mode 600) holding only the password; never in a setting, a log or an exception message. Development: `~/.config/kenny/postgres_password` |
 | `Mistral:KeyFile` | `/run/secrets/mistral_key` | A leading `~/` means the home folder (development: `~/.config/kenny/mistral_key`) |
 | `Mistral:Model` | `mistral-large-4-0` | |
+| `Mistral:EmbeddingModel` / `Mistral:EmbeddingDimensions` | `mistral-embed` / `1024` | The first embedding model and the fixed pgvector column width; provider implementations can otherwise be replaced through dependency injection |
 | `Mistral:DailyLimitUsd` | `2` (development: `5`) | All paid requests, per local day (decisions 16 and 20); 0 to 1,000. Editable on the settings page |
 | `Mistral:OcrPricePerPageUsd` | `0.004` | |
 | `Mistral:Url` | `https://api.mistral.ai/` | Changed only for tests |
@@ -489,7 +510,7 @@ To undo every general-settings change made in the UI, delete only that row: `del
 | `Ocr:Engine` | `Tesseract` \| `Mistral` \| `Compare` | `Compare` (prototype default) needs `Ocr:TestDocumentsOnly=true` or `Ocr:MistralRetentionConfirmed=true`; `Mistral` needs the confirmation |
 | `Ocr:TestDocumentsOnly` | `true` | The owner declares that only test documents are scanned (decision 18) |
 | `Context:File` | `/config/context.json` | OmNom-compatible `context.json`: imported once, then replaced atomically after every settings change. The parent directory must be a writable mount, not a read-only single-file mount. The handover calls the setting `Context__Path`; Kenny keeps all settings under `Kenny`, so it is `Kenny__Context__File`. Development: the synthetic `examples/context.example.json`, unless the Git-ignored `src/Kenny.Web/appsettings.Local.json` names another file (a copy of the development context in `~/.config/kenny/`). A leading `~/` is the home folder |
-| `Mistral:ChatInputPricePerMillionUsd` / `Mistral:ChatOutputPricePerMillionUsd` | `0.70` / `2.10` | OmNom's estimate |
+| `Mistral:ChatInputPricePerMillionUsd` / `Mistral:ChatOutputPricePerMillionUsd` / `Mistral:EmbeddingPricePerMillionUsd` | `0.70` / `2.10` / `0.10` | OmNom/Mistral estimates; compare with the current provider billing before live use |
 | `Scanners` | list of `{ name, url, certificateSha256? }` | |
 | `Presets` | list as in [Presets](#presets) | |
 | `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Empty-job retention and idle temporary file cleanup: 1 to 365 days, editable on the settings page. Captured work and accepted jobs do not expire |
@@ -518,7 +539,7 @@ Development runs against fakes first, then the development Paperless, and produc
 - **Database:** tests that need the database run against a real PostgreSQL: one container per test run through Testcontainers (an xUnit assembly fixture), with the image pinned in `deploy/dev/compose.yml`, so tests and development run the same server. The migrations are applied once to a template database, and each harness or test gets its own copy (`CREATE DATABASE … TEMPLATE`), dropped afterwards. Without Docker these tests skip with a clear message. Covered beyond the existing tests: the migrations apply to an empty database, the model has no change missing from the migrations, times round-trip in UTC for jobs, costs and settings, concurrent changes to one job are not lost, Kenny does not start with incomplete settings, without the password file, when the server does not answer (a Unix socket path, no network) or when it refuses the password, and the NAS template pins the same image as development.
 
 - **Fake eSCL scanner** (`tools/Kenny.FakeScanner`): an ASP.NET Core app that serves capabilities, status, jobs and synthetic A4 pages with a little German text (Magick.NET), and simulates an empty feeder (`PagesInFeeder=0`), a paper jam after page N (`JamAfterPage`), a busy scanner (`Busy`), cancellation, slow pages (`PageDelayMs`) and the HP's short `Processing` after a job (`SettleMs`). PDF-only devices are still to come. Used in-process by tests and standalone for UI work.
-- **Mistral** mocked with WireMock.Net: string vs block content, `<think>` and fences, invalid JSON, missing keys, `finish_reason: length`, 401/402/429/5xx.
+- **Mistral** mocked with WireMock.Net: string vs block content, embedding vector order, `<think>` and fences, invalid JSON, missing keys, `finish_reason: length`, 401/402/429/5xx.
 - **Paperless** as an in-process fake with state (`tests/Kenny.Tests/Paperless/FakePaperless.cs`): labels, custom fields and documents, answering the reads Kenny keeps for the import (`PaperlessReadTests`, which also checks that Kenny sends only `GET` requests). P3's synthetic source opens originals from memory and checks pause across a new runner, cancellation and restart, failed-read retry, exact SHA-256 refusal, relationship stopping, final reconciliation and unchanged counts after replay. It makes no HTTP request. The upload's tests went with it (decision 24). The draft: values from the proposal, the title without correspondent, every custom field, and every validation rule, with fields typed from `context.json` alone. *Accept*: the job files one source-keyed archive document with source pages, originals, derivatives, per-page OCR, typed reviewed values, reviewer, times and proposal evidence, then becomes `Done` and keeps its folder. Repeated acceptance, a stale revision and an injected archive write failure leave exactly one recoverable filing, or none before retry; retention never deletes a done job.
 - **Accounts and sign-in** (`tests/Kenny.Tests/Access`, `tests/Kenny.Tests/Web/AccessTests.cs`): the password stored only as a salted hash; username rules and uniqueness ignoring case; weak passwords refused; one's own password change needs the current one; a reset, a disabled account or a changed admin role ends the sessions, a new display name does not; only admins manage accounts, and never their own flags; the sign-in time recorded. Signing in: ID, name and stamp; case and spaces in the username; a wrong password and an unknown user answered alike; a disabled account refused; the throttle; no request to Paperless. The command: the first admin with the password read twice, differing or weak passwords refused, a reset, the list without secrets, and the usage for unknown commands or a password given as an argument. In the web app: an account signs in, returns to the page asked for and signs out; a wrong password (not written back); the sign-in page's hint while no account exists; a disabled account's session ends at the next request; a changed password keeps this device signed in and retires the old one; only admins reach *Settings → Accounts*; pages, job endpoints, page images and the PDF redirect to the sign-in, while the health check, the sign-in page and its assets stay open; no redirect to another site. Other web tests sign in as a synthetic admin.
 - **OmNom parity:** a small Python script in `tools/` runs OmNom's functions (`evidence`, `review`, `match_partners`, `without_party`, `amount`, `date_matches`, `period_matches`) on synthetic inputs and writes their results as JSON fixtures; the C# tests must produce the same output. The fixtures are regenerated when OmNom's rules change.

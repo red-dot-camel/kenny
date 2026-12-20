@@ -8,6 +8,7 @@
     <!-- The database: PostgreSQL through EF Core, snake_case names, migrations (design time only). EF Core follows the
          version the Npgsql provider is built on; dotnet-ef in dotnet-tools.json matches it. -->
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageVersion Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
     <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <!-- Tests -->

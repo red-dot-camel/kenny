@@ -44,6 +44,12 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
             errors.Add($"Kenny:Mistral:DailyLimitUsd must be between 0 and {MaxDailyLimitUsd}.");
         if (options.Mistral.OcrPricePerPageUsd <= 0)
             errors.Add("Kenny:Mistral:OcrPricePerPageUsd must be positive, so the spending limits work.");
+        if (string.IsNullOrWhiteSpace(options.Mistral.EmbeddingModel))
+            errors.Add("Kenny:Mistral:EmbeddingModel is required.");
+        if (options.Mistral.EmbeddingDimensions != 1024)
+            errors.Add("Kenny:Mistral:EmbeddingDimensions must be 1024.");
+        if (options.Mistral.EmbeddingPricePerMillionUsd <= 0)
+            errors.Add("Kenny:Mistral:EmbeddingPricePerMillionUsd must be positive, so the spending limits work.");
         if (!IsHttpUrl(options.Mistral.Url))
             errors.Add("Kenny:Mistral:Url must be an absolute http or https address.");
         if (options.Enhancement.BlankDarkShare is < 0 or >= 1)
