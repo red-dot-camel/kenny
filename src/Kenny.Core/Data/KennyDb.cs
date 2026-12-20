@@ -5,6 +5,7 @@ using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Paperless;
+using Kenny.Core.Research;
 using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +26,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<PaperlessImportJob> PaperlessImportJobs => Set<PaperlessImportJob>();
+    public DbSet<ResearchWorkspace> ResearchWorkspaces => Set<ResearchWorkspace>();
 
     /// <summary>The provider and conventions, shared by the host, <c>dotnet ef</c> and the tests.</summary>
     public static void Configure(DbContextOptionsBuilder builder, string connectionString)
@@ -70,6 +72,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         DocumentModel.Configure(modelBuilder);
         DocumentSearchModel.Configure(modelBuilder);
         PaperlessImportModel.Configure(modelBuilder);
+        ResearchWorkspaceModel.Configure(modelBuilder);
         modelBuilder.Entity<Job>(job =>
         {
             job.HasKey(j => j.Id);
