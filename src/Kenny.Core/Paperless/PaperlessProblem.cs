@@ -24,4 +24,10 @@ public enum PaperlessProblem
 
     /// <summary>An answer kenny cannot read.</summary>
     InvalidResponse,
+
+    /// <summary>The visible inventory is missing IDs reported by the source or independent export.</summary>
+    IncompleteInventory,
+
+    /// <summary>Source reads disagree with one another or with the independent export.</summary>
+    InconsistentSource,
 }

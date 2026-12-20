@@ -29,74 +29,114 @@ public sealed partial class PaperlessClient(
     const string Accept = "application/json; version=10";
     const int PageSize = 1000;
 
-    /// <param name="kind">Correspondents, document types or tags.</param>
+    /// <param name="kind">Correspondents, document types, tags or storage paths.</param>
     /// <param name="retry">False when a person waits and should not wait a minute for a Paperless that is down.</param>
     /// <param name="cancellationToken">Stops the request.</param>
-    public async Task<PaperlessResult<IReadOnlyList<PaperlessLabel>>> LabelsAsync(LabelKind kind, bool retry, CancellationToken cancellationToken)
+    public Task<PaperlessResult<IReadOnlyList<PaperlessLabel>>> LabelsAsync(LabelKind kind, bool retry, CancellationToken cancellationToken)
     {
-        var all = new List<PaperlessLabel>();
+        var fields = kind == LabelKind.Tag ? "id,name,parent" : "id,name";
+        return ReadPagesAsync(PathOf(kind), fields, item =>
+            Id(item["id"]) is { } id && Str(item["name"]) is { } name
+                && TryOptionalId(item, "parent", out var parent, required: kind == LabelKind.Tag)
+                ? new PaperlessLabel(id, name, parent) : null, item => item.Id, retry, cancellationToken);
+    }
+
+    public Task<PaperlessResult<IReadOnlyList<PaperlessCustomField>>> CustomFieldsAsync(bool retry, CancellationToken cancellationToken) =>
+        ReadPagesAsync("custom_fields", "id,name,data_type", item =>
+            Id(item["id"]) is { } id && Str(item["name"]) is { } name && Str(item["data_type"]) is { Length: > 0 } type
+                ? new PaperlessCustomField(id, name, type) : null, item => item.Id, retry, cancellationToken);
+
+    async Task<PaperlessResult<IReadOnlyList<T>>> ReadPagesAsync<T>(
+        string collection, string fields, Func<JsonObject, T?> parse, Func<T, int> idOf, bool retry, CancellationToken cancellationToken)
+        where T : class
+    {
+        var path = $"api/{collection}/";
+        var all = new List<T>();
+        var ids = new HashSet<int>();
+        int? count = null;
         for (var page = 1; ; page++)
         {
-            var result = await SendAsync(() => Get($"api/{PathOf(kind)}/?page_size={PageSize}&page={page}&fields=id,name"),
-                body => body, timings.RequestTimeout, retry, cancellationToken).ConfigureAwait(false);
+            var result = await SendAsync(() => Get($"{path}?page_size={PageSize}&page={page}&ordering=id&fields={fields}"),
+                body => body as JsonObject, timings.RequestTimeout, retry, cancellationToken).ConfigureAwait(false);
             if (!result.Succeeded)
-                return result.As<IReadOnlyList<PaperlessLabel>>();
-            if (result.Value?["results"] is not JsonArray items)
-                return PaperlessResult.Fail<IReadOnlyList<PaperlessLabel>>(PaperlessProblem.InvalidResponse, result.Status);
-            foreach (var item in items.OfType<JsonObject>())
+                return result.As<IReadOnlyList<T>>();
+            if (result.Value is not { } body || Int(body["count"]) is not (>= 0 and var reportedCount)
+                || !body.ContainsKey("next") || body["results"] is not JsonArray items)
+                return ReadFailure<IReadOnlyList<T>>(collection, PaperlessProblem.InvalidResponse, result.Status);
+            count ??= reportedCount;
+            if (reportedCount != count)
+                return ReadFailure<IReadOnlyList<T>>(collection, PaperlessProblem.InconsistentSource, result.Status);
+            foreach (var item in items)
             {
-                if (Int(item["id"]) is { } id && Str(item["name"]) is { } name)
-                    all.Add(new PaperlessLabel(id, name));
+                if (item is not JsonObject row || parse(row) is not { } value)
+                    return ReadFailure<IReadOnlyList<T>>(collection, PaperlessProblem.InvalidResponse, result.Status);
+                if (!ids.Add(idOf(value)))
+                    return ReadFailure<IReadOnlyList<T>>(collection, PaperlessProblem.InconsistentSource, result.Status);
+                all.Add(value);
             }
-            if (result.Value["next"] is null || items.Count == 0)
-                return PaperlessResult.Ok<IReadOnlyList<PaperlessLabel>>(all);
+            if (body["next"] is null)
+                return all.Count == count ? PaperlessResult.Ok<IReadOnlyList<T>>(all)
+                    : ReadFailure<IReadOnlyList<T>>(collection, PaperlessProblem.IncompleteInventory, result.Status);
+            // Validate progress without sending the token to an address from the response.
+            if (all.Count >= count || items.Count == 0 || !IsNextPage(path, body["next"], page + 1))
+                return ReadFailure<IReadOnlyList<T>>(collection, PaperlessProblem.InconsistentSource, result.Status);
         }
     }
 
-    public async Task<PaperlessResult<IReadOnlyList<PaperlessCustomField>>> CustomFieldsAsync(bool retry, CancellationToken cancellationToken)
-    {
-        var all = new List<PaperlessCustomField>();
-        for (var page = 1; ; page++)
-        {
-            var result = await SendAsync(() => Get($"api/custom_fields/?page_size={PageSize}&page={page}"),
-                body => body, timings.RequestTimeout, retry, cancellationToken).ConfigureAwait(false);
-            if (!result.Succeeded)
-                return result.As<IReadOnlyList<PaperlessCustomField>>();
-            if (result.Value?["results"] is not JsonArray items)
-                return PaperlessResult.Fail<IReadOnlyList<PaperlessCustomField>>(PaperlessProblem.InvalidResponse, result.Status);
-            foreach (var item in items.OfType<JsonObject>())
-            {
-                if (Int(item["id"]) is { } id && Str(item["name"]) is { } name)
-                    all.Add(new PaperlessCustomField(id, name, Str(item["data_type"]) ?? ""));
-            }
-            if (result.Value["next"] is null || items.Count == 0)
-                return PaperlessResult.Ok<IReadOnlyList<PaperlessCustomField>>(all);
-        }
-    }
+    bool IsNextPage(string path, JsonNode? next, int page) =>
+        Str(next) is { Length: > 0 } link && http.BaseAddress is { } address
+        && Uri.TryCreate(new Uri(address, path), link, out var uri)
+        && string.Equals(uri.AbsolutePath, new Uri(address, path).AbsolutePath, StringComparison.Ordinal)
+        && string.Equals(System.Web.HttpUtility.ParseQueryString(uri.Query)["page"], page.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
     /// <summary>A document's metadata, notes and, when asked for, its full text.</summary>
     public Task<PaperlessResult<PaperlessDocument>> DocumentAsync(int id, bool withContent, CancellationToken cancellationToken)
     {
-        var fields = "id,title,created,correspondent,document_type,tags,owner,custom_fields,notes" + (withContent ? ",content" : "");
-        return SendAsync(() => Get($"api/documents/{id}/?fields={fields}"), node => ParseDocument(node, withContent),
+        var fields = "id,title,created,correspondent,document_type,storage_path,tags,owner,custom_fields,notes" + (withContent ? ",content" : "");
+        return SendAsync(() => Get($"api/documents/{id}/?fields={fields}"), node => ParseDocument(node, id, withContent),
             timings.RequestTimeout, retry: true, cancellationToken);
     }
 
-    static PaperlessDocument? ParseDocument(JsonNode? node, bool withContent)
+    static PaperlessDocument? ParseDocument(JsonNode? node, int id, bool withContent)
     {
-        if (node is not JsonObject d || Int(d["id"]) is not { } id)
+        if (node is not JsonObject d || Id(d["id"]) != id || Str(d["title"]) is not { } title
+            || !d.ContainsKey("created") || (d["created"] is not null && Str(d["created"]) is null)
+            || !TryOptionalId(d, "correspondent", out var correspondent)
+            || !TryOptionalId(d, "document_type", out var type)
+            || !TryOptionalId(d, "storage_path", out var storagePath)
+            || !TryOptionalId(d, "owner", out var owner)
+            || d["tags"] is not JsonArray tags || d["custom_fields"] is not JsonArray fields || d["notes"] is not JsonArray notes)
             return null;
-        var tags = (d["tags"] as JsonArray ?? []).Select(Int).OfType<int>().ToList();
-        var fields = (d["custom_fields"] as JsonArray ?? []).OfType<JsonObject>()
-            .Where(f => Int(f["field"]) is not null)
-            .Select(f => new PaperlessFieldValue(Int(f["field"]) ?? 0, f["value"]?.DeepClone()))
-            .ToList();
-        var notes = (d["notes"] as JsonArray ?? []).OfType<JsonObject>().Select(n => Str(n["note"])).OfType<string>().ToList();
-        return new PaperlessDocument(id, Str(d["title"]) ?? "", Str(d["created"]), Int(d["correspondent"]), Int(d["document_type"]),
-            tags, Int(d["owner"]), fields, notes, withContent ? Str(d["content"]) ?? "" : null);
+
+        var content = withContent ? Str(d["content"]) : null;
+        if (withContent && content is null)
+            return null;
+        var tagIds = tags.Select(Id).OfType<int>().Distinct().ToArray();
+        if (tagIds.Length != tags.Count)
+            return null;
+        var values = new List<PaperlessFieldValue>();
+        var fieldIds = new HashSet<int>();
+        foreach (var field in fields)
+        {
+            if (field is not JsonObject f || Id(f["field"]) is not { } fieldId || !fieldIds.Add(fieldId) || !f.ContainsKey("value"))
+                return null;
+            values.Add(new PaperlessFieldValue(fieldId, f["value"]?.DeepClone()));
+        }
+        var noteTexts = notes.OfType<JsonObject>().Select(n => Str(n["note"])).OfType<string>().ToArray();
+        return noteTexts.Length == notes.Count
+            ? new PaperlessDocument(id, title, Str(d["created"]), correspondent, type, tagIds, owner, values, noteTexts, content, storagePath)
+            : null;
     }
 
-    async Task<PaperlessResult<T>> SendAsync<T>(Func<HttpRequestMessage> create, Func<JsonNode?, T?> parse, TimeSpan timeout, bool retry, CancellationToken cancellationToken)
+    Task<PaperlessResult<T>> SendAsync<T>(Func<HttpRequestMessage> create, Func<JsonNode?, T?> parse, TimeSpan timeout, bool retry, CancellationToken cancellationToken) =>
+        SendAsync(create, async (body, ct) =>
+        {
+            using var stream = await body.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            return parse(await JsonNode.ParseAsync(stream, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false },
+                cancellationToken: ct).ConfigureAwait(false));
+        }, timeout, retry, cancellationToken);
+
+    async Task<PaperlessResult<T>> SendAsync<T>(Func<HttpRequestMessage> create, Func<HttpContent, CancellationToken, Task<T?>> parse, TimeSpan timeout, bool retry, CancellationToken cancellationToken)
     {
         var apiToken = await token.ReadAsync(cancellationToken).ConfigureAwait(false);
         if (apiToken is null)
@@ -117,22 +157,20 @@ public sealed partial class PaperlessClient(
             {
                 using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timer.CancelAfter(timeout);
-                using var response = await http.SendAsync(request, timer.Token).ConfigureAwait(false);
+                using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timer.Token).ConfigureAwait(false);
                 var code = (int)response.StatusCode;
                 LogAnswer(request.Method.Method, path, code, attempt);
-                if (response.IsSuccessStatusCode)
+                if (response.StatusCode == HttpStatusCode.OK)
                 {
-                    var text = await response.Content.ReadAsStringAsync(timer.Token).ConfigureAwait(false);
-                    JsonNode? node;
                     try
                     {
-                        node = text.Length == 0 ? null : JsonNode.Parse(text);
+                        return await parse(response.Content, timer.Token).ConfigureAwait(false) is { } value
+                            ? PaperlessResult.Ok(value, code) : ReadFailure<T>(path, PaperlessProblem.InvalidResponse, code);
                     }
                     catch (JsonException)
                     {
-                        return PaperlessResult.Fail<T>(PaperlessProblem.InvalidResponse, code);
+                        return ReadFailure<T>(path, PaperlessProblem.InvalidResponse, code);
                     }
-                    return parse(node) is { } value ? PaperlessResult.Ok(value, code) : PaperlessResult.Fail<T>(PaperlessProblem.InvalidResponse, code);
                 }
                 result = PaperlessResult.Fail<T>(Problem(response.StatusCode), code);
                 if ((int)response.StatusCode < 500)
@@ -146,6 +184,11 @@ public sealed partial class PaperlessClient(
             catch (HttpRequestException ex)
             {
                 LogUnreachable(request.Method.Method, path, ex.HttpRequestError.ToString(), attempt);
+                result = PaperlessResult.Fail<T>(PaperlessProblem.Unreachable);
+            }
+            catch (IOException)
+            {
+                LogUnreachable(request.Method.Method, path, "Response stream", attempt);
                 result = PaperlessResult.Fail<T>(PaperlessProblem.Unreachable);
             }
             if (attempt < attempts)
@@ -168,7 +211,9 @@ public sealed partial class PaperlessClient(
     {
         LabelKind.Correspondent => "correspondents",
         LabelKind.DocumentType => "document_types",
-        _ => "tags",
+        LabelKind.Tag => "tags",
+        LabelKind.StoragePath => "storage_paths",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
     static PaperlessProblem Problem(HttpStatusCode status) => status switch
@@ -188,6 +233,24 @@ public sealed partial class PaperlessClient(
     };
 
     static string? Str(JsonNode? node) => node?.GetValueKind() == JsonValueKind.String ? (string?)node : null;
+
+    static int? Id(JsonNode? node) => Int(node) is > 0 and var id ? id : null;
+
+    static bool TryOptionalId(JsonObject row, string field, out int? id, bool required = true)
+    {
+        var present = row.TryGetPropertyValue(field, out var value);
+        id = Id(value);
+        return present ? value is null || id is not null : !required;
+    }
+
+    PaperlessResult<T> ReadFailure<T>(string scope, PaperlessProblem problem, int status = 200)
+    {
+        LogReadFailure(scope, problem);
+        return PaperlessResult.Fail<T>(problem, status);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Paperless read check failed for {Scope}: {Problem}")]
+    partial void LogReadFailure(string scope, PaperlessProblem problem);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Paperless {Method} {Path}: HTTP {StatusCode} (attempt {Attempt})")]
     partial void LogAnswer(string method, string path, int statusCode, int attempt);

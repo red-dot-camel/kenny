@@ -8,10 +8,11 @@ public enum LabelKind
     Correspondent,
     DocumentType,
     Tag,
+    StoragePath,
 }
 
-/// <summary>A correspondent, document type or tag.</summary>
-public sealed record PaperlessLabel(int Id, string Name);
+/// <summary>A correspondent, document type, tag or storage path. Only tags can have a parent.</summary>
+public sealed record PaperlessLabel(int Id, string Name, int? Parent = null);
 
 /// <summary>A custom field definition; <see cref="DataType"/> as Paperless names it (<c>monetary</c>, <c>date</c>, <c>string</c>, …).</summary>
 public sealed record PaperlessCustomField(int Id, string Name, string DataType);
@@ -30,4 +31,5 @@ public sealed record PaperlessDocument(
     int? Owner,
     IReadOnlyList<PaperlessFieldValue> CustomFields,
     IReadOnlyList<string> Notes,
-    string? Content);
+    string? Content,
+    int? StoragePath = null);
