@@ -485,6 +485,8 @@ $RECYCLE.BIN/
 appsettings.Local.json
 context.json
 !examples/context.example.json
+# synthetic, used by the parity tests (tests/Kenny.Tests/Rules/Parity)
+!tests/Kenny.Tests/Rules/Parity/context.json
 *.token
 secrets/
 data/

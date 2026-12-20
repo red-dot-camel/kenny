@@ -1,6 +1,7 @@
 {
   // F5 starts the selected configuration. "Kenny" shows the HP (appsettings.Development.json);
   // "Kenny + fake scanner" also starts the simulated scanner and adds it as a second scanner. Both stop together.
+  // Both start the development database first (task "Start database", deploy/dev/compose.yml).
   "version": "0.2.0",
   "configurations": [
     {
@@ -8,7 +9,7 @@
       "type": "coreclr",
       "logging": { "moduleLoad": false },
       "request": "launch",
-      "preLaunchTask": "build",
+      "preLaunchTask": "start database and build",
       "program": "${workspaceFolder}/src/Kenny.Web/bin/Debug/net10.0/Kenny.Web.dll",
       "cwd": "${workspaceFolder}/src/Kenny.Web",
       "env": {
@@ -33,7 +34,7 @@
         "ASPNETCORE_URLS": "http://localhost:5199"
       }
     },
-    // The compound builds once, so its parts run without their own build task.
+    // The compound starts the database and builds once, so its parts run without their own task.
     {
       "name": "Kenny (in compound)",
       "type": "coreclr",
@@ -71,7 +72,7 @@
     {
       "name": "Kenny + fake scanner",
       "configurations": ["Fake scanner (in compound)", "Kenny (in compound)"],
-      "preLaunchTask": "build",
+      "preLaunchTask": "start database and build",
       "stopAll": true
     }
   ]

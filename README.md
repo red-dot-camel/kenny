@@ -15,13 +15,32 @@ Easy scanning for AirScan (eSCL) scanners: Kenny scans, enhances the pages, runs
 - .NET 10 SDK (the version is pinned in `global.json`)
 - `tesseract` with the `deu` and `eng` language data, `ocrmypdf`, `ghostscript`
 - Internet access on the first build: it downloads the Tailwind CSS CLI (pinned by SHA-256) into `src/Kenny.Web/obj/`
-- Docker, only to build the container
+- Docker with Compose: for the development PostgreSQL, the database tests and building the container
 
 On CachyOS/Arch:
 
 ```bash
 sudo pacman -S tesseract tesseract-data-deu tesseract-data-eng ghostscript
 uv tool install ocrmypdf
+```
+
+## Development database
+
+Kenny is moving its data to PostgreSQL with `pgvector` ([docs/paperless-architecture-review.md](docs/paperless-architecture-review.md), decision A2). For development, `deploy/dev/compose.yml` runs it in Docker, bound to `127.0.0.1:5433` so it does not clash with a PostgreSQL already on the workstation. The image is pinned by version and digest.
+
+Create the password file once, without the password appearing on screen or in the shell history (works from fish too):
+
+```bash
+bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "PostgreSQL password for Kenny: " p; printf "%s" "$p" > ~/.config/kenny/postgres_password; echo'
+```
+
+The password is set when the database is first created; changing the file later needs a reset (below) or `ALTER USER` in `psql`.
+
+```bash
+docker compose -f deploy/dev/compose.yml up -d --wait                # start (waits for the health check)
+docker compose -f deploy/dev/compose.yml down                        # stop, data kept
+docker compose -f deploy/dev/compose.yml down -v                     # reset: deletes all data
+docker compose -f deploy/dev/compose.yml exec postgres psql -U kenny # psql shell, no local psql needed
 ```
 
 ## Build, test, run
@@ -52,7 +71,7 @@ Open the folder in VS Code with the C# Dev Kit and press **F5**. Two entries in 
 - **Kenny**: builds, starts Kenny with the debugger and opens http://localhost:5080. It shows the HP from `appsettings.Development.json`.
 - **Kenny + fake scanner**: also starts the simulated scanner on port 5199 and adds it as a second scanner, with the debugger attached to both. Stopping one stops both.
 
-VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check` and `watch kenny` (hot reload without the debugger).
+Both entries start the development database first (the task *Start database*). VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check`, `watch kenny` (hot reload without the debugger), `Start database` and `Stop database`.
 
 In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only, uploads to the development Paperless) and Tesseract for OCR. Jobs, the SQLite databases and the settings changed in the UI (`settings.db`) go to `src/Kenny.Web/data/` (ignored by Git); delete it to start afresh.
 

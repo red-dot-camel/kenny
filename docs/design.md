@@ -415,7 +415,7 @@ Development uploads go to `https://dev.paperless.home.arpa` (OmNom's development
 
 ## Development loop
 
-Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation (`dotnet watch`, `dotnet test`), with `tesseract` and `ocrmypdf` installed there. The Docker image is built only on request and for deployment; a smoke test checks the tools inside it. Commands and conventions are in [AGENTS.md](../AGENTS.md).
+Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation (`dotnet watch`, `dotnet test`), with `tesseract` and `ocrmypdf` installed there. The Docker image is built only on request and for deployment; a smoke test checks the tools inside it. The development PostgreSQL with `pgvector` (decision A2 of [paperless-architecture-review.md](paperless-architecture-review.md)) runs in Docker from `deploy/dev/compose.yml`, pinned by version and digest, on `127.0.0.1:5433`, with its password in `~/.config/kenny/postgres_password`. Commands and conventions are in [AGENTS.md](../AGENTS.md).
 
 ## Deployment on the NAS
 
