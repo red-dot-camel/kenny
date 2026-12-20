@@ -142,6 +142,21 @@ R1 adds `DocumentSearch.SearchAsync`, an application contract in `Kenny.Core/Doc
 
 See [the synthetic benchmark method](development.md#classic-search-benchmark) for measuring the research latency target.
 
+## Maintenance suggestions
+
+M1 is the read-only Core entry point for archive maintenance. `MaintenanceSuggestionService.GetAsync` accepts the authenticated `SignedInUser` and returns one `MaintenanceSuggestionReport` with the number of visible documents and a ranked list. There is no endpoint or UI yet. The service reads archive rows with `AsNoTracking` in one repeatable-read PostgreSQL snapshot; it does not open blobs, call a provider, use chat, save a record or require a complete archive inventory.
+
+The same D2 access predicate applies to the whole report: a current, enabled account sees its own documents and household-visible documents. A null, disabled or stale session gets an empty report, and the account-admin role grants no exception. The visible count and all evidence come only from that filtered snapshot. A partial archive is therefore useful as-is, and no suggestion claims to account for inaccessible or not-yet-imported records.
+
+The detectors are deliberately conservative and deterministic:
+
+- **Duplicate originals:** two or more distinct visible documents refer to the same original SHA-256. The hash identifies shared bytes only; the suggestion does not merge records or imply that their metadata or access should be combined.
+- **Inconsistent correspondents:** distinct vocabulary rows have the same case-, accent- and punctuation-insensitive `Text.Flat` form. Evidence names each variant and its visible document count.
+- **Missing typed fields:** a field appears on at least two documents and at least half of a group of at least three visible documents with the same correspondent or type, but it is absent on another member. Missing suggestions are scoped to that correspondent or type and list the observed and group counts.
+- **Poor OCR:** on a page with at least eight non-whitespace characters, the best available engine has fewer than 55 percent letters or digits. A result from another engine can therefore suppress a false suggestion. Absent and empty results are not judged, because a partial archive or a blank page may explain them. Evidence contains page and engine IDs plus character measurements, never OCR text.
+
+Each suggestion has a stable ID, kind, impact, numeric impact score, affected document count, sorted document IDs and structured evidence. Suggestions sort by descending impact score, affected document count, kind and stable ID, then receive 1-based ranks. Duplicate originals rank highest, followed by correspondent consistency, missing typed fields and poor OCR; within a kind, a wider visible scope ranks first. Two runs over the same snapshot produce the same order. Human review and all changes are left to M2 and D8.
+
 ## Scanning (eSCL)
 
 ### Scanners and capabilities
