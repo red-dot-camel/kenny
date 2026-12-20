@@ -87,7 +87,7 @@ public sealed partial class JobFlowTests
         var accounts = app.Services.GetRequiredService<AccountService>();
         Assert.True((await accounts.CreateAsync(TestUser.Username, null, "Synthetic account passphrase", true, null, Ct)).Succeeded);
         var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
-        Assert.DoesNotContain("Scan again", home, StringComparison.Ordinal);
+        Assert.Contains("Choose a scanner and preset", home, StringComparison.Ordinal);
         var path = await PostScanAsync(client, home);
         await scanner.ReleasePageAsync(Ct);
 
@@ -108,7 +108,9 @@ public sealed partial class JobFlowTests
 
         using var anotherBrowser = app.CreateClient();
         var remembered = await anotherBrowser.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
-        Assert.Contains("Scan again", remembered, StringComparison.Ordinal);
+        var quickAction = remembered.IndexOf("Scan from feeder", StringComparison.Ordinal);
+        var options = remembered.IndexOf("Scan options", StringComparison.Ordinal);
+        Assert.True(quickAction >= 0 && options > quickAction);
         var store = app.Services.GetRequiredService<JobStore>();
         Assert.Equal(new CaptureSelection("Test scanner", "duplex"), await store.LastCaptureAsync(TestUser.Username, Ct));
         Assert.Null(await store.LastCaptureAsync("someone-else", Ct));

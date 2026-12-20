@@ -1,4 +1,5 @@
 using System.Net;
+using AngleSharp.Html.Parser;
 using Kenny.Tests.Escl;
 using Microsoft.Extensions.Options;
 
@@ -50,9 +51,21 @@ public sealed class StartupTests
         var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("Prototype – scan test documents only", html, StringComparison.Ordinal);
+        Assert.Contains("img/scan-paper", html, StringComparison.Ordinal);
+        Assert.Contains("img/upload-pdfs", html, StringComparison.Ordinal);
         Assert.Contains("Kenny Fake Scanner", html, StringComparison.Ordinal);
         Assert.Contains("This scanner has no glass.", html, StringComparison.Ordinal);
-        Assert.Contains(">Scan</button>", html, StringComparison.Ordinal);
+        Assert.Contains("Scan from feeder", html, StringComparison.Ordinal);
+        Assert.Contains("Scan options", html, StringComparison.Ordinal);
+        var document = await new HtmlParser().ParseDocumentAsync(html, TestContext.Current.CancellationToken);
+        foreach (var name in new[] { "scan-paper", "upload-pdfs" })
+        {
+            var image = Assert.Single(document.QuerySelectorAll($"img[src*='{name}']"));
+            var source = Assert.IsType<string>(image.GetAttribute("src"));
+            using var response = await client.GetAsync(new Uri("/" + source, UriKind.Relative), TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("image/webp", response.Content.Headers.ContentType?.MediaType);
+        }
     }
 
     [Fact]
@@ -69,5 +82,31 @@ public sealed class StartupTests
         var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
 
         Assert.Contains("Scanner not reachable.", html, StringComparison.Ordinal);
+        Assert.Contains("Can't reach the scanner", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Home_selects_the_only_supported_preset_without_showing_feeder_state_for_glass()
+    {
+        await using var scanner = new FakeScannerFactory(new Dictionary<string, string?>
+        {
+            ["Duplex"] = "false",
+            ["AdfState"] = "ScannerAdfEmpty",
+        });
+        var settings = new Dictionary<string, string?>(Prototype)
+        {
+            ["Kenny:Scanners:0:Name"] = "Test scanner",
+            ["Kenny:Scanners:0:Url"] = "http://fake-scanner",
+        };
+        await using var app = new KennyWebFactory(settings, scanner);
+        using var client = app.CreateClient();
+
+        var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        var quickAction = html.IndexOf("Scan from glass", StringComparison.Ordinal);
+        var options = html.IndexOf("Scan options", StringComparison.Ordinal);
+        Assert.True(quickAction >= 0 && options > quickAction);
+        Assert.DoesNotContain("feeder empty", html, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("This scanner has no duplex feeder.", html, StringComparison.Ordinal);
     }
 }

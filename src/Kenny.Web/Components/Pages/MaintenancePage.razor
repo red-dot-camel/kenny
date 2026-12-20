@@ -23,6 +23,9 @@
 else if (_session is null)
 {
     <section class="card mt-8 max-w-2xl">
+        <span class="mb-3 grid size-14 place-items-center rounded-xl bg-slate-100 text-slate-700" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="size-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v10H3zM8 9V6h8v3M3 13h18M10 13v2h4v-2" /></svg>
+        </span>
         <h2>Start a small session</h2>
         <p class="muted mt-2">Kenny will preview only documents currently visible to your account. It will not change anything until you confirm corrections.</p>
         <button class="btn btn-primary mt-5" disabled="@_busy" @onclick="StartAsync">Preview suggestions</button>

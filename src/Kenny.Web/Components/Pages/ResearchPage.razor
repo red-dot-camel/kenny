@@ -125,7 +125,10 @@ else
     @if (_snapshot.Groups.Count == 0)
     {
         <section class="card text-center">
-            <h2>No matching documents</h2>
+            <span class="mx-auto mb-3 grid size-14 place-items-center rounded-xl bg-violet-100 text-violet-900" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="size-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10v13H5zM8 8h4M8 11h3" /><circle cx="15" cy="15" r="4" /><path d="m18 18 3 3" /></svg>
+            </span>
+            <h2>No matches found</h2>
             <p class="muted mt-1">Try another phrase or remove one of the filters.</p>
         </section>
     }

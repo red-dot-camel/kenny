@@ -1,5 +1,5 @@
 @inherits LayoutComponentBase
-@inject JobInbox Inbox
+@inject NavigationManager Navigation
 
 <header class="bg-ink-950 text-white shadow-md">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-3 md:px-8">
@@ -15,35 +15,33 @@
         <AuthorizeView>
             <Authorized>
                 <nav aria-label="Kenny" class="order-3 flex w-full flex-wrap items-center gap-x-1 gap-y-2 border-t border-white/15 pt-2 lg:order-none lg:w-auto lg:border-0 lg:pt-0">
-                    <a href="" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">Ingest</a>
-                    <a href="research" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">Research</a>
-                    <a href="inbox/needs-you" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">
-                        Needs you
-                        @Count(_inbox?.NeedsYouCount)
+                    <a href="" aria-current="@(IsActive("home") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("home") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">Home</a>
+                    <a href="inbox" aria-current="@(IsActive("inbox") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("inbox") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">
+                        Inbox
+                        <InboxBadge />
                     </a>
-                    <a href="inbox/working" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">
-                        Working
-                        @Count(_inbox?.Working.Count)
-                    </a>
-                    <a href="inbox/history" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">
+                    <a href="research" aria-current="@(IsActive("research") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("research") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">Research</a>
+                    <a href="inbox/history" aria-current="@(IsActive("history") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("history") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">
                         History
                     </a>
-                    <a href="maintenance" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">Maintenance</a>
                 </nav>
-                <form method="post" action="sign-out" class="ml-auto flex items-center gap-3">
-                    <AntiforgeryToken />
-                    <a href="account" title="Your account" class="flex items-center gap-2 text-cream-200 no-underline hover:text-white hover:no-underline">
+                <details class="relative ml-auto">
+                    <summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-1.5 font-semibold text-cream-200 hover:bg-white/10 hover:text-white">
                         <span class="grid size-8 place-items-center rounded-full bg-coral-100 text-sm font-bold text-coral-600" aria-hidden="true">@Initial(KennyClaims.DisplayName(context.User))</span>
-                        <span class="hidden sm:inline">@KennyClaims.DisplayName(context.User)</span>
-                    </a>
-                    <a href="settings" class="btn btn-small border-white/25 bg-transparent text-white no-underline shadow-none hover:border-white/50 hover:bg-white/10 hover:no-underline">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-4" aria-hidden="true">
-                            <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-                        </svg>
-                        Settings
-                    </a>
-                    <button type="submit" class="btn btn-small border-white/25 bg-transparent text-white shadow-none hover:border-white/50 hover:bg-white/10">Sign out</button>
-                </form>
+                        <span>@KennyClaims.DisplayName(context.User)</span>
+                        <span aria-hidden="true">⌄</span>
+                    </summary>
+                    <div class="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-cream-200 bg-white p-2 text-ink-900 shadow-lg">
+                        <a href="account" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">My account</a>
+                        <a href="settings" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">Settings</a>
+                        <a href="settings#usage" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">Usage &amp; costs</a>
+                        <a href="maintenance" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">Maintenance</a>
+                        <form method="post" action="sign-out">
+                            <AntiforgeryToken />
+                            <button type="submit" class="w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-lagoon-50">Sign out</button>
+                        </form>
+                    </div>
+                </details>
             </Authorized>
         </AuthorizeView>
     </div>
@@ -60,19 +58,19 @@
 </div>
 
 @code {
-    JobInboxSnapshot? _inbox;
-
-    protected override async Task OnInitializedAsync() =>
-        _inbox = await Inbox.GetAsync(CancellationToken.None);
-
     static string Initial(string name) => name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
-    static RenderFragment Count(int? count) => builder =>
+
+    bool IsActive(string destination)
     {
-        if (count is not > 0)
-            return;
-        builder.OpenElement(0, "span");
-        builder.AddAttribute(1, "class", "ml-1 rounded-full bg-coral-400 px-1.5 text-xs text-ink-950");
-        builder.AddContent(2, count.Value);
-        builder.CloseElement();
-    };
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+        return destination switch
+        {
+            "home" => path.Length == 0,
+            "inbox" => (path.Equals("inbox", StringComparison.OrdinalIgnoreCase) || path.StartsWith("inbox/", StringComparison.OrdinalIgnoreCase))
+                && !path.Equals("inbox/history", StringComparison.OrdinalIgnoreCase),
+            "research" => path.Equals("research", StringComparison.OrdinalIgnoreCase) || path.StartsWith("research/", StringComparison.OrdinalIgnoreCase),
+            "history" => path.Equals("inbox/history", StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
+    }
 }

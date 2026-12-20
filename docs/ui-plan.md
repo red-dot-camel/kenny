@@ -38,7 +38,7 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 
 - **Implemented:** on the platen, <kbd>Space</kbd> or <kbd>N</kbd> for *Next page*, <kbd>R</kbd> for *Rescan*, and <kbd>D</kbd> for *Done*. The buttons show the shortcuts and have at least 44 px high touch targets.
 - **Implemented:** the saved page count updates as each page arrives. The newest image is shown large, earlier images are in a scrolling thumbnail strip, and a capture with no image preview has a link to the original.
-- **Implemented:** the saved capture has its own receipt, separate from processing, and offers *Scan next document*. Home has *Scan again* for the remembered pair; all supported scanner and preset choices remain available.
+- **Implemented:** the saved capture has its own receipt, separate from processing, and offers *Scan next document*. Home offers the remembered scanner and preset with an action named for its source; all supported choices remain in *Scan options*.
 - Later: a soft sound and a short highlight when a page arrives (sound can be turned off), so the user can turn the next page without looking.
 
 ### 5. Clear progress while waiting

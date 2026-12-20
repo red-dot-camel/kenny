@@ -75,6 +75,10 @@
 }
 
 @layer components {
+    .pdf-drop-active {
+        @apply ring-2 ring-lagoon-400;
+    }
+
     .card {
         @apply rounded-2xl border border-cream-200 bg-white p-5 shadow-sm shadow-cream-300/40;
     }
