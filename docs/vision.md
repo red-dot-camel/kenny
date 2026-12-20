@@ -12,7 +12,8 @@ experience.
 
 This is the direction agreed on 2026-12-20, not a list of shipped features.
 See the [current status](../README.md), [design and decisions](design.md),
-[development roadmap](design.md#roadmap) and [archive architecture review](paperless-architecture-review.md).
+[development roadmap](design.md#roadmap), [parallel development plan](development-plan.md)
+and [archive architecture review](paperless-architecture-review.md).
 
 ## 1. Design principles
 
