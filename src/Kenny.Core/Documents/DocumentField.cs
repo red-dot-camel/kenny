@@ -5,5 +5,5 @@ public sealed class DocumentField
 {
     public int Id { get; init; }
     public required string Name { get; set; }
-    public required DocumentFieldKind Kind { get; init; }
+    public required DocumentFieldKind Kind { get; set; }
 }

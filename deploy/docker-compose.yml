@@ -25,7 +25,8 @@ services:
       Kenny__Scanners__0__Url: "http://192.168.178.152"
     volumes:
       - ./data:/data
-      - ./context.json:/config/context.json:ro
+      # Mount the parent directory: a single-file bind mount cannot be replaced atomically by Kenny's exporter.
+      - ./context:/config
       - ./paperless_token:/run/secrets/paperless_token:ro
       - ./mistral_key:/run/secrets/mistral_key:ro
       - ./postgres_password:/run/secrets/postgres_password:ro

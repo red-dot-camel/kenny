@@ -9,4 +9,7 @@ public enum SettingsProblem
     RetentionDays,
     SessionDays,
     InvalidConfiguration,
+    ArchiveContextInvalid,
+    ArchiveExportNotWritable,
+    ArchiveVocabularyInUse,
 }

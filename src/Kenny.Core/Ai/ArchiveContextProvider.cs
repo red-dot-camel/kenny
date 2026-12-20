@@ -1,21 +1,27 @@
 using Kenny.Core.Configuration;
 using Kenny.Core.Rules;
+using Kenny.Core.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Core.Ai;
 
 /// <summary>
-/// The owner's <c>context.json</c>, read from <c>Context:File</c> and reread when the file changes, so an edit needs no restart.
-/// Returns null, and logs why, when the file is missing or invalid.
+/// The archive context from PostgreSQL. Before startup initialisation, tests and standalone services fall back to the
+/// configured synthetic file. A database change applies immediately.
 /// </summary>
-public sealed partial class ArchiveContextProvider(IOptionsMonitor<KennyOptions> options, ILogger<ArchiveContextProvider> logger)
+public sealed partial class ArchiveContextProvider(
+    ArchiveContextStore store,
+    IOptionsMonitor<KennyOptions> options,
+    ILogger<ArchiveContextProvider> logger)
 {
     readonly Lock _lock = new();
     (string Path, DateTime Written, ArchiveContext Context)? _cached;
 
     public ArchiveContext? Get()
     {
+        if (store.Current is { } stored)
+            return stored;
         var path = options.CurrentValue.Context.File;
         lock (_lock)
         {

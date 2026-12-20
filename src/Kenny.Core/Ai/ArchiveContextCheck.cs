@@ -1,38 +1,32 @@
-using Kenny.Core.Configuration;
-using Kenny.Core.Rules;
+using Kenny.Core.Settings;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Kenny.Core.Ai;
 
 /// <summary>
-/// Refuses to start kenny when <c>context.json</c> is missing, unreadable or lacks a key or has one of the wrong type
-/// (docs/scan-app-handover.md, "The context file"). The message names the path and keys, never a value.
-/// A file that breaks later, while kenny runs, only skips the AI step (<see cref="ArchiveContextProvider"/>).
+/// Loads the archive context from PostgreSQL. On the first start, the configured private <c>context.json</c> is imported
+/// once and all D2 vocabulary tables are populated. A later start no longer depends on the file.
 /// </summary>
-public sealed partial class ArchiveContextCheck(IOptions<KennyOptions> options, ILogger<ArchiveContextCheck> logger) : IHostedService
+public sealed partial class ArchiveContextCheck(ArchiveContextStore store, ILogger<ArchiveContextCheck> logger) : IHostedService
 {
-    public Task StartAsync(CancellationToken cancellationToken)
+    public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var path = options.Value.Context.File;
-        if (!File.Exists(path))
-            throw new InvalidOperationException($"Context file {path} not found (Kenny:Context:File).");
         try
         {
-            ArchiveContext.Load(path);
+            await store.InitializeAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
         {
-            // FormatException names keys only; a JsonException carries a position, not file content.
-            throw new InvalidOperationException($"Context file {path} is invalid: {ex.Message}", ex);
+            // FormatException names keys only. A JsonException may include the invalid token.
+            var reason = ex is FormatException ? ex.Message : ex.GetType().Name;
+            throw new InvalidOperationException($"Archive context could not be initialised: {reason}", ex);
         }
-        LogChecked(path);
-        return Task.CompletedTask;
+        LogChecked();
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Context file {Path} checked")]
-    partial void LogChecked(string path);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Archive context ready")]
+    partial void LogChecked();
 }

@@ -20,13 +20,13 @@ No `psql` is needed on the workstation; use `docker compose exec` (below).
 
 ## Private files
 
-Secrets and private data are never in the repository, the settings or the conversation. Settings name a file; the files live in `~/.config/kenny/` with mode 600. Each command below creates one without the value appearing on screen or in the shell history (they work from fish too).
+Secrets and private data are never in the repository, configuration files or the conversation. The non-secret file paths are configured; the files live in `~/.config/kenny/` with mode 600. The archive context is additionally stored in PostgreSQL as the private `archive-context` settings section. Each command below creates a file without the value appearing on screen or in the shell history (they work from fish too).
 
 | File | Used for | Create |
 | --- | --- | --- |
 | `postgres_password` | The development database (`Kenny:Database:PasswordFile`) | see [Database](#database) |
 | `mistral_key` | Mistral OCR and chat (`Kenny:Mistral:KeyFile`). Without it Kenny uses Tesseract's text and says so on the job page | see [Mistral](#mistral) |
-| `context.json` | The archive's vocabulary (`Kenny:Context:File`), a snapshot of OmNom's development context | see [Archive context](#archive-context) |
+| `context.json` | The one-time import source and export target for the archive vocabulary (`Kenny:Context:File`) | see [Archive context](#archive-context) |
 | `paperless_token` | The development Paperless (`Kenny:Paperless:TokenFile`), for the later import; Kenny starts without it | see [Development Paperless](#development-paperless) |
 
 ## Database
@@ -106,7 +106,7 @@ In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP a
 
 `src/Kenny.Web/appsettings.Local.json` is ignored by Git and read only in the Development environment, after `appsettings.Development.json`; environment variables and the command line still win. It is the place for workstation-specific values such as the archive context below.
 
-*Settings* in the header changes the general settings while Kenny runs (date format, Mistral limit, job retention, session length); admins also see *Accounts*. Saved values override `appsettings*.json` and environment variables ([design.md](design.md#settings)). The complete settings table is in [design.md](design.md#configuration).
+*Settings* in the header changes the general settings while Kenny runs (date format, Mistral limit, job retention, session length) and the database-backed archive context; admins also see *Accounts*. General values override `appsettings*.json` and environment variables; archive-context saves update the provider and export `context.json` ([design.md](design.md#settings)). The complete settings table is in [design.md](design.md#configuration).
 
 ### Mistral
 
@@ -122,7 +122,7 @@ KENNY_LIVE_MISTRAL=1 dotnet test -- --filter-class Kenny.Tests.Live.LiveMistralT
 
 ### Archive context
 
-The AI step reads the synthetic `examples/context.example.json` in development. To use the archive's vocabulary instead, copy OmNom's development context from the NAS. For now this is a snapshot (a deliberate, temporary exception to "no second copy", see [design.md](design.md#configuration)): run the command again after the file changes on the NAS. It prints only the number of tag rules and is safe to repeat:
+The AI step first reads the synthetic `examples/context.example.json` in development and imports it into the development database. PostgreSQL is then the source of truth. To use OmNom's development vocabulary instead, copy the private context before the first start against a new database. This is a local snapshot (a deliberate, temporary exception to "no second copy", see [design.md](design.md#configuration)); later edits to the file alone are ignored until a deliberate database reset. The command prints only the number of tag rules and is safe to repeat:
 
 ```bash
 bash -c 'umask 077 && mkdir -p ~/.config/kenny && ssh admin-user@omnom "cat /var/services/homes/admin-user/omnom-dev/context.json" > ~/.config/kenny/context.json.tmp && python3 -I -c "import json,sys; c=json.load(open(sys.argv[1])); print(len(c[\"tagregeln\"]), \"tag rules\")" ~/.config/kenny/context.json.tmp && mv ~/.config/kenny/context.json.tmp ~/.config/kenny/context.json'
@@ -134,7 +134,7 @@ Then point Kenny at it in `src/Kenny.Web/appsettings.Local.json`:
 { "Kenny": { "Context": { "File": "~/.config/kenny/context.json" } } }
 ```
 
-Kenny refuses to start when the context file is missing or lacks a key, so copy it first. OmNom's `tools/tag_list.py` writes the vocabulary as a readable `tags.md` next to the file.
+On the first start against an empty database, Kenny refuses to start when the context file is missing or lacks a key, so copy it first. After that it no longer rereads external changes. *Settings → Archive context* edits the stored JSON, synchronizes the tag and custom-field vocabulary and atomically exports the same OmNom-compatible JSON to the configured file. The parent directory must be writable; a read-only or single-file Docker bind mount is refused explicitly and no database change is committed. A workstation save changes only `~/.config/kenny/context.json`; it does not send the file back to the NAS.
 
 ### Sign-in
 
