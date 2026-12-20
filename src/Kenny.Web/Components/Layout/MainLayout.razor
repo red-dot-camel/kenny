@@ -1,7 +1,8 @@
 @inherits LayoutComponentBase
+@inject JobInbox Inbox
 
 <header class="bg-ink-950 text-white shadow-md">
-    <div class="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 md:px-8">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-3 md:px-8">
         <a href="" class="group flex items-center gap-3 no-underline hover:no-underline" aria-label="Kenny, home">
             <span class="grid size-12 place-items-center rounded-full bg-lagoon-100 ring-2 ring-lagoon-400/60 transition group-hover:rotate-[-6deg] group-hover:bg-lagoon-200">
                 <img src="@Assets["img/kenny-128.webp"]" alt="" width="40" height="40" class="size-10" />
@@ -13,6 +14,19 @@
         </a>
         <AuthorizeView>
             <Authorized>
+                <nav aria-label="Kenny" class="order-3 flex w-full flex-wrap items-center gap-x-1 gap-y-2 border-t border-white/15 pt-2 lg:order-none lg:w-auto lg:border-0 lg:pt-0">
+                    <a href="" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">Ingest</a>
+                    <a href="inbox/needs-you" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">
+                        Needs you@Count(_inbox?.NeedsYouCount)
+                    </a>
+                    <a href="inbox/working" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">
+                        Working@Count(_inbox?.Working.Count)
+                    </a>
+                    <a href="continue" class="rounded-lg bg-lagoon-600 px-3 py-1.5 font-semibold text-white no-underline hover:bg-lagoon-500 hover:no-underline">Continue</a>
+                    <a href="inbox/history" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">
+                        History
+                    </a>
+                </nav>
                 <form method="post" action="sign-out" class="ml-auto flex items-center gap-3">
                     <AntiforgeryToken />
                     <a href="account" title="Your account" class="flex items-center gap-2 text-cream-200 no-underline hover:text-white hover:no-underline">
@@ -43,5 +57,19 @@
 </div>
 
 @code {
+    JobInboxSnapshot? _inbox;
+
+    protected override async Task OnInitializedAsync() =>
+        _inbox = await Inbox.GetAsync(CancellationToken.None);
+
     static string Initial(string name) => name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
+    static RenderFragment Count(int? count) => builder =>
+    {
+        if (count is not > 0)
+            return;
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", "ml-1 rounded-full bg-coral-400 px-1.5 text-xs text-ink-950");
+        builder.AddContent(2, count.Value);
+        builder.CloseElement();
+    };
 }

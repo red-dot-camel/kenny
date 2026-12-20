@@ -84,6 +84,7 @@ public static class KennyServices
         services.AddSingleton<DatabaseStartup>();
         services.AddSingleton<JobEvents>();
         services.AddSingleton<JobStore>();
+        services.AddSingleton<JobInbox>();
         services.AddSingleton<JobFolders>();
         services.AddSingleton<JobRunner>();
         services.AddHostedService(provider => provider.GetRequiredService<JobRunner>());

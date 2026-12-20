@@ -94,6 +94,8 @@ Every step records its result before the next one starts, so a container restart
 
 **Implemented so far: accept.** *Accept* in the review moves the job to `Done` (decision 24): the row records who accepted it and when (`reviewed_by`, `reviewed`), and the job folder keeps the PDF, both OCR texts, the AI reply and the reviewed values (`review.json`) until the archive takes them over. The migration `RemovePaperlessUpload` dropped the upload's columns and returned jobs that were uploading, finishing or had failed in the upload to `Review`.
 
+**Implemented so far: job inbox.** Global activity navigation separates *Needs you* (ready reviews and recovery), *Working* (capture and processing), and *History* (accepted jobs). *Continue* opens the oldest ready review, so a second browser or device can resume without searching the list. Failed processing and interrupted scans stay in recovery with their reason; cancelled jobs are not listed. The shared inbox reads the persisted job rows, so it follows restarted work and does not depend on a browser session.
+
 ## Scanning (eSCL)
 
 ### Scanners and capabilities
