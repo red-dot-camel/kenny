@@ -96,6 +96,9 @@ public static class KennyServices
         services.AddSingleton<JobEvents>();
         services.AddSingleton<JobStore>();
         services.AddSingleton<DocumentReader>();
+        services.AddSingleton<DocumentEditor>();
+        services.AddSingleton(provider => new ArchiveBlobStore(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Archive.Folder));
+        services.AddSingleton<DocumentWriter>();
         services.AddSingleton<DocumentSearch>();
         services.AddSingleton<MaintenanceSuggestionService>();
         services.AddSingleton<PaperlessImporter>();

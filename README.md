@@ -41,8 +41,7 @@ The real `context.json` is private and stays outside Git. Kenny imports it once 
 
 ## Container
 
-The image (`docker build -t kenny:dev .`, see [docs/development.md](docs/development.md#container)) runs as a non-root user, listens on port 8080, keeps jobs, archive blobs and sign-in keys in `/data` and needs a PostgreSQL (`Kenny__Database__*`). In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise).
-The image (`docker build -t kenny:dev .`, see [docs/development.md](docs/development.md#container)) runs as a non-root user, listens on port 8080, keeps jobs, archive blobs and sign-in keys in `/data` and needs a PostgreSQL (`Kenny__Database__*`). In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise); `archive backfill-done` safely files accepted jobs.
+The image (`docker build -t kenny:dev .`, see [docs/development.md](docs/development.md#container)) runs as a non-root user, listens on port 8080, keeps job folders, immutable archive blobs and sign-in keys in `/data`, and needs a PostgreSQL (`Kenny__Database__*`). In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise); `archive backfill-done` safely files accepted jobs.
 
 ## Deployment on the NAS
 

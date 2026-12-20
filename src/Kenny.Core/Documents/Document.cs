@@ -5,6 +5,7 @@ public sealed class Document
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public required int OwnerId { get; init; }
+    public int Revision { get; set; } = 1;
     public bool HouseholdVisible { get; set; }
     public required string Source { get; init; }
     public required string SourceItemId { get; init; }
@@ -25,4 +26,5 @@ public sealed class Document
     public IList<DocumentAsset> Assets { get; } = new List<DocumentAsset>();
     public IList<DocumentJob> Jobs { get; } = new List<DocumentJob>();
     public IList<DocumentReviewEvidence> ReviewEvidence { get; } = new List<DocumentReviewEvidence>();
+    public IList<DocumentCorrection> Corrections { get; } = new List<DocumentCorrection>();
 }

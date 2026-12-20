@@ -7,10 +7,10 @@ public sealed class DocumentFieldValue
     public int FieldId { get; init; }
     public required DocumentFieldKind Kind { get; init; }
     public required DocumentField Field { get; init; }
-    public string? Text { get; init; }
-    public DateOnly? Date { get; init; }
-    public long? WholeNumber { get; init; }
-    public decimal? Number { get; init; }
-    public bool? Boolean { get; init; }
-    public string? Currency { get; init; }
+    public string? Text { get; set; }
+    public DateOnly? Date { get; set; }
+    public long? WholeNumber { get; set; }
+    public decimal? Number { get; set; }
+    public bool? Boolean { get; set; }
+    public string? Currency { get; set; }
 }

@@ -19,7 +19,9 @@ public sealed record DocumentDetails(
     IReadOnlyList<DocumentDetails.Page> Pages,
     IReadOnlyList<DocumentDetails.Asset> Assets,
     IReadOnlyList<string> JobIds,
-    IReadOnlyList<DocumentDetails.Evidence> ReviewChecks)
+    IReadOnlyList<DocumentDetails.Evidence> ReviewChecks,
+    int Revision,
+    IReadOnlyList<DocumentDetails.Correction> Corrections)
 {
     /// <summary>A source namespace, its item identifier and the 1-based part taken from the item.</summary>
     public sealed record SourceLink(string Namespace, string ItemId, int Part);
@@ -50,4 +52,8 @@ public sealed record DocumentDetails(
     /// <summary>A proposal check retained for the human acceptance.</summary>
     public sealed record Evidence(Rules.TargetKind Target, string TargetName, string Value, string Quote,
         Rules.EvidenceGrade EvidenceGrade, Rules.ValueGrade Grade, Rules.ReviewReason? Reason);
+
+    /// <summary>One confirmed metadata correction and the values before and after it.</summary>
+    public sealed record Correction(Guid Id, int Revision, string ReviewedBy, DateTimeOffset ReviewedAt,
+        DocumentMetadataSnapshot Before, DocumentMetadataSnapshot After);
 }

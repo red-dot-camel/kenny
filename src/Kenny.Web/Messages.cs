@@ -1,6 +1,7 @@
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
+using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
@@ -287,6 +288,22 @@ public static class Messages
         FieldValueProblem.UnsupportedType => "Kenny cannot write this field type",
         _ => problem.ToString(),
     };
+
+    public static string For(DocumentEditProblem problem)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+        return problem.Problem switch
+        {
+            DocumentCorrectionProblem.TitleMissing => "The title is empty.",
+            DocumentCorrectionProblem.TitleTooLong => "The title is longer than 128 characters.",
+            DocumentCorrectionProblem.DateInvalid => "The date is not a valid date (YYYY-MM-DD).",
+            DocumentCorrectionProblem.LabelTooLong => "A correspondent, type or tag name is longer than 128 characters.",
+            DocumentCorrectionProblem.FieldInvalid => problem.Detail is null
+                ? "The value does not fit this field's type."
+                : $"The value is invalid: {problem.Detail}.",
+            _ => problem.Problem.ToString(),
+        };
+    }
 
     public static string For(SettingsProblem problem) => problem switch
     {

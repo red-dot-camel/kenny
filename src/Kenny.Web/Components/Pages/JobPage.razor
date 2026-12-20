@@ -213,99 +213,9 @@ else
                         break;
                 }
             </div>
-            <div class="form-grid mt-5">
-                <label for="title" class="label">Title</label>
-                <div>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <input id="title" @ref="_title" class="@InputClass("title", "w-full max-w-2xl")" maxlength="200"
-                               aria-invalid="@AriaInvalid("title")" aria-describedby="@ErrorDescription("title")"
-                               @bind="draft.Title" @bind:after="SaveDraftAsync" />
-                        <span class="text-sm @(draft.Title.Length > 128 ? "font-semibold text-brick-700" : draft.Title.Length > 110 ? "font-semibold text-honey-700" : "text-ink-400")">@draft.Title.Length / 128</span>
-                    </div>
-                    <ReviewFieldErrors FieldId="title" Problems="@(ProblemsFor("title"))" />
-                </div>
-
-                <label for="date" class="label">Date</label>
-                <div>
-                    <input id="date" class="@InputClass("date")" type="date" value="@draft.Date"
-                           aria-invalid="@AriaInvalid("date")" aria-describedby="@ErrorDescription("date")" @onchange="SetDateAsync" />
-                    <ReviewFieldErrors FieldId="date" Problems="@(ProblemsFor("date"))" />
-                    <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.Date))" OnUse="TakeOverAsync" />
-                </div>
-
-                <label for="correspondent" class="label">Correspondent</label>
-                <div>
-                    <input id="correspondent" class="@InputClass("correspondent", "w-full max-w-2xl")"
-                           aria-invalid="@AriaInvalid("correspondent")" aria-describedby="@ErrorDescription("correspondent")"
-                           @bind="draft.Correspondent" @bind:after="SaveDraftAsync" />
-                    <ReviewFieldErrors FieldId="correspondent" Problems="@(ProblemsFor("correspondent"))" />
-                    <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.Correspondent))" OnUse="TakeOverAsync" />
-                </div>
-
-                <label for="type" class="label">Document type</label>
-                <div>
-                    <input id="type" class="@InputClass("type", "w-full max-w-sm")" list="types"
-                           aria-invalid="@AriaInvalid("type")" aria-describedby="@ErrorDescription("type")"
-                           @bind="draft.DocumentType" @bind:after="SaveDraftAsync" />
-                    <datalist id="types">
-                        @foreach (var name in DocumentTypes.All)
-                        {
-                            <option value="@name"></option>
-                        }
-                    </datalist>
-                    <ReviewFieldErrors FieldId="type" Problems="@(ProblemsFor("type"))" />
-                    <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.DocumentType))" OnUse="TakeOverAsync" />
-                </div>
-
-                <label for="tag" class="label">Tags</label>
-                <div>
-                    @if (draft.Tags.Count > 0)
-                    {
-                        <ul class="mb-2 flex flex-wrap gap-2">
-                            @foreach (var tag in draft.Tags)
-                            {
-                                <li class="inline-flex items-center gap-1 rounded-full bg-lagoon-100 py-1 pr-1.5 pl-3 text-sm font-medium text-lagoon-800">
-                                    @tag
-                                    <button class="grid size-5 cursor-pointer place-items-center rounded-full text-lagoon-700 hover:bg-lagoon-200" title="Remove @tag" @onclick="() => RemoveTagAsync(tag)">×</button>
-                                </li>
-                            }
-                        </ul>
-                    }
-                    <div class="flex flex-wrap items-center gap-2">
-                        <input id="tag" class="@InputClass("tag", "w-full max-w-xs")" list="tags" placeholder="Add a tag"
-                               aria-invalid="@AriaInvalid("tag")" aria-describedby="@ErrorDescription("tag")"
-                               @bind="_newTag" @onkeydown="TagKeyAsync" />
-                        <button class="btn btn-small" @onclick="AddTagAsync" disabled="@string.IsNullOrWhiteSpace(_newTag)">Add</button>
-                    </div>
-                    <datalist id="tags">
-                        @foreach (var name in TagVocabulary)
-                        {
-                            <option value="@name"></option>
-                        }
-                    </datalist>
-                    <ReviewFieldErrors FieldId="tag" Problems="@(ProblemsFor("tag"))" />
-                    <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.Tag))" OnUse="TakeOverAsync" />
-                </div>
-
-                @foreach (var field in draft.Fields)
-                {
-                    var id = "field-" + draft.Fields.IndexOf(field);
-                    <label for="@id" class="label">@field.Name</label>
-                    <div>
-                        <input id="@id" class="@InputClass(id, "w-full max-w-sm")"
-                               aria-invalid="@AriaInvalid(id)" aria-describedby="@ErrorDescription(id)"
-                               @bind="field.Value" @bind:after="SaveDraftAsync" placeholder="@FieldHint(field.Name)" />
-                        <ReviewFieldErrors FieldId="@id" Problems="@(ProblemsFor(id))" />
-                        <ReviewSuggestion Checks="@(HeldBackFor(TargetKind.Field, field.Name))" OnUse="TakeOverAsync" />
-                    </div>
-                }
-
-                <label for="summary" class="label">Summary</label>
-                <div>
-                    <textarea id="summary" rows="3" class="input w-full max-w-2xl" @bind="draft.Summary" @bind:after="SaveDraftAsync"></textarea>
-                </div>
-
-            </div>
+            <MetadataFields @ref="_metadataFields" Draft="draft" ErrorsByField="FieldErrors" Correspondents="[]"
+                            DocumentTypes="DocumentTypes.All" TagVocabulary="TagVocabulary" FieldHint="FieldHint"
+                            HeldBackFor="HeldBackFor" Changed="SaveDraftAsync" UseSuggestion="TakeOverAsync" />
             @if (_draftProblems.Count > 0)
             {
                 <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
@@ -433,7 +343,6 @@ else
     DraftSaveState _saveState = DraftSaveState.Saved;
     ArchiveContext? _context;
     IReadOnlyList<DraftProblem> _draftProblems = [];
-    string? _newTag;
     bool _confirmAnalyse;
     string? _shownId;
     ReviewQueuePosition? _queue;
@@ -443,7 +352,7 @@ else
     Task<bool>? _pendingSave;
     bool _advancing;
     bool _focusTitle;
-    ElementReference _title;
+    MetadataFields? _metadataFields;
     readonly SemaphoreSlim _reload = new(1, 1);
 
     IEnumerable<ValueCheck> HeldBackFor(TargetKind kind, string? name = null) =>
@@ -502,7 +411,7 @@ else
         if (_focusTitle && _draft is not null && _job is { State: JobState.Review })
         {
             _focusTitle = false;
-            await _title.FocusAsync();
+            await (_metadataFields?.FocusTitleAsync() ?? Task.CompletedTask);
         }
     }
 
@@ -526,7 +435,6 @@ else
         _commandProblem = null;
         _confirmCancel = false;
         _confirmAnalyse = false;
-        _newTag = null;
     }
 
     async Task ReloadAsync()
@@ -637,8 +545,9 @@ else
         StartPreload();
     }
 
-    IEnumerable<DraftProblem> ProblemsFor(string fieldId) =>
-        _draftProblems.Where(problem => ProblemField(problem) == fieldId);
+    IReadOnlyDictionary<string, IReadOnlyList<string>> FieldErrors =>
+        _draftProblems.GroupBy(ProblemField).ToDictionary(g => g.Key,
+            g => (IReadOnlyList<string>)g.Select(Messages.For).ToArray(), StringComparer.Ordinal);
 
     string ProblemField(DraftProblem problem) => problem.Kind switch
     {
@@ -654,52 +563,12 @@ else
         _ => "title",
     };
 
-    bool HasProblems(string fieldId) => ProblemsFor(fieldId).Any();
-
-    string AriaInvalid(string fieldId) => HasProblems(fieldId) ? "true" : "false";
-
-    string? ErrorDescription(string fieldId) => HasProblems(fieldId) ? fieldId + "-error" : null;
-
-    string InputClass(string fieldId, string? width = null) =>
-        $"input {width} {(HasProblems(fieldId) ? "input-invalid" : "")}";
-
     string FieldHint(string name) => ReviewDrafts.FieldType(name, _context) switch
     {
         "monetary" => "123,45 EUR",
         "date" => "YYYY-MM-DD",
         _ => "",
     };
-
-    async Task AddTagAsync()
-    {
-        var tag = _newTag?.Trim();
-        _newTag = null;
-        if (_draft is null || string.IsNullOrEmpty(tag) || _draft.Tags.Contains(tag))
-            return;
-        _draft.Tags.Add(tag);
-        await SaveDraftAsync();
-    }
-
-    async Task TagKeyAsync(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-            await AddTagAsync();
-    }
-
-    async Task RemoveTagAsync(string tag)
-    {
-        _draft?.Tags.Remove(tag);
-        await SaveDraftAsync();
-    }
-
-    // The browser's date picker gives YYYY-MM-DD, or an empty string when cleared.
-    async Task SetDateAsync(ChangeEventArgs e)
-    {
-        if (_draft is null)
-            return;
-        _draft.Date = e.Value?.ToString() ?? "";
-        await SaveDraftAsync();
-    }
 
     // The person reviewing is the evidence (docs/design.md, "Review screen").
     async Task TakeOverAsync(ValueCheck check)

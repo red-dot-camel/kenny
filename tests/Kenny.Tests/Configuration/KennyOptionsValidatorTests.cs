@@ -33,6 +33,15 @@ public sealed class KennyOptionsValidatorTests
         Assert.Contains(errors, e => e.Contains("Kenny:Archive:Folder", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void The_private_archive_folder_is_required()
+    {
+        var options = Valid();
+        options.Archive.Folder = "";
+
+        Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("Kenny:Archive:Folder", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("dd.MM.yyyy")]
     [InlineData("yyyy-MM-dd")]
