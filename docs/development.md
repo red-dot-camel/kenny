@@ -21,7 +21,7 @@ The dev container has its own disposable infrastructure:
 - The container creates a synthetic-only PostgreSQL password at `~/.config/kenny/postgres_password`; it is not written to the repository.
 - Synthetic documents from `docs/assets/samples/` remain available in the workspace.
 
-Kenny is forwarded at `http://localhost:5080`, the fake scanner at `http://localhost:5199`, and PostgreSQL at `127.0.0.1:5434`. From a terminal in the container, use `psql -h postgres -U kenny -d kenny` if `psql` is installed, or the existing Docker task/command. Rebuild the container after changing `.devcontainer/`; reset its database and document volumes with:
+Kenny is forwarded at `http://localhost:5080`, the fake scanner at `http://localhost:5199`, and PostgreSQL at `127.0.0.1:5434`. Inside the container Kenny connects to `postgres:5432`. F5 and the database tasks use this existing service, not the workstation stack in `deploy/dev/compose.yml`: Docker outside the container cannot bind-mount the container's password file from its host. From a terminal in the container, use `psql -h postgres -U kenny -d kenny` if `psql` is installed, or `docker compose -p kenny-devcontainer -f .devcontainer/docker-compose.yml exec postgres psql -U kenny -d kenny`. Rebuild the container after changing `.devcontainer/`; reset its database and document volumes with:
 
 ```bash
 docker compose -f .devcontainer/docker-compose.yml down -v
@@ -159,7 +159,13 @@ Open the folder with the C# Dev Kit and press **F5**. Two entries in *Run and De
 - **Kenny**: builds, starts Kenny with the debugger and opens http://localhost:5080. It shows the HP from `appsettings.Development.json`.
 - **Kenny + fake scanner**: also starts the simulated scanner on port 5199 and adds it as a second scanner, with the debugger attached to both. Stopping one stops both.
 
-Both entries start the development database first (the task *Start database*). VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check`, `watch kenny` (hot reload without the debugger), `Start database` and `Stop database`.
+All Kenny launch profiles start the development database first (the task *Start database*). VS Code remembers the entry chosen in the drop-down, so F5 starts it from then on. *Terminal → Run Task* offers `build`, `test`, `format check`, `watch kenny` (hot reload without the debugger), `Start database` and `Stop database`.
+
+The database tasks call `bash tools/dev-database.sh start|stop`. With the dev container's `Kenny__Database__Host=postgres` and `Kenny__Database__Port=5432`, start waits for its existing PostgreSQL service without recreating it; stop stops only PostgreSQL, preserving the development container and all volumes. On a workstation they start or stop `deploy/dev/compose.yml`; start requires the password file described under [Database](#database). Database-task regression tests use a mocked Docker command and synthetic files only:
+
+```bash
+python3 -m unittest discover -s tests -p test_dev_database.py
+```
 
 ## Development settings
 

@@ -1,7 +1,7 @@
 {
   // F5 starts the selected configuration. "Kenny" shows the HP (appsettings.Development.json);
   // "Kenny + fake scanner" also starts the simulated scanner and adds it as a second scanner. Both stop together.
-  // Both start the development database first (task "Start database", deploy/dev/compose.yml).
+  // Both start the appropriate development database first (task "Start database").
   "version": "0.2.0",
   "configurations": [
     {
