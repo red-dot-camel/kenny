@@ -2,7 +2,9 @@
    as tabs, so the form beside it stays short. Shows state only; it changes nothing in the job. *@
 
 <section class="@Class flex flex-col rounded-2xl border border-cream-200 bg-white shadow-sm shadow-cream-300/40" aria-label="Document">
-    <div class="flex flex-wrap items-center gap-1 border-b border-cream-200 px-3 pt-3" role="tablist" aria-label="Document views">
+    <PageViewer Pages="PreviewPages" Page="_page" PageChanged="Show" ShowPages="@(_tab == DocumentTab.Pages)"
+                PdfUrl="@($"jobs/{Job.Id}/document.pdf")" PanelId="@($"panel-{_tab}")" TabId="@($"tab-{_tab}")">
+    <ToolbarContent>
         @foreach (var tab in Tabs)
         {
             var selected = tab == _tab;
@@ -13,15 +15,10 @@
                 @TabLabel(tab)
             </button>
         }
-        <a class="ml-auto px-2 py-2 text-sm font-semibold" href="jobs/@Job.Id/document.pdf" target="_blank" rel="noopener">PDF ↗</a>
-    </div>
-
-    <div id="panel-@_tab" role="tabpanel" aria-labelledby="tab-@_tab" class="flex min-h-0 flex-1 flex-col">
+    </ToolbarContent>
+    <ChildContent>
         @switch (_tab)
         {
-            case DocumentTab.Pages:
-                @PagesView()
-                break;
             case DocumentTab.Embedded:
                 @TextView("PDF text layer", EmbeddedText, EmbeddedText?.Length ?? 0, 0, PageTextEngine.Embedded)
                 break;
@@ -35,7 +32,8 @@
                 @ChecksView()
                 break;
         }
-    </div>
+    </ChildContent>
+    </PageViewer>
 </section>
 
 @code {
@@ -118,11 +116,8 @@
             _tab = tabs[(index + tabs.Count - 1) % tabs.Count];
     }
 
-    RenderFragment PagesView() => __builder =>
-    {
-        <PageViewer Pages="@(Pages.Select(p => new PreviewPage(p.Number, p.Number, Source(p), p.Blank, p.Deskewed, p.SkewAngle)).ToArray())"
-                    Page="_page" PageChanged="Show" />
-    };
+    IReadOnlyList<PreviewPage> PreviewPages =>
+        Pages.Select(p => new PreviewPage(p.Number, p.Number, Source(p), p.Blank, p.Deskewed, p.SkewAngle)).ToArray();
 
     RenderFragment TextView(string name, string? text, int characters, long milliseconds, PageTextEngine engine) => __builder =>
     {

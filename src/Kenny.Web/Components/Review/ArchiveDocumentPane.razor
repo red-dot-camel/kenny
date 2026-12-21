@@ -1,5 +1,7 @@
 <section class="@Class flex flex-col rounded-2xl border border-cream-200 bg-white shadow-sm shadow-cream-300/40" aria-label="Archived document">
-    <div class="flex flex-wrap items-center gap-1 border-b border-cream-200 px-3 pt-3" role="tablist" aria-label="Document views">
+    <PageViewer Pages="PreviewPages" Page="Page" PageChanged="PageChanged" ShowPages="@(_tab == DocumentTab.Pages)"
+                PdfUrl="@(Pdf is { } pdf ? AssetUrl(pdf) : null)" PanelId="@($"archive-panel-{_tab}")" TabId="@($"archive-tab-{_tab}")">
+    <ToolbarContent>
         @foreach (var tab in Tabs)
         {
             var selected = tab == _tab;
@@ -10,18 +12,9 @@
                 @Label(tab)
             </button>
         }
-        @if (Pdf is { } pdf)
-        {
-            <a class="ml-auto px-2 py-2 text-sm font-semibold" href="@AssetUrl(pdf)" target="_blank" rel="noopener">PDF ↗</a>
-        }
-    </div>
-
-    <div id="archive-panel-@_tab" role="tabpanel" aria-labelledby="archive-tab-@_tab" class="flex min-h-0 flex-1 flex-col">
-        @if (_tab == DocumentTab.Pages)
-        {
-            <PageViewer Pages="PreviewPages" Page="Page" PageChanged="PageChanged" />
-        }
-        else
+    </ToolbarContent>
+    <ChildContent>
+        @if (_tab != DocumentTab.Pages)
         {
             var engine = _tab switch
             {
@@ -32,7 +25,8 @@
             <pre class="min-h-0 flex-1 overflow-auto p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap"
                  aria-label="@Label(_tab)">@PageText(engine)</pre>
         }
-    </div>
+    </ChildContent>
+    </PageViewer>
 </section>
 
 @code {

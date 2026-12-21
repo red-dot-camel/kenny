@@ -1,9 +1,12 @@
 @page "/archive/{Id:guid}"
 @rendermode InteractiveServer
+@implements IAsyncDisposable
 @inject DocumentEditor Editor
 @inject DateDisplay Dates
+@inject IJSRuntime JS
 
 <PageTitle>@(_snapshot?.Document.Title ?? "Archive document") – Kenny</PageTitle>
+<NavigationLock ConfirmExternalNavigation="@_dirty" OnBeforeInternalNavigation="BeforeNavigationAsync" />
 
 @if (!_loaded)
 {
@@ -22,46 +25,36 @@ else
     <p class="mb-2 text-sm"><a href="/">← Back to Kenny</a></p>
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <h1>@document.Title</h1>
-            <p class="muted mt-1">
-                Filed @(document.FiledAt is { } filed ? Dates.DateTime(filed) : "at an unknown time")
-                · Source @document.Source.Namespace / @document.Source.ItemId
-            </p>
+            <h1 class="sr-only">@document.Title</h1>
         </div>
         <span class="badge">@((document.HouseholdVisible ? "Household visible" : "Private"))</span>
     </div>
 
-    <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <ArchiveDocumentPane Class="order-2 lg:order-1 lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]"
+    <div class="mt-6 grid items-start gap-6 pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:pb-0 2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <ArchiveDocumentPane @key="document.Id" Class="order-2 lg:order-1 lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]"
                              Document="document" Page="_page" PageChanged="ShowPageAsync" />
         <div class="order-1 min-w-0 lg:order-2">
-            <section class="card md:p-7" aria-labelledby="correction">
-                <h2 id="correction">Correct metadata</h2>
-                <p class="muted mt-1 text-sm">Confirm only the values below. Archived bytes and page text stay unchanged.</p>
+            <section class="card md:p-7" aria-labelledby="correction" data-archive-editor>
+                <h2 id="correction">Document details</h2>
                 @if (_status is { } status)
                 {
                     <p class="alert mt-4 @(status == DocumentCorrectionStatus.Saved ? "alert-info" : "alert-problem")" role="@(status == DocumentCorrectionStatus.Saved ? "status" : "alert")">
                         @StatusText(status)
                     </p>
                 }
-                <MetadataFields Draft="_draft!.Metadata" ErrorsByField="FieldErrors"
-                                Correspondents="@_snapshot.Correspondents.Select(v => v.Name)"
-                                DocumentTypes="@_snapshot.Types.Select(v => v.Name)"
-                                TagVocabulary="@_snapshot.Tags.Select(v => v.Name)"
-                                FieldHint="FieldHint" SourcePage="SourcePage"
-                                ShowSource="ShowSourceAsync" Changed="MarkChangedAsync" />
-                <div class="mt-6 flex flex-wrap items-center gap-3">
-                    <button class="btn btn-primary px-6" disabled="@(_saving || !_dirty)" @onclick="ConfirmAsync">
-                        @(_saving ? "Saving…" : "Confirm correction")
-                    </button>
-                    @if (_status == DocumentCorrectionStatus.Conflict)
-                    {
-                        <button class="btn" @onclick="LoadAsync">Reload latest version</button>
-                    }
-                    <span class="text-sm text-ink-500">Revision @document.Revision</span>
-                </div>
+                <fieldset disabled="@_saving" class="min-w-0">
+                    <MetadataFields @ref="_metadataFields" Draft="_draft!.Metadata" ErrorsByField="FieldErrors" ImmediateChanges="true"
+                                    Correspondents="@_snapshot.Correspondents.Select(v => v.Name)"
+                                    DocumentTypes="@_snapshot.Types.Select(v => v.Name)"
+                                    TagVocabulary="@_snapshot.Tags.Select(v => v.Name)"
+                                    FieldHint="FieldHint" SourcePage="SourcePage"
+                                    ShowSource="ShowSourceAsync" Changed="MarkChangedAsync" PendingTagChanged="PendingTagChanged" />
+                </fieldset>
             </section>
 
+            <details class="card mt-6 md:p-7">
+                <summary class="cursor-pointer font-semibold">File info</summary>
+                <p class="muted mt-3 text-sm">Filed @(document.FiledAt is { } filed ? Dates.DateTime(filed) : "at an unknown time") · Revision @document.Revision</p>
             @if (document.ImportedContent is { } source)
             {
                 <section class="card mt-6 md:p-7" aria-labelledby="imported-content">
@@ -140,6 +133,17 @@ else
                     </ol>
                 }
             </section>
+            </details>
+            <div class="fixed inset-x-0 bottom-0 z-10 mt-4 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-cream-200 bg-white/95 px-5 py-4 shadow-sm backdrop-blur lg:sticky lg:inset-x-auto">
+                <button class="btn" disabled="@(_saving || !_dirty)" @onclick="Discard">Discard</button>
+                <button class="btn btn-primary px-6" disabled="@(_saving || !_dirty)" @onclick="ConfirmAsync" aria-keyshortcuts="Control+S">
+                    @(_saving ? "Saving…" : "Save changes")
+                </button>
+                @if (_status == DocumentCorrectionStatus.Conflict)
+                {
+                    <button class="btn" @onclick="LoadAsync">Reload latest version</button>
+                }
+            </div>
         </div>
     </div>
 }
@@ -160,8 +164,13 @@ else
     DocumentCorrectionStatus? _status;
     bool _loaded;
     bool _saving;
-    bool _dirty;
+    bool _tagPending;
     int _page;
+    MetadataFields? _metadataFields;
+    DotNetObjectReference<ArchiveDocumentPage>? _self;
+    IJSObjectReference? _module;
+
+    bool _dirty => _tagPending || (_snapshot is not null && _draft is not null && !Matches(_draft.Metadata, DocumentEditor.Draft(_snapshot.Document).Metadata));
 
     IReadOnlyDictionary<string, IReadOnlyList<string>> FieldErrors =>
         _problems.GroupBy(p => ProblemField(p.Field)).ToDictionary(g => g.Key,
@@ -177,36 +186,67 @@ else
         var state = Authentication is null ? null : await Authentication;
         _snapshot = state is null ? null : await Editor.GetAsync(Id, KennyClaims.SignedIn(state.User), CancellationToken.None);
         if (_snapshot is not null)
-        {
-            _draft = DocumentEditor.Draft(_snapshot.Document);
-            foreach (var definition in _snapshot.Fields.Where(f => _draft.Metadata.Fields.All(v => v.Name != f.Name)))
-                _draft.Metadata.Fields.Add(new DraftField { Name = definition.Name });
-            _draft.Metadata.Fields.Sort((a, b) => StringComparer.Ordinal.Compare(a.Name, b.Name));
-        }
+            _draft = CreateDraft(_snapshot);
         _page = CitationPage is Guid pageId
             ? Math.Max(0, _snapshot?.Document.Pages.OrderBy(p => p.Number).ToList().FindIndex(p => p.Id == pageId) ?? 0)
             : 0;
-        _dirty = false;
+        _tagPending = false;
         _loaded = true;
     }
 
     Task MarkChangedAsync()
     {
-        _dirty = true;
         _status = null;
         _problems = [];
         return Task.CompletedTask;
+    }
+
+    Task PendingTagChanged(bool pending)
+    {
+        _tagPending = pending;
+        return Task.CompletedTask;
+    }
+
+    static bool Matches(ReviewDraft left, ReviewDraft right) =>
+        left.Title == right.Title && left.Date == right.Date && left.Correspondent == right.Correspondent &&
+        left.DocumentType == right.DocumentType && left.Summary == right.Summary &&
+        left.Tags.Order(StringComparer.Ordinal).SequenceEqual(right.Tags.Order(StringComparer.Ordinal), StringComparer.Ordinal) &&
+        left.Fields.Where(f => !string.IsNullOrWhiteSpace(f.Value)).OrderBy(f => f.Name, StringComparer.Ordinal)
+            .Select(f => (f.Name, f.Value)).SequenceEqual(right.Fields.Where(f => !string.IsNullOrWhiteSpace(f.Value))
+                .OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => (f.Name, f.Value)));
+
+    void Discard()
+    {
+        if (_snapshot is null || _saving)
+            return;
+        _draft = CreateDraft(_snapshot);
+        _tagPending = false;
+        _status = null;
+        _problems = [];
+    }
+
+    static DocumentCorrectionDraft CreateDraft(DocumentEditorSnapshot snapshot)
+    {
+        var draft = DocumentEditor.Draft(snapshot.Document);
+        foreach (var definition in snapshot.Fields.Where(f => draft.Metadata.Fields.All(v => v.Name != f.Name)))
+            draft.Metadata.Fields.Add(new DraftField { Name = definition.Name });
+        draft.Metadata.Fields.Sort((a, b) => StringComparer.Ordinal.Compare(a.Name, b.Name));
+        return draft;
     }
 
     async Task ConfirmAsync()
     {
         if (_snapshot is null || _draft is null || _saving)
             return;
-        var state = Authentication is null ? null : await Authentication;
-        var caller = state is null ? null : KennyClaims.SignedIn(state.User);
         _saving = true;
         try
         {
+            if (_metadataFields is not null)
+                await _metadataFields.CommitPendingTagAsync();
+            if (!_dirty)
+                return;
+            var state = Authentication is null ? null : await Authentication;
+            var caller = state is null ? null : KennyClaims.SignedIn(state.User);
             var result = await Editor.CorrectAsync(Id, _draft, caller, CancellationToken.None);
             _status = result.Status;
             _problems = result.Problems;
@@ -219,6 +259,50 @@ else
         {
             _saving = false;
         }
+    }
+
+    [JSInvokable]
+    public async Task SaveShortcutAsync()
+    {
+        var saving = ConfirmAsync();
+        StateHasChanged();
+        await saving;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["Components/Pages/ArchiveDocumentPage.razor.js"]);
+            await _module.InvokeVoidAsync("register", _self);
+        }
+        if (_module is not null)
+            await _module.InvokeVoidAsync("setDirty", _dirty);
+    }
+
+    async Task BeforeNavigationAsync(LocationChangingContext context)
+    {
+        if (_dirty && !await JS.InvokeAsync<bool>("confirm", "Discard unsaved changes?"))
+            context.PreventNavigation();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("unregister");
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser and its listener are already gone.
+        }
+        _self?.Dispose();
     }
 
     Task ShowPageAsync(int page)

@@ -1,11 +1,19 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Bunit;
 using ImageMagick;
 using Kenny.Core.Access;
+using Kenny.Core.Configuration;
 using Kenny.Core.Jobs;
 using Kenny.Tests.Escl;
+using Kenny.Web;
+using Kenny.Web.Access;
+using Kenny.Web.Components.Pages;
+using Kenny.Web.Components.Review;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Web;
 
@@ -19,7 +27,38 @@ public sealed partial class JobFlowTests
         ["Kenny:Scanners:0:Url"] = "http://fake-scanner",
     };
 
-    static CancellationToken Ct => TestContext.Current.CancellationToken;
+    static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Review_save_shortcut_commits_pending_tag_without_accepting()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Synthetic title" });
+        var drafts = app.Services.GetRequiredService<ReviewDrafts>();
+        var store = app.Services.GetRequiredService<JobStore>();
+        using var context = new BunitContext();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddSingleton(store);
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobRunner>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobFolders>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
+        context.Services.AddSingleton(drafts);
+        context.Services.AddSingleton(app.Services.GetRequiredService<ReviewNavigator>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<IOptions<KennyOptions>>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        var page = context.Render<JobPage>(p => p.Add(c => c.Id, id).AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#tag")));
+
+        await page.Find("#tag").InputAsync("Synthetic tag");
+        var queue = page.FindComponent<ReviewQueueBar>();
+        await queue.InvokeAsync(() => queue.Instance.Shortcut("save"));
+
+        var opened = await drafts.OpenAsync(id, Ct);
+        Assert.Contains("Synthetic tag", opened.Draft?.Tags ?? []);
+        Assert.Equal(JobState.Review, (await store.GetAsync(id, Ct))?.State);
+    }
 
     [Fact]
     public async Task Done_job_shows_its_filed_archive_document_identifier()
