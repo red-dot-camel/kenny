@@ -11,6 +11,7 @@ services:
     ports:
       - "127.0.0.1:8020:8080"   # reached only through the DSM reverse proxy
     environment:
+      Kenny__Logging__Level: "Information"
       Kenny__Paperless__Url: "http://webserver:8000"
       Kenny__Paperless__TokenFile: /run/secrets/paperless_token
       Kenny__Mistral__KeyFile: /run/secrets/mistral_key
