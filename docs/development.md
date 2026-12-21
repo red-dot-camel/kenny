@@ -108,7 +108,7 @@ GitHub Actions runs this dev suite for pushes and pull requests targeting `dev`.
 
 Development and normal builds default to `Error`. Set the startup level once with `Kenny__Logging__Level` (`Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`), for example `Kenny__Logging__Level=Warning dotnet run --project src/Kenny.Web`. The setting is `Kenny:Logging:Level` in configuration files and it applies to every logging category. Invalid values stop startup with a clear error. Category entries in `appsettings*.json` are still compatible, but the startup level is the global ceiling.
 
-In VS Code, use **Kenny (full logging)** to run at `Trace`; the regular **Kenny** profile uses the `Error` default.
+In VS Code, use **Kenny (full logging)** to run at `Trace`; the regular **Kenny** profile uses the `Error` default and disables the Debug logging provider. The provider override keeps messages out of the debugger output window; other providers, such as the console, are unaffected.
 
 Logs describe jobs, users, counts, states, durations, status codes and costs; they do not contain document text, PDF bytes, OCR output, AI replies or secrets.
 
