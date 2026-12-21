@@ -128,8 +128,6 @@ public static class PaperlessImportDryRun
             if (hash is null)
                 Add(IssueKind.Discrepancy, "original", "invalid-sha256");
             Add(IssueKind.Unsupported, "owner", "requires-kenny-account", doc.Owner);
-            if (doc.Notes.Count > 0)
-                Add(IssueKind.Unsupported, "notes", "no-target-field");
             if (doc.Content is null)
                 Add(IssueKind.Discrepancy, "content", "missing-full-text");
             else
@@ -191,7 +189,7 @@ public static class PaperlessImportDryRun
 
             return new(new(sourceNamespace, doc.Id.ToString(CultureInfo.InvariantCulture), 1), doc.Title, date, hash,
                 MapLink(correspondents, doc.Correspondent, "correspondent"), MapLink(types, doc.DocumentType, "document_type"),
-                assignedTags.ToArray(), values.ToArray(), documentLinks.Distinct().Order().ToArray());
+                assignedTags.ToArray(), values.ToArray(), documentLinks.Distinct().Order().ToArray(), doc);
         }
     }
 

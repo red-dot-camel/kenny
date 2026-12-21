@@ -583,7 +583,19 @@ Development runs against fakes first, then the development Paperless, and produc
 
 ### Development Paperless
 
-The later import reads `https://dev.paperless.home.arpa` first (OmNom's development instance, a copy of the production archive; see OmNom's `docs/dev-instance.md`), with `Paperless:HostHeader` empty because the address is HTTPS behind the DSM reverse proxy. Its user `kenny` was created by `tools/paperless-dev/kenny_user.py`, run in the Paperless container, with the permissions the upload needed (listed in [paperless-import-notes.md](paperless-import-notes.md)). The script also created the marker field `Quelle` and the group `kenny-users` of the former sign-in, and refuses to run anywhere but the development instance. The token goes from the container into a private file on the NAS and from there over SSH into `~/.config/kenny/paperless_token`, never through a terminal or the conversation (commands in [development.md](development.md#development-paperless)).
+The unlinked `/dev-support` page is available only in the Development environment to signed-in administrators. Its
+import is restricted to `https://dev.paperless.home.arpa`, with an empty `Paperless:HostHeader`. It reads a complete,
+unsplit directory export and checks its inventory, metadata and original hashes against the read-only Paperless API
+before filing anything. A restricted token or inconsistent export stops the run. The server continues independently of
+the browser, and a repeat with the same export and owner resumes checkpoints without duplicates.
+
+The importing administrator owns the imported documents. Supported metadata is mapped into Kenny; the covered source
+metadata, including document-wide text, notes and unsupported custom-field values, is also retained with each document.
+The text is searchable and shown with the notes without inventing page citations. Mapping issues are shown on the
+support page. Original Paperless permissions, versions, derivatives and relationships without a Kenny target are not
+recreated; keep the independent export. This implementation has been exercised against synthetic exports and a fake
+API, not the real development exporter. Setup, permissions and the private export folder are in
+[development.md](development.md#development-paperless).
 
 ## Development loop
 
@@ -645,7 +657,9 @@ Build on [classic archive search](#classic-archive-search) with saved searches, 
 
 ### 4. Bring the Paperless archive home
 
-The synthetic P1/P2/P3 path now proves read coverage, offline mapping and a resumable D3 filing run. Evaluate a real development exporter and read-only REST projection only in a separately authorised step; the importer itself does not contact Paperless or request enrichment. Keep optional quality assessment and AI enrichment separate.
+The development-only support page combines the P1 coverage check, an unsplit exporter projection, P2 mapping and the
+resumable P3 filing run. The integration has synthetic coverage but still needs a real development-export rehearsal.
+It does not request AI enrichment. Keep optional quality assessment and AI enrichment separate.
 
 **Exit check:** interrupt and repeat a development import, reconcile counts and file integrity, and account for unsupported data. Before production cutover, complete [NAS deployment](#deployment-on-the-nas), verify backup and restore of the database and files together, and obtain the owner's go-ahead. Do not retire Paperless until the migration is verified.
 

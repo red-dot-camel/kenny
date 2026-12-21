@@ -15,6 +15,8 @@ public sealed class Document
     public DateTimeOffset? ReviewedAt { get; init; }
     public required string Title { get; set; }
     public string Summary { get; set; } = "";
+    /// <summary>Unmapped source metadata retained without inventing page provenance.</summary>
+    public string? SourceMetadataJson { get; init; }
     public DateOnly? DocumentDate { get; set; }
     public int? CorrespondentId { get; set; }
     public Correspondent? Correspondent { get; set; }

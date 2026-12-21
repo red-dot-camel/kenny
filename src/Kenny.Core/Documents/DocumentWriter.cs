@@ -50,6 +50,7 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
             SourcePart = source.Part,
             Title = filing.Title,
             Summary = filing.Summary,
+            SourceMetadataJson = filing.SourceMetadataJson,
             DocumentDate = filing.DocumentDate,
             CorrespondentId = filing.CorrespondentId,
             TypeId = filing.TypeId,

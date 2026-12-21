@@ -12,6 +12,8 @@ public sealed record DocumentFiling(
 {
     public bool HouseholdVisible { get; init; }
     public string Summary { get; init; } = "";
+    /// <summary>Optional JSON source metadata to retain alongside the mapped document.</summary>
+    public string? SourceMetadataJson { get; init; }
     public DateOnly? DocumentDate { get; init; }
     public int? CorrespondentId { get; init; }
     public int? TypeId { get; init; }

@@ -1,6 +1,8 @@
 using System.Data;
+using System.Text.Json;
 using Kenny.Core.Access;
 using Kenny.Core.Data;
+using Kenny.Core.Paperless;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kenny.Core.Documents;
@@ -47,6 +49,21 @@ public sealed class DocumentReader(IDbContextFactory<KennyDb> databases)
             .SingleOrDefaultAsync(cancellationToken);
         if (result is not null)
         {
+            if (result.Source.Namespace.StartsWith("paperless:", StringComparison.Ordinal))
+            {
+                var json = await db.Documents.AsNoTracking().Where(d => d.Id == id)
+                    .Select(d => d.SourceMetadataJson).SingleAsync(cancellationToken);
+                if (json is not null)
+                {
+                    var source = JsonSerializer.Deserialize<PaperlessDocument>(json)
+                        ?? throw new InvalidDataException("Invalid imported source metadata.");
+                    result = result with
+                    {
+                        ImportedContent = new(source.Content
+                            ?? throw new InvalidDataException("Imported source text is missing."), source.Notes),
+                    };
+                }
+            }
             var corrections = await db.Set<DocumentCorrection>().AsNoTracking().Where(c => c.DocumentId == id)
                 .OrderByDescending(c => c.Revision).Select(c => new
                 {

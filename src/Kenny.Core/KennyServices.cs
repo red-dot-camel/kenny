@@ -87,7 +87,11 @@ public static class KennyServices
         {
             http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Paperless.Url.TrimEnd('/') + "/");
             http.Timeout = TimeSpan.FromMinutes(5);
-        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        }).UseSocketsHttpHandler((handler, provider) =>
+        {
+            LongLived(handler, provider);
+            handler.AllowAutoRedirect = false;
+        }).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddSingleton<SignInThrottle>();
         services.AddSingleton<AccountService>();
         services.AddSingleton<SignInService>();
@@ -121,6 +125,7 @@ public static class KennyServices
         services.AddSingleton<CorrectionReuseService>();
         services.AddSingleton<MaintenanceSessionService>();
         services.AddSingleton<PaperlessImporter>();
+        services.AddSingleton<DevPaperlessImport>();
         services.AddSingleton<DoneJobBackfill>();
         services.AddSingleton<JobInbox>();
         services.AddSingleton<JobFolders>();

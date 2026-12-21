@@ -11,7 +11,7 @@ internal static class DocumentSearchModel
     {
         model.HasPostgresExtension("pg_trgm");
         model.HasPostgresExtension("vector");
-        const string metadata = "title || ' ' || summary";
+        const string metadata = "title || ' ' || summary || ' ' || coalesce(source_metadata_json ->> 'Content', '')";
         var documents = model.Entity<Document>();
         documents.Property<string>("search_text").HasComputedColumnSql(metadata, stored: true).IsRequired();
         ConfigureText(documents, "search_text", metadata, "documents");

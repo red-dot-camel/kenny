@@ -65,6 +65,23 @@ public sealed class PaperlessReadTests
         Assert.All(requests, r => Assert.StartsWith("GET ", r, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Coverage_compares_note_contents_without_requiring_export_and_api_order_to_match()
+    {
+        await using var harness = new ReadHarness();
+        var stored = harness.Paperless.AddDocument("Synthetic document");
+        stored.Notes.AddRange(["Synthetic first", "Synthetic first", "Synthetic second"]);
+        var export = harness.Paperless.Export();
+        stored.Notes.Reverse();
+
+        var result = await harness.PaperlessClient.CheckCoverageAsync(export, Ct);
+
+        Assert.True(result.Succeeded);
+        stored.Notes.RemoveAt(0);
+        var missing = await harness.PaperlessClient.CheckCoverageAsync(export, Ct);
+        AssertFailure(missing, PaperlessProblem.InconsistentSource);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

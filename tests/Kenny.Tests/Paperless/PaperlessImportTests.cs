@@ -93,6 +93,37 @@ public sealed class PaperlessImportTests
     }
 
     [Fact]
+    public async Task Filing_retains_source_text_notes_and_unmapped_fields_without_page_attribution()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var first = source.Paperless.Documents[0];
+        first.Content = "Synthetic source text";
+        first.Notes.Add("Synthetic source note");
+        var field = source.Paperless.AddField("Synthetic selection", "select");
+        first.Fields[field.Id] = "synthetic selection";
+        var importer = Importer(database, folder.Path);
+
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        var completed = await importer.RunAsync(prepared.JobId, source, Ct);
+
+        Assert.True(completed.IsReconciled);
+        await using var verify = database.CreateDbContext();
+        var sourceId = first.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var filed = await verify.Documents.SingleAsync(d => d.SourceItemId == sourceId, Ct);
+        var metadata = System.Text.Json.JsonSerializer.Deserialize<PaperlessDocument>(
+            Assert.IsType<string>(filed.SourceMetadataJson));
+        Assert.NotNull(metadata);
+        Assert.Equal(first.Content, metadata.Content);
+        Assert.Equal(first.Notes, metadata.Notes);
+        Assert.Contains(metadata.CustomFields, value => value.Field == field.Id && value.Value != null
+            && value.Value.ToString() == "synthetic selection");
+        Assert.Empty(await verify.Set<DocumentPage>().Where(p => p.DocumentId == filed.Id).ToListAsync(Ct));
+    }
+
+    [Fact]
     public async Task A_cancelled_item_resumes_from_its_pending_checkpoint_in_a_new_runner()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
