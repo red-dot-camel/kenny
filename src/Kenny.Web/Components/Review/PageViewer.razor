@@ -3,23 +3,23 @@
 
 <div @ref="_root" class="flex min-h-0 flex-1 flex-col">
 <div class="flex flex-wrap items-center gap-2 border-b border-cream-200 px-3 py-2 text-sm">
-    <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Document views">@ToolbarContent</div>
+    <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="@Text["PageViewer.Views"]">@ToolbarContent</div>
     @if (ShowPages && Pages.Count > 0)
     {
         @if (Pages.Count > 1)
         {
-            <button type="button" class="btn btn-small" disabled="@(_page == 0)" @onclick="() => Show(_page - 1)" aria-label="Previous page">←</button>
-            <span class="font-medium text-ink-700" aria-live="polite">Page @Pages[_page].Number of @Pages.Count</span>
-            <button type="button" class="btn btn-small" disabled="@(_page == Pages.Count - 1)" @onclick="() => Show(_page + 1)" aria-label="Next page">→</button>
+            <button type="button" class="btn btn-small" disabled="@(_page == 0)" @onclick="() => Show(_page - 1)" aria-label="@Text["PageViewer.Previous"]">←</button>
+            <span class="font-medium text-ink-700" aria-live="polite">@Text.Format("PageViewer.PageOf", Pages[_page].Number, Pages.Count)</span>
+            <button type="button" class="btn btn-small" disabled="@(_page == Pages.Count - 1)" @onclick="() => Show(_page + 1)" aria-label="@Text["PageViewer.Next"]">→</button>
         }
-        <select class="input ml-auto py-1" aria-label="Page fit" @bind="FitMode">
-            <option value="page">Fit page</option>
-            <option value="width">Fit width</option>
+        <select class="input ml-auto py-1" aria-label="@Text["PageViewer.Fit"]" @bind="FitMode">
+            <option value="page">@Text["PageViewer.FitPage"]</option>
+            <option value="width">@Text["PageViewer.FitWidth"]</option>
         </select>
     }
     @if (PdfUrl is not null)
     {
-        <a class="font-semibold @(!ShowPages ? "ml-auto" : null)" href="@PdfUrl" target="_blank" rel="noopener">Open PDF ↗</a>
+        <a class="font-semibold @(!ShowPages ? "ml-auto" : null)" href="@PdfUrl" target="_blank" rel="noopener">@Text["PageViewer.OpenPdf"] ↗</a>
     }
 </div>
 <div id="@PanelId" role="tabpanel" aria-labelledby="@TabId" class="flex min-h-0 flex-1 flex-col">
@@ -29,7 +29,7 @@
     }
     else if (Pages.Count == 0)
     {
-        <p class="muted p-5">No preview pages.</p>
+        <p class="muted p-5">@Text["PageViewer.NoPreview"]</p>
     }
     else
     {
@@ -37,14 +37,14 @@
         @if ((shown.SourceNumber is { } sourceNumber && sourceNumber != shown.Number) || shown.Blank || shown.Deskewed)
         {
             <p class="px-4 py-1 text-sm text-ink-500">
-                @if (shown.SourceNumber is { } source && source != shown.Number) { <span>Source page @source </span> }
-                @if (shown.Blank) { <span>Blank, left out </span> }
-                @if (shown.Deskewed) { <span>Straightened by @shown.SkewAngle.ToString("0.0", CultureInfo.InvariantCulture)°</span> }
+                @if (shown.SourceNumber is { } source && source != shown.Number) { <span>@Text.Format("PageViewer.SourcePage", source) </span> }
+                @if (shown.Blank) { <span>@Text["PageViewer.Blank"] </span> }
+                @if (shown.Deskewed) { <span>@Text.Format("PageViewer.Straightened", shown.SkewAngle.ToString("0.0", CultureInfo.CurrentCulture))°</span> }
             </p>
         }
         <div data-page-frame class="min-h-0 flex-1 bg-cream-100/70 p-3 outline-none @(_fitWidth ? "overflow-auto" : "flex items-start justify-center overflow-hidden")"
-             tabindex="0" @onkeydown="PageKey" aria-label="Page @shown.Number; arrow keys change the page">
-            <img src="@shown.Url" alt="Page @shown.Number" @onclick="() => _fitWidth = !_fitWidth"
+             tabindex="0" @onkeydown="PageKey" aria-label="@Text.Format("PageViewer.PageArrows", shown.Number)">
+            <img src="@shown.Url" alt="@Text.Format("PageViewer.Page", shown.Number)" @onclick="() => _fitWidth = !_fitWidth"
                  style="@(_fitWidth ? null : "max-height: min(100%, var(--fit-page-height, 70vh));")"
                  class="rounded bg-white shadow-md ring-1 ring-cream-300
                         @(_fitWidth ? "w-full cursor-zoom-out" : "max-w-full cursor-zoom-in object-contain")
@@ -52,7 +52,7 @@
         </div>
         @if (Pages.Count > 1)
         {
-            <ol class="flex gap-2 overflow-x-auto border-t border-cream-100 px-3 py-2" aria-label="All pages">
+            <ol class="flex gap-2 overflow-x-auto border-t border-cream-100 px-3 py-2" aria-label="@Text["PageViewer.AllPages"]">
                 @for (var i = 0; i < Pages.Count; i++)
                 {
                     var index = i;
@@ -60,7 +60,7 @@
                     <li class="shrink-0">
                         <button type="button" @onclick="() => Show(index)" aria-current="@(index == _page ? "true" : null)"
                                 class="block cursor-pointer rounded p-0.5 transition @(index == _page ? "ring-2 ring-lagoon-500" : "ring-1 ring-cream-300 hover:ring-lagoon-300")">
-                            <img src="@thumb.Url" alt="Page @thumb.Number" loading="lazy"
+                            <img src="@thumb.Url" alt="@Text.Format("PageViewer.Page", thumb.Number)" loading="lazy"
                                  class="h-16 w-12 bg-white object-contain @(thumb.Blank ? "opacity-35" : null)" />
                         </button>
                     </li>

@@ -7,8 +7,9 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 namespace Kenny.Web.Access;
 
 /// <summary>
-/// The claims in Kenny's sign-in cookie: account ID, username, display name, the admin role and the account's security
-/// stamp, nothing else (docs/design.md, "Sign-in and access"). The cookie is encrypted with the data protection keys.
+/// The claims in Kenny's sign-in cookie: account ID, username, display name, UI language, the admin role and the
+/// account's security stamp, nothing else (docs/design.md, "Sign-in and access"). The cookie is encrypted with the data
+/// protection keys.
 /// </summary>
 public static class KennyClaims
 {
@@ -18,6 +19,9 @@ public static class KennyClaims
     /// <summary>Compared with the account's stamp on every request, so a new password or a disabled account ends the session.</summary>
     public const string StampClaim = "kenny:stamp";
 
+    /// <summary>The account's supported web UI language.</summary>
+    public const string LanguageClaim = "kenny:language";
+
     public static ClaimsPrincipal Principal(SignedInUser user)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -26,6 +30,7 @@ public static class KennyClaims
             new(ClaimTypes.NameIdentifier, user.Id.ToString(CultureInfo.InvariantCulture)),
             new(ClaimTypes.Name, user.Username),
             new(ClaimTypes.GivenName, user.DisplayName),
+            new(LanguageClaim, user.Language),
             new(StampClaim, user.SecurityStamp),
         };
         if (user.IsAdmin)
@@ -46,6 +51,14 @@ public static class KennyClaims
         return user.FindFirstValue(ClaimTypes.GivenName) ?? user.Identity?.Name ?? "";
     }
 
+    /// <summary>The supported UI language in the session, or English for a cookie from before localization.</summary>
+    public static string Language(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var language = user.FindFirstValue(LanguageClaim);
+        return language is UiLanguage.English or UiLanguage.German ? language : UiLanguage.English;
+    }
+
     /// <summary>The authenticated account claims as Kenny's internal session contract.</summary>
     public static SignedInUser? SignedIn(ClaimsPrincipal user)
     {
@@ -55,7 +68,7 @@ public static class KennyClaims
         var stamp = user.FindFirstValue(StampClaim);
         return id is null || string.IsNullOrEmpty(name) || stamp is null
             ? null
-            : new SignedInUser(id.Value, name, DisplayName(user), user.IsInRole(AdminRole), stamp);
+            : new SignedInUser(id.Value, name, DisplayName(user), user.IsInRole(AdminRole), stamp, Language(user));
     }
 
     /// <summary>
@@ -78,7 +91,8 @@ public static class KennyClaims
             await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).ConfigureAwait(false);
             return;
         }
-        if (!string.Equals(current.DisplayName, DisplayName(principal!), StringComparison.Ordinal)) // current is null without a principal.
+        if (!string.Equals(current.DisplayName, DisplayName(principal!), StringComparison.Ordinal)
+            || !string.Equals(current.Language, Language(principal!), StringComparison.Ordinal)) // current is null without a principal.
         {
             context.ReplacePrincipal(Principal(current));
             context.ShouldRenew = true;

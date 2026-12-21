@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
@@ -65,6 +66,18 @@ builder.Services.AddSingleton(provider =>
     return new DatabaseConnection(database);
 });
 builder.Services.AddSingleton<DateDisplay>();
+builder.Services.AddSingleton<Messages>();
+builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    options.DefaultRequestCulture = new RequestCulture(UiLanguage.English);
+    options.SupportedCultures = options.SupportedUICultures =
+    [
+        System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.English),
+        System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.German),
+    ];
+    options.RequestCultureProviders = [new AccountRequestCultureProvider()];
+});
 
 // Relative job and context paths (as in appsettings.Development.json) are relative to the project, not to the working
 // directory; a leading ~/ is the home folder.
@@ -224,6 +237,7 @@ app.Use(async (context, next) =>
     }
 });
 app.UseAuthentication();
+app.UseRequestLocalization();
 app.UseAuthorization();
 app.UseAntiforgery();
 

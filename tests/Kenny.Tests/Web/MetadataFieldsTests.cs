@@ -8,7 +8,11 @@ namespace Kenny.Tests.Web;
 
 public sealed class MetadataFieldsTests : BunitContext
 {
-    public MetadataFieldsTests() => JSInterop.Mode = JSRuntimeMode.Loose;
+    public MetadataFieldsTests()
+    {
+        Services.AddKennyLocalization();
+        JSInterop.Mode = JSRuntimeMode.Loose;
+    }
 
     [Fact]
     public void Empty_fields_are_hidden_but_zero_false_and_held_back_values_remain_visible()

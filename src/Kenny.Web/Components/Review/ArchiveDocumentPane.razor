@@ -1,4 +1,4 @@
-<section class="@Class flex flex-col rounded-2xl border border-cream-200 bg-white shadow-sm shadow-cream-300/40" aria-label="Archived document">
+<section class="@Class flex flex-col rounded-2xl border border-cream-200 bg-white shadow-sm shadow-cream-300/40" aria-label="@Text["ArchivePane.Label"]">
     <PageViewer Pages="PreviewPages" Page="Page" PageChanged="PageChanged" ShowPages="@(_tab == DocumentTab.Pages)"
                 PdfUrl="@(Pdf is { } pdf ? AssetUrl(pdf) : null)" PanelId="@($"archive-panel-{_tab}")" TabId="@($"archive-tab-{_tab}")">
     <ToolbarContent>
@@ -77,12 +77,12 @@
 
     bool Has(PageTextEngine engine) => Document.Pages.Any(p => p.Texts.Any(t => t.Engine == engine));
 
-    static string Label(DocumentTab tab) => tab switch
+    string Label(DocumentTab tab) => tab switch
     {
-        DocumentTab.Pages => "Pages",
-        DocumentTab.Mistral => "Mistral text",
-        DocumentTab.Tesseract => "Tesseract text",
-        _ => "Embedded text",
+        DocumentTab.Pages => Text["DocumentPane.Pages"],
+        DocumentTab.Mistral => Text["DocumentPane.MistralText"],
+        DocumentTab.Tesseract => Text["DocumentPane.TesseractText"],
+        _ => Text["DocumentPane.EmbeddedText"],
     };
 
     string AssetUrl(DocumentDetails.Asset asset) => $"archive/{Document.Id}/assets/{asset.Id}";

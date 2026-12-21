@@ -3,26 +3,26 @@
 @inject ScannerProbe Probe
 @inject JobStore Store
 
-<PageTitle>Home – Kenny</PageTitle>
+<PageTitle>@Text["Home.Title"] – Kenny</PageTitle>
 
 <div class="mb-8">
-    <h1 class="text-3xl md:text-4xl">How can Kenny help?</h1>
+    <h1 class="text-3xl md:text-4xl">@Text["Home.Heading"]</h1>
 </div>
 
 @if (_problem is { } problem)
 {
-    <p class="alert alert-problem mb-6" role="alert">@Messages.For(problem)</p>
+    <p class="alert alert-problem mb-6" role="alert">@Text.For(problem)</p>
 }
 
 <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
     <section class="card flex h-full flex-col" aria-labelledby="scan-paper">
         <img src="@Assets["img/scan-paper.webp"]" alt="" width="1024" height="512" class="mb-5 h-48 w-full object-contain sm:h-52" />
-        <h2 id="scan-paper" class="text-2xl">Scan</h2>
-        <p class="muted mt-2">Turn paper into searchable documents.</p>
+        <h2 id="scan-paper" class="text-2xl">@Text["Home.Scan"]</h2>
+        <p class="muted mt-2">@Text["Home.ScanHint"]</p>
 
         @if (_results is null)
         {
-            <p class="muted mt-4" role="status">Checking scanners…</p>
+            <p class="muted mt-4" role="status">@Text["Home.CheckingScanners"]</p>
         }
         else if (_selection is { } selected)
         {
@@ -30,29 +30,29 @@
                 @if (selected.Scanner.Status is { } status)
                 {
                     <span class="size-2.5 rounded-full @StatusDot(status.State)" aria-hidden="true"></span>
-                    <span>@Messages.For(StatusFor(status, selected.Preset.Preset.Mode)) · @selected.Scanner.Scanner.Name</span>
+                    <span>@Text.For(StatusFor(status, selected.Preset.Preset.Mode)) · @selected.Scanner.Scanner.Name</span>
                 }
                 else
                 {
-                    <span>Scanner status unavailable · @selected.Scanner.Scanner.Name</span>
+                    <span>@Text.Format("Home.ScannerUnavailable", selected.Scanner.Scanner.Name)</span>
                 }
             </p>
         }
         else if (_results.Count == 0)
         {
-            <p class="alert alert-info mt-4">No scanners configured. Check Kenny's configuration.</p>
+            <p class="alert alert-info mt-4">@Text["Home.NoScanners"]</p>
         }
         else if (_results.All(result => result.Failure == ProbeFailure.Unreachable))
         {
-            <p class="alert alert-problem mt-4">Can't reach the scanner. Check that it is switched on and connected.</p>
+            <p class="alert alert-problem mt-4">@Text["Home.ScannerUnreachable"]</p>
         }
         else if (_results.All(result => result.Failure is not null))
         {
-            <p class="alert alert-problem mt-4">Kenny could not check the scanner. Open scan options for details.</p>
+            <p class="alert alert-problem mt-4">@Text["Home.ScannerCheckFailed"]</p>
         }
         else
         {
-            <p class="muted mt-4">Choose a scanner and preset in scan options.</p>
+            <p class="muted mt-4">@Text["Home.ChooseScanner"]</p>
         }
 
         <div class="mt-auto pt-6">
@@ -69,7 +69,7 @@
                 @if (_results is not null && _results.Count > 0)
                 {
                     <details class="min-w-0" open="@(_selection is null)">
-                        <summary class="cursor-pointer font-semibold text-lagoon-700">Scan options</summary>
+                        <summary class="cursor-pointer font-semibold text-lagoon-700">@Text["Home.ScanOptions"]</summary>
                         <div class="mt-3 space-y-4">
                             @foreach (var result in _results)
                             {
@@ -81,7 +81,7 @@
                                     }
                                     @if (result.Failure is { } failure)
                                     {
-                                        <p class="mt-2 text-sm text-brick-700">@Messages.For(failure)</p>
+                                        <p class="mt-2 text-sm text-brick-700">@Text.For(failure)</p>
                                     }
                                     else
                                     {
@@ -92,7 +92,7 @@
                                                     <span class="text-sm">@check.Preset.Label</span>
                                                     @if (check.Problem is { } presetProblem)
                                                     {
-                                                        <span class="text-sm text-ink-500">@Messages.For(presetProblem)</span>
+                                                        <span class="text-sm text-ink-500">@Text.For(presetProblem)</span>
                                                     }
                                                     else
                                                     {
@@ -118,21 +118,40 @@
 
     <section id="pdf-drop-zone" class="card flex h-full flex-col" aria-labelledby="upload-pdfs">
         <img src="@Assets["img/upload-pdfs.webp"]" alt="" width="1024" height="512" class="mb-5 h-48 w-full object-contain sm:h-52" />
-        <h2 id="upload-pdfs" class="text-2xl">Upload</h2>
-        <p class="muted mt-2">Drop PDFs here or choose files from your computer.</p>
-        <form id="pdf-intake" method="post" action="pdfs" enctype="multipart/form-data" novalidate class="mt-auto pt-6">
+        <h2 id="upload-pdfs" class="text-2xl">@Text["Home.Upload"]</h2>
+        <p class="muted mt-2">@Text["Home.UploadHint"]</p>
+        <form id="pdf-intake" method="post" action="pdfs" enctype="multipart/form-data" novalidate class="mt-auto pt-6"
+              data-invalid-file="@Text["Home.InvalidPdfFile"]"
+              data-uploading="@Text["Home.Uploading"]"
+              data-upload-failed="@Text["Home.UploadFailed"]"
+              data-upload-result-one="@Text["Home.UploadResultOne"]"
+              data-upload-result-many="@Text["Home.UploadResultMany"]"
+              data-remove-file="@Text["Home.RemoveFile"]"
+              data-review-now="@Text["Home.ReviewNow"]"
+              data-duplicate-added="@Text["Home.DuplicateAdded"]"
+              data-added-to-inbox="@Text["Home.AddedToInbox"]"
+              data-open-document="@Text["Home.OpenDocument"]"
+              data-remove="@Text["Home.Remove"]"
+              data-problem-no-file="@Text["Home.Problem.NoFile"]"
+              data-problem-not-pdf="@Text["Home.Problem.NotPdf"]"
+              data-problem-too-large="@Text["Home.Problem.TooLarge"]"
+              data-problem-too-many-files="@Text["Home.Problem.TooManyFiles"]"
+              data-problem-too-many-pages="@Text["Home.Problem.TooManyPages"]"
+              data-problem-invalid-pdf="@Text["Home.Problem.InvalidPdf"]"
+              data-problem-tool-missing="@Text["Home.Problem.ToolMissing"]"
+              data-problem-error="@Text["Home.Problem.Error"]">
             <AntiforgeryToken />
             <label class="btn btn-primary min-h-11 focus-within:ring-2 focus-within:ring-lagoon-400">
-                Choose PDFs
+                @Text["Home.ChoosePdfs"]
                 <input class="sr-only" type="file" name="pdfs" accept=".pdf,application/pdf" multiple />
             </label>
-            <ul id="pdf-intake-files" class="mt-3 space-y-2" aria-label="Selected PDF files" aria-live="polite" hidden></ul>
+            <ul id="pdf-intake-files" class="mt-3 space-y-2" aria-label="@Text["Home.SelectedPdfs"]" aria-live="polite" hidden></ul>
             <details id="pdf-intake-about" class="mt-3 text-sm text-ink-500" hidden>
-                <summary class="cursor-pointer">About your PDFs</summary>
-                <p class="mt-1">Original files are kept unchanged. Kenny reuses a usable text layer when one is present.</p>
+                <summary class="cursor-pointer">@Text["Home.AboutPdfs"]</summary>
+                <p class="mt-1">@Text["Home.PdfOriginalsHint"]</p>
             </details>
-            <button type="submit" class="btn btn-primary mt-3 min-h-11" hidden>Add to inbox</button>
-            <noscript><button type="submit" class="btn btn-primary mt-3 min-h-11">Add to inbox</button></noscript>
+            <button type="submit" class="btn btn-primary mt-3 min-h-11" hidden>@Text["Home.AddToInbox"]</button>
+            <noscript><button type="submit" class="btn btn-primary mt-3 min-h-11">@Text["Home.AddToInbox"]</button></noscript>
             <p id="pdf-intake-progress" class="muted mt-2 hidden" role="status"></p>
         </form>
         <div id="pdf-intake-results" class="mt-4 hidden" aria-live="polite"></div>
@@ -140,10 +159,10 @@
 
     <section class="card flex h-full flex-col" aria-labelledby="research-documents">
         <img src="@Assets["img/research-archive.webp"]" alt="" width="1024" height="512" class="mb-5 h-48 w-full object-contain sm:h-52" />
-        <h2 id="research-documents" class="text-2xl">Research</h2>
-        <p class="muted mt-2">Find documents and explore their contents.</p>
+        <h2 id="research-documents" class="text-2xl">@Text["Navigation.Research"]</h2>
+        <p class="muted mt-2">@Text["Home.ResearchHint"]</p>
         <div class="mt-auto pt-6">
-            <a class="btn btn-primary min-h-11 no-underline hover:no-underline" href="research">Search archive</a>
+            <a class="btn btn-primary min-h-11 no-underline hover:no-underline" href="research">@Text["Home.SearchArchive"]</a>
         </div>
     </section>
 </div>
@@ -186,11 +205,11 @@
             _selection = choices[0];
     }
 
-    static string ScanLabel(ScanMode mode) => mode switch
+    string ScanLabel(ScanMode mode) => mode switch
     {
-        ScanMode.PageByPage => "Scan from glass",
-        ScanMode.Simplex => "Scan from feeder (one-sided)",
-        ScanMode.Duplex => "Scan from feeder (two-sided)",
+        ScanMode.PageByPage => Text["Home.ScanFromGlass"],
+        ScanMode.Simplex => Text["Home.ScanSimplex"],
+        ScanMode.Duplex => Text["Home.ScanDuplex"],
         _ => throw new ArgumentOutOfRangeException(nameof(mode)),
     };
     static ScannerStatus StatusFor(ScannerStatus status, ScanMode mode) =>

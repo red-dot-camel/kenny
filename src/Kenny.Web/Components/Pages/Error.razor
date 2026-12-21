@@ -2,17 +2,17 @@
 @attribute [AllowAnonymous]
 @using System.Diagnostics
 
-<PageTitle>Error – Kenny</PageTitle>
+<PageTitle>@Text["Error.Title"] – Kenny</PageTitle>
 
 <section class="mx-auto mt-6 flex max-w-lg flex-col items-center gap-3 text-center">
     <img src="@Assets["img/kenny-512.webp"]" alt="" width="144" height="144" class="size-36 rounded-full bg-brick-100 p-2" />
-    <h1 class="mt-2">Kenny dropped the ball</h1>
-    <p class="muted">Something went wrong while handling your request. The log has the details.</p>
+    <h1 class="mt-2">@Text["Error.Heading"]</h1>
+    <p class="muted">@Text["Error.Body"]</p>
     @if (ShowRequestId)
     {
-        <p class="text-sm text-ink-500">Request ID: <code>@RequestId</code></p>
+        <p class="text-sm text-ink-500">@Text["Error.RequestId"] <code>@RequestId</code></p>
     }
-    <a href="" class="btn btn-primary mt-3 no-underline hover:no-underline">Back to the scanners</a>
+    <a href="" class="btn btn-primary mt-3 no-underline hover:no-underline">@Text["Common.BackToScanners"]</a>
 </section>
 
 @code{

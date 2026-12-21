@@ -9,6 +9,8 @@ public enum AccountProblem
     UsernameTaken,
     /// <summary>Empty or longer than 100 characters.</summary>
     DisplayNameInvalid,
+    /// <summary>Not one of the UI languages Kenny supports.</summary>
+    LanguageInvalid,
     /// <summary>Shorter than <see cref="AccountService.MinPasswordLength"/> characters.</summary>
     PasswordTooShort,
     /// <summary>Longer than <see cref="AccountService.MaxPasswordLength"/> characters.</summary>

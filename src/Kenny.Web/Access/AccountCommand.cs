@@ -143,7 +143,7 @@ public sealed class AccountCommand(AccountService accounts, TextReader input, Te
 
     async Task<int> RefusedAsync(AccountProblem? problem)
     {
-        await output.WriteLineAsync(problem is { } p ? Messages.For(p) : "Refused.").ConfigureAwait(false);
+        await output.WriteLineAsync(Messages.ForCommand(problem)).ConfigureAwait(false);
         return 1;
     }
 }

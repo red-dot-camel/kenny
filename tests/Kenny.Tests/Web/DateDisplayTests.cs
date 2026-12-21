@@ -1,3 +1,4 @@
+using System.Globalization;
 using Kenny.Core.Configuration;
 using Kenny.Web;
 using Microsoft.Extensions.Options;
@@ -30,6 +31,23 @@ public sealed class DateDisplayTests
         var moment = new DateTimeOffset(2026, 12, 25, 23, 30, 0, TimeSpan.Zero);
 
         Assert.Equal("2026-12-26 00:30:00", display.DateTime(moment));
+    }
+
+    [Fact]
+    public void Configured_named_dates_follow_the_active_culture()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de");
+            var display = Display(new DisplayOptions { DateFormat = "d. MMMM yyyy" }, TimeZoneInfo.Utc);
+
+            Assert.Equal("26. Dezember 2026", display.Date(new DateTimeOffset(2026, 12, 26, 0, 0, 0, TimeSpan.Zero)));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     sealed class FixedMonitor(KennyOptions value) : IOptionsMonitor<KennyOptions>
