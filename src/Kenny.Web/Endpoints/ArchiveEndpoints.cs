@@ -18,8 +18,7 @@ public static class ArchiveEndpoints
                 var caller = KennyClaims.SignedIn(context.User);
                 if (caller is null)
                     return Results.NotFound();
-                var document = await reader.GetAsync(id, caller, cancellationToken).ConfigureAwait(false);
-                var asset = document?.Assets.SingleOrDefault(a => a.Id == assetId);
+                var asset = await reader.GetAssetAsync(id, assetId, caller, cancellationToken).ConfigureAwait(false);
                 if (asset is null)
                     return Results.NotFound();
                 var stream = asset.Kind switch
@@ -31,6 +30,18 @@ public static class ArchiveEndpoints
                 };
                 context.Response.Headers.CacheControl = "private, no-store";
                 return Results.Stream(stream, asset.MediaType, enableRangeProcessing: true);
+            });
+        app.MapGet("/archive/{id:guid}/assets/{assetId:guid}/thumbnail",
+            async Task<IResult> (Guid id, Guid assetId, HttpContext context, DocumentReader reader,
+                ArchiveThumbnails thumbnails, CancellationToken cancellationToken) =>
+            {
+                var caller = KennyClaims.SignedIn(context.User);
+                var asset = await reader.GetAssetAsync(id, assetId, caller, cancellationToken).ConfigureAwait(false);
+                if (asset is not { Kind: DocumentAssetKind.Preview })
+                    return Results.NotFound();
+                var image = await thumbnails.GetAsync(asset.Sha256, cancellationToken).ConfigureAwait(false);
+                context.Response.Headers.CacheControl = "private, no-store";
+                return Results.File(image, "image/jpeg");
             });
         return app;
     }
