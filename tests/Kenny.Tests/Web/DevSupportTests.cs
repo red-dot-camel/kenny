@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Encodings.Web;
 using Kenny.Core.Access;
@@ -103,6 +104,18 @@ public sealed class DevSupportTests
                 [new(1, 1, [])],
                 [new(DocumentAssetKind.Original, "application/pdf", original, [new(1, 1)])]), Ct);
             Assert.True(await app.Services.GetRequiredService<DevelopmentReset>().ScheduleAsync(admin, "DELETE DOCUMENTS", Ct));
+        }
+
+        // The factory can finish disposing before the host's entry point releases its database lease.
+        await using (var probe = await DatabaseLease.AcquireAsync(database.Connection, Ct))
+        {
+            var elapsed = Stopwatch.StartNew();
+            while (!await probe.TryResetLockAsync(Ct))
+            {
+                Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(10), "The first host did not release its database lease.");
+                await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
+            }
+            await probe.ReleaseResetLockAsync(Ct);
         }
 
         await using (var restarted = new KennyWebFactory(settings, environment: "Development"))

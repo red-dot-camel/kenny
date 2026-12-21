@@ -57,6 +57,10 @@
     [Parameter]
     public EventCallback OnNext { get; set; }
 
+    /// <summary>Flushes the current review draft without accepting it.</summary>
+    [Parameter]
+    public EventCallback OnSave { get; set; }
+
     DotNetObjectReference<ReviewQueueBar>? _self;
     IJSObjectReference? _module;
 
@@ -66,7 +70,9 @@
     {
         if (Busy)
             return;
-        if (action == "accept-next" && InReview)
+        if (action == "save" && InReview)
+            await OnSave.InvokeAsync();
+        else if (action == "accept-next" && InReview)
             await OnAcceptNext.InvokeAsync();
         else if (action == "next")
             await NextAsync();
