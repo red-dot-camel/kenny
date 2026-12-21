@@ -1,11 +1,16 @@
 using System.Net;
 using System.Text.Encodings.Web;
 using Kenny.Core.Access;
+using Kenny.Core.Data;
+using Kenny.Core.Documents;
+using Kenny.Core.Maintenance;
+using Kenny.Tests.Data;
 using Kenny.Tests.Escl;
 using Kenny.Web.Access;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -33,6 +38,7 @@ public sealed class DevSupportTests
 
         Assert.Contains("Development support", page, StringComparison.Ordinal);
         Assert.Contains("Import documents", page, StringComparison.Ordinal);
+        Assert.Contains("Delete documents and stop Kenny", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Kenny sniffed everywhere", page, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"\belse\s*\{", page);
         Assert.DoesNotContain("dev-support", home, StringComparison.Ordinal);
@@ -73,6 +79,42 @@ public sealed class DevSupportTests
         using var response = await client.GetAsync(new Uri("/dev-support", UriKind.Relative), Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Requested_reset_completes_on_restart_before_the_web_server_runs()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var settings = database.Settings.ToDictionary(pair => pair.Key, pair => (string?)pair.Value);
+        settings["Kenny:Jobs:Folder"] = Path.Combine(folder.Path, "jobs");
+        settings["Kenny:Archive:Folder"] = Path.Combine(folder.Path, "archive");
+        settings["Kenny:SignIn:KeyFolder"] = Path.Combine(folder.Path, "keys");
+        int adminId;
+        await using (var app = new KennyWebFactory(settings, environment: "Development"))
+        {
+            var admin = (await app.Services.GetRequiredService<AccountService>()
+                .CreateAsync("admin", null, "synthetic-password-1", true, null, Ct)).Account;
+            Assert.NotNull(admin);
+            adminId = admin.Id;
+            var writer = app.Services.GetRequiredService<DocumentWriter>();
+            using var original = new MemoryStream("synthetic original"u8.ToArray());
+            await writer.FileAsync(new DocumentFiling(new("test", "1", 1), admin.Id, "Synthetic",
+                [new(1, 1, [])],
+                [new(DocumentAssetKind.Original, "application/pdf", original, [new(1, 1)])]), Ct);
+            Assert.True(await app.Services.GetRequiredService<DevelopmentReset>().ScheduleAsync(admin, "DELETE DOCUMENTS", Ct));
+        }
+
+        await using (var restarted = new KennyWebFactory(settings, environment: "Development"))
+        {
+            using var client = restarted.CreateClient();
+            using var response = await client.GetAsync(new Uri("/dev-support", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            await using var db = database.CreateDbContext();
+            Assert.Empty(await db.Documents.ToListAsync(Ct));
+            Assert.True(await db.Accounts.AnyAsync(account => account.Id == adminId, Ct));
+            Assert.Empty(Directory.GetFiles(Path.Combine(folder.Path, "archive", "originals")));
+        }
     }
 
     sealed class NonAdminUser(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)

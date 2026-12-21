@@ -3,6 +3,7 @@ using Kenny.Core.Access;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Jobs;
+using Kenny.Core.Maintenance;
 using Kenny.Core.Settings;
 using Kenny.Web;
 using Kenny.Web.Access;
@@ -136,10 +137,47 @@ KennyWebLogs.LogHostStarting(
 
 // The database is migrated before anything reads it: building the options reads the settings from it, before the
 // hosted services start. Kenny refuses to start without it; DatabaseStartup has logged why.
-if (await app.Services.GetRequiredService<DatabaseStartup>().RunAsync(app.Lifetime.ApplicationStopping).ConfigureAwait(false) != DatabaseStartResult.Ready)
+DatabaseLease? lease = null;
+DatabaseStartResult databaseStart;
+try
+{
+    databaseStart = await app.Services.GetRequiredService<DatabaseStartup>().RunAsync(async cancellationToken =>
+        lease = await DatabaseLease.AcquireAsync(
+            app.Services.GetRequiredService<DatabaseConnection>(), cancellationToken).ConfigureAwait(false),
+        app.Lifetime.ApplicationStopping).ConfigureAwait(false);
+}
+catch
+{
+    if (lease is not null)
+        await lease.DisposeAsync().ConfigureAwait(false);
+    throw;
+}
+await using var databaseLease = lease;
+if (databaseStart != DatabaseStartResult.Ready)
 {
     KennyWebLogs.LogDatabaseStartupStopped(startupLogger);
     return 1;
+}
+
+if (databaseLease is null)
+    throw new InvalidOperationException("The database lease was not acquired.");
+if (command is null && app.Environment.IsDevelopment())
+{
+    try
+    {
+        if (await app.Services.GetRequiredService<DevelopmentReset>()
+            .CompletePendingAsync(databaseLease, app.Lifetime.ApplicationStopping).ConfigureAwait(false))
+            KennyWebLogs.LogResetCompleted(app.Logger);
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException
+        or Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.NpgsqlException)
+    {
+        var reason = exception is IOException or UnauthorizedAccessException ? "storage"
+            : exception is Npgsql.NpgsqlException or Microsoft.EntityFrameworkCore.DbUpdateException ? "database"
+            : "configuration or another process";
+        KennyWebLogs.LogResetFailed(app.Logger, reason);
+        return 1;
+    }
 }
 
 if (command is not null)
@@ -209,6 +247,12 @@ static partial class KennyWebLogs
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Kenny host stopped during database startup")]
     public static partial void LogDatabaseStartupStopped(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Development document reset failed ({Reason}); Kenny will not start")]
+    public static partial void LogResetFailed(ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Development document reset completed")]
+    public static partial void LogResetCompleted(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "HTTP {Method} {Path} completed with {StatusCode} in {ElapsedMs} ms")]
     public static partial void LogHttpCompleted(ILogger logger, string method, string? path, int statusCode, long elapsedMs);

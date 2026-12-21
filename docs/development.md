@@ -398,6 +398,15 @@ same unchanged export and select **Import documents** again; completed checkpoin
 export is rejected once this import is prepared. Import behavior and limitations are in
 [design.md](design.md#development-paperless).
 
+#### Reset development documents
+
+On `/dev-support`, an administrator can type `DELETE DOCUMENTS` and select **Delete documents and stop Kenny**.
+Stop any other Kenny processes or external tools using the same database or storage, then restart Kenny. The reset
+finishes before the server starts; check the server log for completion. It is irreversible and does not delete external
+exports or backups. Accounts, settings and the spending ledger are retained. If the reset fails, Kenny refuses to start
+until the cause is fixed and the pending reset succeeds on a later start. See
+[design.md](design.md#development-document-reset) for the full scope and safeguards.
+
 ## Parity fixtures
 
 The rules ported from OmNom are checked against fixtures generated from OmNom's own functions (needs `~/git/omnom-intelligence`):

@@ -599,6 +599,20 @@ recreated; keep the independent export. This implementation has been exercised a
 API, not the real development exporter. Setup, permissions and the private export folder are in
 [development.md](development.md#development-paperless).
 
+### Development document reset
+
+The Development-only administrator support page can schedule an irreversible document reset after an explicit typed
+confirmation. Kenny stops; on the next start the reset runs before jobs or the web server start. It removes jobs,
+documents, archive vocabulary, import checkpoints, maintenance sessions, research workspaces, job folders and archive
+blobs. Accounts, settings, explicit correction rules, AI task provenance and the spending ledger remain, so the daily
+paid-request limit cannot be reset. External Paperless exports and backups are not touched.
+
+Kenny processes hold a shared database lease, and a reset requires the exclusive lease; stop all other Kenny processes
+first. The reset refuses changed or unsafe storage paths, links and unexpected storage entries. A failure prevents startup
+and leaves the request pending for retry after the cause is fixed; file deletion and the database transaction cannot be
+atomic, so a failed reset may already have deleted some files. Older Kenny versions and external tools do not take the
+lease and must also be stopped. Completion or failure is recorded in the server log without document content.
+
 ## Development loop
 
 Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation, with `tesseract` and `ocrmypdf` installed there; the Docker image is built only on request and for deployment, and a smoke test checks the tools inside it. The development PostgreSQL with `pgvector` runs in Docker from `deploy/dev/compose.yml`, pinned by version and digest. Commands and set-up: [development.md](development.md); rules and conventions: [AGENTS.md](../AGENTS.md).
