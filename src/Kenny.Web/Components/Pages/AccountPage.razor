@@ -2,50 +2,68 @@
 @inject AccountService Accounts
 @inject NavigationManager Navigation
 
-<PageTitle>Your account – Kenny</PageTitle>
+<PageTitle>@Text["Account.Title"] – Kenny</PageTitle>
 
-<h1>Your account</h1>
-<p class="muted mt-1">Signed in as <strong class="text-ink-900">@_username</strong>.</p>
+<h1>@Text["Account.Title"]</h1>
+<p class="muted mt-1">@Text["Account.SignedInAs"] <strong class="text-ink-900">@_username</strong>.</p>
 
 <div class="mt-6 grid max-w-3xl gap-6">
     <section class="card @@container md:p-7" aria-labelledby="name-heading">
-        <h2 id="name-heading">Name</h2>
+        <h2 id="name-heading">@Text["Account.NameHeading"]</h2>
         <EditForm Model="NameForm" FormName="account-name" OnSubmit="SaveNameAsync" class="mt-5">
             <div class="form-grid">
-                <label for="display-name" class="label">Shown as</label>
+                <label for="display-name" class="label">@Text["Account.ShownAs"]</label>
                 <div>
                     <InputText id="display-name" class="input w-full max-w-xs" @bind-Value="NameForm.DisplayName" autocomplete="name" required />
-                    <p class="mt-1 text-sm text-ink-500">In the header and on the jobs you scan.</p>
+                    <p class="mt-1 text-sm text-ink-500">@Text["Account.NameHint"]</p>
                 </div>
             </div>
-            @Status(_nameResult, "Saved.")
+            @Status(_nameResult, Text["Common.Saved"])
             <div class="mt-6 border-t border-cream-200 pt-5">
-                <button type="submit" class="btn btn-primary">Save name</button>
+                <button type="submit" class="btn btn-primary">@Text["Account.SaveName"]</button>
+            </div>
+        </EditForm>
+    </section>
+
+    <section class="card @@container md:p-7" aria-labelledby="language-heading">
+        <h2 id="language-heading">@Text["Account.LanguageHeading"]</h2>
+        <p class="muted mt-1">@Text["Account.LanguageHint"]</p>
+        <EditForm Model="LanguageForm" FormName="account-language" OnSubmit="SaveLanguageAsync" class="mt-5">
+            <div class="form-grid">
+                <label for="language" class="label">@Text["Account.LanguageLabel"]</label>
+                <InputSelect id="language" class="input w-full max-w-xs" @bind-Value="LanguageForm.Language">
+                    <option value="@UiLanguage.English">@Text["Language.English"]</option>
+                    <option value="@UiLanguage.German">@Text["Language.German"]</option>
+                </InputSelect>
+            </div>
+            @Status(_languageResult, Text["Common.Saved"])
+            <div class="mt-6 border-t border-cream-200 pt-5">
+                <button type="submit" class="btn btn-primary">@Text["Account.SaveLanguage"]</button>
             </div>
         </EditForm>
     </section>
 
     <section class="card @@container md:p-7" aria-labelledby="password-heading">
-        <h2 id="password-heading">Password</h2>
-        <p class="muted mt-1">At least @AccountService.MinPasswordLength characters; a few words in a row make a good one. Your other devices are signed out.</p>
+        <h2 id="password-heading">@Text["Account.PasswordHeading"]</h2>
+        <p class="muted mt-1">@Text.Format("Account.PasswordHint", AccountService.MinPasswordLength)</p>
         <EditForm Model="PasswordForm" FormName="account-password" OnSubmit="ChangePasswordAsync" class="mt-5">
             @* For password managers: the account the new password belongs to. *@
             <input type="text" name="username" value="@_username" autocomplete="username" class="hidden" readonly aria-hidden="true" tabindex="-1" />
             <div class="form-grid">
-                <label for="current" class="label">Current password</label>
+                <label for="current" class="label">@Text["Account.CurrentPassword"]</label>
                 <InputText id="current" type="password" class="input w-full max-w-xs" @bind-Value="PasswordForm.Current" autocomplete="current-password" required />
-                <label for="new" class="label">New password</label>
+                <label for="new" class="label">@Text["Account.NewPassword"]</label>
                 <InputText id="new" type="password" class="input w-full max-w-xs" @bind-Value="PasswordForm.New" autocomplete="new-password" required />
-                <label for="repeat" class="label">Repeat it</label>
+                <label for="repeat" class="label">@Text["Account.RepeatPassword"]</label>
                 <InputText id="repeat" type="password" class="input w-full max-w-xs" @bind-Value="PasswordForm.Repeat" autocomplete="new-password" required />
             </div>
             @if (_passwordsDiffer)
             {
-                <p class="alert alert-problem mt-6" role="alert">The new passwords differ.</p>
+                <p class="alert alert-problem mt-6" role="alert">@Text["Account.PasswordsDiffer"]</p>
             }
-            @Status(_passwordResult, "Password changed. Your other devices are signed out.")
+            @Status(_passwordResult, Text["Account.PasswordChanged"])
             <div class="mt-6 border-t border-cream-200 pt-5">
-                <button type="submit" class="btn btn-primary">Change password</button>
+                <button type="submit" class="btn btn-primary">@Text["Account.ChangePassword"]</button>
             </div>
         </EditForm>
     </section>
@@ -59,14 +77,19 @@
     [SupplyParameterFromForm(FormName = "account-name", Name = "NameForm")]
     NameModel? PostedName { get; set; }
 
+    [SupplyParameterFromForm(FormName = "account-language", Name = "LanguageForm")]
+    LanguageModel? PostedLanguage { get; set; }
+
     [SupplyParameterFromForm(FormName = "account-password", Name = "PasswordForm")]
     PasswordModel? PostedPassword { get; set; }
 
     NameModel NameForm => PostedName ??= new();
+    LanguageModel LanguageForm => PostedLanguage ??= new();
     PasswordModel PasswordForm => PostedPassword ??= new();
 
     string _username = "";
     AccountResult? _nameResult;
+    AccountResult? _languageResult;
     AccountResult? _passwordResult;
     bool _passwordsDiffer;
 
@@ -76,6 +99,7 @@
     {
         _username = Context.User.Identity?.Name ?? "";
         NameForm.DisplayName ??= KennyClaims.DisplayName(Context.User);
+        LanguageForm.Language ??= KennyClaims.Language(Context.User);
     }
 
     async Task SaveNameAsync()
@@ -102,15 +126,27 @@
             await RenewCookieAsync(account);
     }
 
+    async Task SaveLanguageAsync()
+    {
+        if (KennyClaims.AccountId(Context.User) is not { } id)
+            return;
+        _languageResult = await Accounts.SetLanguageAsync(id, LanguageForm.Language ?? "", Context.RequestAborted);
+        if (_languageResult.Account is { } account)
+        {
+            await RenewCookieAsync(account);
+            Navigation.NavigateTo("account", forceLoad: true);
+        }
+    }
+
     Task RenewCookieAsync(SignedInUser account) =>
         Context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, KennyClaims.Principal(account),
             new AuthenticationProperties { IsPersistent = true });
 
-    static RenderFragment Status(AccountResult? result, string saved) => __builder =>
+    RenderFragment Status(AccountResult? result, string saved) => __builder =>
     {
         if (result is { Problem: { } problem })
         {
-            <p class="alert alert-problem mt-6" role="alert">@Messages.For(problem)</p>
+            <p class="alert alert-problem mt-6" role="alert">@Text.For(problem)</p>
         }
         else if (result is { Succeeded: true })
         {
@@ -121,6 +157,11 @@
     sealed class NameModel
     {
         public string? DisplayName { get; set; }
+    }
+
+    sealed class LanguageModel
+    {
+        public string? Language { get; set; }
     }
 
     sealed class PasswordModel

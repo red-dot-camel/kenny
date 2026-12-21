@@ -57,6 +57,12 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_admin");
 
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("language");
+
                     b.Property<string>("LastPreset")
                         .HasColumnType("text")
                         .HasColumnName("last_preset");

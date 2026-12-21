@@ -5,29 +5,29 @@
 @inject DateDisplay Dates
 @inject IJSRuntime JS
 
-<PageTitle>@(_snapshot?.Document.Title ?? "Archive document") – Kenny</PageTitle>
+<PageTitle>@(_snapshot?.Document.Title ?? Text["ArchiveDocument.Title"]) – Kenny</PageTitle>
 <NavigationLock ConfirmExternalNavigation="@_dirty" OnBeforeInternalNavigation="BeforeNavigationAsync" />
 
 @if (!_loaded)
 {
-    <h1>Archive document</h1>
-    <p class="muted mt-2 flex items-center gap-2" role="status"><span class="spinner"></span> Opening the archive…</p>
+    <h1>@Text["ArchiveDocument.Title"]</h1>
+    <p class="muted mt-2 flex items-center gap-2" role="status"><span class="spinner"></span> @Text["ArchiveDocument.Opening"]</p>
 }
 else if (_snapshot is null)
 {
-    <h1>Document not found</h1>
-    <p class="muted mt-2">This document does not exist or is not available to your account.</p>
-    <p class="mt-4"><a href="/">Back to Kenny</a></p>
+    <h1>@Text["ArchiveDocument.NotFound"]</h1>
+    <p class="muted mt-2">@Text["ArchiveDocument.NotAvailable"]</p>
+    <p class="mt-4"><a href="/">@Text["Common.BackToKenny"]</a></p>
 }
 else
 {
     var document = _snapshot.Document;
-    <p class="mb-2 text-sm"><a href="/">← Back to Kenny</a></p>
+    <p class="mb-2 text-sm"><a href="/">← @Text["Common.BackToKenny"]</a></p>
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <h1 class="sr-only">@document.Title</h1>
         </div>
-        <span class="badge">@((document.HouseholdVisible ? "Household visible" : "Private"))</span>
+        <span class="badge">@(document.HouseholdVisible ? Text["ArchiveDocument.HouseholdVisible"] : Text["ArchiveDocument.Private"])</span>
     </div>
 
     <div class="mt-6 grid items-start gap-6 pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:pb-0 2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -35,7 +35,7 @@ else
                              Document="document" Page="_page" PageChanged="ShowPageAsync" />
         <div class="order-1 min-w-0 lg:order-2">
             <section class="card md:p-7" aria-labelledby="correction" data-archive-editor>
-                <h2 id="correction">Document details</h2>
+                <h2 id="correction">@Text["ArchiveDocument.Details"]</h2>
                 @if (_status is { } status)
                 {
                     <p class="alert mt-4 @(status == DocumentCorrectionStatus.Saved ? "alert-info" : "alert-problem")" role="@(status == DocumentCorrectionStatus.Saved ? "status" : "alert")">
@@ -53,20 +53,20 @@ else
             </section>
 
             <details class="card mt-6 md:p-7">
-                <summary class="cursor-pointer font-semibold">File info</summary>
-                <p class="muted mt-3 text-sm">Filed @(document.FiledAt is { } filed ? Dates.DateTime(filed) : "at an unknown time") · Revision @document.Revision</p>
+                <summary class="cursor-pointer font-semibold">@Text["ArchiveDocument.FileInfo"]</summary>
+                <p class="muted mt-3 text-sm">@Text.Format("ArchiveDocument.FiledAt", document.FiledAt is { } filed ? Dates.DateTime(filed) : Text["ArchiveDocument.UnknownTime"]) · @Text.Format("ArchiveDocument.Revision", document.Revision)</p>
             @if (document.ImportedContent is { } source)
             {
                 <section class="card mt-6 md:p-7" aria-labelledby="imported-content">
-                    <h2 id="imported-content">Paperless source</h2>
-                    <p class="muted mt-1 text-sm">Source text is document-wide, without page attribution.</p>
+                    <h2 id="imported-content">@Text["ArchiveDocument.PaperlessSource"]</h2>
+                    <p class="muted mt-1 text-sm">@Text["ArchiveDocument.SourceTextHint"]</p>
                     <details class="mt-4">
-                        <summary class="cursor-pointer font-medium">Full text</summary>
+                        <summary class="cursor-pointer font-medium">@Text["ArchiveDocument.FullText"]</summary>
                         <p class="mt-2 whitespace-pre-wrap">@source.Text</p>
                     </details>
                     @if (source.Notes.Count > 0)
                     {
-                        <h3 class="mt-4 font-semibold">Notes</h3>
+                        <h3 class="mt-4 font-semibold">@Text["ArchiveDocument.Notes"]</h3>
                         <ul class="mt-2 space-y-2">
                             @foreach (var note in source.Notes)
                             {
@@ -78,16 +78,16 @@ else
             }
 
             <section class="card mt-6 md:p-7" aria-labelledby="source-links">
-                <h2 id="source-links">Source links</h2>
-                <p class="muted mt-1 text-sm">Stable archive references remain usable without the source job.</p>
+                <h2 id="source-links">@Text["ArchiveDocument.SourceLinks"]</h2>
+                <p class="muted mt-1 text-sm">@Text["ArchiveDocument.SourceLinksHint"]</p>
                 <dl class="mt-4 grid gap-2 text-sm md:grid-cols-[8rem_1fr]">
-                    <dt class="font-semibold">Source</dt>
-                    <dd>@document.Source.Namespace / @document.Source.ItemId / part @document.Source.Part</dd>
-                    <dt class="font-semibold">Jobs</dt>
+                    <dt class="font-semibold">@Text["ArchiveDocument.Source"]</dt>
+                    <dd>@document.Source.Namespace / @document.Source.ItemId / @Text.Format("ArchiveDocument.Part", document.Source.Part)</dd>
+                    <dt class="font-semibold">@Text["ArchiveDocument.Jobs"]</dt>
                     <dd>
                         @if (document.JobIds.Count == 0)
                         {
-                            <text>None</text>
+                            <text>@Text["ArchiveDocument.None"]</text>
                         }
                         else
                         {
@@ -97,7 +97,7 @@ else
                             }
                         }
                     </dd>
-                    <dt class="font-semibold">Originals</dt>
+                    <dt class="font-semibold">@Text["ArchiveDocument.Originals"]</dt>
                     <dd>
                         @foreach (var asset in document.Assets.Where(a => a.Kind == DocumentAssetKind.Original))
                         {
@@ -108,10 +108,10 @@ else
             </section>
 
             <section class="card mt-6 md:p-7" aria-labelledby="history">
-                <h2 id="history">Correction history</h2>
+                <h2 id="history">@Text["ArchiveDocument.CorrectionHistory"]</h2>
                 @if (document.Corrections.Count == 0)
                 {
-                    <p class="muted mt-2">No corrections yet.</p>
+                    <p class="muted mt-2">@Text["ArchiveDocument.NoCorrections"]</p>
                 }
                 else
                 {
@@ -119,13 +119,13 @@ else
                         @foreach (var correction in document.Corrections)
                         {
                             <li class="border-l-4 border-lagoon-300 pl-4">
-                                <p class="font-semibold">Revision @correction.Revision · @correction.ReviewedBy</p>
+                                <p class="font-semibold">@Text.Format("ArchiveDocument.RevisionBy", correction.Revision, correction.ReviewedBy)</p>
                                 <p class="muted text-sm">@Dates.DateTime(correction.ReviewedAt)</p>
                                 <details class="mt-2">
-                                    <summary class="cursor-pointer font-medium">Values changed</summary>
+                                    <summary class="cursor-pointer font-medium">@Text["ArchiveDocument.ValuesChanged"]</summary>
                                     <div class="mt-2 grid gap-3 md:grid-cols-2">
-                                        <div><h3 class="text-sm font-semibold">Before</h3><Snapshot Value="correction.Before" /></div>
-                                        <div><h3 class="text-sm font-semibold">After</h3><Snapshot Value="correction.After" /></div>
+                                        <div><h3 class="text-sm font-semibold">@Text["ArchiveDocument.Before"]</h3><Snapshot Value="correction.Before" /></div>
+                                        <div><h3 class="text-sm font-semibold">@Text["ArchiveDocument.After"]</h3><Snapshot Value="correction.After" /></div>
                                     </div>
                                 </details>
                             </li>
@@ -135,13 +135,13 @@ else
             </section>
             </details>
             <div class="fixed inset-x-0 bottom-0 z-10 mt-4 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-cream-200 bg-white/95 px-5 py-4 shadow-sm backdrop-blur lg:sticky lg:inset-x-auto">
-                <button class="btn" disabled="@(_saving || !_dirty)" @onclick="Discard">Discard</button>
+                <button class="btn" disabled="@(_saving || !_dirty)" @onclick="Discard">@Text["Common.Discard"]</button>
                 <button class="btn btn-primary px-6" disabled="@(_saving || !_dirty)" @onclick="ConfirmAsync" aria-keyshortcuts="Control+S">
-                    @(_saving ? "Saving…" : "Save changes")
+                    @(_saving ? Text["Common.Saving"] : Text["ArchiveDocument.SaveChanges"])
                 </button>
                 @if (_status == DocumentCorrectionStatus.Conflict)
                 {
-                    <button class="btn" @onclick="LoadAsync">Reload latest version</button>
+                    <button class="btn" @onclick="LoadAsync">@Text["ArchiveDocument.ReloadLatest"]</button>
                 }
             </div>
         </div>
@@ -174,7 +174,7 @@ else
 
     IReadOnlyDictionary<string, IReadOnlyList<string>> FieldErrors =>
         _problems.GroupBy(p => ProblemField(p.Field)).ToDictionary(g => g.Key,
-            g => (IReadOnlyList<string>)g.Select(p => Messages.For(p)).ToArray(), StringComparer.Ordinal);
+            g => (IReadOnlyList<string>)g.Select(p => Text.For(p)).ToArray(), StringComparer.Ordinal);
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
 
@@ -284,7 +284,7 @@ else
 
     async Task BeforeNavigationAsync(LocationChangingContext context)
     {
-        if (_dirty && !await JS.InvokeAsync<bool>("confirm", "Discard unsaved changes?"))
+        if (_dirty && !await JS.InvokeAsync<bool>("confirm", Text["ArchiveDocument.DiscardUnsaved"]))
             context.PreventNavigation();
     }
 
@@ -353,12 +353,12 @@ else
         return field.StartsWith("tag-", StringComparison.Ordinal) ? "tag" : field;
     }
 
-    static string StatusText(DocumentCorrectionStatus status) => status switch
+    string StatusText(DocumentCorrectionStatus status) => status switch
     {
-        DocumentCorrectionStatus.Saved => "Correction saved. The archive keeps the original bytes and the prior values.",
-        DocumentCorrectionStatus.Unchanged => "No metadata changed.",
-        DocumentCorrectionStatus.Conflict => "This document changed in another browser. Reload the latest version before continuing.",
-        DocumentCorrectionStatus.Invalid => "Fix the marked values before confirming.",
-        _ => "This document is no longer available to your account.",
+        DocumentCorrectionStatus.Saved => Text["ArchiveDocument.Status.Saved"],
+        DocumentCorrectionStatus.Unchanged => Text["ArchiveDocument.Status.Unchanged"],
+        DocumentCorrectionStatus.Conflict => Text["ArchiveDocument.Status.Conflict"],
+        DocumentCorrectionStatus.Invalid => Text["ArchiveDocument.Status.Invalid"],
+        _ => Text["ArchiveDocument.Status.Unavailable"],
     };
 }

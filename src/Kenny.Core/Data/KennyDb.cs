@@ -105,6 +105,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
             account.Property(a => a.NormalizedUsername).HasMaxLength(64);
             account.HasIndex(a => a.NormalizedUsername).IsUnique();
             account.Property(a => a.DisplayName).HasMaxLength(100);
+            account.Property(a => a.Language).HasMaxLength(10);
             account.Property(a => a.SecurityStamp).HasMaxLength(64);
         });
         modelBuilder.Entity<Cost>(cost =>

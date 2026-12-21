@@ -76,6 +76,7 @@ public sealed class ArchiveDocumentTests
             [new(1, 1, [])], [new(DocumentAssetKind.Original, "application/pdf", original, [])]), Ct);
 
         using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.Services.AddSingleton(editor);
         context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());

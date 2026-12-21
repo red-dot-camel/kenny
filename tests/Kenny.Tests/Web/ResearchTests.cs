@@ -154,6 +154,7 @@ public sealed class ResearchTests
         }
         var workspace = app.Services.GetRequiredService<ResearchWorkspaceService>();
         using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
         context.Services.AddSingleton(workspace);
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
@@ -262,6 +263,7 @@ public sealed class ResearchTests
 
         var workspace = app.Services.GetRequiredService<ResearchWorkspaceService>();
         using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
         context.Services.AddSingleton(workspace);
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));

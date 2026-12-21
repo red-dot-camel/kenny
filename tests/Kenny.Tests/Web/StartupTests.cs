@@ -152,7 +152,7 @@ public sealed class StartupTests
         var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
 
         Assert.Contains("Scanner not reachable.", html, StringComparison.Ordinal);
-        Assert.Contains("Can't reach the scanner", html, StringComparison.Ordinal);
+        Assert.Contains("Can't reach the scanner", WebUtility.HtmlDecode(html), StringComparison.Ordinal);
     }
 
     [Fact]

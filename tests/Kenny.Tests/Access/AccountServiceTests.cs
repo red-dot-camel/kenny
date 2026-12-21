@@ -106,6 +106,33 @@ public sealed class AccountServiceTests
     }
 
     [Fact]
+    public async Task Language_is_saved_per_account_without_ending_the_session()
+    {
+        var (harness, _, erika) = await SetUpAsync();
+        await using var _ = harness;
+
+        var result = await harness.Accounts.SetLanguageAsync(erika.Id, UiLanguage.German, Ct);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(UiLanguage.German, result.Account?.Language);
+        Assert.Equal(UiLanguage.German, (await harness.Accounts.VerifyAsync("erika", Password, Ct))?.Language);
+        Assert.Equal(UiLanguage.German, (await harness.Accounts.CurrentAsync(erika.Id, erika.SecurityStamp, Ct))?.Language);
+        Assert.Equal(erika.SecurityStamp, result.Account?.SecurityStamp);
+    }
+
+    [Fact]
+    public async Task Unsupported_language_is_refused()
+    {
+        var (harness, _, erika) = await SetUpAsync();
+        await using var _ = harness;
+
+        var result = await harness.Accounts.SetLanguageAsync(erika.Id, "fr", Ct);
+
+        Assert.Equal(AccountProblem.LanguageInvalid, result.Problem);
+        Assert.Equal(UiLanguage.English, (await harness.Accounts.CurrentAsync(erika.Id, erika.SecurityStamp, Ct))?.Language);
+    }
+
+    [Fact]
     public async Task Only_admins_manage_accounts()
     {
         var (harness, admin, erika) = await SetUpAsync();

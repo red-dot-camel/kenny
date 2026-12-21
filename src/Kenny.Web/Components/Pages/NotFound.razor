@@ -2,11 +2,11 @@
 @attribute [AllowAnonymous]
 @layout MainLayout
 
-<PageTitle>Not found – Kenny</PageTitle>
+<PageTitle>@Text["NotFound.Title"] – Kenny</PageTitle>
 
 <section class="mx-auto mt-6 flex max-w-lg flex-col items-center gap-3 text-center">
     <img src="@Assets["img/kenny-512.webp"]" alt="" width="144" height="144" class="size-36 rounded-full bg-lagoon-100 p-2" />
-    <h1 class="mt-2">Kenny sniffed everywhere…</h1>
-    <p class="muted">…but this page does not exist.</p>
-    <a href="" class="btn btn-primary mt-3 no-underline hover:no-underline">Back to the scanners</a>
+    <h1 class="mt-2">@Text["NotFound.Heading"]</h1>
+    <p class="muted">@Text["NotFound.Body"]</p>
+    <a href="" class="btn btn-primary mt-3 no-underline hover:no-underline">@Text["Common.BackToScanners"]</a>
 </section>

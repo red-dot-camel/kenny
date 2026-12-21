@@ -196,6 +196,22 @@ public sealed partial class AccountService(
         return AccountResult.Ok(ToUser(account));
     }
 
+    /// <summary>Changes one's own web UI language. The security stamp stays, so sessions on other devices go on.</summary>
+    public async Task<AccountResult> SetLanguageAsync(int id, string language, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(language);
+        if (!UiLanguage.IsSupported(language))
+            return AccountResult.Fail(AccountProblem.LanguageInvalid);
+        await using var db = await database.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Id == id, cancellationToken).ConfigureAwait(false);
+        if (account is null)
+            return AccountResult.Fail(AccountProblem.NotFound);
+        account.Language = language;
+        account.Changed = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return AccountResult.Ok(ToUser(account));
+    }
+
     /// <summary>
     /// Disables or enables an account (admins only). A disabled account's sessions end. Admins cannot disable themselves,
     /// so the last enabled admin always stays.
@@ -264,7 +280,7 @@ public sealed partial class AccountService(
     }
 
     static SignedInUser ToUser(Account account) =>
-        new(account.Id, account.Username, account.DisplayName, account.IsAdmin, account.SecurityStamp);
+        new(account.Id, account.Username, account.DisplayName, account.IsAdmin, account.SecurityStamp, account.Language);
 
     [GeneratedRegex(@"^[\p{L}\p{N}._@-]{1,64}$")]
     private static partial Regex UsernamePattern();

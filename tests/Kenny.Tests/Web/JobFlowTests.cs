@@ -37,6 +37,7 @@ public sealed partial class JobFlowTests
         var drafts = app.Services.GetRequiredService<ReviewDrafts>();
         var store = app.Services.GetRequiredService<JobStore>();
         using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.Services.AddSingleton(store);
         context.Services.AddSingleton(app.Services.GetRequiredService<JobRunner>());

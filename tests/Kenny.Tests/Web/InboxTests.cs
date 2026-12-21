@@ -150,6 +150,7 @@ public sealed class InboxTests
     {
         await using var app = new KennyWebFactory(Settings);
         using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
         context.Services.AddSingleton(app.Services.GetRequiredService<JobInbox>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
         var activity = context.Render<HomeActivity>();

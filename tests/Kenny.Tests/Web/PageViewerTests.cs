@@ -5,7 +5,11 @@ namespace Kenny.Tests.Web;
 
 public sealed class PageViewerTests : BunitContext
 {
-    public PageViewerTests() => JSInterop.Mode = JSRuntimeMode.Loose;
+    public PageViewerTests()
+    {
+        Services.AddKennyLocalization();
+        JSInterop.Mode = JSRuntimeMode.Loose;
+    }
 
     [Fact]
     public void Fit_page_is_default_and_single_pages_have_no_navigation()

@@ -3,19 +3,19 @@
 @inject AskKenny Kenny
 @inject ResearchWorkspaceService Workspace
 
-<PageTitle>Ask Kenny – Kenny</PageTitle>
+<PageTitle>@Text["AskKenny.Title"] – Kenny</PageTitle>
 
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
-        <h1>Ask Kenny</h1>
-        <p class="muted mt-1">Questions stay inside the visible research scope, and every factual claim must cite a document page.</p>
+        <h1>@Text["AskKenny.Title"]</h1>
+        <p class="muted mt-1">@Text["AskKenny.Intro"]</p>
     </div>
-    <a class="btn" href="research">Back to results</a>
+    <a class="btn" href="research">@Text["AskKenny.BackToResults"]</a>
 </div>
 
 @if (!_loaded)
 {
-    <p class="muted mt-6 flex items-center gap-2" role="status"><span class="spinner"></span> Opening the research workspace…</p>
+    <p class="muted mt-6 flex items-center gap-2" role="status"><span class="spinner"></span> @Text["Research.Opening"]</p>
 }
 else if (_workspace is null)
 {
@@ -23,19 +23,19 @@ else if (_workspace is null)
 }
 else
 {
-    <section class="card mt-6" aria-label="Research scope">
+    <section class="card mt-6" aria-label="@Text["AskKenny.ScopeLabel"]">
         <p class="text-sm">
-            <strong>@(_workspace.SelectedIds.Count > 0 ? $"{_workspace.SelectedIds.Count} selected documents" : "Current filtered result page")</strong>
+            <strong>@(_workspace.SelectedIds.Count > 0 ? Text.Format("AskKenny.SelectedDocuments", _workspace.SelectedIds.Count) : Text["AskKenny.FilteredPage"])</strong>
             · @ScopeSummary(_workspace)
         </p>
-        <p class="muted mt-2 text-sm">Follow-up questions keep this same scope and conversation. Kenny does not persist questions or answers in the archive.</p>
+        <p class="muted mt-2 text-sm">@Text["AskKenny.ScopeHint"]</p>
     </section>
 
-    <section class="mt-6 space-y-5" aria-live="polite" aria-label="Conversation">
+    <section class="mt-6 space-y-5" aria-live="polite" aria-label="@Text["AskKenny.Conversation"]">
         @foreach (var entry in _conversation)
         {
             <article class="card">
-                <p class="font-semibold">You</p>
+                <p class="font-semibold">@Text["AskKenny.You"]</p>
                 <p class="mt-1">@entry.Question</p>
             </article>
             <article class="card border-l-4 border-l-lagoon-500">
@@ -62,14 +62,14 @@ else
                             <p class="font-semibold">
                                 @ArithmeticLabel(arithmetic.Operation): @FormatAmount(arithmetic.Value, arithmetic.Currency)
                             </p>
-                            <p class="mt-1 text-sm">Calculated by Kenny from @arithmetic.Operands.Count exact cited @(arithmetic.Operands.Count == 1 ? "amount" : "amounts").</p>
+                            <p class="mt-1 text-sm">@Text.Format(arithmetic.Operands.Count == 1 ? "AskKenny.CalculatedOne" : "AskKenny.CalculatedMany", arithmetic.Operands.Count)</p>
                             <ul class="mt-2 space-y-1 text-sm">
                                 @foreach (var operand in arithmetic.Operands)
                                 {
                                     <li>
                                         @operand.Literal ·
                                         <a href="archive/@operand.Citation.DocumentId?page=@operand.Citation.PageId">
-                                            document @operand.Citation.DocumentId, page @operand.Citation.PageNumber (@operand.Citation.PageId)
+                                            @Text.Format("AskKenny.DocumentPage", operand.Citation.DocumentId, operand.Citation.PageNumber, operand.Citation.PageId)
                                         </a>
                                     </li>
                                 }
@@ -89,17 +89,17 @@ else
 
     <form class="card mt-6" @onsubmit="AskAsync" @onsubmit:preventDefault>
         <label>
-            <span class="mb-1 block text-sm font-semibold">@(_conversation.Count == 0 ? "Question" : "Follow-up question")</span>
+            <span class="mb-1 block text-sm font-semibold">@(_conversation.Count == 0 ? Text["AskKenny.Question"] : Text["AskKenny.FollowUp"])</span>
             <textarea class="input min-h-28 w-full" @bind="_question" maxlength="1000"
-                      placeholder="For example: What is the total on the selected cited pages?" required></textarea>
+                      placeholder="@Text["AskKenny.QuestionPlaceholder"]" required></textarea>
         </label>
         <div class="mt-4 flex items-center gap-3">
             <button class="btn btn-primary" type="submit" disabled="@(_asking || string.IsNullOrWhiteSpace(_question))">
-                @(_asking ? "Checking evidence…" : "Ask Kenny")
+                @(_asking ? Text["AskKenny.Checking"] : Text["AskKenny.Title"])
             </button>
             @if (_asking)
             {
-                <span class="muted flex items-center gap-2 text-sm"><span class="spinner"></span> Searching and verifying citations</span>
+                <span class="muted flex items-center gap-2 text-sm"><span class="spinner"></span> @Text["AskKenny.Searching"]</span>
             }
         </div>
     </form>
@@ -124,7 +124,7 @@ else
         var snapshot = await Workspace.GetAsync(caller, CancellationToken.None);
         _workspace = snapshot?.State;
         if (_workspace is null)
-            _problem = "This research workspace is not available to the signed-in account.";
+            _problem = Text["Research.Unavailable"];
         _loaded = true;
     }
 
@@ -155,18 +155,18 @@ else
             return answer.Explanation ?? "Insufficient evidence.";
         var claims = string.Join(' ', answer.Claims.Select(c => c.Text));
         return answer.Arithmetic is { } arithmetic
-            ? claims + " Kenny calculated " + FormatAmount(arithmetic.Value, arithmetic.Currency) + "."
+            ? claims + " Kenny calculated " + FormatAmountInvariant(arithmetic.Value, arithmetic.Currency) + "."
             : claims;
     }
 
-    static RenderFragment Citation(ResearchCitation citation) => builder =>
+    RenderFragment Citation(ResearchCitation citation) => builder =>
     {
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", "rounded-lg bg-cream-100 p-3 text-sm");
         builder.OpenElement(2, "a");
         builder.AddAttribute(3, "href", $"archive/{citation.DocumentId}?page={citation.PageId}");
         builder.AddAttribute(4, "class", "font-semibold");
-        builder.AddContent(5, $"Document {citation.DocumentId} · page {citation.PageNumber} ({citation.PageId})");
+        builder.AddContent(5, Text.Format("AskKenny.CitationDocumentPage", citation.DocumentId, citation.PageNumber, citation.PageId));
         builder.CloseElement();
         builder.OpenElement(6, "blockquote");
         builder.AddAttribute(7, "class", "mt-1 border-l-2 border-lagoon-300 pl-3 italic");
@@ -175,38 +175,44 @@ else
         builder.CloseElement();
     };
 
-    static string ArithmeticLabel(ResearchArithmeticOperation operation) => operation switch
+    string ArithmeticLabel(ResearchArithmeticOperation operation) => operation switch
     {
-        ResearchArithmeticOperation.Sum => "Total",
-        ResearchArithmeticOperation.Difference => "Difference",
-        ResearchArithmeticOperation.Average => "Average",
-        _ => "Result",
+        ResearchArithmeticOperation.Sum => Text["AskKenny.Sum"],
+        ResearchArithmeticOperation.Difference => Text["AskKenny.Difference"],
+        ResearchArithmeticOperation.Average => Text["AskKenny.Average"],
+        _ => Text["AskKenny.Result"],
     };
 
     static string FormatAmount(decimal value, string currency)
+    {
+        var number = value.ToString("0.##", CultureInfo.CurrentCulture);
+        return currency.Length == 0 ? number : currency + " " + number;
+    }
+
+    static string FormatAmountInvariant(decimal value, string currency)
     {
         var number = value.ToString("0.##", CultureInfo.InvariantCulture);
         return currency.Length == 0 ? number : currency + " " + number;
     }
 
-    static string ScopeSummary(ResearchWorkspaceState workspace)
+    string ScopeSummary(ResearchWorkspaceState workspace)
     {
         var filters = new List<string>();
         if (!string.IsNullOrWhiteSpace(workspace.Filters.Text))
-            filters.Add("text “" + workspace.Filters.Text + "”");
+            filters.Add(Text.Format("AskKenny.Filter.Text", workspace.Filters.Text));
         if (workspace.Filters.CorrespondentId is int correspondent)
-            filters.Add("correspondent " + correspondent);
+            filters.Add(Text.Format("AskKenny.Filter.Correspondent", correspondent));
         if (workspace.Filters.TypeId is int type)
-            filters.Add("type " + type);
+            filters.Add(Text.Format("AskKenny.Filter.Type", type));
         if (workspace.Filters.TagIds.Count > 0)
-            filters.Add(workspace.Filters.TagIds.Count + " tags");
+            filters.Add(Text.Format("AskKenny.Filter.Tags", workspace.Filters.TagIds.Count));
         if (workspace.Filters.FromDate is DateOnly from)
-            filters.Add("from " + from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            filters.Add(Text.Format("AskKenny.Filter.From", from.ToString("d MMM yyyy", CultureInfo.CurrentCulture)));
         if (workspace.Filters.ThroughDate is DateOnly through)
-            filters.Add("through " + through.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            filters.Add(Text.Format("AskKenny.Filter.Through", through.ToString("d MMM yyyy", CultureInfo.CurrentCulture)));
         if (workspace.Filters.NumericRanges.Count > 0)
-            filters.Add(workspace.Filters.NumericRanges.Count + " numeric filters");
-        return filters.Count == 0 ? "all visible archive documents" : string.Join(", ", filters);
+            filters.Add(Text.Format("AskKenny.Filter.Numeric", workspace.Filters.NumericRanges.Count));
+        return filters.Count == 0 ? Text["AskKenny.AllVisible"] : string.Join(", ", filters);
     }
 
     sealed record ConversationEntry(string Question, ResearchAnswer Answer);
