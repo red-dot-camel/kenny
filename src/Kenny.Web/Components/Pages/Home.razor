@@ -121,11 +121,11 @@
         <img src="@Assets["img/upload-pdfs.webp"]" alt="" width="1024" height="512" class="mb-5 h-48 w-full object-contain sm:h-52" />
         <h2 id="upload-pdfs" class="text-2xl">Upload</h2>
         <p class="muted mt-2">Drop PDFs here or choose files from your computer.</p>
-        <form id="pdf-intake" method="post" action="pdfs" enctype="multipart/form-data" class="mt-auto pt-6">
+        <form id="pdf-intake" method="post" action="pdfs" enctype="multipart/form-data" novalidate class="mt-auto pt-6">
             <AntiforgeryToken />
             <label class="btn btn-primary min-h-11 focus-within:ring-2 focus-within:ring-lagoon-400">
                 Choose PDFs
-                <input class="sr-only" type="file" name="pdfs" accept=".pdf,application/pdf" multiple required />
+                <input class="sr-only" type="file" name="pdfs" accept=".pdf,application/pdf" multiple />
             </label>
             <ul id="pdf-intake-files" class="mt-3 space-y-2" aria-label="Selected PDF files" aria-live="polite" hidden></ul>
             <details id="pdf-intake-about" class="mt-3 text-sm text-ink-500" hidden>
