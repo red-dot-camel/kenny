@@ -59,14 +59,14 @@ public sealed partial class JobFlowTests
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#tag")));
 
         page.FindAll("button").Single(button => button.TextContent.Trim() == "Analyse again").Click();
-        Assert.Contains("Ask Mistral again?", page.Markup, StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.Contains("Ask Mistral again?", page.Markup, StringComparison.Ordinal));
         page.FindAll("button").Single(button => button.TextContent.Trim() == "Keep").Click();
-        Assert.DoesNotContain("Ask Mistral again?", page.Markup, StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.DoesNotContain("Ask Mistral again?", page.Markup, StringComparison.Ordinal));
 
         page.FindAll("button").Single(button => button.TextContent.Trim() == "Discard job").Click();
-        Assert.Contains("Discard this job and its scan?", page.Markup, StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.Contains("Discard this job and its scan?", page.Markup, StringComparison.Ordinal));
         page.FindAll("button").Single(button => button.TextContent.Trim() == "Keep").Click();
-        Assert.DoesNotContain("Discard this job and its scan?", page.Markup, StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.DoesNotContain("Discard this job and its scan?", page.Markup, StringComparison.Ordinal));
         Assert.Equal(JobState.Review, (await app.Services.GetRequiredService<JobStore>().GetAsync(id, Ct))?.State);
     }
 
