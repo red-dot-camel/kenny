@@ -10,6 +10,20 @@ namespace Kenny.Core.Documents;
 /// <summary>Reads the archive independently of job folders, applying the document access policy in PostgreSQL.</summary>
 public sealed class DocumentReader(IDbContextFactory<KennyDb> databases)
 {
+    /// <summary>Returns only an asset belonging to a document visible to the authenticated session.</summary>
+    public async Task<DocumentAssetReference?> GetAssetAsync(
+        Guid id, Guid assetId, SignedInUser? caller, CancellationToken cancellationToken)
+    {
+        if (caller is null)
+            return null;
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        return await VisibleTo(db, caller).AsNoTracking()
+            .Where(d => d.Id == id)
+            .SelectMany(d => d.Assets.Where(a => a.Id == assetId))
+            .Select(a => new DocumentAssetReference(a.Id, a.Kind, a.Sha256, a.MediaType))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     /// <summary>
     /// Returns null for a missing or inaccessible document. The caller must pass the authenticated session,
     /// never an account selected by the requester.

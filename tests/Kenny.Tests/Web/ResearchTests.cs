@@ -6,6 +6,7 @@ using Kenny.Core.Archive;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Research;
+using Kenny.FakeScanner;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -45,6 +46,8 @@ public sealed class ResearchTests
         var blobs = app.Services.GetRequiredService<ArchiveBlobStore>();
         await using var bytes = new MemoryStream("Synthetic web research original"u8.ToArray());
         var sha256 = await blobs.StoreOriginalAsync(bytes, Ct);
+        await using var preview = new MemoryStream(FakePages.Jpeg(1, 75, "RGB24"));
+        var previewSha256 = await blobs.StoreDerivativeAsync(preview, Ct);
         var document = new Document
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000055"),
@@ -71,6 +74,13 @@ public sealed class ResearchTests
             Sha256 = sha256,
             MediaType = "application/pdf",
         });
+        var previewAsset = new DocumentAsset
+        {
+            Kind = DocumentAssetKind.Preview,
+            Sha256 = previewSha256,
+            MediaType = "image/jpeg",
+        };
+        document.Assets.Add(previewAsset);
         document.Tags.Add(new DocumentTag { Name = "Synthetic tag" });
         await using (var db = await databases.CreateDbContextAsync(Ct))
         {
@@ -97,6 +107,7 @@ public sealed class ResearchTests
         Assert.DoesNotContain("Search and save", html, StringComparison.Ordinal);
         Assert.Contains("Export selection", html, StringComparison.Ordinal);
         Assert.Contains("Download originals", html, StringComparison.Ordinal);
+        Assert.Contains($"archive/{document.Id}/assets/{previewAsset.Id}/thumbnail", html, StringComparison.Ordinal);
 
         using var export = await client.GetAsync(new Uri("/research/selection.json", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.OK, export.StatusCode);
