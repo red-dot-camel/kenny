@@ -32,6 +32,22 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
 
     public string For(PresetProblem problem) => Get(problem);
 
+    /// <summary>Localize the default preset labels without changing configured custom labels.</summary>
+    public string For(PresetOptions preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        return preset.Label switch
+        {
+            "Glass - page by page" when string.Equals(preset.Id, "page-by-page", StringComparison.OrdinalIgnoreCase)
+                => this["Preset.Glass"],
+            "Feeder - one-sided" when string.Equals(preset.Id, "simplex", StringComparison.OrdinalIgnoreCase)
+                => this["Preset.Simplex"],
+            "Feeder - two-sided" when string.Equals(preset.Id, "duplex", StringComparison.OrdinalIgnoreCase)
+                => this["Preset.Duplex"],
+            _ => preset.Label,
+        };
+    }
+
     public string For(ScannerStatus status)
     {
         ArgumentNullException.ThrowIfNull(status);

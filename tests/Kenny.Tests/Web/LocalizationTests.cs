@@ -1,8 +1,11 @@
 using System.Collections;
 using System.Globalization;
+using System.Net;
 using System.Resources;
 using Kenny.Core.Access;
+using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
+using Kenny.Tests.Escl;
 using Kenny.Web;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,6 +36,30 @@ public sealed class LocalizationTests
         Assert.Contains("<html lang=\"de\">", home, StringComparison.Ordinal);
         Assert.Contains("Wie kann Kenny helfen?", home, StringComparison.Ordinal);
         Assert.Contains("Abmelden", home, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task German_home_localizes_default_scanner_preset_labels()
+    {
+        await using var scanner = new FakeScannerFactory(new Dictionary<string, string?> { ["Duplex"] = "false" });
+        var settings = new Dictionary<string, string?>(Settings)
+        {
+            ["Kenny:Scanners:0:Name"] = "Test scanner",
+            ["Kenny:Scanners:0:Url"] = "http://fake-scanner",
+        };
+        await using var app = new KennyWebFactory(settings, scanner, signedIn: false);
+        var accounts = app.Services.GetRequiredService<AccountService>();
+        var account = await accounts.CreateAsync("erika", "Erika", "lange-passphrase-1", isAdmin: false, actorId: null, Ct);
+        await accounts.SetLanguageAsync(account.Account!.Id, UiLanguage.German, Ct);
+        using var client = app.CreateClient();
+
+        using var signIn = await SignInAsync(client, "erika", "lange-passphrase-1");
+        var home = WebUtility.HtmlDecode(await signIn.Content.ReadAsStringAsync(Ct));
+
+        Assert.Contains("Auflagefläche – Seite für Seite", home, StringComparison.Ordinal);
+        Assert.Contains("Einzug – einseitig", home, StringComparison.Ordinal);
+        Assert.Contains("Einzug – zweiseitig", home, StringComparison.Ordinal);
+        Assert.DoesNotContain("Glass - page by page", home, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,6 +118,35 @@ public sealed class LocalizationTests
 
             Assert.Equal("Startseite", messages["Navigation.Home"]);
             Assert.Equal("Bereit, Einzug leer", messages.For(new ScannerStatus(ScannerState.Idle, AdfState.Empty)));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData("de", "page-by-page", "Glass - page by page", "Auflagefläche – Seite für Seite")]
+    [InlineData("de", "SIMPLEX", "Feeder - one-sided", "Einzug – einseitig")]
+    [InlineData("de", "duplex", "Feeder - two-sided", "Einzug – zweiseitig")]
+    [InlineData("en", "page-by-page", "Glass - page by page", "Glass - page by page")]
+    [InlineData("de", "simplex", "My custom preset", "My custom preset")]
+    [InlineData("de", "custom", "Feeder - one-sided", "Feeder - one-sided")]
+    public void Preset_labels_use_the_UI_language_without_changing_custom_labels(string culture, string id, string label, string expected)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization(options => options.ResourcesPath = "Resources");
+        services.AddSingleton<Messages>();
+        using var provider = services.BuildServiceProvider();
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+
+            var actual = provider.GetRequiredService<Messages>().For(new PresetOptions { Id = id, Label = label });
+
+            Assert.Equal(expected, actual);
         }
         finally
         {

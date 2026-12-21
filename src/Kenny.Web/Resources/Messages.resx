@@ -284,6 +284,9 @@
   <data name="Home.ScanFromGlass" xml:space="preserve"><value>Scan from glass</value></data>
   <data name="Home.ScanSimplex" xml:space="preserve"><value>Scan from feeder (one-sided)</value></data>
   <data name="Home.ScanDuplex" xml:space="preserve"><value>Scan from feeder (two-sided)</value></data>
+  <data name="Preset.Glass" xml:space="preserve"><value>Glass - page by page</value></data>
+  <data name="Preset.Simplex" xml:space="preserve"><value>Feeder - one-sided</value></data>
+  <data name="Preset.Duplex" xml:space="preserve"><value>Feeder - two-sided</value></data>
   <data name="Inbox.Title" xml:space="preserve"><value>Inbox</value></data>
   <data name="Inbox.HistoryTitle" xml:space="preserve"><value>History</value></data>
   <data name="Inbox.Intro" xml:space="preserve"><value>Review documents and follow unfinished work.</value></data>

@@ -49,7 +49,8 @@
     public IReadOnlyList<Job> Jobs { get; set; } = [];
 
     string PresetLabel(string id) =>
-        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))?.Label ?? id;
+        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)) is { } preset
+            ? Text.For(preset) : id;
 
     string JobLabel(Job job) => job.Source == JobSource.Pdf
         ? job.OriginalFileName ?? Text["JobList.PdfUpload"]
