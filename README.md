@@ -12,6 +12,7 @@
 | [docs/development-plan.md](docs/development-plan.md) | Proposed six-stage development plan, with parallel workstreams, dependencies and acceptance checks |
 | [docs/design.md](docs/design.md) | The design, the owner's decisions, the configuration table and the roadmap. Read it before changing behaviour |
 | [docs/development.md](docs/development.md) | Developer set-up: prerequisites, private files, database, build, test, run, debugging, scanners, development Paperless |
+| [docs/data-storage.md](docs/data-storage.md) | Storage stack, database schema, filesystem paths, container mounts and recovery boundary |
 | [AGENTS.md](AGENTS.md) | Working rules and coding conventions, for people and coding agents |
 | [docs/ui-plan.md](docs/ui-plan.md) | Plan for the screens, step by step |
 | [docs/paperless-architecture-review.md](docs/paperless-architecture-review.md) | How Paperless-ngx is built and what Kenny does differently as an archive; the owner's decisions A1 to A8 |
@@ -70,6 +71,7 @@ That NAS step is owner-run and has not been performed by the local tooling or th
 | `tools/paperless-dev` | Creates the `kenny` user in the development Paperless |
 | `tests/Kenny.Tests` | All tests |
 | `deploy/` | Compose template for the NAS, the development database (`deploy/dev/compose.yml`) and the container smoke test |
+| `.devcontainer/` | VS Code development container with .NET, OCR tools, PostgreSQL and isolated named storage |
 | `docs/` | Documentation (above); `docs/context.example.json` is the format reference from the handover |
 | `examples/` | Synthetic examples |
 

@@ -3,6 +3,8 @@
     "ms-dotnettools.csdevkit",
     "ms-dotnettools.csharp",
     "editorconfig.editorconfig",
-    "GitHub.copilot-chat"
+    "GitHub.copilot-chat",
+    "ms-azuretools.vscode-docker",
+    "ms-vscode-remote.remote-containers"
   ]
 }
