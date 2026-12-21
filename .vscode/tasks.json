@@ -12,18 +12,18 @@
     },
     {
       "label": "Start database",
-      "detail": "PostgreSQL for development (deploy/dev/compose.yml); needs ~/.config/kenny/postgres_password",
+      "detail": "Use the dev-container PostgreSQL service, or start the workstation database",
       "type": "process",
-      "command": "docker",
-      "args": ["compose", "-f", "${workspaceFolder}/deploy/dev/compose.yml", "up", "-d", "--wait"],
+      "command": "bash",
+      "args": ["${workspaceFolder}/tools/dev-database.sh", "start"],
       "problemMatcher": [],
       "presentation": { "reveal": "silent" }
     },
     {
       "label": "Stop database",
       "type": "process",
-      "command": "docker",
-      "args": ["compose", "-f", "${workspaceFolder}/deploy/dev/compose.yml", "down"],
+      "command": "bash",
+      "args": ["${workspaceFolder}/tools/dev-database.sh", "stop"],
       "problemMatcher": []
     },
     {

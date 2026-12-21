@@ -529,7 +529,7 @@ To undo every general-settings change made in the UI, delete only that row: `del
 | `SignIn:SessionDays` | `30` | Sliding: counted from the last visit; 1 to 365. Editable on the settings page |
 | `Display:DateFormat` | `dd.MM.yyyy` | How the UI shows dates (26.12.2026), a .NET custom format that must show day, month and year. Dates in the review draft stay `YYYY-MM-DD`. Editable on the settings page, as is the time format |
 | `Display:TimeFormat` | `HH:mm` | How the UI shows a time after the date |
-| `Database:Host` / `Database:Port` | `kenny-postgres` / `5432` | The PostgreSQL server (decision 23). On the NAS the container name, because Kenny is also on the Paperless network. Development: `localhost` / `5433`, the container from `deploy/dev/compose.yml`. Not editable on the settings page |
+| `Database:Host` / `Database:Port` | `kenny-postgres` / `5432` | The PostgreSQL server (decision 23). On the NAS the container name, because Kenny is also on the Paperless network. Workstation development: `localhost` / `5433`; dev containers and Codespaces: `postgres` / `5432`, using their existing service. Database tasks follow that target; see [development.md](development.md#vs-code). Not editable on the settings page |
 | `Database:Name` / `Database:User` | `kenny` / `kenny` | |
 | `Database:PasswordFile` | `/run/secrets/postgres_password` | Private file (mode 600) holding only the password; never in a setting, a log or an exception message. Development: `~/.config/kenny/postgres_password` |
 | `Mistral:KeyFile` | `/run/secrets/mistral_key` | A leading `~/` means the home folder (development: `~/.config/kenny/mistral_key`) |
