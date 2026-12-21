@@ -35,7 +35,7 @@ Or open the folder in VS Code and press **F5** (*Kenny + fake scanner*).
 
 ## Configuration
 
-All settings live under `Kenny` (the table is in [docs/design.md](docs/design.md#configuration)) and can be set in `appsettings*.json`, as environment variables (`Kenny__Ocr__Engine=Compare`) or on the command line; values saved on the settings pages override them. Secrets are only ever files whose paths are configured (`Kenny:Mistral:KeyFile`, `Kenny:Database:PasswordFile`, `Kenny:Paperless:TokenFile`). Kenny refuses to start with a configuration that breaks the owner's rules, for example Mistral OCR before retention is confirmed.
+All settings live under `Kenny` (the table is in [docs/design.md](docs/design.md#configuration)) and can be set in `appsettings*.json`, as environment variables (`Kenny__Ocr__Engine=Compare` or `Kenny__Logging__Level=Warning`) or on the command line; values saved on the settings pages override them. Secrets are only ever files whose paths are configured (`Kenny:Mistral:KeyFile`, `Kenny:Database:PasswordFile`, `Kenny:Paperless:TokenFile`). Kenny refuses to start with a configuration that breaks the owner's rules, for example Mistral OCR before retention is confirmed.
 
 The real `context.json` is private and stays outside Git. Kenny imports it once into PostgreSQL and exports later settings changes atomically; [examples/context.example.json](examples/context.example.json) shows the format with synthetic data.
 

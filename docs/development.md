@@ -78,7 +78,9 @@ dotnet format --verify-no-changes      # must pass before a commit
 
 ### Logging
 
-Development logging is trace-heavy for Kenny's own namespaces and debug-heavy for ASP.NET routing, hosting diagnostics, HTTP clients and EF Core database commands. Normal builds use debug for Kenny and EF Core, information for framework hosting and HTTP handling. Logs describe jobs, users, counts, states, durations, status codes and costs; they do not contain document text, PDF bytes, OCR output, AI replies or secrets.
+Development logging defaults to `Trace`; normal builds default to `Information`. Set the startup level once with `Kenny__Logging__Level` (`Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`), for example `Kenny__Logging__Level=Warning dotnet run --project src/Kenny.Web`. The setting is `Kenny:Logging:Level` in configuration files and it applies to every logging category. Invalid values stop startup with a clear error. Category entries in `appsettings*.json` are still compatible, but the startup level is the global ceiling.
+
+Logs describe jobs, users, counts, states, durations, status codes and costs; they do not contain document text, PDF bytes, OCR output, AI replies or secrets.
 
 After `dotnet build`, open `tests/Kenny.Tests/Web/Fixtures/pdf-intake.html` in a browser to run the synthetic PDF selection and upload fixture. It reports `PASS` or a failure on the page; it is separate from `dotnet test` and makes no network requests.
 

@@ -45,6 +45,8 @@ if (builder.Environment.IsDevelopment())
     });
 }
 
+LoggingConfiguration.Apply(builder.Logging, builder.Configuration);
+
 // Configuration: kenny refuses to start with settings that break the owner's rules (docs/design.md, decision 18).
 builder.Services.AddSingleton<IValidateOptions<KennyOptions>, KennyOptionsValidator>();
 builder.Services.AddOptions<KennyOptions>()
