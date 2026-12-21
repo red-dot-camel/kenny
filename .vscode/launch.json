@@ -14,7 +14,8 @@
       "cwd": "${workspaceFolder}/src/Kenny.Web",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ASPNETCORE_URLS": "http://localhost:5080"
+        "ASPNETCORE_URLS": "http://localhost:5080",
+        "Logging__Debug__LogLevel__Default": "None"
       },
       "serverReadyAction": {
         "action": "openExternally",
