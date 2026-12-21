@@ -15,7 +15,7 @@ public static class LoggingConfiguration
     {
         var value = configuration[$"{Section}:Level"];
         if (string.IsNullOrWhiteSpace(value))
-            return LogLevel.Information;
+            return LogLevel.Error;
 
         if (value.Equals("Trace", StringComparison.OrdinalIgnoreCase))
             return LogLevel.Trace;

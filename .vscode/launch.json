@@ -22,6 +22,24 @@
       }
     },
     {
+      "name": "Kenny (full logging)",
+      "type": "coreclr",
+      "logging": { "moduleLoad": false },
+      "request": "launch",
+      "preLaunchTask": "start database and build",
+      "program": "${workspaceFolder}/src/Kenny.Web/bin/Debug/net10.0/Kenny.Web.dll",
+      "cwd": "${workspaceFolder}/src/Kenny.Web",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5080",
+        "Kenny__Logging__Level": "Trace"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+      }
+    },
+    {
       "name": "Fake scanner",
       "type": "coreclr",
       "logging": { "moduleLoad": false },
