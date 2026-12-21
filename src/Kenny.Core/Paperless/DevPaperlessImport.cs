@@ -17,7 +17,7 @@ public sealed partial class DevPaperlessImport(
     AccountService accounts,
     PaperlessClient paperless,
     PaperlessImporter importer,
-    ILogger<DevPaperlessImport> logger)
+    ILogger<DevPaperlessImport> logger) : IHostedService
 {
     const string SourceNamespace = "paperless:development";
     readonly Lock _lock = new();
@@ -26,6 +26,7 @@ public sealed partial class DevPaperlessImport(
     DevPaperlessImportFailure? _failure;
     IReadOnlyList<PaperlessImportReport.Issue> _issues = [];
     Guid? _jobId;
+    Task _work = Task.CompletedTask;
 
     /// <summary>Starts or resumes the import for a current administrator.</summary>
     public async Task<DevPaperlessImportState> StartAsync(SignedInUser? caller, CancellationToken cancellationToken)
@@ -38,6 +39,12 @@ public sealed partial class DevPaperlessImport(
 
         lock (_lock)
         {
+            if (lifetime.ApplicationStopping.IsCancellationRequested)
+            {
+                _state = DevPaperlessImportState.Failed;
+                _failure = DevPaperlessImportFailure.Interrupted;
+                return _state;
+            }
             if (_state == DevPaperlessImportState.Running)
                 return _state;
             _state = DevPaperlessImportState.Running;
@@ -45,9 +52,20 @@ public sealed partial class DevPaperlessImport(
             _failure = null;
             _issues = [];
             _jobId = null;
-            _ = Task.Run(() => RunAsync(caller.Id, lifetime.ApplicationStopping), CancellationToken.None);
+            _work = Task.Run(() => RunAsync(caller.Id, lifetime.ApplicationStopping), CancellationToken.None);
             return _state;
         }
+    }
+
+    Task IHostedService.StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    async Task IHostedService.StopAsync(CancellationToken cancellationToken)
+    {
+        Task work;
+        lock (_lock)
+            work = _work;
+        // The database lease must outlive the import even if the host's shutdown deadline expires.
+        await work.ConfigureAwait(false);
     }
 
     /// <summary>Reads a progress snapshot without returning private source values.</summary>

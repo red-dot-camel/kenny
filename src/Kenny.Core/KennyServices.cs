@@ -122,10 +122,12 @@ public static class KennyServices
         services.AddSingleton<IResearchEvidenceRetriever, HybridResearchEvidenceRetriever>();
         services.AddSingleton<AskKenny>();
         services.AddSingleton<MaintenanceSuggestionService>();
+        services.AddSingleton<DevelopmentReset>();
         services.AddSingleton<CorrectionReuseService>();
         services.AddSingleton<MaintenanceSessionService>();
         services.AddSingleton<PaperlessImporter>();
         services.AddSingleton<DevPaperlessImport>();
+        services.AddHostedService(provider => provider.GetRequiredService<DevPaperlessImport>());
         services.AddSingleton<DoneJobBackfill>();
         services.AddSingleton<JobInbox>();
         services.AddSingleton<JobFolders>();

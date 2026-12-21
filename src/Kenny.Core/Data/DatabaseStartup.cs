@@ -22,7 +22,10 @@ public sealed partial class DatabaseStartup(
     // The server is still starting or recovering; worth waiting for.
     const string CannotConnectNow = "57P03";
 
-    public async Task<DatabaseStartResult> RunAsync(CancellationToken cancellationToken)
+    public Task<DatabaseStartResult> RunAsync(CancellationToken cancellationToken) => RunAsync(null, cancellationToken);
+
+    /// <summary>Prepares the database, acquiring the host's lease after connection and before migrations.</summary>
+    public async Task<DatabaseStartResult> RunAsync(Func<CancellationToken, Task>? beforeMigrations, CancellationToken cancellationToken)
     {
         var options = connection.Options;
         var errors = KennyOptionsValidator.CheckDatabase(options);
@@ -41,6 +44,9 @@ public sealed partial class DatabaseStartup(
         var connected = await WaitForConnectionAsync(options, cancellationToken).ConfigureAwait(false);
         if (connected != DatabaseStartResult.Ready)
             return connected;
+
+        if (beforeMigrations is not null)
+            await beforeMigrations(cancellationToken).ConfigureAwait(false);
 
         try
         {

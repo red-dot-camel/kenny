@@ -6,6 +6,7 @@ using Kenny.Core.Paperless;
 using Kenny.Tests.Web;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Kenny.Tests.Paperless;
 
@@ -134,6 +135,44 @@ public sealed class DevPaperlessImportTests
         Assert.Equal(DevPaperlessImportState.Failed, status.State);
         Assert.Equal(DevPaperlessImportFailure.ExportUnavailable, status.Failure);
         Assert.Empty(fake.Requests);
+    }
+
+    [Fact]
+    public async Task Shutdown_waits_for_the_import_to_finish()
+    {
+        using var folder = new TempFolder();
+        using var fake = new FakePaperless();
+        fake.AddDocument("Synthetic");
+        await WriteExportAsync(folder.Path, fake);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var blocked = 0;
+        fake.ChangeResponse = (_, _, _) =>
+        {
+            if (Interlocked.Exchange(ref blocked, 1) == 0)
+            {
+                entered.SetResult();
+                release.Wait(Ct);
+            }
+        };
+        await using var factory = Factory(folder.Path, fake);
+        var admin = (await factory.Services.GetRequiredService<AccountService>()
+            .CreateAsync("importer", null, "synthetic-password-1", true, null, Ct)).Account;
+        Assert.NotNull(admin);
+        var runner = factory.Services.GetRequiredService<DevPaperlessImport>();
+        Assert.Equal(DevPaperlessImportState.Running, await runner.StartAsync(admin, Ct));
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            var stopping = ((IHostedService)runner).StopAsync(Ct);
+            Assert.False(stopping.IsCompleted);
+            release.Set();
+            await stopping.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        }
+        finally
+        {
+            release.Set();
+        }
     }
 
     static async Task<DevPaperlessImportStatus> FinishedAsync(DevPaperlessImport runner, SignedInUser admin)
