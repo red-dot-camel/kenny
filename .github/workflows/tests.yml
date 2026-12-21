@@ -1,0 +1,29 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      KENNY_LIVE_MISTRAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Install OCR and PDF tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ghostscript ocrmypdf poppler-utils tesseract-ocr-deu tesseract-ocr-eng
+      - name: Verify Docker is available
+        run: docker info
+      - name: Run tests
+        run: dotnet test

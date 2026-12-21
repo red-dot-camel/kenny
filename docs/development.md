@@ -1,6 +1,6 @@
 # Kenny: development
 
-Everything needed to build, run and test Kenny on the workstation. Kenny is built, run and tested **locally** (owner, 2026-12-19); the Docker image is built only on request and for deployment. The working rules and coding conventions are in [AGENTS.md](../AGENTS.md), the design and the owner's decisions in [design.md](design.md).
+Everything needed to build, run and test Kenny on the workstation. Development builds, runs and tests Kenny **locally** (owner, 2026-12-19); the Docker image is built only on request and for deployment. The working rules and coding conventions are in [AGENTS.md](../AGENTS.md), the design and the owner's decisions in [design.md](design.md).
 
 ## Prerequisites
 
@@ -93,6 +93,8 @@ dotnet format --verify-no-changes      # must pass before a commit
 ```
 
 `dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf`, `tesseract` or Poppler skip likewise when a tool is missing.
+
+GitHub Actions runs `dotnet test` on pushes and pull requests with Docker and the OCR and PDF tools installed. The paid live Mistral test is disabled.
 
 ### Logging
 
