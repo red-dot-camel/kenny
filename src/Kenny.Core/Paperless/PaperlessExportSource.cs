@@ -37,6 +37,11 @@ public sealed class PaperlessExportSource : IPaperlessImportSource
             .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
 
         JsonObject[] Records(string model) => byModel.GetValueOrDefault("documents." + model) ?? [];
+        var documentRows = Records("document");
+        var documentIds = documentRows.Select(Id).ToArray();
+        if (documentIds.Distinct().Count() != documentIds.Length)
+            throw new InvalidDataException("An exported document ID is duplicated.");
+        var deletedDocuments = documentRows.Where(IsDeleted).Select(Id).ToHashSet();
         PaperlessLabel[] Labels(string model, bool parent = false) => Records(model)
             .Select(row => new PaperlessLabel(Id(row), Text(Fields(row), "name"),
                 parent ? OptionalId(Fields(row), "tn_parent") : null)).ToArray();
@@ -45,10 +50,12 @@ public sealed class PaperlessExportSource : IPaperlessImportSource
             new PaperlessCustomField(Id(row), Text(Fields(row), "name"), Text(Fields(row), "data_type"))).ToArray();
         var types = fields.ToDictionary(field => field.Id, field => field.DataType);
         var values = new Dictionary<int, List<PaperlessFieldValue>>();
-        foreach (var row in Records("customfieldinstance"))
+        foreach (var row in Records("customfieldinstance").Where(row => !IsDeleted(row)))
         {
             var data = Fields(row);
             var documentId = RequiredId(data, "document");
+            if (deletedDocuments.Contains(documentId))
+                continue;
             var fieldId = RequiredId(data, "field");
             if (!types.TryGetValue(fieldId, out var type))
                 throw new InvalidDataException("An exported custom field definition is missing.");
@@ -74,10 +81,12 @@ public sealed class PaperlessExportSource : IPaperlessImportSource
         }
 
         var notes = new Dictionary<int, List<string>>();
-        foreach (var row in Records("note").OrderBy(Id))
+        foreach (var row in Records("note").Where(row => !IsDeleted(row)).OrderBy(Id))
         {
             var data = Fields(row);
             var documentId = RequiredId(data, "document");
+            if (deletedDocuments.Contains(documentId))
+                continue;
             if (!notes.TryGetValue(documentId, out var list))
                 notes.Add(documentId, list = []);
             list.Add(Text(data, "note"));
@@ -85,7 +94,7 @@ public sealed class PaperlessExportSource : IPaperlessImportSource
 
         var documents = new List<PaperlessCoverageDocument>();
         var originals = new Dictionary<int, (string Path, string MediaType)>();
-        foreach (var row in Records("document").OrderBy(Id))
+        foreach (var row in documentRows.Where(row => !IsDeleted(row)).OrderBy(Id))
         {
             var data = Fields(row);
             var id = Id(row);
@@ -153,6 +162,16 @@ public sealed class PaperlessExportSource : IPaperlessImportSource
 
     static JsonObject Fields(JsonObject row) => row["fields"] as JsonObject
         ?? throw new InvalidDataException("An export record has no fields.");
+
+    static bool IsDeleted(JsonObject row)
+    {
+        var value = Fields(row)["deleted_at"];
+        if (value is null)
+            return false;
+        if (string.IsNullOrWhiteSpace(value.GetValue<string>()))
+            throw new InvalidDataException("An export deletion timestamp is invalid.");
+        return true;
+    }
 
     static string Text(JsonObject row, string name) => row[name]?.GetValue<string>()
         ?? throw new InvalidDataException("An export field is missing.");

@@ -58,6 +58,76 @@ public sealed class PaperlessImportTests
     }
 
     [Fact]
+    public async Task Resuming_reconciles_reordered_source_metadata_after_an_interrupted_checkpoint()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithRelationships();
+        var first = source.Paperless.Documents[0];
+        first.Tags.Add(source.Paperless.AddLabel(source.Paperless.Tags, "Synthetic second tag").Id);
+        first.Notes.AddRange(["Synthetic first note", "Synthetic second note"]);
+        var importer = Importer(database, folder.Path);
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        await importer.RunNextAsync(prepared.JobId, source, Ct);
+        await using (var db = database.CreateDbContext())
+        {
+            var checkpoint = await db.Set<PaperlessImportCheckpoint>()
+                .SingleAsync(c => c.JobId == prepared.JobId && c.DocumentId != null, Ct);
+            checkpoint.State = PaperlessImportCheckpointState.Pending;
+            checkpoint.DocumentId = null;
+            await db.SaveChangesAsync(Ct);
+        }
+        first.Tags.Reverse();
+        first.Notes.Reverse();
+        var fields = first.Fields.Reverse().ToArray();
+        first.Fields.Clear();
+        foreach (var field in fields)
+            first.Fields.Add(field.Key, field.Value);
+
+        var beforeResume = source.ExportCalls;
+        var completed = await Importer(database, folder.Path).ResumeAsync(prepared.JobId, source, Ct);
+
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(2, completed.FiledDocuments);
+        Assert.Equal(1, source.ExportCalls - beforeResume);
+        await using var verify = database.CreateDbContext();
+        Assert.Equal(2, await verify.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Continuous_run_validates_the_plan_once_for_multiple_checkpoints()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var importer = Importer(database, folder.Path);
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        var beforeRun = source.ExportCalls;
+
+        var completed = await importer.RunAsync(prepared.JobId, source, Ct);
+
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(1, source.ExportCalls - beforeRun);
+    }
+
+    [Fact]
+    public async Task A_single_checkpoint_refuses_changed_source_metadata()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var importer = Importer(database, folder.Path);
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        source.Paperless.Documents[0].Content = "Changed synthetic text";
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => importer.RunNextAsync(prepared.JobId, source, Ct));
+        Assert.Equal(0, (await importer.GetAsync(prepared.JobId, Ct)).FiledDocuments);
+    }
+
+    [Fact]
     public async Task A_failed_source_read_retries_only_its_checkpoint_after_restart()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
@@ -249,11 +319,16 @@ public sealed class PaperlessImportTests
     sealed class SyntheticImportSource(FakePaperless paperless) : IPaperlessImportSource
     {
         public FakePaperless Paperless { get; } = paperless;
+        public int ExportCalls { get; private set; }
         public HashSet<int> Failures { get; } = [];
         public HashSet<int> Cancellations { get; } = [];
         public Dictionary<int, byte[]> ChangedOriginals { get; } = [];
 
-        public PaperlessCoverageSource Export() => Paperless.Export();
+        public PaperlessCoverageSource Export()
+        {
+            ExportCalls++;
+            return Paperless.Export();
+        }
 
         public Task<PaperlessImportOriginal> OpenOriginalAsync(int sourceId, CancellationToken cancellationToken)
         {

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using Kenny.Core.Paperless;
 
 namespace Kenny.Tests.Paperless;
@@ -43,6 +44,44 @@ public sealed class PaperlessExportSourceTests
         Assert.Equal("application/pdf", original.MediaType);
         using var reader = new StreamReader(stream);
         Assert.Equal("synthetic bytes", await reader.ReadToEndAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Excludes_trashed_documents_notes_and_field_values_from_the_active_export()
+    {
+        using var folder = new TempFolder();
+        Directory.CreateDirectory(Path.Combine(folder.Path, "originals"));
+        var manifest = Assert.IsType<JsonArray>(JsonNode.Parse(Manifest));
+        manifest.Add(new JsonObject
+        {
+            ["model"] = "documents.document",
+            ["pk"] = 2,
+            ["fields"] = new JsonObject { ["deleted_at"] = "2026-01-01T00:00:00Z" },
+        });
+        foreach (var model in new[] { "note", "customfieldinstance" })
+        {
+            manifest.Add(new JsonObject
+            {
+                ["model"] = "documents." + model,
+                ["pk"] = 20,
+                ["fields"] = new JsonObject { ["document"] = 1, ["deleted_at"] = "2026-01-01T00:00:00Z" },
+            });
+            manifest.Add(new JsonObject
+            {
+                ["model"] = "documents." + model,
+                ["pk"] = 21,
+                ["fields"] = new JsonObject { ["document"] = 2, ["deleted_at"] = null },
+            });
+        }
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "manifest.json"), manifest.ToJsonString(), Ct);
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "originals", "one.pdf"), "synthetic bytes", Ct);
+
+        var export = (await PaperlessExportSource.ReadAsync(folder.Path, Ct)).Export();
+
+        var document = Assert.Single(export.Documents).Document;
+        Assert.Equal(1, document.Id);
+        Assert.Equal(["Synthetic note"], document.Notes);
+        Assert.Equal(7, Assert.Single(document.CustomFields).Field);
     }
 
     [Theory]

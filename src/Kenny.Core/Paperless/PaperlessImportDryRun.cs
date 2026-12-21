@@ -187,9 +187,15 @@ public static class PaperlessImportDryRun
                     Add(IssueKind.Discrepancy, "custom_fields", "invalid-value", group.Key);
             }
 
+            var sourceDocument = doc with
+            {
+                Tags = doc.Tags.ToArray(),
+                CustomFields = doc.CustomFields.Select(field => field with { Value = field.Value?.DeepClone() }).ToArray(),
+                Notes = doc.Notes.ToArray(),
+            };
             return new(new(sourceNamespace, doc.Id.ToString(CultureInfo.InvariantCulture), 1), doc.Title, date, hash,
                 MapLink(correspondents, doc.Correspondent, "correspondent"), MapLink(types, doc.DocumentType, "document_type"),
-                assignedTags.ToArray(), values.ToArray(), documentLinks.Distinct().Order().ToArray(), doc);
+                assignedTags.ToArray(), values.ToArray(), documentLinks.Distinct().Order().ToArray(), sourceDocument);
         }
     }
 

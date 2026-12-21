@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Encodings.Web;
 using Kenny.Core.Access;
+using Kenny.Tests.Escl;
 using Kenny.Web.Access;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -18,7 +19,13 @@ public sealed class DevSupportTests
     [Fact]
     public async Task Development_support_is_hidden_from_navigation_and_available_to_admins_only_in_development()
     {
-        await using var app = new KennyWebFactory(new Dictionary<string, string?>(), environment: "Development");
+        await using var scanner = new FakeScannerFactory(new Dictionary<string, string?>());
+        var settings = new Dictionary<string, string?>
+        {
+            ["Kenny:Scanners:0:Name"] = "Test scanner",
+            ["Kenny:Scanners:0:Url"] = "http://fake-scanner",
+        };
+        await using var app = new KennyWebFactory(settings, scanner, environment: "Development");
         using var client = app.CreateClient();
 
         var page = await client.GetStringAsync(new Uri("/dev-support", UriKind.Relative), Ct);

@@ -266,7 +266,7 @@ The page can stop before or after any suggestion. A confirmed application is che
 
 ## Resumable Paperless import
 
-P3's `PaperlessImporter` is a Maintenance application service, not a scanner job and not a Paperless write client. It accepts an independent export projection plus an original-byte source, runs the P2 mapping and requires a stable source namespace and exact plan fingerprint. The same namespace and plan reopens the existing job; a changed source or a different Kenny owner is refused.
+P3's `PaperlessImporter` is a Maintenance application service, not a scanner job and not a Paperless write client. It accepts an independent export projection plus an original-byte source, runs the P2 mapping and requires a stable source namespace and plan fingerprint. Tag, custom-field and note ordering does not affect that fingerprint or reconciliation; their source order is retained in the stored metadata. The same namespace and plan reopens the existing job; a changed source or a different Kenny owner is refused. A continuous run uses one validated plan snapshot and still checks each original's digest; a new run, resume, retry or individual checkpoint validates the supplied source again.
 
 - PostgreSQL owns the job, progress and diagnostic checkpoint rows. One checkpoint is created for every mapped D2/D3 source key. The row records only the source ID, part, expected digest, attempts, state, committed document ID and a diagnostic code. Mapped and dry-run values are not copied into job rows.
 - A run verifies the supplied original's SHA-256 before asking `DocumentWriter` to file it. The importer never infers pages or a media type, and does not file the document-wide OCR as page text. A source supplies the media type and seekable original bytes. Vocabulary and supported metadata are resolved in Kenny, then the one source key becomes one D3 filing.
@@ -585,9 +585,10 @@ Development runs against fakes first, then the development Paperless, and produc
 
 The unlinked `/dev-support` page is available only in the Development environment to signed-in administrators. Its
 import is restricted to `https://dev.paperless.home.arpa`, with an empty `Paperless:HostHeader`. It reads a complete,
-unsplit directory export and checks its inventory, metadata and original hashes against the read-only Paperless API
-before filing anything. A restricted token or inconsistent export stops the run. The server continues independently of
-the browser, and a repeat with the same export and owner resumes checkpoints without duplicates.
+unsplit directory export, excludes trashed documents and deleted notes and field values, and checks its active inventory,
+metadata and original hashes against the read-only Paperless API before filing anything. A restricted token or
+inconsistent export stops the run. The server continues independently of the browser, and a repeat with the same export
+and owner resumes checkpoints without duplicates.
 
 The importing administrator owns the imported documents. Supported metadata is mapped into Kenny; the covered source
 metadata, including document-wide text, notes and unsupported custom-field values, is also retained with each document.

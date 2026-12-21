@@ -39,13 +39,20 @@ public sealed class PaperlessImporter(
     public async Task<PaperlessImportResult> RunAsync(
         Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
-        var job = await PrepareRunAsync(jobId, source, allowFailed: false, cancellationToken);
+        var (_, plan) = await PrepareRunAsync(jobId, source, cancellationToken);
+        return await RunPreparedAsync(jobId, source, plan, cancellationToken);
+    }
+
+    async Task<PaperlessImportResult> RunPreparedAsync(
+        Guid jobId, IPaperlessImportSource source, PaperlessImportPlan plan, CancellationToken cancellationToken)
+    {
+        var job = await RequiredAsync(jobId, cancellationToken);
         if (job.State is not (PaperlessImportJobState.Prepared or PaperlessImportJobState.Running))
             return await _store.ResultAsync(jobId, cancellationToken);
         Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int>? vocabulary = null;
         while (true)
         {
-            var next = await RunOneAsync(jobId, source, vocabulary, cancellationToken);
+            var next = await RunOneAsync(jobId, source, plan, vocabulary, cancellationToken);
             vocabulary = next.Vocabulary;
             if (!next.Continue)
                 return await _store.ResultAsync(jobId, cancellationToken);
@@ -56,42 +63,40 @@ public sealed class PaperlessImporter(
     public async Task<PaperlessImportResult> ResumeAsync(
         Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
-        var job = await PrepareRunAsync(jobId, source, allowFailed: false, cancellationToken);
+        var (job, plan) = await PrepareRunAsync(jobId, source, cancellationToken);
         if (job.State is PaperlessImportJobState.Paused or PaperlessImportJobState.Prepared or PaperlessImportJobState.Running)
             await _store.SetStateAsync(jobId, PaperlessImportJobState.Running, cancellationToken);
-        return await RunAsync(jobId, source, cancellationToken);
+        return await RunPreparedAsync(jobId, source, plan, cancellationToken);
     }
 
     /// <summary>Retries failed source items with fresh streams; completed checkpoints stay complete.</summary>
     public async Task<PaperlessImportResult> RetryAsync(
         Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
-        var job = await PrepareRunAsync(jobId, source, allowFailed: true, cancellationToken);
-        if (job.State != PaperlessImportJobState.Failed)
-            return await RunAsync(jobId, source, cancellationToken);
-        await _store.RetryAsync(jobId, cancellationToken);
-        return await RunAsync(jobId, source, cancellationToken);
+        var (job, plan) = await PrepareRunAsync(jobId, source, cancellationToken);
+        if (job.State == PaperlessImportJobState.Failed)
+            await _store.RetryAsync(jobId, cancellationToken);
+        return await RunPreparedAsync(jobId, source, plan, cancellationToken);
     }
 
     /// <summary>Runs one pending source item. A second process or browser can pause between checkpoints.</summary>
     public async Task<PaperlessImportResult> RunNextAsync(
         Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
-        await RunOneAsync(jobId, source, null, cancellationToken);
+        await RunOneAsync(jobId, source, null, null, cancellationToken);
         return await _store.ResultAsync(jobId, cancellationToken);
     }
 
     async Task<(bool Continue, Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int>? Vocabulary)> RunOneAsync(
-        Guid jobId, IPaperlessImportSource source,
+        Guid jobId, IPaperlessImportSource source, PaperlessImportPlan? plan,
         Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int>? vocabulary, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         var job = await RequiredAsync(jobId, cancellationToken);
         if (job.State == PaperlessImportJobState.Paused)
             return (false, vocabulary);
-        var plan = PaperlessImportDryRun.Map(source.Export(), job.SourceNamespace);
-        if (Fingerprint(plan) != job.PlanSha256)
-            throw new InvalidOperationException("The supplied source changed after the import was prepared.");
+        if (plan is null)
+            plan = ValidatedPlan(source, job);
         if (job.State == PaperlessImportJobState.Completed)
             return (false, vocabulary);
         if (job.State == PaperlessImportJobState.Failed)
@@ -155,17 +160,20 @@ public sealed class PaperlessImporter(
     public Task<PaperlessImportResult> GetAsync(Guid jobId, CancellationToken cancellationToken) =>
         _store.ResultAsync(jobId, cancellationToken);
 
-    async Task<PaperlessImportJob> PrepareRunAsync(
-        Guid jobId, IPaperlessImportSource source, bool allowFailed, CancellationToken cancellationToken)
+    async Task<(PaperlessImportJob Job, PaperlessImportPlan Plan)> PrepareRunAsync(
+        Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         var job = await RequiredAsync(jobId, cancellationToken);
+        return (job, ValidatedPlan(source, job));
+    }
+
+    static PaperlessImportPlan ValidatedPlan(IPaperlessImportSource source, PaperlessImportJob job)
+    {
         var plan = PaperlessImportDryRun.Map(source.Export(), job.SourceNamespace);
         if (Fingerprint(plan) != job.PlanSha256)
             throw new InvalidOperationException("The supplied source changed after the import was prepared.");
-        if (job.State == PaperlessImportJobState.Failed && !allowFailed)
-            return job;
-        return job;
+        return plan;
     }
 
     async Task<PaperlessImportJob> RequiredAsync(Guid jobId, CancellationToken cancellationToken) =>
@@ -279,7 +287,9 @@ public sealed class PaperlessImporter(
             && document.TypeId == (entry.DocumentType is { } type
                 ? vocabulary[(PaperlessImportReport.SourceKind.DocumentType, type)] : null)
             && document.SourceMetadataJson is { } metadata
-            && JsonNode.DeepEquals(JsonNode.Parse(metadata), JsonSerializer.SerializeToNode(entry.SourceDocument))
+            && JsonSerializer.Deserialize<PaperlessDocument>(metadata) is { } storedSource
+            && JsonNode.DeepEquals(JsonSerializer.SerializeToNode(CanonicalSource(storedSource)),
+                JsonSerializer.SerializeToNode(CanonicalSource(entry.SourceDocument)))
             && document.Tags.Select(t => t.Id).Order().SequenceEqual(expectedTags)
             && document.Fields.Select(f => new DocumentFiling.Field(f.FieldId, f.Text, f.Date, f.WholeNumber,
                 f.Number, f.Boolean, f.Currency)).OrderBy(f => f.FieldId).SequenceEqual(expectedFields)
@@ -291,8 +301,22 @@ public sealed class PaperlessImporter(
     static bool IsBlocking(PaperlessImportReport.Issue issue) =>
         issue.Kind is PaperlessImportReport.IssueKind.Discrepancy or PaperlessImportReport.IssueKind.UnresolvedLink;
 
-    static string Fingerprint(PaperlessImportPlan plan) =>
-        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(plan)));
+    static PaperlessDocument CanonicalSource(PaperlessDocument document) => document with
+    {
+        Tags = document.Tags.Order().ToArray(),
+        CustomFields = document.CustomFields.OrderBy(field => field.Field)
+            .ThenBy(field => field.Value?.ToJsonString(), StringComparer.Ordinal).ToArray(),
+        Notes = document.Notes.Order(StringComparer.Ordinal).ToArray(),
+    };
+
+    static string Fingerprint(PaperlessImportPlan plan)
+    {
+        var canonical = plan with
+        {
+            Documents = plan.Documents.Select(entry => entry with { SourceDocument = CanonicalSource(entry.SourceDocument) }).ToArray(),
+        };
+        return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonical)));
+    }
 
     sealed class PairComparer : IEqualityComparer<(PaperlessImportReport.SourceKind Kind, string Name)>
     {
