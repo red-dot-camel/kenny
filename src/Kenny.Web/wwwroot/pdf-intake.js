@@ -11,6 +11,10 @@ function initializePdfIntake() {
         return;
     const renderExistingSelection = initializedForms.get(form);
     if (renderExistingSelection) {
+        form.noValidate = true;
+        const existingInput = form.querySelector("input[type=file]");
+        if (existingInput)
+            existingInput.required = false;
         renderExistingSelection();
         return;
     }
@@ -20,6 +24,7 @@ function initializePdfIntake() {
     let busy = false;
 
     initializedForms.set(form, renderSelection);
+    form.noValidate = true;
     input.required = false;
     renderSelection();
 
