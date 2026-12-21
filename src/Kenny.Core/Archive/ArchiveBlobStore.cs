@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Threading.Channels;
 
 namespace Kenny.Core.Archive;
 
@@ -7,12 +8,16 @@ public sealed class ArchiveBlobStore(string root)
 {
     const string Originals = "originals";
     const string Derivatives = "derivatives";
+    const string Thumbnails = "thumbnails-v1";
     const int BufferSize = 64 * 1024;
     const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     const UnixFileMode PrivateDirectory = PrivateFile | UnixFileMode.UserExecute;
     static readonly Lock s_publish = new();
 
     readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+    readonly Channel<PendingThumbnail> _pendingThumbnails = Channel.CreateBounded<PendingThumbnail>(
+        new BoundedChannelOptions(256) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
+    int _thumbnailRescan;
 
     /// <summary>Stores exact source bytes from the stream's current position and returns their lowercase SHA-256. Leaves the source open.</summary>
     public Task<string> StoreOriginalAsync(Stream source, CancellationToken cancellationToken) =>
@@ -29,6 +34,25 @@ public sealed class ArchiveBlobStore(string root)
     /// <summary>Verifies the stored derivative and returns a read-only stream positioned at the beginning. The caller owns the stream.</summary>
     public Task<Stream> OpenDerivativeAsync(string sha256, CancellationToken cancellationToken) =>
         OpenAsync(Derivatives, sha256, cancellationToken);
+
+    internal string ThumbnailFolder() => UseFolder(Thumbnails, create: true);
+
+    internal void NotifyPreviewFiled(Guid assetId, string digest)
+    {
+        var item = new PendingThumbnail(assetId, digest);
+        if (!_pendingThumbnails.Writer.TryWrite(item))
+        {
+            Interlocked.Exchange(ref _thumbnailRescan, 1);
+            _pendingThumbnails.Writer.TryWrite(item);
+        }
+    }
+
+    internal bool TryTakeThumbnail(out PendingThumbnail item) => _pendingThumbnails.Reader.TryRead(out item);
+    internal bool TakeThumbnailRescan() => Interlocked.Exchange(ref _thumbnailRescan, 0) != 0;
+    internal ValueTask<bool> WaitForThumbnailAsync(CancellationToken cancellationToken) =>
+        _pendingThumbnails.Reader.WaitToReadAsync(cancellationToken);
+
+    internal readonly record struct PendingThumbnail(Guid AssetId, string Digest);
 
     async Task<string> StoreAsync(string kind, Stream source, CancellationToken cancellationToken)
     {
@@ -136,7 +160,7 @@ public sealed class ArchiveBlobStore(string root)
             throw new IOException("The archive requires private directories, not links.");
     }
 
-    static FileStream ReadFile(string path)
+    internal static FileStream ReadFile(string path)
     {
         CheckBlob(File.GetAttributes(path));
         return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);

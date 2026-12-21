@@ -1,7 +1,10 @@
+using System.Data.Common;
 using Kenny.Core.Access;
+using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
 
 namespace Kenny.Tests.Data;
@@ -191,6 +194,59 @@ public sealed class DocumentTests
         Assert.Null(await reader.GetAsync(id, Session(other), Ct));
     }
 
+    [Fact]
+    public async Task Asset_lookup_checks_access_in_one_query_without_loading_the_document()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var owner = NewAccount("asset-owner");
+        var other = NewAccount("asset-other");
+        var asset = Asset(DocumentAssetKind.Preview, 'b', 1);
+        Guid documentId;
+        Guid otherDocumentId;
+        await using (var db = database.CreateDbContext())
+        {
+            db.Accounts.AddRange(owner, other);
+            await db.SaveChangesAsync(Ct);
+            var document = new Document
+            {
+                OwnerId = owner.Id,
+                Source = "synthetic",
+                SourceItemId = "asset",
+                Title = "Synthetic",
+                Assets = { asset },
+            };
+            db.Documents.Add(document);
+            var otherDocument = new Document
+            {
+                OwnerId = owner.Id,
+                Source = "synthetic",
+                SourceItemId = "other-asset",
+                Title = "Synthetic",
+                Assets = { Asset(DocumentAssetKind.Preview, 'b', 1) },
+            };
+            db.Documents.Add(otherDocument);
+            await db.SaveChangesAsync(Ct);
+            documentId = document.Id;
+            otherDocumentId = otherDocument.Id;
+        }
+        var commands = new CountingCommands();
+        var reader = new DocumentReader(new CountingFactory(database.Connection, commands));
+        var found = Assert.IsType<DocumentAssetReference>(await reader.GetAssetAsync(documentId, asset.Id, Session(owner), Ct));
+        Assert.Equal(asset.Sha256, found.Sha256);
+        Assert.Equal(1, commands.Count);
+        Assert.Null(await reader.GetAssetAsync(documentId, asset.Id, Session(other), Ct));
+        Assert.Null(await reader.GetAssetAsync(documentId, asset.Id, Session(owner) with { SecurityStamp = "stale" }, Ct));
+        Assert.Null(await reader.GetAssetAsync(Guid.NewGuid(), asset.Id, Session(owner), Ct));
+        Assert.Null(await reader.GetAssetAsync(otherDocumentId, asset.Id, Session(owner), Ct));
+        Assert.Null(await reader.GetAssetAsync(documentId, Guid.NewGuid(), Session(owner), Ct));
+        var before = commands.Count;
+        Assert.NotNull(await reader.GetAsync(documentId, Session(owner), Ct));
+        Assert.True(commands.Count - before > 1);
+        await using (var db = database.CreateDbContext())
+            await db.Accounts.Where(a => a.Id == owner.Id).ExecuteUpdateAsync(a => a.SetProperty(p => p.Disabled, true), Ct);
+        Assert.Null(await reader.GetAssetAsync(documentId, asset.Id, Session(owner), Ct));
+    }
+
     [Theory]
     [InlineData(true, PostgresErrorCodes.ForeignKeyViolation)]
     [InlineData(false, PostgresErrorCodes.CheckViolation)]
@@ -252,4 +308,29 @@ public sealed class DocumentTests
         Created = TimeProvider.System.GetUtcNow(),
         Updated = TimeProvider.System.GetUtcNow(),
     };
+
+    sealed class CountingCommands : DbCommandInterceptor
+    {
+        int _count;
+        public int Count => _count;
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _count);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    sealed class CountingFactory(DatabaseConnection connection, DbCommandInterceptor interceptor) : IDbContextFactory<KennyDb>
+    {
+        public KennyDb CreateDbContext()
+        {
+            var builder = new DbContextOptionsBuilder<KennyDb>();
+            KennyDb.Configure(builder, connection.ConnectionString);
+            builder.AddInterceptors(interceptor);
+            return new KennyDb(builder.Options);
+        }
+    }
 }
