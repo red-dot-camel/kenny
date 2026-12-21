@@ -9,6 +9,24 @@ Everything needed to build, run and test Kenny on the workstation. Kenny is buil
 - Docker with Compose: for the development PostgreSQL, the database tests and building the container
 - Internet access on the first build: it downloads the Tailwind CSS CLI (pinned by SHA-256 in `src/Kenny.Web/Tailwind.targets`) into `src/Kenny.Web/obj/`
 
+### VS Code dev container
+
+For a repeatable workstation setup, open the repository in VS Code and choose **Dev Containers: Reopen in Container**. The definition in `.devcontainer/` provides the .NET 10 SDK, OCR tools, Docker CLI access for Testcontainers, PostgreSQL with pgvector and isolated Kenny data.
+
+The dev container has its own disposable infrastructure:
+
+- PostgreSQL data is kept in the `postgres-data` named volume.
+- Job folders, archive blobs and sign-in keys are kept in the `kenny-jobs`, `kenny-archive` and `kenny-keys` named volumes.
+- NuGet packages and .NET tools are kept in separate named volumes.
+- The container creates a synthetic-only PostgreSQL password at `~/.config/kenny/postgres_password`; it is not written to the repository.
+- Synthetic documents from `docs/assets/samples/` remain available in the workspace.
+
+Kenny is forwarded at `http://localhost:5080`, the fake scanner at `http://localhost:5199`, and PostgreSQL at `127.0.0.1:5434`. From a terminal in the container, use `psql -h postgres -U kenny -d kenny` if `psql` is installed, or the existing Docker task/command. Rebuild the container after changing `.devcontainer/`; reset its database and document volumes with:
+
+```bash
+docker compose -f .devcontainer/docker-compose.yml down -v
+```
+
 On CachyOS/Arch:
 
 ```bash
