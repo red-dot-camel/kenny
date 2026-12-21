@@ -77,6 +77,18 @@ With two owners, combine Capture with Originals and Review with Workspace. Prior
 
 ## 4. Maintenance: bring the Paperless archive home
 
+**Backup foundation (21 December 2026).** PR #88 added the internal backup package boundary in
+`Kenny.Core/Backup`: a versioned manifest, SHA-256 inventory verification, private staging and a
+transport-neutral write contract with an atomic local/NAS folder destination. Synthetic tests cover complete
+publication, abort, unsafe paths and tampered inventories. This foundation is not registered in the
+application, collects no Kenny data and has no UI yet.
+
+Next work must build a consistent exporter around that boundary: quiesce writes, run `pg_dump`, copy the job
+folders, archive blobs, sign-in keys and context export, persist resumable checkpoints and then publish.
+After that, add an administrator-only manual action and adapt P4's synthetic rehearsal to verify this real
+package format. One-step restore and an S3-compatible Hetzner destination should reuse the manifest and
+destination contracts rather than introduce another archive format.
+
 | ID | Needs | Deliverable and acceptance check |
 | --- | --- | --- |
 | P1 | – | **Prove read coverage.** Compare exporter and read-only REST against a fake, then development Paperless. Check inventory visibility, originals, text, metadata and relationships. Stop on incomplete access rather than declaring a partial inventory complete. |
