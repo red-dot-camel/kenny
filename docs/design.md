@@ -522,7 +522,7 @@ To undo every general-settings change made in the UI, delete only that row: `del
 
 | Setting | Example | Notes |
 | --- | --- | --- |
-| `Logging:Level` | `Information` | Startup minimum applied to every category: `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`; development defaults to `Trace`, normal builds to `Information`; environment variable `Kenny__Logging__Level` |
+| `Logging:Level` | `Error` | Startup minimum applied to every category: `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`; development and normal builds default to `Error`; environment variable `Kenny__Logging__Level`; VS Code's **Kenny (full logging)** profile sets `Trace` |
 | `Paperless:Url` / `Paperless:HostHeader` | `http://webserver:8000` / `localhost` | `Host` is sent only when set; leave it empty for an HTTPS address. Development: `~/.config/kenny/paperless_token` as `TokenFile` |
 | `Paperless:TokenFile` | `/run/secrets/paperless_token` | Private file on the NAS, for the later import; Kenny starts without it |
 | `SignIn:KeyFolder` | `/data/keys` | Data protection keys for the sign-in cookie, on the volume so sessions survive a new container (development: `data/keys`) |

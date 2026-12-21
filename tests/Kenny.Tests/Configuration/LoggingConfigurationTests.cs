@@ -42,11 +42,11 @@ public sealed class LoggingConfigurationTests
     }
 
     [Fact]
-    public void Resolve_uses_information_when_level_is_missing()
+    public void Resolve_uses_error_when_level_is_missing()
     {
         var configuration = new ConfigurationBuilder().Build();
 
-        Assert.Equal(LogLevel.Information, LoggingConfiguration.Resolve(configuration));
+        Assert.Equal(LogLevel.Error, LoggingConfiguration.Resolve(configuration));
     }
 
     [Fact]
