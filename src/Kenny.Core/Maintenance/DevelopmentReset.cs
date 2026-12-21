@@ -197,7 +197,7 @@ public sealed partial class DevelopmentReset(
         foreach (var entry in Directory.EnumerateFileSystemEntries(root))
         {
             var name = Path.GetFileName(entry);
-            if (name is not ("originals" or "derivatives") || !Directory.Exists(entry)
+            if (name is not ("originals" or "derivatives" or "thumbnails-v1") || !Directory.Exists(entry)
                 || (File.GetAttributes(entry) & FileAttributes.ReparsePoint) != 0)
                 throw new IOException("Unexpected entry in the archive folder.");
             foreach (var file in Directory.EnumerateFileSystemEntries(entry))

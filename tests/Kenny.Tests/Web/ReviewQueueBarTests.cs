@@ -17,7 +17,21 @@ public sealed class ReviewQueueBarTests : BunitContext
             .Add(b => b.InReview, inReview)
             .Add(b => b.Busy, busy)
             .Add(b => b.OnAcceptNext, EventCallback.Factory.Create(this, () => _raised.Add("accept-next")))
-            .Add(b => b.OnNext, EventCallback.Factory.Create(this, () => _raised.Add("next"))));
+            .Add(b => b.OnNext, EventCallback.Factory.Create(this, () => _raised.Add("next")))
+            .Add(b => b.OnSave, EventCallback.Factory.Create(this, () => _raised.Add("save"))));
+
+    [Fact]
+    public async Task Save_shortcut_flushes_only_in_an_active_review()
+    {
+        var bar = Render(new ReviewQueuePosition(1, 2, "next-job", 0));
+        await bar.InvokeAsync(() => bar.Instance.Shortcut("save"));
+        Assert.Equal(["save"], _raised);
+
+        _raised.Clear();
+        var outsideReview = Render(new ReviewQueuePosition(null, 1, "next-job", 0), inReview: false);
+        await outsideReview.InvokeAsync(() => outsideReview.Instance.Shortcut("save"));
+        Assert.Empty(_raised);
+    }
 
     [Fact]
     public async Task Ctrl_Enter_accepts_and_moves_on_and_Alt_N_skips_in_review()

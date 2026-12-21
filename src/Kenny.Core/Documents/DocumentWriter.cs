@@ -107,6 +107,8 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
             db.Documents.Add(document);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            if (document.Assets.Where(a => a.Kind == DocumentAssetKind.Preview).OrderBy(a => a.Id).FirstOrDefault() is { } preview)
+                blobs.NotifyPreviewFiled(preview.Id, preview.Sha256);
             return document.Id;
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException

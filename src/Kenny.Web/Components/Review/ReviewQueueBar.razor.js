@@ -5,6 +5,8 @@ let current;
 export function shortcutFor(event) {
     if (event.isComposing || event.repeat)
         return null;
+    if (event.key.toLowerCase() === 's' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey)
+        return 'save';
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey)
         return 'accept-next';
     if (event.code === 'KeyN' && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey)
@@ -16,7 +18,7 @@ export function register(dotnet) {
     unregister();
     current = event => {
         const action = shortcutFor(event);
-        if (!action)
+        if (!action || (action === 'save' && !document.querySelector('[data-review-editor]')))
             return;
         event.preventDefault();
         event.stopPropagation();

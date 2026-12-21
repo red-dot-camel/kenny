@@ -1,6 +1,9 @@
 using System.Net;
 using AngleSharp.Html.Parser;
+using Kenny.Core.Escl;
 using Kenny.Tests.Escl;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Web;
@@ -76,14 +79,14 @@ public sealed class StartupTests
         {
             Assert.Contains("h-full", action.ClassList);
             Assert.NotNull(action.QuerySelector(".mt-auto"));
-            var illustration = Assert.Single(action.QuerySelectorAll("img, svg"));
+            var illustration = Assert.Single(action.QuerySelectorAll("img"));
             Assert.Contains("h-48", illustration.ClassList);
             Assert.Contains("sm:h-52", illustration.ClassList);
         }
         Assert.True(Assert.Single(document.QuerySelectorAll("#pdf-intake-about")).HasAttribute("hidden"));
         var upload = Assert.Single(document.QuerySelectorAll("#pdf-intake > button[type=submit]"));
         Assert.True(upload.HasAttribute("hidden"));
-        foreach (var name in new[] { "scan-paper", "upload-pdfs" })
+        foreach (var name in new[] { "scan-paper", "upload-pdfs", "research-archive" })
         {
             var image = Assert.Single(document.QuerySelectorAll($"img[src*='{name}']"));
             var source = Assert.IsType<string>(image.GetAttribute("src"));
@@ -91,6 +94,48 @@ public sealed class StartupTests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal("image/webp", response.Content.Headers.ContentType?.MediaType);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Home_waits_for_scanner_preparation_before_rendering(bool enhancedNavigation)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var scanner = new FakeScannerFactory(new Dictionary<string, string?>());
+        var settings = new Dictionary<string, string?>(Prototype)
+        {
+            ["Kenny:Scanners:0:Name"] = "Test scanner",
+            ["Kenny:Scanners:0:Url"] = "http://fake-scanner",
+        };
+        await using var app = new KennyWebFactory(settings, scanner);
+        await using var delayed = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient(EsclClientFactory.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new DelayedScannerHandler(scanner.Server.CreateHandler(), started, release))));
+        using var client = delayed.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/", UriKind.Relative));
+        if (enhancedNavigation)
+            request.Headers.Add("blazor-enhanced-nav", "allow");
+        var responseTask = client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            Assert.NotSame(responseTask, await Task.WhenAny(responseTask, Task.Delay(250, ct)));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        using var response = await responseTask;
+        response.EnsureSuccessStatusCode();
+        var html = await response.Content.ReadAsStringAsync(ct);
+        Assert.Contains("Kenny Fake Scanner", html, StringComparison.Ordinal);
+        Assert.Contains("Choose PDFs", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Checking scanners", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -157,5 +202,16 @@ public sealed class StartupTests
         Assert.Contains("Feeder - two-sided", html, StringComparison.Ordinal);
         Assert.Contains("This scanner has no duplex feeder.", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Scan from feeder (two-sided)", html, StringComparison.Ordinal);
+    }
+
+    sealed class DelayedScannerHandler(HttpMessageHandler inner, TaskCompletionSource started, TaskCompletionSource release)
+        : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            started.TrySetResult();
+            await release.Task.WaitAsync(cancellationToken);
+            return await base.SendAsync(request, cancellationToken);
+        }
     }
 }

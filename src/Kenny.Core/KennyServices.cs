@@ -115,6 +115,8 @@ public static class KennyServices
         services.AddSingleton<DocumentReader>();
         services.AddSingleton<DocumentEditor>();
         services.AddSingleton(provider => new ArchiveBlobStore(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Archive.Folder));
+        services.AddSingleton<ArchiveThumbnails>();
+        services.AddHostedService<ArchiveThumbnailWarmer>();
         services.AddSingleton<DocumentWriter>();
         services.AddSingleton<DocumentSearch>();
         services.AddSingleton<ResearchWorkspaceService>();

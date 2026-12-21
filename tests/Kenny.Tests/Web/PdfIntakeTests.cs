@@ -13,6 +13,20 @@ public sealed partial class PdfIntakeTests
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Pdf_selection_does_not_use_native_required_file_validation()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>());
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+
+        var form = Regex.Match(home, "<form id=\"pdf-intake\"[^>]*>").Groups[0].Value;
+        var input = Regex.Match(home, "<input class=\"sr-only\" type=\"file\"[^>]*>").Groups[0].Value;
+        Assert.Contains("novalidate", form, StringComparison.Ordinal);
+        Assert.DoesNotContain("required", input, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Multipart_pdf_intake_returns_a_result_for_each_file()
     {
         Tools.SkipUnlessPdfToolsAreInstalled();

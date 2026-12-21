@@ -104,7 +104,7 @@ else
         @if (_queue is not null && (_job.State == JobState.Review || _queue.Count > 0))
         {
             <ReviewQueueBar Position="_queue" InReview="@(_job.State == JobState.Review && _draft is not null)" Busy="_advancing"
-                            OnAcceptNext="AcceptAndNextAsync" OnNext="NextAsync" />
+                            OnAcceptNext="AcceptAndNextAsync" OnNext="NextAsync" OnSave="FlushDraftAsync" />
         }
         @if (_queueNotice is { } notice && Messages.For(notice) is { } noticeText)
         {
@@ -159,7 +159,7 @@ else
     else if (_job.State == JobState.Review && _draft is { } draft)
     {
         <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <DocumentPane Class="order-2 lg:order-1 lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]" Job="_job" Pages="_enhanced ?? []"
+        <DocumentPane @key="_job.Id" Class="order-2 lg:order-1 lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]" Job="_job" Pages="_enhanced ?? []"
                       EmbeddedText="@_embeddedText" MistralText="@_mistralText" TesseractText="@_tesseractText" Proposal="_proposal" />
 
         <div class="order-1 min-w-0 lg:order-2">
@@ -186,7 +186,7 @@ else
             }
         </div>
 
-        <section class="card @@container md:p-7">
+        <section class="card @@container md:p-7" data-review-editor>
             <h2 class="flex flex-wrap items-center gap-3">
                 Review
                 @if (_proposal?.Review is { } verdict)
@@ -499,6 +499,7 @@ else
         _proposal = snapshot.Proposal;
         _context = snapshot.Context;
         _draft = snapshot.Draft;
+        IncludeHeldBackFields();
         _saveState = snapshot.DraftStatus switch
         {
             DraftSaveStatus.Failed => DraftSaveState.Failed,
@@ -506,6 +507,19 @@ else
             _ => DraftSaveState.Saved,
         };
         Check();
+    }
+
+    void IncludeHeldBackFields()
+    {
+        if (_draft is not null && _proposal?.Review is { } review)
+        {
+            foreach (var name in review.Checks.Where(c => c.Grade == ValueGrade.HeldBack && c.Target.Kind == TargetKind.Field)
+                         .Select(c => c.Target.Name).OfType<string>().Distinct(StringComparer.Ordinal))
+            {
+                if (_draft.Fields.All(f => f.Name != name))
+                    _draft.Fields.Add(new DraftField { Name = name });
+            }
+        }
     }
 
     async Task LoadQueueAsync()
@@ -527,6 +541,16 @@ else
 
     // Tracked so a queue action waits for an edit's save that is still running.
     Task<bool> SaveDraftAsync() => _pendingSave = SaveDraftCoreAsync();
+
+    async Task FlushDraftAsync()
+    {
+        if (_metadataFields is not null)
+            await _metadataFields.CommitPendingTagAsync();
+        if (_pendingSave is { IsCompleted: false } pending)
+            await pending;
+        if (_saveState == DraftSaveState.Failed)
+            await SaveDraftAsync();
+    }
 
     async Task<bool> SaveDraftCoreAsync()
     {
@@ -550,6 +574,7 @@ else
     {
         var opened = await Drafts.OpenAsync(Id, CancellationToken.None);
         _draft = opened.Draft;
+        IncludeHeldBackFields();
         _saveState = opened.Save.Status == DraftSaveStatus.Saved ? DraftSaveState.Saved : DraftSaveState.Failed;
         _queueNotice = null;
         Check();
@@ -643,6 +668,8 @@ else
         _commandProblem = null;
         try
         {
+            if (_metadataFields is not null)
+                await _metadataFields.CommitPendingTagAsync();
             if (_pendingSave is { IsCompleted: false } pending)
                 await pending;
             _saveState = DraftSaveState.Saving;

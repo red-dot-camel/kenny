@@ -1,6 +1,6 @@
 # Kenny: development
 
-Everything needed to build, run and test Kenny on the workstation. Kenny is built, run and tested **locally** (owner, 2026-12-19); the Docker image is built only on request and for deployment. The working rules and coding conventions are in [AGENTS.md](../AGENTS.md), the design and the owner's decisions in [design.md](design.md).
+Everything needed to build, run and test Kenny on the workstation. Development builds, runs and tests Kenny **locally** (owner, 2026-12-19); the Docker image is built only on request and for deployment. The working rules and coding conventions are in [AGENTS.md](../AGENTS.md), the design and the owner's decisions in [design.md](design.md).
 
 ## Prerequisites
 
@@ -88,17 +88,27 @@ Measure the [R1 search contract](design.md#classic-archive-search) against a dis
 
 ```bash
 dotnet build
-dotnet test                            # Microsoft Testing Platform with xUnit v3
+dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj
 dotnet format --verify-no-changes      # must pass before a commit
 ```
 
 `dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf`, `tesseract` or Poppler skip likewise when a tool is missing.
 
+For the faster daily development loop, run the reduced dev suite. It excludes the Docker-backed `Kenny.Tests.Data` namespace and the paid live Mistral test:
+
+```bash
+dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
+  --filter-not-namespace Kenny.Tests.Data \
+  --filter-not-class Kenny.Tests.Live.LiveMistralTests
+```
+
+GitHub Actions runs this dev suite for pushes and pull requests targeting `dev`. It runs the full test project for pushes and pull requests targeting `main`. The workflow installs the OCR/PDF tools, verifies Docker and keeps live Mistral requests disabled.
+
 ### Logging
 
 Development and normal builds default to `Error`. Set the startup level once with `Kenny__Logging__Level` (`Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`), for example `Kenny__Logging__Level=Warning dotnet run --project src/Kenny.Web`. The setting is `Kenny:Logging:Level` in configuration files and it applies to every logging category. Invalid values stop startup with a clear error. Category entries in `appsettings*.json` are still compatible, but the startup level is the global ceiling.
 
-In VS Code, use **Kenny (full logging)** to run at `Trace`; the regular **Kenny** profile uses the `Error` default.
+In VS Code, use **Kenny (full logging)** to run at `Trace`; the regular **Kenny** profile uses the `Error` default and disables the Debug logging provider. The provider override keeps messages out of the debugger output window; other providers, such as the console, are unaffected.
 
 Logs describe jobs, users, counts, states, durations, status codes and costs; they do not contain document text, PDF bytes, OCR output, AI replies or secrets.
 

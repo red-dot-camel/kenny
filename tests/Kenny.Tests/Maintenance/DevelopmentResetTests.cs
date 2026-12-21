@@ -9,6 +9,7 @@ using Kenny.Core.Maintenance;
 using Kenny.Core.Paperless;
 using Kenny.Core.Research;
 using Kenny.Core.Settings;
+using Kenny.FakeScanner;
 using Kenny.Tests.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -61,15 +62,23 @@ public sealed class DevelopmentResetTests
         var blobs = new ArchiveBlobStore(fixture.Options.Archive.Folder);
         var writer = new DocumentWriter(fixture.Database, blobs, TimeProvider.System);
         using var original = new MemoryStream("synthetic original"u8.ToArray());
+        using var preview = new MemoryStream(FakePages.Jpeg(1, 75, "RGB24"));
         var filing = new DocumentFiling(new("test", "1", 1), admin.Id, "Synthetic",
             [new(1, 1, [new(PageTextEngine.Tesseract, "Synthetic text")])],
-            [new(DocumentAssetKind.Original, "application/pdf", original, [new(1, 1)])])
+            [
+                new(DocumentAssetKind.Original, "application/pdf", original, [new(1, 1)]),
+                new(DocumentAssetKind.Preview, "image/jpeg", preview, [new(1, 1)]),
+            ])
         {
             TagIds = [tagId],
             Fields = [new(fieldId, Text: "Synthetic value")],
         };
         await writer.FileAsync(filing, Ct);
         var blob = Assert.Single(Directory.GetFiles(Path.Combine(fixture.Options.Archive.Folder, "originals")));
+        var derivative = Assert.Single(Directory.GetFiles(Path.Combine(fixture.Options.Archive.Folder, "derivatives")));
+        var thumbnails = new ArchiveThumbnails(blobs);
+        await thumbnails.GetAsync(Path.GetFileName(derivative), Ct);
+        var thumbnail = Assert.Single(Directory.GetFiles(Path.Combine(fixture.Options.Archive.Folder, "thumbnails-v1")));
 
         Assert.True(await fixture.Reset.ScheduleAsync(admin, "DELETE DOCUMENTS", Ct));
         Assert.True(fixture.Lifetime.Stopped);
@@ -90,6 +99,7 @@ public sealed class DevelopmentResetTests
         Assert.Empty(await result.Set<DocumentTag>().ToListAsync(Ct));
         Assert.False(Directory.Exists(folder));
         Assert.False(File.Exists(blob));
+        Assert.False(File.Exists(thumbnail));
     }
 
     [Fact]

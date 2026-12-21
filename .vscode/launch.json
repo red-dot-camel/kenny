@@ -14,11 +14,13 @@
       "cwd": "${workspaceFolder}/src/Kenny.Web",
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ASPNETCORE_URLS": "http://localhost:5080"
+        "ASPNETCORE_URLS": "http://localhost:5080",
+        "Logging__Debug__LogLevel__Default": "None"
       },
       "serverReadyAction": {
         "action": "openExternally",
-        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+        "pattern": "\\bLoaded hosting startup assembly\\s+Kenny\\.Web\\b",
+        "uriFormat": "http://localhost:5080"
       }
     },
     {
@@ -36,7 +38,8 @@
       },
       "serverReadyAction": {
         "action": "openExternally",
-        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+        "pattern": "\\bLoaded hosting startup assembly\\s+Kenny\\.Web\\b",
+        "uriFormat": "http://localhost:5080"
       }
     },
     {
@@ -68,7 +71,8 @@
       },
       "serverReadyAction": {
         "action": "openExternally",
-        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+        "pattern": "\\bLoaded hosting startup assembly\\s+Kenny\\.Web\\b",
+        "uriFormat": "http://localhost:5080"
       },
       "presentation": { "hidden": true }
     },
