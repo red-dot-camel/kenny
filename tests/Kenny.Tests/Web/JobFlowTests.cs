@@ -37,19 +37,7 @@ public sealed partial class JobFlowTests
         var drafts = app.Services.GetRequiredService<ReviewDrafts>();
         var store = app.Services.GetRequiredService<JobStore>();
         using var context = new BunitContext();
-        context.Services.AddKennyLocalization();
-        context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddSingleton(store);
-        context.Services.AddSingleton(app.Services.GetRequiredService<JobRunner>());
-        context.Services.AddSingleton(app.Services.GetRequiredService<JobFolders>());
-        context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
-        context.Services.AddSingleton(drafts);
-        context.Services.AddSingleton(app.Services.GetRequiredService<ReviewNavigator>());
-        context.Services.AddSingleton(app.Services.GetRequiredService<IOptions<KennyOptions>>());
-        context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
-        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
-        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
-        var page = context.Render<JobPage>(p => p.Add(c => c.Id, id).AddCascadingValue(authentication));
+        var page = RenderReviewPage(context, app, id);
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#tag")));
 
         await page.Find("#tag").InputAsync("Synthetic tag");
@@ -59,6 +47,44 @@ public sealed partial class JobFlowTests
         var opened = await drafts.OpenAsync(id, Ct);
         Assert.Contains("Synthetic tag", opened.Draft?.Tags ?? []);
         Assert.Equal(JobState.Review, (await store.GetAsync(id, Ct))?.State);
+    }
+
+    [Fact]
+    public async Task Review_actions_keep_their_confirmations_and_can_be_cancelled()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Synthetic title" });
+        using var context = new BunitContext();
+        var page = RenderReviewPage(context, app, id);
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#tag")));
+
+        page.FindAll("button").Single(button => button.TextContent.Trim() == "Analyse again").Click();
+        page.WaitForAssertion(() => Assert.Contains("Ask Mistral again?", page.Markup, StringComparison.Ordinal));
+        page.FindAll("button").Single(button => button.TextContent.Trim() == "Keep").Click();
+        page.WaitForAssertion(() => Assert.DoesNotContain("Ask Mistral again?", page.Markup, StringComparison.Ordinal));
+
+        page.FindAll("button").Single(button => button.TextContent.Trim() == "Discard job").Click();
+        page.WaitForAssertion(() => Assert.Contains("Discard this job and its scan?", page.Markup, StringComparison.Ordinal));
+        page.FindAll("button").Single(button => button.TextContent.Trim() == "Keep").Click();
+        page.WaitForAssertion(() => Assert.DoesNotContain("Discard this job and its scan?", page.Markup, StringComparison.Ordinal));
+        Assert.Equal(JobState.Review, (await app.Services.GetRequiredService<JobStore>().GetAsync(id, Ct))?.State);
+    }
+
+    static IRenderedComponent<JobPage> RenderReviewPage(BunitContext context, KennyWebFactory app, string id)
+    {
+        context.Services.AddKennyLocalization();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobStore>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobRunner>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobFolders>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<ReviewDrafts>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<ReviewNavigator>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<IOptions<KennyOptions>>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        return context.Render<JobPage>(p => p.Add(c => c.Id, id).AddCascadingValue(authentication));
     }
 
     [Fact]

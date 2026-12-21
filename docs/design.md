@@ -75,6 +75,8 @@ The web UI is resource-backed in English and German (`Kenny.Web/Resources/Messag
 
 Culture is used for display-only dates, month names, decimal separators and USD presentation. ISO draft values, database values, query parameters and external/API representations stay invariant. User-authored and stored archive metadata remains unchanged and German archive vocabulary, OmNom JSON keys, Mistral prompts and command-line output are not translated.
 
+The three default scanner preset labels are localized wherever shown. A preset with a custom label or ID keeps its configured label unchanged.
+
 ## Job lifecycle
 
 ```mermaid

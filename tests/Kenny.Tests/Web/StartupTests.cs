@@ -78,7 +78,8 @@ public sealed class StartupTests
         foreach (var action in actions)
         {
             Assert.Contains("h-full", action.ClassList);
-            Assert.NotNull(action.QuerySelector(".mt-auto"));
+            Assert.Contains("md:row-span-5", action.ClassList);
+            Assert.Contains("md:grid-rows-subgrid", action.ClassList);
             var illustration = Assert.Single(action.QuerySelectorAll("img"));
             Assert.Contains("h-48", illustration.ClassList);
             Assert.Contains("sm:h-52", illustration.ClassList);

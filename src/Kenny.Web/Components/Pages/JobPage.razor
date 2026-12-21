@@ -229,12 +229,12 @@ else
                     }
                 </ul>
             }
-            <div class="sticky bottom-0 -mx-5 mt-6 -mb-5 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-cream-200 bg-white/95 px-5 py-4 backdrop-blur md:-mx-7 md:-mb-7 md:px-7">
-                <button class="btn btn-primary px-6" disabled="@(!CanAccept || _advancing)" @onclick="AcceptAndNextAsync"
+            <div class="sticky bottom-0 -mx-5 mt-6 -mb-5 grid grid-cols-1 gap-3 rounded-b-2xl border-t border-cream-200 bg-white/95 px-5 py-4 backdrop-blur md:-mx-7 md:-mb-7 md:px-7 @@xs:grid-cols-2 @@2xl:grid-cols-3">
+                <button class="btn btn-primary min-h-11 @@xs:col-span-2 @@2xl:col-span-1" disabled="@(!CanAccept || _advancing)" @onclick="AcceptAndNextAsync"
                         aria-keyshortcuts="Control+Enter" title="@Text["Job.AcceptNextTitle"]">@(_queue?.NextId is null ? Text["Common.Accept"] : Text["Job.AcceptNext"])</button>
                 @if (_confirmAnalyse)
                 {
-                    <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-honey-100 px-3 py-1.5 text-honey-800">
+                    <span class="col-span-full flex flex-wrap items-center gap-2 rounded-xl bg-honey-100 px-3 py-1.5 text-honey-800">
                         @Text["Job.AnalyseAgainConfirm"]
                         <button class="btn btn-small" @onclick="AnalyseAgainAsync">@Text["Job.AnalyseAgain"]</button>
                         <button class="btn btn-small" @onclick="() => _confirmAnalyse = false">@Text["Common.Keep"]</button>
@@ -242,22 +242,20 @@ else
                 }
                 else
                 {
-                    <button class="btn" @onclick="() => _confirmAnalyse = true">@Text["Job.AnalyseAgain"]</button>
+                    <button class="btn min-h-11" @onclick="() => _confirmAnalyse = true">@Text["Job.AnalyseAgain"]</button>
                 }
-                <span class="ml-auto">
-                    @if (_confirmCancel)
-                    {
-                        <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-brick-100 px-3 py-1.5 text-brick-700">
-                            @Text["Job.DiscardScanConfirm"]
-                            <button class="btn btn-small btn-danger" @onclick="CancelAsync">@Text["Common.Discard"]</button>
-                            <button class="btn btn-small" @onclick="() => _confirmCancel = false">@Text["Common.Keep"]</button>
-                        </span>
-                    }
-                    else
-                    {
-                        <button class="btn btn-danger" @onclick="() => _confirmCancel = true">@Text["Job.DiscardJobButton"]</button>
-                    }
-                </span>
+                @if (_confirmCancel)
+                {
+                    <span class="col-span-full flex flex-wrap items-center gap-2 rounded-xl bg-brick-100 px-3 py-1.5 text-brick-700">
+                        @Text["Job.DiscardScanConfirm"]
+                        <button class="btn btn-small btn-danger" @onclick="CancelAsync">@Text["Common.Discard"]</button>
+                        <button class="btn btn-small" @onclick="() => _confirmCancel = false">@Text["Common.Keep"]</button>
+                    </span>
+                }
+                else
+                {
+                    <button class="btn btn-danger min-h-11" @onclick="() => _confirmCancel = true">@Text["Job.DiscardJobButton"]</button>
+                }
             </div>
         </section>
         </div>
@@ -387,7 +385,8 @@ else
     };
 
     string PresetLabel =>
-        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase))?.Label ?? _job?.Preset ?? "";
+        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase)) is { } preset
+            ? Text.For(preset) : _job?.Preset ?? "";
 
     string JobLabel => _job?.Source == JobSource.Pdf && _job.OriginalFileName is { } file
         ? file

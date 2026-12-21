@@ -281,9 +281,12 @@
   <data name="Home.AddToInbox" xml:space="preserve"><value>Zum Posteingang hinzufügen</value></data>
   <data name="Home.ResearchHint" xml:space="preserve"><value>Dokumente finden und Inhalte durchsuchen.</value></data>
   <data name="Home.SearchArchive" xml:space="preserve"><value>Archiv durchsuchen</value></data>
-  <data name="Home.ScanFromGlass" xml:space="preserve"><value>Von der Auflagefläche scannen</value></data>
-  <data name="Home.ScanSimplex" xml:space="preserve"><value>Vom Einzug scannen (einseitig)</value></data>
-  <data name="Home.ScanDuplex" xml:space="preserve"><value>Vom Einzug scannen (zweiseitig)</value></data>
+  <data name="Home.ScanFromGlass" xml:space="preserve"><value>Auflagefläche scannen</value></data>
+  <data name="Home.ScanSimplex" xml:space="preserve"><value>Einzug scannen (einseitig)</value></data>
+  <data name="Home.ScanDuplex" xml:space="preserve"><value>Einzug scannen (zweiseitig)</value></data>
+  <data name="Preset.Glass" xml:space="preserve"><value>Auflagefläche – Seite für Seite</value></data>
+  <data name="Preset.Simplex" xml:space="preserve"><value>Einzug – einseitig</value></data>
+  <data name="Preset.Duplex" xml:space="preserve"><value>Einzug – zweiseitig</value></data>
   <data name="Inbox.Title" xml:space="preserve"><value>Posteingang</value></data>
   <data name="Inbox.HistoryTitle" xml:space="preserve"><value>Verlauf</value></data>
   <data name="Inbox.Intro" xml:space="preserve"><value>Dokumente prüfen und unfertige Arbeit verfolgen.</value></data>
