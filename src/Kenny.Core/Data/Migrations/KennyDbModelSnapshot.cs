@@ -402,6 +402,10 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("source_item_id");
 
+                    b.Property<string>("SourceMetadataJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("source_metadata_json");
+
                     b.Property<int>("SourcePart")
                         .HasColumnType("integer")
                         .HasColumnName("source_part");
@@ -426,21 +430,21 @@ namespace Kenny.Core.Data.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("tsvector")
                         .HasColumnName("search_english")
-                        .HasComputedColumnSql("to_tsvector('pg_catalog.english'::regconfig, title || ' ' || summary)", true);
+                        .HasComputedColumnSql("to_tsvector('pg_catalog.english'::regconfig, title || ' ' || summary || ' ' || coalesce(source_metadata_json ->> 'Content', ''))", true);
 
                     b.Property<NpgsqlTsVector>("search_german")
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("tsvector")
                         .HasColumnName("search_german")
-                        .HasComputedColumnSql("to_tsvector('pg_catalog.german'::regconfig, title || ' ' || summary)", true);
+                        .HasComputedColumnSql("to_tsvector('pg_catalog.german'::regconfig, title || ' ' || summary || ' ' || coalesce(source_metadata_json ->> 'Content', ''))", true);
 
                     b.Property<string>("search_text")
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("text")
                         .HasColumnName("search_text")
-                        .HasComputedColumnSql("title || ' ' || summary", true);
+                        .HasComputedColumnSql("title || ' ' || summary || ' ' || coalesce(source_metadata_json ->> 'Content', '')", true);
 
                     b.HasKey("Id")
                         .HasName("pk_documents");

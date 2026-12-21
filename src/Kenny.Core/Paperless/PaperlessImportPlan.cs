@@ -15,5 +15,5 @@ public sealed record PaperlessImportPlan(
     /// <summary>Metadata and an original digest keyed by the Kenny source identity, without any assigned Kenny IDs.</summary>
     public sealed record DocumentEntry(DocumentDetails.SourceLink Source, string Title, DateOnly? Date, string? OriginalSha256,
         int? Correspondent, int? DocumentType, IReadOnlyList<int> Tags, IReadOnlyList<DocumentDetails.Field> Fields,
-        IReadOnlyList<int> DocumentLinks);
+        IReadOnlyList<int> DocumentLinks, PaperlessDocument SourceDocument);
 }

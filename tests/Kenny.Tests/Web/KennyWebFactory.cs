@@ -1,6 +1,8 @@
 using Kenny.Core.Escl;
+using Kenny.Core.Paperless;
 using Kenny.Tests.Data;
 using Kenny.Tests.Escl;
+using Kenny.Tests.Paperless;
 using Kenny.Web.Components;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -20,7 +22,9 @@ namespace Kenny.Tests.Web;
 public sealed class KennyWebFactory(
     IReadOnlyDictionary<string, string?> settings,
     FakeScannerFactory? scanner = null,
-    bool signedIn = true) : WebApplicationFactory<App>
+    bool signedIn = true,
+    string environment = "Testing",
+    FakePaperless? paperless = null) : WebApplicationFactory<App>
 {
     readonly TempFolder _data = new();
     readonly TestDatabase _database = PostgresFixture.Instance.CreateDatabase();
@@ -28,7 +32,7 @@ public sealed class KennyWebFactory(
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment(environment);
         builder.UseSetting("Kenny:Jobs:Folder", Path.Combine(_data.Path, "jobs"));
         builder.UseSetting("Kenny:Archive:Folder", Path.Combine(_data.Path, "archive"));
         builder.UseSetting("Kenny:SignIn:KeyFolder", Path.Combine(_data.Path, "keys"));
@@ -51,6 +55,12 @@ public sealed class KennyWebFactory(
             builder.ConfigureTestServices(services => services
                 .AddHttpClient(EsclClientFactory.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => scanner.Server.CreateHandler()));
+        }
+        if (paperless is not null)
+        {
+            builder.ConfigureTestServices(services => services
+                .AddHttpClient<PaperlessClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => paperless));
         }
     }
 

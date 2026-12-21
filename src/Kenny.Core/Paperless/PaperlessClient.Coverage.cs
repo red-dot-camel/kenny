@@ -69,7 +69,8 @@ public sealed partial class PaperlessClient
                 return ReadFailure<int?>($"documents/{expected.Id}", PaperlessProblem.InvalidResponse);
             if (!string.Equals(actual.Content, expected.Content, StringComparison.Ordinal))
                 return ReadFailure<int?>($"documents/{expected.Id}/content", PaperlessProblem.InconsistentSource);
-            if (actual.Title != expected.Title || actual.Created != expected.Created || !actual.Notes.SequenceEqual(expected.Notes))
+            if (actual.Title != expected.Title || actual.Created != expected.Created
+                || !actual.Notes.Order(StringComparer.Ordinal).SequenceEqual(expected.Notes.Order(StringComparer.Ordinal), StringComparer.Ordinal))
                 return ReadFailure<int?>($"documents/{expected.Id}/metadata", PaperlessProblem.InconsistentSource);
             if (actual.Owner != expected.Owner
                 || actual.Correspondent != expected.Correspondent || !ContainsOptional(correspondents, actual.Correspondent)

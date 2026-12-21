@@ -77,7 +77,8 @@ public sealed class PaperlessImportDryRunTests
 
         var plan = PaperlessImportDryRun.Map(fake.Export(), Source);
         Assert.Contains(new Issue(IssueKind.Unsupported, SourceKind.CustomField, unknown.Id, "data_type", "no-target-type"), plan.Report.Issues);
-        Assert.Contains(new Issue(IssueKind.Unsupported, SourceKind.Document, first.Id, "notes", "no-target-field"), plan.Report.Issues);
+        Assert.Equal(first.Notes, plan.Documents[0].SourceDocument.Notes);
+        Assert.Equal(first.Content, plan.Documents[0].SourceDocument.Content);
         Assert.Contains(new Issue(IssueKind.UnresolvedLink, SourceKind.Tag, tag.Id, "parent", "missing-or-ambiguous-target", 998), plan.Report.Issues);
         Assert.Contains(new Issue(IssueKind.UnresolvedLink, SourceKind.Document, first.Id, "storage_path", "missing-or-ambiguous-target", 999), plan.Report.Issues);
         Assert.Contains(new Issue(IssueKind.UnresolvedLink, SourceKind.Document, first.Id, "tags", "missing-or-ambiguous-target", 997), plan.Report.Issues);

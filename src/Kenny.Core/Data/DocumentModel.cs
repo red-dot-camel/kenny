@@ -21,6 +21,7 @@ internal static class DocumentModel
             document.Property(d => d.Source).HasMaxLength(128);
             document.Property(d => d.SourceItemId).HasMaxLength(256);
             document.Property(d => d.Title).HasMaxLength(128);
+            document.Property(d => d.SourceMetadataJson).HasColumnType("jsonb");
             document.Property(d => d.ReviewedBy).HasMaxLength(64);
             document.Property(d => d.Revision).HasDefaultValue(1);
             document.HasIndex(d => new { d.Source, d.SourceItemId, d.SourcePart }).HasDatabaseName(SourceKeyIndex).IsUnique();

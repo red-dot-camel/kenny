@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Microsoft.EntityFrameworkCore;
@@ -38,14 +39,23 @@ public sealed class PaperlessImporter(
     public async Task<PaperlessImportResult> RunAsync(
         Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
-        var job = await PrepareRunAsync(jobId, source, allowFailed: false, cancellationToken);
+        var (_, plan) = await PrepareRunAsync(jobId, source, cancellationToken);
+        return await RunPreparedAsync(jobId, source, plan, cancellationToken);
+    }
+
+    async Task<PaperlessImportResult> RunPreparedAsync(
+        Guid jobId, IPaperlessImportSource source, PaperlessImportPlan plan, CancellationToken cancellationToken)
+    {
+        var job = await RequiredAsync(jobId, cancellationToken);
         if (job.State is not (PaperlessImportJobState.Prepared or PaperlessImportJobState.Running))
             return await _store.ResultAsync(jobId, cancellationToken);
+        Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int>? vocabulary = null;
         while (true)
         {
-            var result = await RunNextAsync(jobId, source, cancellationToken);
-            if (result.State is not PaperlessImportJobState.Running)
-                return result;
+            var next = await RunOneAsync(jobId, source, plan, vocabulary, cancellationToken);
+            vocabulary = next.Vocabulary;
+            if (!next.Continue)
+                return await _store.ResultAsync(jobId, cancellationToken);
         }
     }
 
@@ -53,53 +63,59 @@ public sealed class PaperlessImporter(
     public async Task<PaperlessImportResult> ResumeAsync(
         Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
-        var job = await PrepareRunAsync(jobId, source, allowFailed: false, cancellationToken);
+        var (job, plan) = await PrepareRunAsync(jobId, source, cancellationToken);
         if (job.State is PaperlessImportJobState.Paused or PaperlessImportJobState.Prepared or PaperlessImportJobState.Running)
             await _store.SetStateAsync(jobId, PaperlessImportJobState.Running, cancellationToken);
-        return await RunAsync(jobId, source, cancellationToken);
+        return await RunPreparedAsync(jobId, source, plan, cancellationToken);
     }
 
     /// <summary>Retries failed source items with fresh streams; completed checkpoints stay complete.</summary>
     public async Task<PaperlessImportResult> RetryAsync(
         Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
-        var job = await PrepareRunAsync(jobId, source, allowFailed: true, cancellationToken);
-        if (job.State != PaperlessImportJobState.Failed)
-            return await RunAsync(jobId, source, cancellationToken);
-        await _store.RetryAsync(jobId, cancellationToken);
-        return await RunAsync(jobId, source, cancellationToken);
+        var (job, plan) = await PrepareRunAsync(jobId, source, cancellationToken);
+        if (job.State == PaperlessImportJobState.Failed)
+            await _store.RetryAsync(jobId, cancellationToken);
+        return await RunPreparedAsync(jobId, source, plan, cancellationToken);
     }
 
     /// <summary>Runs one pending source item. A second process or browser can pause between checkpoints.</summary>
     public async Task<PaperlessImportResult> RunNextAsync(
         Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
+        await RunOneAsync(jobId, source, null, null, cancellationToken);
+        return await _store.ResultAsync(jobId, cancellationToken);
+    }
+
+    async Task<(bool Continue, Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int>? Vocabulary)> RunOneAsync(
+        Guid jobId, IPaperlessImportSource source, PaperlessImportPlan? plan,
+        Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int>? vocabulary, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(source);
         var job = await RequiredAsync(jobId, cancellationToken);
         if (job.State == PaperlessImportJobState.Paused)
-            return await _store.ResultAsync(jobId, cancellationToken);
-        var plan = PaperlessImportDryRun.Map(source.Export(), job.SourceNamespace);
-        if (Fingerprint(plan) != job.PlanSha256)
-            throw new InvalidOperationException("The supplied source changed after the import was prepared.");
+            return (false, vocabulary);
+        if (plan is null)
+            plan = ValidatedPlan(source, job);
         if (job.State == PaperlessImportJobState.Completed)
-            return await _store.ResultAsync(jobId, cancellationToken);
+            return (false, vocabulary);
         if (job.State == PaperlessImportJobState.Failed)
-            return await _store.ResultAsync(jobId, cancellationToken);
+            return (false, vocabulary);
         if (plan.Report.Issues.Any(IsBlocking))
         {
             await _store.FailAsync(jobId, null, null, "dry-run-not-reconcilable", cancellationToken);
-            return await _store.ResultAsync(jobId, cancellationToken);
+            return (false, vocabulary);
         }
 
         await _store.SetStateAsync(jobId, PaperlessImportJobState.Running, cancellationToken);
         job = await RequiredAsync(jobId, cancellationToken);
         if (job.State == PaperlessImportJobState.Paused)
-            return await _store.ResultAsync(jobId, cancellationToken);
+            return (false, vocabulary);
         var checkpoint = await _store.NextAsync(jobId, cancellationToken);
         if (checkpoint is null)
         {
             await _store.CompleteAsync(jobId, cancellationToken);
-            return await _store.ResultAsync(jobId, cancellationToken);
+            return (false, vocabulary);
         }
         var entry = plan.Documents.Single(e =>
             e.Source.ItemId == checkpoint.SourceItemId && e.Source.Part == checkpoint.SourcePart);
@@ -108,7 +124,7 @@ public sealed class PaperlessImporter(
         {
             await _store.AttemptAsync(jobId, checkpoint.SourceItemId, checkpoint.SourcePart, cancellationToken);
             problem = "vocabulary-resolution-failed";
-            var vocabulary = await ResolveVocabularyAsync(plan, cancellationToken);
+            vocabulary ??= await ResolveVocabularyAsync(plan, cancellationToken);
             if (!int.TryParse(entry.Source.ItemId, System.Globalization.CultureInfo.InvariantCulture, out var sourceId))
                 throw new InvalidDataException("Invalid Paperless source ID.");
             problem = "source-read-failed";
@@ -138,23 +154,26 @@ public sealed class PaperlessImporter(
             await _store.FailAsync(jobId, checkpoint.SourceItemId, checkpoint.SourcePart, problem, cancellationToken);
             throw;
         }
-        return await _store.ResultAsync(jobId, cancellationToken);
+        return (true, vocabulary);
     }
 
     public Task<PaperlessImportResult> GetAsync(Guid jobId, CancellationToken cancellationToken) =>
         _store.ResultAsync(jobId, cancellationToken);
 
-    async Task<PaperlessImportJob> PrepareRunAsync(
-        Guid jobId, IPaperlessImportSource source, bool allowFailed, CancellationToken cancellationToken)
+    async Task<(PaperlessImportJob Job, PaperlessImportPlan Plan)> PrepareRunAsync(
+        Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         var job = await RequiredAsync(jobId, cancellationToken);
+        return (job, ValidatedPlan(source, job));
+    }
+
+    static PaperlessImportPlan ValidatedPlan(IPaperlessImportSource source, PaperlessImportJob job)
+    {
         var plan = PaperlessImportDryRun.Map(source.Export(), job.SourceNamespace);
         if (Fingerprint(plan) != job.PlanSha256)
             throw new InvalidOperationException("The supplied source changed after the import was prepared.");
-        if (job.State == PaperlessImportJobState.Failed && !allowFailed)
-            return job;
-        return job;
+        return plan;
     }
 
     async Task<PaperlessImportJob> RequiredAsync(Guid jobId, CancellationToken cancellationToken) =>
@@ -234,6 +253,7 @@ public sealed class PaperlessImporter(
             new(DocumentAssetKind.Original, mediaType, content, []),
         ])
         {
+            SourceMetadataJson = JsonSerializer.Serialize(entry.SourceDocument),
             DocumentDate = entry.Date,
             CorrespondentId = entry.Correspondent is { } correspondent
                 ? vocabulary[(PaperlessImportReport.SourceKind.Correspondent, correspondent)] : null,
@@ -266,6 +286,10 @@ public sealed class PaperlessImporter(
                 ? vocabulary[(PaperlessImportReport.SourceKind.Correspondent, correspondent)] : null)
             && document.TypeId == (entry.DocumentType is { } type
                 ? vocabulary[(PaperlessImportReport.SourceKind.DocumentType, type)] : null)
+            && document.SourceMetadataJson is { } metadata
+            && JsonSerializer.Deserialize<PaperlessDocument>(metadata) is { } storedSource
+            && JsonNode.DeepEquals(JsonSerializer.SerializeToNode(CanonicalSource(storedSource)),
+                JsonSerializer.SerializeToNode(CanonicalSource(entry.SourceDocument)))
             && document.Tags.Select(t => t.Id).Order().SequenceEqual(expectedTags)
             && document.Fields.Select(f => new DocumentFiling.Field(f.FieldId, f.Text, f.Date, f.WholeNumber,
                 f.Number, f.Boolean, f.Currency)).OrderBy(f => f.FieldId).SequenceEqual(expectedFields)
@@ -277,8 +301,22 @@ public sealed class PaperlessImporter(
     static bool IsBlocking(PaperlessImportReport.Issue issue) =>
         issue.Kind is PaperlessImportReport.IssueKind.Discrepancy or PaperlessImportReport.IssueKind.UnresolvedLink;
 
-    static string Fingerprint(PaperlessImportPlan plan) =>
-        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(plan)));
+    static PaperlessDocument CanonicalSource(PaperlessDocument document) => document with
+    {
+        Tags = document.Tags.Order().ToArray(),
+        CustomFields = document.CustomFields.OrderBy(field => field.Field)
+            .ThenBy(field => field.Value?.ToJsonString(), StringComparer.Ordinal).ToArray(),
+        Notes = document.Notes.Order(StringComparer.Ordinal).ToArray(),
+    };
+
+    static string Fingerprint(PaperlessImportPlan plan)
+    {
+        var canonical = plan with
+        {
+            Documents = plan.Documents.Select(entry => entry with { SourceDocument = CanonicalSource(entry.SourceDocument) }).ToArray(),
+        };
+        return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonical)));
+    }
 
     sealed class PairComparer : IEqualityComparer<(PaperlessImportReport.SourceKind Kind, string Name)>
     {

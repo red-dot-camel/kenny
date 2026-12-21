@@ -207,7 +207,7 @@ dotnet watch --project src/Kenny.Web -- --Kenny:Scanners:1:Name=HP --Kenny:Scann
 
 ## Development Paperless
 
-Kenny runs without Paperless. The later import reads the development Paperless `https://dev.paperless.home.arpa` (OmNom's development instance, a copy of the production archive; see OmNom's `docs/dev-instance.md`) with the token of its user `kenny`. To set that up ahead of it, create the user once. Copy the script to the NAS (on the workstation):
+Kenny runs without Paperless. The development import reads `https://dev.paperless.home.arpa` (OmNom's development instance, a copy of the production archive; see OmNom's `docs/dev-instance.md`). The existing `kenny` user does not have access to every document, so its token alone cannot establish complete coverage. To set up that user, copy the script to the NAS (on the workstation):
 
 ```bash
 ssh admin-user@omnom 'mkdir -p ~/kenny-dev && chmod 700 ~/kenny-dev && cat > ~/kenny-dev/kenny_user.py' < tools/paperless-dev/kenny_user.py
@@ -228,6 +228,173 @@ bash -c 'umask 077 && mkdir -p ~/.config/kenny && ssh admin-user@omnom "cat ~/ke
 ```
 
 All three are safe to repeat. The script refuses to run anywhere but the development instance and grants the permissions the former upload needed (see [paperless-import-notes.md](paperless-import-notes.md)).
+
+### Import the development archive
+
+The import needs **both** a complete, independent Paperless export and API access to the same archive. The export
+establishes what should exist; a Paperless API token alone cannot prove this, because its document list only contains
+what that account can see. The `kenny` token created above lacks access to the existing archive.
+
+These steps use the development instance only. Keep the archive unchanged from the start of the export until the
+import finishes. An export contains private documents and metadata and can also contain credentials: never list its
+filenames or share its contents, and keep it outside Git. The exporter integration has been tested with synthetic
+data, but has not yet been observed against the real development exporter.
+
+#### 1. Prepare an API token on the workstation
+
+Sign in to `https://dev.paperless.home.arpa` with a development account that can view **every document** and all
+correspondents, document types, tags, storage paths and custom fields. A development superuser is an option if no
+fully authorised read-only account exists. Paperless tokens have all permissions of their account: a superuser token
+can also write, although Kenny's import sends only reads. Do not use a production token.
+
+In the Paperless user menu, open **My Profile** and copy **API Auth Token**. If the account has no token, create one
+there. Do not regenerate an existing token used by another integration: regeneration invalidates it. On the
+workstation, run this block and paste the token only at the hidden terminal prompt, never into chat or a command line:
+
+```bash
+bash <<'BASH'
+set -eu
+umask 077
+mkdir -p "$HOME/.config/kenny"
+file="$HOME/.config/kenny/paperless_import_token"
+if [ -e "$file" ] || [ -L "$file" ]; then
+    echo "Import token file already exists; leaving it unchanged."
+    exit 1
+fi
+IFS= read -r -s -p "Paste the development Paperless API token: " token < /dev/tty
+printf '\n'
+if [ -z "$token" ]; then
+    echo "No token entered."
+    exit 1
+fi
+(set -C; printf '%s' "$token" > "$file")
+unset token
+echo "Private import token file created."
+BASH
+```
+
+The file is separate from the existing `paperless_token` and is created with mode 600. If it already exists, the
+block leaves it untouched; use the existing file only if it holds the intended development token.
+
+#### 2. Start a complete export on the NAS
+
+Open an interactive terminal with `ssh -t admin-user@omnom`, then run the following there. The development
+Paperless container exports to a new private directory on its existing export mount. The export runs unattended
+inside the container; you can close the SSH session after it starts. Output is suppressed because it can contain
+document filenames. The command refuses to overwrite an existing export or status marker.
+
+```bash
+( set -eu
+  cd /volume1/docker/paperless-dev
+  [ "$PWD" = /volume1/docker/paperless-dev ]
+  if [ -e export/kenny-import ] || [ -e export/kenny-import.done ] || [ -e export/kenny-import.failed ]; then
+      echo "An export or status marker already exists; nothing changed."
+      exit 1
+  fi
+  umask 077
+  mkdir -m 700 export/kenny-import
+  sudo docker compose exec -d -T --user "$(id -u):$(id -g)" webserver sh -c '
+    umask 077
+    if document_exporter ../export/kenny-import --no-progress-bar >/dev/null 2>&1; then
+        : > ../export/kenny-import.done
+    else
+        : > ../export/kenny-import.failed
+    fi'
+  echo "Development export started."
+)
+```
+
+The exporter uses its default single `manifest.json` and includes originals; do not add split-manifest, data-only or
+ZIP options. To check its state later, reconnect to the NAS and run:
+
+```bash
+( set -eu
+  cd /volume1/docker/paperless-dev
+  [ "$PWD" = /volume1/docker/paperless-dev ]
+  if [ -f export/kenny-import.done ]; then
+      echo "Export finished."
+  elif [ -f export/kenny-import.failed ]; then
+      echo "Export failed; inspect the NAS locally without sharing private data."
+  else
+      echo "Export is still running or was interrupted."
+  fi
+)
+```
+
+Wait for **Export finished**. If the start command refuses an existing path, it has changed nothing: use the
+completed export if appropriate, or move the old export and its marker to another private location before starting
+again. Do not replace an export while Kenny is using it.
+
+#### 3. Copy the export to the workstation
+
+After the export finishes, run this on the workstation. It copies over SSH without printing filenames, stages the
+copy in a private directory and publishes it only after the transfer and manifest check succeed. It does not
+overwrite an existing `paperless-export` directory.
+
+```bash
+bash <<'BASH'
+set -euo pipefail
+umask 077
+config="$HOME/.config/kenny"
+destination="$config/paperless-export"
+mkdir -p "$config"
+if [ -e "$destination" ] || [ -L "$destination" ]; then
+    echo "The destination already exists; leaving it unchanged."
+    exit 1
+fi
+stage=$(mktemp -d "$config/.paperless-export.XXXXXXXX")
+if ! ssh admin-user@omnom \
+    'test -f /volume1/docker/paperless-dev/export/kenny-import.done && tar -C /volume1/docker/paperless-dev/export/kenny-import -cf - . 2>/dev/null' \
+    | tar --no-same-owner --no-same-permissions -xf - -C "$stage" 2>/dev/null; then
+    echo "Copy failed; the incomplete private staging directory is $stage."
+    exit 1
+fi
+if [ ! -s "$stage/manifest.json" ]; then
+    echo "Manifest missing; the incomplete private staging directory is $stage."
+    exit 1
+fi
+mv -T -n "$stage" "$destination"
+if [ -d "$stage" ]; then
+    echo "Destination appeared during the copy; staging remains at $stage."
+    exit 1
+fi
+echo "Private export copied."
+BASH
+```
+
+To use a different absolute directory, merge the following into the existing `Kenny` section of the Git-ignored
+`src/Kenny.Web/appsettings.Local.json`; replace the example path and keep any other settings already there:
+
+```json
+{
+  "Kenny": {
+    "DevSupport": {
+      "PaperlessExportFolder": "/absolute/path/to/private-export"
+    }
+  }
+}
+```
+
+Keep the complete export, including files Kenny does not map.
+
+#### 4. Run and check the import
+
+Stop an already running Kenny and start it from the repository root on the workstation with the separate import
+token file:
+
+```bash
+env Kenny__Paperless__TokenFile="$HOME/.config/kenny/paperless_import_token" dotnet watch --project src/Kenny.Web
+```
+
+Sign in to Kenny as an administrator, open `http://localhost:5080/dev-support` directly, select **Import
+documents**, and use **Refresh status**. Kenny first compares the export with the development API; a missing
+permission or mismatch stops filing. An unavailable export means the configured directory, `manifest.json` or an
+original cannot be read. The page shows mapping issues without source values.
+
+The import belongs to the signed-in Kenny administrator. After a failure or restart, use the same account and the
+same unchanged export and select **Import documents** again; completed checkpoints are not duplicated. A different
+export is rejected once this import is prepared. Import behavior and limitations are in
+[design.md](design.md#development-paperless).
 
 ## Parity fixtures
 

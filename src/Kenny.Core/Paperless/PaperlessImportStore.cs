@@ -62,8 +62,6 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
         return await db.PaperlessImportJobs.AsNoTracking()
-            .Include(j => j.Checkpoints)
-            .Include(j => j.Issues)
             .SingleOrDefaultAsync(j => j.Id == jobId, cancellationToken);
     }
 
@@ -103,7 +101,15 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
         checkpoint.DocumentId = documentId;
         checkpoint.Completed = time.GetUtcNow();
         checkpoint.Problem = null;
-        await CompleteAsync(db, jobId, time.GetUtcNow(), cancellationToken);
+        var otherPending = await db.Set<PaperlessImportCheckpoint>().AnyAsync(c => c.JobId == jobId
+            && (c.SourceItemId != itemId || c.SourcePart != part)
+            && c.State != PaperlessImportCheckpointState.Filed, cancellationToken);
+        if (!otherPending)
+        {
+            var job = await db.PaperlessImportJobs.SingleAsync(j => j.Id == jobId, cancellationToken);
+            job.State = PaperlessImportJobState.Completed;
+            job.Updated = time.GetUtcNow();
+        }
         await db.SaveChangesAsync(cancellationToken);
     }
 

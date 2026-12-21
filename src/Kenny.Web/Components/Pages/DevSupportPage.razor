@@ -1,0 +1,108 @@
+@page "/dev-support"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = KennyClaims.AdminRole)]
+@inject IWebHostEnvironment Environment
+@inject DevPaperlessImport Import
+
+@if (Environment.IsDevelopment())
+{
+    <PageTitle>Development support – Kenny</PageTitle>
+
+    <h1>Development support</h1>
+    <section class="card mt-6 max-w-3xl">
+        <h2>Paperless import</h2>
+        <p class="mt-4">Import the development Paperless archive from the configured complete export. Kenny first checks
+            that the export and the Paperless API agree. Imported documents belong to your account.</p>
+        <p class="muted mt-2">Paperless text and notes are retained without page attribution. Unsupported metadata is
+            retained as source metadata, not mapped into Kenny fields.</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary" @onclick="StartAsync"
+                    disabled="@(_busy || _status.State == DevPaperlessImportState.Running)">Import documents</button>
+            <button type="button" class="btn" @onclick="RefreshAsync" disabled="@_busy">Refresh status</button>
+        </div>
+        <p class="mt-4" role="status">@StatusText</p>
+        @if (_status.Result is { } result)
+        {
+            <p class="mt-2">Filed @result.FiledDocuments of @result.ExpectedDocuments documents;
+                @result.FailedDocuments failed, @result.PendingDocuments pending.</p>
+        }
+        @if (_status.Issues.Count > 0)
+        {
+            <details class="mt-4">
+                <summary>Source mapping issues (@_status.Issues.Count; first 50 shown)</summary>
+                <ul class="mt-2 text-sm">
+                    @foreach (var issue in _status.Issues.Take(50))
+                    {
+                        <li>@issue.Kind · @issue.Source @issue.Id · @issue.Field · @issue.Reason</li>
+                    }
+                </ul>
+            </details>
+        }
+    </section>
+}
+else
+{
+    <NotFound />
+}
+
+@code {
+    [CascadingParameter]
+    Task<AuthenticationState>? Authentication { get; set; }
+
+    DevPaperlessImportStatus _status = new(DevPaperlessImportState.Idle);
+    bool _busy;
+
+    string StatusText => _status.State switch
+    {
+        DevPaperlessImportState.Idle => "Ready to import.",
+        DevPaperlessImportState.Running => "Import is running on the server.",
+        DevPaperlessImportState.Completed => "Import completed and reconciled.",
+        DevPaperlessImportState.InvalidTarget => "Import is restricted to the development Paperless instance.",
+        DevPaperlessImportState.Unauthorized => "An active administrator account is required.",
+        DevPaperlessImportState.Failed when _status.CoverageProblem is { } problem => $"Paperless coverage check failed: {problem}.",
+        DevPaperlessImportState.Failed when _status.Failure == DevPaperlessImportFailure.InvalidExport => "The export is invalid or unsupported.",
+        DevPaperlessImportState.Failed when _status.Failure == DevPaperlessImportFailure.ExportUnavailable => "The configured export is unavailable.",
+        DevPaperlessImportState.Failed when _status.Failure == DevPaperlessImportFailure.Interrupted => "Import stopped during shutdown; start it again to resume.",
+        DevPaperlessImportState.Failed => "Import failed. Check the export and server logs before retrying.",
+        _ => "Import status is unavailable.",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Environment.IsDevelopment())
+            await RefreshAsync();
+    }
+
+    async Task<SignedInUser?> UserAsync()
+    {
+        var state = Authentication is null ? null : await Authentication;
+        return state is null ? null : KennyClaims.SignedIn(state.User);
+    }
+
+    async Task StartAsync()
+    {
+        _busy = true;
+        try
+        {
+            var state = await Import.StartAsync(await UserAsync(), CancellationToken.None);
+            _status = new(state);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    async Task RefreshAsync()
+    {
+        _busy = true;
+        try
+        {
+            _status = await Import.GetAsync(await UserAsync(), CancellationToken.None);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

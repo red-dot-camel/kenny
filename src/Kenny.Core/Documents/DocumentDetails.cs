@@ -23,6 +23,11 @@ public sealed record DocumentDetails(
     int Revision,
     IReadOnlyList<DocumentDetails.Correction> Corrections)
 {
+    /// <summary>Document-wide source text and notes without fabricated page references.</summary>
+    public SourceContent? ImportedContent { get; init; }
+
+    public sealed record SourceContent(string Text, IReadOnlyList<string> Notes);
+
     /// <summary>A source namespace, its item identifier and the 1-based part taken from the item.</summary>
     public sealed record SourceLink(string Namespace, string ItemId, int Part);
 
