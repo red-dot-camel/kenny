@@ -88,13 +88,21 @@ Measure the [R1 search contract](design.md#classic-archive-search) against a dis
 
 ```bash
 dotnet build
-dotnet test                            # Microsoft Testing Platform with xUnit v3
+dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj
 dotnet format --verify-no-changes      # must pass before a commit
 ```
 
 `dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf`, `tesseract` or Poppler skip likewise when a tool is missing.
 
-GitHub Actions runs `dotnet test` on pushes and pull requests with Docker and the OCR and PDF tools installed. The paid live Mistral test is disabled.
+For the faster daily development loop, run the reduced dev suite. It excludes the Docker-backed `Kenny.Tests.Data` namespace and the paid live Mistral test:
+
+```bash
+dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
+  --filter-not-namespace Kenny.Tests.Data \
+  --filter-not-class Kenny.Tests.Live.LiveMistralTests
+```
+
+GitHub Actions runs this dev suite for pushes and pull requests targeting `dev`. It runs the full test project for pushes and pull requests targeting `main`. The workflow installs the OCR/PDF tools, verifies Docker and keeps live Mistral requests disabled.
 
 ### Logging
 
