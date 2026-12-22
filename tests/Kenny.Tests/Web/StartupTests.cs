@@ -29,6 +29,29 @@ public sealed class StartupTests
     }
 
     [Fact]
+    public async Task Readiness_fails_without_writable_storage_while_liveness_still_answers()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var folder = new TempFolder();
+        var archive = Path.Combine(folder.Path, "archive");
+        var settings = new Dictionary<string, string?>(Prototype) { ["Kenny:Archive:Folder"] = archive };
+        await using var app = new KennyWebFactory(settings, signedIn: false);
+        using var client = app.CreateClient();
+
+        using var ready = await client.GetAsync(new Uri("/readyz", UriKind.Relative), ct);
+        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
+
+        // A file where the archive folder belongs: nothing can be written there.
+        Directory.Delete(archive, recursive: true);
+        await File.WriteAllTextAsync(archive, "synthetic", ct);
+
+        using var unready = await client.GetAsync(new Uri("/readyz", UriKind.Relative), ct);
+        using var alive = await client.GetAsync(new Uri("/healthz", UriKind.Relative), ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, unready.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, alive.StatusCode);
+    }
+
+    [Fact]
     public void Kenny_refuses_to_start_with_mistral_ocr_before_retention_is_confirmed()
     {
         var settings = new Dictionary<string, string?>(Prototype) { ["Kenny:Ocr:Engine"] = "Mistral" };

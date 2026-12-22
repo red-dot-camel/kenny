@@ -20,4 +20,10 @@ public sealed class DatabaseOptions
 
     /// <summary>File holding only the password, mode 600.</summary>
     public string PasswordFile { get; set; } = "/run/secrets/postgres_password";
+
+    /// <summary>
+    /// Whether Kenny applies pending migrations when it starts. When off, it starts only against a database that matches
+    /// its migrations exactly, and <c>kenny database migrate</c> applies them (docs/deployment.md, "Database migrations").
+    /// </summary>
+    public bool MigrateOnStartup { get; set; } = true;
 }

@@ -12,6 +12,7 @@
 | [docs/development-plan.md](docs/development-plan.md) | Proposed six-stage development plan, with parallel workstreams, dependencies and acceptance checks |
 | [docs/design.md](docs/design.md) | The design, the owner's decisions, the configuration table and the roadmap. Read it before changing behaviour |
 | [docs/development.md](docs/development.md) | Developer set-up: prerequisites, private files, database, build, test, run, debugging, scanners, development Paperless |
+| [docs/deployment.md](docs/deployment.md) | Container image, production Compose project, configuration, secrets, migrations, health, proxy, backup and operation |
 | [docs/data-storage.md](docs/data-storage.md) | Storage stack, database schema, filesystem paths, container mounts and recovery boundary |
 | [AGENTS.md](AGENTS.md) | Working rules and coding conventions, for people and coding agents |
 | [docs/ui-plan.md](docs/ui-plan.md) | Plan for the screens, step by step |
@@ -40,13 +41,11 @@ All settings live under `Kenny` (the table is in [docs/design.md](docs/design.md
 
 The real `context.json` is private and stays outside Git. Kenny imports it once into PostgreSQL and exports later settings changes atomically; [examples/context.example.json](examples/context.example.json) shows the format with synthetic data.
 
-## Container
-
-The image (`docker build -t kenny:dev .`, see [docs/development.md](docs/development.md#container)) runs as a non-root user, listens on port 8080, keeps job folders, immutable archive blobs and sign-in keys in `/data`, and needs a PostgreSQL (`Kenny__Database__*`). In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise); `archive backfill-done` safely files accepted jobs.
-
 ## Deployment on the NAS
 
-Not done yet. The plan is in [docs/design.md](docs/design.md#deployment-on-the-nas): a Compose project in `/volume1/docker/kenny` based on [deploy/docker-compose.yml](deploy/docker-compose.yml), with Kenny and its PostgreSQL (data in `./postgres`, password in `./postgres_password`, a nightly `pg_dump` into the backup), behind the DSM reverse proxy as `kenny.home.arpa` with a certificate from the existing mkcert CA. The exact deployment commands will be added here, written so that they print no secrets, can be repeated safely and run unattended.
+Not done yet. The image (`docker build -t kenny:local .`) runs as a non-root user on port 8080, keeps its data in `/data` and needs PostgreSQL with `pg_trgm` and `vector`. The production Compose project, [deploy/docker-compose.yml](deploy/docker-compose.yml), and its configuration, migrations, health checks, reverse proxy, backup and operation are in [docs/deployment.md](docs/deployment.md). Images are not published yet.
+
+In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise); `archive backfill-done` safely files accepted jobs.
 
 The local P4 rehearsal is implemented with [tools/recovery-rehearsal.sh](tools/recovery-rehearsal.sh) and [docs/development.md](docs/development.md#local-recovery-rehearsal). It restores synthetic database, job and archive data into an empty local environment; it does not exercise or certify a NAS restore.
 
@@ -70,7 +69,7 @@ That NAS step is owner-run and has not been performed by the local tooling or th
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tools/paperless-dev` | Creates the `kenny` user in the development Paperless |
 | `tests/Kenny.Tests` | All tests |
-| `deploy/` | Compose template for the NAS, the development database (`deploy/dev/compose.yml`) and the container smoke test |
+| `deploy/` | Production Compose project, its environment example and health check, the development database (`deploy/dev/compose.yml`) and the image smoke test |
 | `.devcontainer/` | VS Code development container with .NET, OCR tools, PostgreSQL and isolated named storage |
 | `docs/` | Documentation (above); `docs/context.example.json` is the format reference from the handover |
 | `examples/` | Synthetic examples |
