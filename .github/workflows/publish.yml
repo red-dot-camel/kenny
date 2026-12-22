@@ -1,4 +1,4 @@
-# Publishes the image of a GitHub release to GHCR (docs/deployment.md, "Publishing a release"). Deploys nothing.
+# Publishes a release image and proposes its production digest in a review-only infrastructure PR.
 name: Publish image
 
 on:
@@ -62,6 +62,8 @@ jobs:
     env:
       IMAGE: ghcr.io/red-dot-camel/kenny
       VERSION: ${{ needs.release.outputs.version }}
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,12 +73,14 @@ jobs:
           name: image
           path: ${{ runner.temp }}
       - name: Publish the tested image
+        id: image
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           trap 'skopeo logout ghcr.io' EXIT
           skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"
           digest=$(tools/publish-image.sh "$RUNNER_TEMP/kenny.tar" "$IMAGE" "$VERSION" "$GITHUB_SHA")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
           {
             echo "## Kenny $VERSION"
             echo
@@ -92,8 +96,49 @@ jobs:
       - name: Require a private package
         run: |
           status=$(curl -s -o /dev/null -w '%{http_code}' "https://ghcr.io/token?service=ghcr.io&scope=repository:${IMAGE#ghcr.io/}:pull")
-          if [[ "$status" == 200 ]]; then
-            echo "::error::$IMAGE can be pulled without signing in. Make the package private or delete it."
+          if [[ "$status" != 401 && "$status" != 403 ]]; then
+            echo "::error::Private package verification failed (HTTP $status); anonymous access must be refused with 401 or 403."
             exit 1
           fi
           echo "Anonymous access is refused (HTTP $status)"
+
+  promote:
+    name: Propose production deployment
+    needs: [release, publish]
+    if: ${{ !github.event.release.prerelease && !contains(needs.release.outputs.version, '-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install promotion dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/promotion-tools"
+          "$RUNNER_TEMP/promotion-tools/bin/pip" install --disable-pip-version-check -r tools/release-promotion-requirements.txt
+      - name: Create infrastructure-only installation token
+        id: infrastructure
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.KENNY_PROMOTION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.KENNY_PROMOTION_APP_PRIVATE_KEY }}
+          owner: red-dot-camel
+          repositories: omnom-infrastructure
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Propose the verified immutable image
+        env:
+          GH_TOKEN: ${{ steps.infrastructure.outputs.token }}
+          GHCR_TOKEN: ${{ github.token }}
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/promotion-registry-auth.json
+          VERSION: ${{ needs.release.outputs.version }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+        run: |
+          trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
+          skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"
+          "$RUNNER_TEMP/promotion-tools/bin/python" tools/promote-release.py

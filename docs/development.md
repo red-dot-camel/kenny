@@ -94,6 +94,10 @@ dotnet format --verify-no-changes      # must pass before a commit
 
 `dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf`, `tesseract` or Poppler skip likewise when a tool is missing.
 
+Release promotion has separate synthetic Python regression tests, also run by CI. Their pinned dependency and
+local commands are in [deployment.md](deployment.md#production-promotion-setup); they need no GitHub App credentials
+or live release, and Compose validation uses only the local CLI, not a NAS or running Docker service.
+
 For the faster daily development loop, run the reduced dev suite. It excludes the Docker-backed `Kenny.Tests.Data` namespace and the paid live Mistral test:
 
 ```bash
