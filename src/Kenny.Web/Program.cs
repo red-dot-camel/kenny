@@ -59,6 +59,7 @@ builder.Services.AddOptions<KennyOptions>()
     .ValidateOnStart();
 
 builder.Services.AddKennyCore();
+builder.Services.AddScoped<ResetCircuit>();
 builder.Services.Configure<Kenny.Core.Paperless.DevPaperlessImportOptions>(
     builder.Configuration.GetSection(Kenny.Core.Paperless.DevPaperlessImportOptions.Section));
 // The database is found from the configuration directly: the options are built from the settings stored in it.
@@ -189,6 +190,7 @@ if (databaseStart != DatabaseStartResult.Ready)
 
 if (databaseLease is null)
     throw new InvalidOperationException("The database lease was not acquired.");
+app.Services.GetRequiredService<DatabaseLeaseAccessor>().Set(databaseLease);
 if (command is null)
 {
     try
@@ -224,6 +226,17 @@ app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/_blazor") || context.Request.Path.StartsWithSegments("/healthz"))
+    {
+        await next(context).ConfigureAwait(false);
+        return;
+    }
+    using var operation = await context.RequestServices.GetRequiredService<OperationGate>()
+        .EnterAsync(context.RequestAborted).ConfigureAwait(false);
+    await next(context).ConfigureAwait(false);
+});
 app.Use(async (context, next) =>
 {
     var started = System.Diagnostics.Stopwatch.GetTimestamp();

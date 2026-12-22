@@ -1,6 +1,7 @@
 using ImageMagick;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
+using Kenny.Core.Maintenance;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ public sealed partial class ArchiveThumbnailWarmer(
     ArchiveBlobStore blobs,
     ArchiveThumbnails thumbnails,
     TimeProvider time,
+    OperationGate operationGate,
     ILogger<ArchiveThumbnailWarmer> logger) : BackgroundService
 {
     const int BatchSize = 100;
@@ -57,6 +59,7 @@ public sealed partial class ArchiveThumbnailWarmer(
     /// <summary>Visits the preview selected for each document, creating missing thumbnails.</summary>
     public async Task WarmAsync(CancellationToken cancellationToken)
     {
+        using var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var offset = 0;
         while (true)
@@ -79,6 +82,7 @@ public sealed partial class ArchiveThumbnailWarmer(
 
     async Task WarmOneAsync(Guid assetId, string digest, CancellationToken cancellationToken)
     {
+        using var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (!thumbnails.Exists(digest))

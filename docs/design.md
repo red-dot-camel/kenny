@@ -618,18 +618,24 @@ API, not the real development exporter. Setup, permissions and the private expor
 
 ### Development document reset
 
-The administrator support page can schedule an irreversible document reset in any environment after an explicit typed
-confirmation. This includes production data. Kenny stops; on the next start the reset runs before jobs or the web server
-start. It removes jobs, documents, archive vocabulary, import checkpoints, maintenance sessions, research workspaces,
-job folders and archive blobs. Accounts, settings, explicit correction rules, AI task provenance and the spending
-ledger remain, so the daily
-paid-request limit cannot be reset. External Paperless exports and backups are not touched.
+The administrator support page can irreversibly wipe data in any environment, including production, after typed
+confirmation. Kenny stays running and confirms completion. It clears the current PostgreSQL schema's application
+tables, including settings, correction rules, AI provenance and spending history, as well as job folders and archive
+originals, derivatives and thumbnails. Accounts and migration history remain; account sign-in and scanner selection
+history are cleared. Database extensions and their own tables are not removed.
 
-Kenny processes hold a shared database lease, and a reset requires the exclusive lease; stop all other Kenny processes
-first. The reset refuses changed or unsafe storage paths, links and unexpected storage entries. A failure prevents startup
-and leaves the request pending for retry after the cause is fixed; file deletion and the database transaction cannot be
-atomic, so a failed reset may already have deleted some files. Older Kenny versions and external tools do not take the
-lease and must also be stopped. Completion or failure is recorded in the server log without document content.
+The configured context file, credentials, operational configuration, external Paperless exports and backups are not
+deleted. The configured context remains available in memory and its vocabulary is imported again when needed for new
+work. Other open browser circuits reload after a successful wipe so they do not retain the old displayed state.
+Erasing spending history resets the recorded daily usage to zero. Paid requests remain available immediately under the
+configured daily limit; spending from before the wipe no longer counts toward that limit.
+
+Kenny refuses a reset while work is active or another Kenny process holds its shared database lease; retry after the work
+finishes and stop other processes. Older Kenny versions and external tools do not take the lease and must also be stopped.
+Changed or unsafe storage paths, links and unexpected entries are refused. File deletion and the database transaction
+cannot be atomic: a failed reset may be incomplete and leaves a pending request. Do not add data until the problem is
+fixed and the reset is successfully retried. A restart also retries a pending request before serving; if recovery fails,
+Kenny refuses to start. A reset requested by an older version retains that version's narrower deletion scope.
 
 ## Development loop
 
