@@ -15,6 +15,12 @@ expect user "$(field '{{.Config.User}}')" 1654
 expect version "$(field '{{index .Config.Labels "org.opencontainers.image.version"}}')" "$version"
 expect revision "$(field '{{index .Config.Labels "org.opencontainers.image.revision"}}')" "$revision"
 expect source "$(field '{{index .Config.Labels "org.opencontainers.image.source"}}')" https://github.com/red-dot-camel/kenny
+container=$(docker create "$image")
+docker cp "$container:/app/Kenny.Web.dll" "$work/Kenny.Web.dll"
+docker rm "$container" >/dev/null
+grep -aqF 'SourceRevision' "$work/Kenny.Web.dll" || fail "web assembly has no source revision metadata"
+grep -aqF 'BuildDateUtc' "$work/Kenny.Web.dll" || fail "web assembly has no build date metadata"
+grep -aqF "$revision" "$work/Kenny.Web.dll" || fail "web assembly does not contain the source revision"
 if field '{{range .Config.Env}}{{println .}}{{end}}' | cut -d= -f1 | grep -iE 'token|password|secret|api_?key|keyfile'; then
     fail "the image sets a credential variable"
 fi

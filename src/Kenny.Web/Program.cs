@@ -69,6 +69,7 @@ builder.Services.AddSingleton(provider =>
     return new DatabaseConnection(database);
 });
 builder.Services.AddSingleton<DateDisplay>();
+builder.Services.AddSingleton(BuildInformation.Current);
 builder.Services.AddSingleton<Messages>();
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.Configure<RequestLocalizationOptions>(options =>

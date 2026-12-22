@@ -217,6 +217,10 @@
   <data name="Settings.General" xml:space="preserve"><value>General</value></data>
   <data name="Settings.ArchiveContext" xml:space="preserve"><value>Archive context</value></data>
   <data name="Settings.Accounts" xml:space="preserve"><value>Accounts</value></data>
+  <data name="Settings.About" xml:space="preserve"><value>About</value></data>
+  <data name="About.BuildDate" xml:space="preserve"><value>Build date</value></data>
+  <data name="About.Commit" xml:space="preserve"><value>Source commit</value></data>
+  <data name="About.Unavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="NotFound.Title" xml:space="preserve"><value>Not found</value></data>
   <data name="NotFound.Heading" xml:space="preserve"><value>Kenny sniffed everywhere…</value></data>
   <data name="NotFound.Body" xml:space="preserve"><value>…but this page does not exist.</value></data>
