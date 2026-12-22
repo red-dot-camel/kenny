@@ -241,11 +241,14 @@ dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:PageDelayMs=8000  
 dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:SettleMs=2000     # the HP's pause after each job
 ```
 
-To check a real scanner, add it for one run:
+To check a real scanner, add it under *Settings → Scanners*, or configure it for one run:
 
 ```bash
 dotnet watch --project src/Kenny.Web -- --Kenny:Scanners:1:Name=HP --Kenny:Scanners:1:Url=http://<scanner-ip>
 ```
+
+Once scanner settings have been saved, the database list overrides the configured list; see
+[scanner settings](design.md#scanners-and-capabilities).
 
 ## Development Paperless
 

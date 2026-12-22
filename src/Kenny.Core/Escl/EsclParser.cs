@@ -13,6 +13,8 @@ public static class EsclParser
     public static ScannerCapabilities ParseCapabilities(string xml)
     {
         var root = XDocument.Parse(xml).Root ?? throw new FormatException("ScannerCapabilities document is empty.");
+        if (root.Name != Scan + "ScannerCapabilities")
+            throw new FormatException("The response is not a ScannerCapabilities document.");
         var model = (string?)root.Element(Pwg + "MakeAndModel") ?? "";
 
         var platen = Source(root.Element(Scan + "Platen")?.Element(Scan + "PlatenInputCaps"));
@@ -32,6 +34,8 @@ public static class EsclParser
     public static ScannerStatus ParseStatus(string xml)
     {
         var root = XDocument.Parse(xml).Root ?? throw new FormatException("ScannerStatus document is empty.");
+        if (root.Name != Scan + "ScannerStatus")
+            throw new FormatException("The response is not a ScannerStatus document.");
         var state = ((string?)root.Element(Pwg + "State"))?.Trim() switch
         {
             "Idle" => ScannerState.Idle,

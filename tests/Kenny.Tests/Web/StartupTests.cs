@@ -63,6 +63,22 @@ public sealed class StartupTests
     }
 
     [Fact]
+    public async Task Home_page_places_the_scanner_setup_link_in_the_action_row_when_no_scanner_is_configured()
+    {
+        await using var app = new KennyWebFactory(Prototype);
+        using var client = app.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+        var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), ct);
+        var document = await new HtmlParser().ParseDocumentAsync(html, ct);
+        var scan = Assert.Single(document.QuerySelectorAll("section[aria-labelledby='scan-paper']"));
+
+        Assert.Equal(5, scan.Children.Length);
+        Assert.NotNull(scan.Children[4].QuerySelector("a[href='settings/scanners']"));
+        using var settings = await client.GetAsync(new Uri("/settings/scanners", UriKind.Relative), ct);
+        Assert.Equal(HttpStatusCode.OK, settings.StatusCode);
+    }
+
+    [Fact]
     public async Task Home_page_shows_the_presets_of_the_fake_scanner()
     {
         await using var scanner = new FakeScannerFactory(new Dictionary<string, string?> { ["Platen"] = "false" });

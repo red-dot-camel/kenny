@@ -156,6 +156,8 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
 
     public string For(SettingsProblem problem) => Get(problem);
 
+    public string For(ScannerSettingsProblem problem) => Get(problem);
+
     /// <summary>Stable English command output for the container's account maintenance command.</summary>
     public static string ForCommand(AccountProblem? problem) => problem switch
     {

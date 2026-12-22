@@ -19,5 +19,11 @@ public sealed class SettingsOverlay(SettingsStore store) : IPostConfigureOptions
         ArgumentNullException.ThrowIfNull(options);
         Volatile.Write(ref _defaults, GeneralSettings.From(options));
         store.General.ApplyTo(options);
+        if (store.Scanners is { } scanners)
+        {
+            options.Scanners.Clear();
+            foreach (var scanner in scanners)
+                options.Scanners.Add(scanner);
+        }
     }
 }
