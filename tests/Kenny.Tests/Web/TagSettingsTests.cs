@@ -46,8 +46,11 @@ public sealed class TagSettingsTests
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("ul.divide-y button")));
 
         page.Find("#tag-name").Change("Bezahlt");
-        Assert.True(page.Find("#tag-mode").HasAttribute("disabled"));
-        Assert.Equal(TagMode.Manual.ToString(), page.Find("#tag-mode").GetAttribute("value"));
+        page.WaitForAssertion(() =>
+        {
+            Assert.True(page.Find("#tag-mode").HasAttribute("disabled"));
+            Assert.Equal(TagMode.Manual.ToString(), page.Find("#tag-mode").GetAttribute("value"));
+        });
 
         page.FindAll("ul.divide-y button").Single(b => b.TextContent.Contains("Fahrzeug", StringComparison.Ordinal)).Click();
         page.Find("#tag-remove").Click();
