@@ -1,60 +1,60 @@
-@page "/dev-support"
+@page "/settings/dev-support"
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = KennyClaims.AdminRole)]
-@inject IWebHostEnvironment Environment
 @inject DevPaperlessImport Import
 @inject DevelopmentReset Reset
 
-@if (Environment.IsDevelopment())
-{
-    <PageTitle>@Text["DevSupport.Title"] – Kenny</PageTitle>
+<PageTitle>@Text["Navigation.Settings"] – Kenny</PageTitle>
 
-    <h1>@Text["DevSupport.Title"]</h1>
-    <section class="card mt-6 max-w-3xl">
-        <h2>@Text["DevSupport.ImportHeading"]</h2>
-        <p class="mt-4">@Text["DevSupport.ImportIntro"]</p>
-        <p class="muted mt-2">@Text["DevSupport.ImportHint"]</p>
-        <div class="mt-4 flex flex-wrap gap-2">
-            <button type="button" class="btn btn-primary" @onclick="StartAsync"
-                    disabled="@(_busy || _status.State == DevPaperlessImportState.Running)">@Text["DevSupport.ImportDocuments"]</button>
-            <button type="button" class="btn" @onclick="RefreshAsync" disabled="@_busy">@Text["DevSupport.Refresh"]</button>
-        </div>
-        <p class="mt-4" role="status">@StatusText</p>
-        @if (_status.Result is { } result)
-        {
-            <p class="mt-2">@Text.Format("DevSupport.ImportCounts", result.FiledDocuments, result.ExpectedDocuments, result.FailedDocuments, result.PendingDocuments)</p>
-        }
-        @if (_status.Issues.Count > 0)
-        {
-            <details class="mt-4">
-                <summary>@Text.Format("DevSupport.Issues", _status.Issues.Count)</summary>
-                <ul class="mt-2 text-sm">
-                    @foreach (var issue in _status.Issues.Take(50))
-                    {
-                        <li>@issue.Kind · @issue.Source @issue.Id · @issue.Field · @issue.Reason</li>
-                    }
-                </ul>
-            </details>
-        }
-    </section>
-    <section class="card mt-6 max-w-3xl">
-        <h2>@Text["DevSupport.ResetHeading"]</h2>
-        <p class="mt-4">@Text["DevSupport.ResetIntro"]</p>
-        <p class="mt-2">@Text["DevSupport.ResetHint"]</p>
-        <label class="mt-4 block" for="reset-confirmation">@Text["DevSupport.Confirmation"]</label>
-        <input id="reset-confirmation" class="input mt-2" @bind="_confirmation" />
-        <button type="button" class="btn mt-4" @onclick="ResetAsync"
-                disabled="@(_busy || _confirmation != "DELETE DOCUMENTS")">@Text["DevSupport.Delete"]</button>
-        @if (_resetError)
-        {
-            <p class="alert mt-4" role="alert">@Text["DevSupport.ResetFailed"]</p>
-        }
-    </section>
-}
-else
-{
-    <NotFound />
-}
+<h1>@Text["Navigation.Settings"]</h1>
+<p class="muted mt-1">@Text["DevSupport.Title"]</p>
+
+<div class="mt-6 grid items-start gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
+    <SettingsNav />
+
+    <div class="grid max-w-3xl gap-6">
+        <section class="card max-w-3xl">
+            <h2>@Text["DevSupport.ImportHeading"]</h2>
+            <p class="mt-4">@Text["DevSupport.ImportIntro"]</p>
+            <p class="muted mt-2">@Text["DevSupport.ImportHint"]</p>
+            <div class="mt-4 flex flex-wrap gap-2">
+                <button type="button" class="btn btn-primary" @onclick="StartAsync"
+                        disabled="@(_busy || _status.State == DevPaperlessImportState.Running)">@Text["DevSupport.ImportDocuments"]</button>
+                <button type="button" class="btn" @onclick="RefreshAsync" disabled="@_busy">@Text["DevSupport.Refresh"]</button>
+            </div>
+            <p class="mt-4" role="status">@StatusText</p>
+            @if (_status.Result is { } result)
+            {
+                <p class="mt-2">@Text.Format("DevSupport.ImportCounts", result.FiledDocuments, result.ExpectedDocuments, result.FailedDocuments, result.PendingDocuments)</p>
+            }
+            @if (_status.Issues.Count > 0)
+            {
+                <details class="mt-4">
+                    <summary>@Text.Format("DevSupport.Issues", _status.Issues.Count)</summary>
+                    <ul class="mt-2 text-sm">
+                        @foreach (var issue in _status.Issues.Take(50))
+                        {
+                            <li>@issue.Kind · @issue.Source @issue.Id · @issue.Field · @issue.Reason</li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+        <section class="card max-w-3xl">
+            <h2>@Text["DevSupport.ResetHeading"]</h2>
+            <p class="mt-4">@Text["DevSupport.ResetIntro"]</p>
+            <p class="mt-2">@Text["DevSupport.ResetHint"]</p>
+            <label class="mt-4 block" for="reset-confirmation">@Text["DevSupport.Confirmation"]</label>
+            <input id="reset-confirmation" class="input mt-2" @bind="_confirmation" />
+            <button type="button" class="btn mt-4" @onclick="ResetAsync"
+                    disabled="@(_busy || _confirmation != "DELETE DOCUMENTS")">@Text["DevSupport.Delete"]</button>
+            @if (_resetError)
+            {
+                <p class="alert mt-4" role="alert">@Text["DevSupport.ResetFailed"]</p>
+            }
+        </section>
+    </div>
+</div>
 
 @code {
     [CascadingParameter]
@@ -82,8 +82,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        if (Environment.IsDevelopment())
-            await RefreshAsync();
+        await RefreshAsync();
     }
 
     async Task<SignedInUser?> UserAsync()

@@ -7,9 +7,8 @@ using Microsoft.Extensions.Options;
 
 namespace Kenny.Core.Paperless;
 
-/// <summary>Runs a verified development-only import independently of the browser circuit.</summary>
+/// <summary>Runs a verified import of the development Paperless archive independently of the browser circuit.</summary>
 public sealed partial class DevPaperlessImport(
-    IHostEnvironment environment,
     IHostApplicationLifetime lifetime,
     IOptions<KennyOptions> configured,
     IOptionsMonitor<KennyOptions> current,
@@ -33,7 +32,7 @@ public sealed partial class DevPaperlessImport(
     {
         if (caller is null || !await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
             return DevPaperlessImportState.Unauthorized;
-        if (!environment.IsDevelopment() || !IsDevelopmentTarget(configured.Value.Paperless)
+        if (!IsDevelopmentTarget(configured.Value.Paperless)
             || !IsDevelopmentTarget(current.CurrentValue.Paperless))
             return DevPaperlessImportState.InvalidTarget;
 
@@ -71,7 +70,7 @@ public sealed partial class DevPaperlessImport(
     /// <summary>Reads a progress snapshot without returning private source values.</summary>
     public async Task<DevPaperlessImportStatus> GetAsync(SignedInUser? caller, CancellationToken cancellationToken)
     {
-        if (!environment.IsDevelopment() || !await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
+        if (!await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
             return new(DevPaperlessImportState.Unauthorized);
         DevPaperlessImportState state;
         PaperlessProblem? problem;

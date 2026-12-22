@@ -428,7 +428,7 @@ token file:
 env Kenny__Paperless__TokenFile="$HOME/.config/kenny/paperless_import_token" dotnet watch --project src/Kenny.Web
 ```
 
-Sign in to Kenny as an administrator, open `http://localhost:5080/dev-support` directly, select **Import
+Sign in to Kenny as an administrator, open **Settings → Development support**, select **Import
 documents**, and use **Refresh status**. Kenny first compares the export with the development API; a missing
 permission or mismatch stops filing. An unavailable export means the configured directory, `manifest.json` or an
 original cannot be read. The page shows mapping issues without source values.
@@ -440,11 +440,12 @@ export is rejected once this import is prepared. Import behavior and limitations
 
 #### Reset development documents
 
-On `/dev-support`, an administrator can type `DELETE DOCUMENTS` and select **Delete documents and stop Kenny**.
-Stop any other Kenny processes or external tools using the same database or storage, then restart Kenny. The reset
-finishes before the server starts; check the server log for completion. It is irreversible and does not delete external
-exports or backups. Accounts, settings and the spending ledger are retained. If the reset fails, Kenny refuses to start
-until the cause is fixed and the pending reset succeeds on a later start. See
+In **Settings → Development support**, an administrator can type `DELETE DOCUMENTS` and select **Delete documents and
+stop Kenny**. Stop any other Kenny processes or external tools using the same database or storage, then restart Kenny.
+The reset deletes all documents in the current Kenny instance, including production data, and finishes before the server
+starts; check the server log for completion. It is irreversible and does not delete external exports or backups.
+Accounts, settings and the spending ledger are retained. If the reset fails, Kenny refuses to start until the cause is
+fixed and the pending reset succeeds on a later start. See
 [design.md](design.md#development-document-reset) for the full scope and safeguards.
 
 ## Parity fixtures

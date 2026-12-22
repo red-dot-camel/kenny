@@ -103,7 +103,7 @@ public sealed class DevelopmentResetTests
     }
 
     [Fact]
-    public async Task Reset_requires_development_an_active_admin_and_exact_confirmation()
+    public async Task Reset_requires_an_active_admin_and_exact_confirmation_in_every_environment()
     {
         using var fixture = new Fixture();
         var admin = await fixture.CreateUserAsync(true);
@@ -113,10 +113,10 @@ public sealed class DevelopmentResetTests
         Assert.False(await fixture.Reset.ScheduleAsync(admin, "delete documents", Ct));
         Assert.False(await fixture.Reset.ScheduleAsync(admin with { SecurityStamp = "stale" }, "DELETE DOCUMENTS", Ct));
         fixture.Environment.EnvironmentName = "Production";
-        Assert.False(await fixture.Reset.ScheduleAsync(admin, "DELETE DOCUMENTS", Ct));
-        Assert.False(fixture.Lifetime.Stopped);
+        Assert.True(await fixture.Reset.ScheduleAsync(admin, "DELETE DOCUMENTS", Ct));
+        Assert.True(fixture.Lifetime.Stopped);
         await using var db = fixture.Database.CreateDbContext();
-        Assert.Empty(await db.Settings.ToListAsync(Ct));
+        Assert.Single(await db.Settings.ToListAsync(Ct));
     }
 
     [Fact]

@@ -13,7 +13,7 @@ using Npgsql;
 
 namespace Kenny.Core.Maintenance;
 
-/// <summary>Schedules and completes a development-only document reset before the server starts.</summary>
+/// <summary>Schedules and completes a document reset before the server starts.</summary>
 public sealed partial class DevelopmentReset(
     IHostEnvironment environment,
     IHostApplicationLifetime lifetime,
@@ -33,7 +33,7 @@ public sealed partial class DevelopmentReset(
     /// <summary>Schedules a reset for the next start and stops this server.</summary>
     public async Task<bool> ScheduleAsync(SignedInUser? caller, string confirmation, CancellationToken cancellationToken)
     {
-        if (!environment.IsDevelopment() || confirmation != Confirmation || caller is null)
+        if (confirmation != Confirmation || caller is null)
             return false;
 
         try
@@ -66,8 +66,6 @@ public sealed partial class DevelopmentReset(
     /// <summary>Completes a pending reset exclusively, or refuses to start if it cannot be completed safely.</summary>
     public async Task<bool> CompletePendingAsync(DatabaseLease lease, CancellationToken cancellationToken)
     {
-        if (!environment.IsDevelopment())
-            return false;
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var row = await db.Settings.FindAsync([Key], cancellationToken).ConfigureAwait(false);
         if (row is null)

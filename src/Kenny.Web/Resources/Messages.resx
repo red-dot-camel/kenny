@@ -548,7 +548,7 @@
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>Filed {0} of {1} documents; {2} failed, {3} pending.</value></data>
   <data name="DevSupport.Issues" xml:space="preserve"><value>Source mapping issues ({0}; first 50 shown)</value></data>
   <data name="DevSupport.ResetHeading" xml:space="preserve"><value>Reset documents</value></data>
-  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Permanently delete all documents, jobs, imports and their stored files. Accounts, settings, correction rules and the spending ledger are kept. This cannot be undone.</value></data>
+  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Permanently delete all documents, jobs, imports and their stored files in this Kenny instance, including production data. Accounts, settings, correction rules and the spending ledger are kept. This cannot be undone.</value></data>
   <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny will stop. Restart him to complete the reset before any work resumes. Stop any other Kenny processes using this database first.</value></data>
   <data name="DevSupport.Confirmation" xml:space="preserve"><value>Type DELETE DOCUMENTS to confirm</value></data>
   <data name="DevSupport.Delete" xml:space="preserve"><value>Delete documents and stop Kenny</value></data>

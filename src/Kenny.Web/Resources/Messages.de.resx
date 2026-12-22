@@ -548,7 +548,7 @@
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>{0} von {1} Dokumenten abgelegt; {2} fehlgeschlagen, {3} ausstehend.</value></data>
   <data name="DevSupport.Issues" xml:space="preserve"><value>Quellzuordnungsprobleme ({0}; die ersten 50 werden angezeigt)</value></data>
   <data name="DevSupport.ResetHeading" xml:space="preserve"><value>Dokumente zurücksetzen</value></data>
-  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Alle Dokumente, Aufträge, Importe und gespeicherten Dateien dauerhaft löschen. Konten, Einstellungen, Korrekturregeln und das Kostenbuch bleiben erhalten. Dies kann nicht rückgängig gemacht werden.</value></data>
+  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Alle Dokumente, Aufträge, Importe und gespeicherten Dateien in dieser Kenny-Instanz dauerhaft löschen, einschließlich Produktivdaten. Konten, Einstellungen, Korrekturregeln und das Kostenbuch bleiben erhalten. Dies kann nicht rückgängig gemacht werden.</value></data>
   <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny wird beendet. Starte ihn neu, um das Zurücksetzen abzuschließen, bevor Arbeit fortgesetzt wird. Beende zuerst andere Kenny-Prozesse, die diese Datenbank verwenden.</value></data>
   <data name="DevSupport.Confirmation" xml:space="preserve"><value>Gib DELETE DOCUMENTS zur Bestätigung ein</value></data>
   <data name="DevSupport.Delete" xml:space="preserve"><value>Dokumente löschen und Kenny beenden</value></data>
