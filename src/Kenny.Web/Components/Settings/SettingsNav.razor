@@ -4,6 +4,7 @@
     <ul class="flex gap-1 overflow-x-auto lg:flex-col">
         @Item("settings", Text["Settings.General"])
         @Item("settings/scanners", Text["ScannerSettings.Title"])
+        @Item("settings/tags", Text["Settings.Tags"])
         @Item("settings/archive-context", Text["Settings.ArchiveContext"])
         @* Only admins manage accounts (decision 25); the page itself also requires the role. *@
         <AuthorizeView Roles="@KennyClaims.AdminRole">

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Kenny.Core.Ai;
+using Kenny.Core.Tags;
 using Microsoft.Extensions.Logging;
 
 namespace Kenny.Core.Jobs;
@@ -15,6 +16,7 @@ public sealed partial class ReviewNavigator(
     JobFolders folders,
     ReviewDrafts drafts,
     ArchiveContextProvider contexts,
+    TagStore tags,
     JobRunner runner,
     ILogger<ReviewNavigator> logger)
 {
@@ -53,7 +55,8 @@ public sealed partial class ReviewNavigator(
         var mistral = await folders.ReadTextAsync(jobId, JobFolders.MistralText, cancellationToken).ConfigureAwait(false);
         var proposal = await processor.ProposalAsync(jobId, cancellationToken).ConfigureAwait(false);
         var (draft, save) = await drafts.OpenAsync(jobId, cancellationToken).ConfigureAwait(false);
-        return new ReviewSnapshot(job, pages, embedded, tesseract, mistral, proposal, contexts.Get(), draft, save.Status);
+        var tagNames = await tags.NamesAsync(cancellationToken).ConfigureAwait(false);
+        return new ReviewSnapshot(job, pages, embedded, tesseract, mistral, proposal, contexts.Get(), tagNames, draft, save.Status);
     }
 
     /// <summary>

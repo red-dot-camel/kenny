@@ -37,8 +37,9 @@ public sealed class DevelopmentResetTests
         {
             db.Jobs.Add(new Job { Id = jobId, User = "admin", Scanner = "fake", Preset = "fake" });
             var tag = new DocumentTag { Name = "Synthetic" };
+            var defined = new DocumentTag { Name = "Synthetic rule", Rule = "Synthetische Regel." };
             var field = new DocumentField { Name = "Synthetic field", Kind = DocumentFieldKind.Text };
-            db.AddRange(tag, field);
+            db.AddRange(tag, defined, field);
             db.Settings.Add(new SettingRow { Key = "general", Json = "{}", ChangedBy = "admin", Changed = DateTimeOffset.UtcNow });
             db.Costs.Add(new Cost { Time = DateTimeOffset.UtcNow, MicroUsd = 100 });
             db.PaperlessImportJobs.Add(new PaperlessImportJob
@@ -96,7 +97,8 @@ public sealed class DevelopmentResetTests
         Assert.Empty(await result.PaperlessImportJobs.ToListAsync(Ct));
         Assert.Empty(await result.ResearchWorkspaces.ToListAsync(Ct));
         Assert.Empty(await result.Set<DocumentField>().ToListAsync(Ct));
-        Assert.Empty(await result.Set<DocumentTag>().ToListAsync(Ct));
+        // A tag definition is a setting; plain vocabulary goes with the documents.
+        Assert.Equal("Synthetic rule", Assert.Single(await result.Set<DocumentTag>().ToListAsync(Ct)).Name);
         Assert.False(Directory.Exists(folder));
         Assert.False(File.Exists(blob));
         Assert.False(File.Exists(thumbnail));

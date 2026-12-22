@@ -5,7 +5,7 @@
 {
     <div class="mt-2 flex flex-wrap items-start gap-2 rounded-lg bg-honey-100/70 px-3 py-2 text-sm text-honey-800">
         <span class="min-w-0 flex-1">
-            <strong>@Text["ReviewSuggestion.HeldBack"]</strong> @check.Value
+            <strong>@Text[check.Reason == ReviewReason.SuggestOnly ? "ReviewSuggestion.Suggested" : "ReviewSuggestion.HeldBack"]</strong> @check.Value
             @if (check.Reason is { } reason)
             {
                 <span class="block">@Text.For(reason)</span>
