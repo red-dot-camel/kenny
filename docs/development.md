@@ -1,6 +1,6 @@
 # Kenny: development
 
-Everything needed to build, run and test Kenny on the workstation. Development builds, runs and tests Kenny **locally** (owner, 2026-12-19); the Docker image is built only on request and for deployment. The working rules and coding conventions are in [AGENTS.md](../AGENTS.md), the design and the owner's decisions in [design.md](design.md).
+Everything needed to build, run and test Kenny on the workstation. Development builds, runs and tests Kenny **locally** (owner, 2026-12-19); the Docker image is built locally only on request, and by GitHub Actions for deployment. The working rules and coding conventions are in [AGENTS.md](../AGENTS.md), the design and the owner's decisions in [design.md](design.md).
 
 ## Prerequisites
 
@@ -102,7 +102,7 @@ dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
   --filter-not-class Kenny.Tests.Live.LiveMistralTests
 ```
 
-GitHub Actions runs this dev suite for pushes and pull requests targeting `dev`. It runs the full test project for pushes and pull requests targeting `main`. The workflow installs the OCR/PDF tools, verifies Docker and keeps live Mistral requests disabled.
+GitHub Actions runs the full test project, with live Mistral requests disabled, on every pull request and on pushes to `main`, and builds and tests the production image; see [deployment.md](deployment.md#github-actions). Pushes to `dev` run nothing: their pull requests were already tested.
 
 ### Logging
 
@@ -455,11 +455,13 @@ Add a case to `tests/Kenny.Tests/Rules/Parity/cases.json` for every rule change,
 
 ## Container
 
-Built on request only:
+Built locally on request only; GitHub Actions builds it for pull requests, `main` and releases:
 
 ```bash
 docker build -t kenny:local .
 docker run --rm --entrypoint /app/smoke-test.sh kenny:local    # checks Blazor's script and the OCR tools in the image
 ```
+
+The [full image test](deployment.md#testing-the-image) runs it on Docker Engine 24.0.2 with the production Compose project.
 
 The image needs a PostgreSQL to start, so run it with the production Compose project: see [deployment.md](deployment.md), which also describes the image, its configuration and the migration step. To try it locally, set `KENNY_DIR` to a scratch folder with synthetic data.
