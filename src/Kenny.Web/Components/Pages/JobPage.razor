@@ -723,6 +723,9 @@ else
             return;
         _ = InvokeAsync(async () =>
         {
+            using var operation = await Gate.EnterAsync(CancellationToken.None);
+            if (ResetCircuit.IsStale)
+                return;
             // The page may have moved on to the next review meanwhile.
             if (jobId != Id)
                 return;

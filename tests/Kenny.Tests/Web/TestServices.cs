@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Resources;
+using Kenny.Core.Maintenance;
 using Kenny.Web;
+using Kenny.Web.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Localization;
 
 namespace Kenny.Tests.Web;
@@ -12,6 +15,9 @@ public static class TestServices
     {
         services.AddSingleton<IStringLocalizer<Messages>, EnglishMessagesLocalizer>();
         services.AddSingleton<Messages>();
+        services.TryAddSingleton<OperationGate>();
+        services.TryAddSingleton<ResetNotifications>();
+        services.TryAddScoped<ResetCircuit>();
         return services;
     }
 

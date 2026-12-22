@@ -107,7 +107,7 @@ public sealed class ArchiveThumbnailsTests
         using var folder = new TempFolder();
         var blobs = new ArchiveBlobStore(folder.Path);
         var thumbnails = new ArchiveThumbnails(blobs);
-        using var warmer = new ArchiveThumbnailWarmer(database, blobs, thumbnails, TimeProvider.System,
+        using var warmer = new ArchiveThumbnailWarmer(database, blobs, thumbnails, TimeProvider.System, new Kenny.Core.Maintenance.OperationGate(),
             NullLogger<ArchiveThumbnailWarmer>.Instance);
         await using (var db = database.CreateDbContext())
         {
@@ -154,7 +154,7 @@ public sealed class ArchiveThumbnailsTests
         using var folder = new TempFolder();
         var blobs = new ArchiveBlobStore(folder.Path);
         var thumbnails = new ArchiveThumbnails(blobs);
-        using var warmer = new ArchiveThumbnailWarmer(database, blobs, thumbnails, TimeProvider.System,
+        using var warmer = new ArchiveThumbnailWarmer(database, blobs, thumbnails, TimeProvider.System, new Kenny.Core.Maintenance.OperationGate(),
             NullLogger<ArchiveThumbnailWarmer>.Instance);
         await using (var db = database.CreateDbContext())
         {

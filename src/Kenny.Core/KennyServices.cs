@@ -115,6 +115,7 @@ public static class KennyServices
         services.AddDbContextFactory<KennyDb>((provider, db) =>
             KennyDb.Configure(db, provider.GetRequiredService<DatabaseConnection>().ConnectionString));
         services.AddSingleton<DatabaseStartup>();
+        services.AddSingleton<DatabaseLeaseAccessor>();
         services.AddSingleton<JobEvents>();
         services.AddSingleton<JobStore>();
         services.AddSingleton<DocumentReader>();
@@ -129,6 +130,8 @@ public static class KennyServices
         services.AddSingleton<IResearchEvidenceRetriever, HybridResearchEvidenceRetriever>();
         services.AddSingleton<AskKenny>();
         services.AddSingleton<MaintenanceSuggestionService>();
+        services.AddSingleton<OperationGate>();
+        services.AddSingleton<ResetNotifications>();
         services.AddSingleton<DevelopmentReset>();
         services.AddSingleton<CorrectionReuseService>();
         services.AddSingleton<MaintenanceSessionService>();

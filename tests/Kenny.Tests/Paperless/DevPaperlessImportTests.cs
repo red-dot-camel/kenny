@@ -15,7 +15,7 @@ public sealed class DevPaperlessImportTests
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Verified_export_is_imported_in_the_background_and_replay_does_not_duplicate()
+    public async Task Production_admin_can_import_verified_development_export_and_replay_does_not_duplicate()
     {
         using var folder = new TempFolder();
         using var fake = new FakePaperless { PageSize = 1 };
@@ -27,7 +27,7 @@ public sealed class DevPaperlessImportTests
         var parent = fake.AddLabel(fake.Tags, "Synthetic parent");
         first.Tags.Add(fake.AddLabel(fake.Tags, "Synthetic child", parent.Id).Id);
         await WriteExportAsync(folder.Path, fake);
-        await using var factory = Factory(folder.Path, fake);
+        await using var factory = Factory(folder.Path, fake, "Production");
         var accounts = factory.Services.GetRequiredService<AccountService>();
         var admin = (await accounts.CreateAsync("importer", null, "synthetic-password-1", true, null, Ct)).Account;
         Assert.NotNull(admin);
@@ -86,10 +86,10 @@ public sealed class DevPaperlessImportTests
     }
 
     [Theory]
-    [InlineData("Testing", "https://dev.paperless.home.arpa")]
     [InlineData("Development", "https://paperless.home.arpa")]
-    [InlineData("Development", "http://dev.paperless.home.arpa")]
-    public async Task Import_is_refused_outside_development_or_for_a_different_target(string environment, string target)
+    [InlineData("Production", "https://paperless.home.arpa")]
+    [InlineData("Production", "http://dev.paperless.home.arpa")]
+    public async Task Import_is_refused_for_a_different_target(string environment, string target)
     {
         using var folder = new TempFolder();
         using var fake = new FakePaperless();

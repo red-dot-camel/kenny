@@ -580,11 +580,14 @@
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>{0} von {1} Dokumenten abgelegt; {2} fehlgeschlagen, {3} ausstehend.</value></data>
   <data name="DevSupport.Issues" xml:space="preserve"><value>Quellzuordnungsprobleme ({0}; die ersten 50 werden angezeigt)</value></data>
   <data name="DevSupport.ResetHeading" xml:space="preserve"><value>Dokumente zurücksetzen</value></data>
-  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Alle Dokumente, Aufträge, Importe und gespeicherten Dateien dauerhaft löschen. Konten, Einstellungen, Korrekturregeln und das Kostenbuch bleiben erhalten. Dies kann nicht rückgängig gemacht werden.</value></data>
-  <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny wird beendet. Starte ihn neu, um das Zurücksetzen abzuschließen, bevor Arbeit fortgesetzt wird. Beende zuerst andere Kenny-Prozesse, die diese Datenbank verwenden.</value></data>
+  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Alle Dokumente, Aufträge, Einstellungen, den Verlauf und gespeicherte Dateien in dieser Kenny-Instanz dauerhaft löschen, einschließlich Produktivdaten und Vorschaubildern. Konten bleiben erhalten. Dies kann nicht rückgängig gemacht werden.</value></data>
+  <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny bleibt aktiv. Warte, bis laufende Arbeiten beendet sind, und beende andere Kenny-Prozesse, die diese Datenbank verwenden. Das Löschen der Kostenhistorie setzt den heute erfassten Verbrauch auf null; bezahlte Anfragen bleiben verfügbar.</value></data>
   <data name="DevSupport.Confirmation" xml:space="preserve"><value>Gib DELETE DOCUMENTS zur Bestätigung ein</value></data>
-  <data name="DevSupport.Delete" xml:space="preserve"><value>Dokumente löschen und Kenny beenden</value></data>
-  <data name="DevSupport.ResetFailed" xml:space="preserve"><value>Das Zurücksetzen konnte nicht geplant werden. Prüfe deinen Administratorzugriff und die Serverprotokolle.</value></data>
+  <data name="DevSupport.Delete" xml:space="preserve"><value>Alle Daten außer Konten löschen</value></data>
+  <data name="DevSupport.ResetFailed" xml:space="preserve"><value>Das Zurücksetzen ist fehlgeschlagen und möglicherweise unvollständig. Füge keine Daten hinzu, bis du die Serverprotokolle geprüft und das Zurücksetzen erfolgreich wiederholt hast.</value></data>
+  <data name="DevSupport.ResetComplete" xml:space="preserve"><value>Daten gelöscht. Konten bleiben erhalten.</value></data>
+  <data name="DevSupport.ResetBusy" xml:space="preserve"><value>Arbeiten laufen noch oder ein anderer Kenny-Prozess ist verbunden. Beende diese und versuche es erneut.</value></data>
+  <data name="DevSupport.ResetRefused" xml:space="preserve"><value>Das Zurücksetzen wurde abgelehnt. Prüfe deinen Administratorzugriff, die Bestätigung und ein eventuell ausstehendes Zurücksetzen.</value></data>
   <data name="DevSupport.Status.Ready" xml:space="preserve"><value>Bereit zum Import.</value></data>
   <data name="DevSupport.Status.Running" xml:space="preserve"><value>Der Import läuft auf dem Server.</value></data>
   <data name="DevSupport.Status.Completed" xml:space="preserve"><value>Import abgeschlossen und abgeglichen.</value></data>

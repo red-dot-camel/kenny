@@ -3,6 +3,7 @@ using System.Data.Common;
 using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
 using Kenny.Core.Escl;
+using Kenny.Core.Maintenance;
 using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -27,6 +28,8 @@ public sealed partial class JobRunner(
     ReviewDocumentFiler filer,
     ScanTimings timings,
     IOptionsMonitor<KennyOptions> options,
+    OperationGate operationGate,
+    ArchiveContextStore archiveContext,
     ScannerSettingsGate scannerSettingsGate,
     TimeProvider time,
     ILogger<JobRunner> logger) : IHostedService, IDisposable
@@ -45,6 +48,7 @@ public sealed partial class JobRunner(
     public async Task<Job> EnqueuePdfAsync(Job job, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
+        await archiveContext.InitializeAfterResetAsync(cancellationToken).ConfigureAwait(false);
         var queued = await store.AddPdfAsync(job, cancellationToken).ConfigureAwait(false);
         StartProcessing(queued.Id);
         return queued;
@@ -54,6 +58,7 @@ public sealed partial class JobRunner(
     public async Task<JobStart> StartAsync(string user, string scannerName, string presetId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
+        await archiveContext.InitializeAfterResetAsync(cancellationToken).ConfigureAwait(false);
         LogStartingCapture(scannerName, presetId);
         Job job;
         await scannerSettingsGate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -117,7 +122,8 @@ public sealed partial class JobRunner(
         if (preset is null)
             return JobCommandResult.UnknownPreset;
 
-        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token));
+        var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
+        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token), operation);
         if (!_running.TryAdd(jobId, run))
         {
             run.Dispose();
@@ -295,7 +301,9 @@ public sealed partial class JobRunner(
 
     void StartProcessing(string jobId)
     {
-        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token));
+        var operation = operationGate.TryEnter()
+            ?? throw new InvalidOperationException("Processing cannot start during maintenance.");
+        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token), operation);
         if (!_running.TryAdd(jobId, run))
         {
             run.Dispose();
@@ -520,6 +528,7 @@ public sealed partial class JobRunner(
 
     async Task CleanUpAsync(bool startup, CancellationToken cancellationToken)
     {
+        using var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
         var cutoff = time.GetUtcNow().AddDays(-options.CurrentValue.Jobs.RetentionDays);
         var candidates = await store.FindAsync(j => j.State != JobState.Cancelled
             && (startup || (j.Updated < cutoff && !j.Scanning && j.State != JobState.Processing)), cancellationToken).ConfigureAwait(false);
@@ -573,11 +582,15 @@ public sealed partial class JobRunner(
         }
     }
 
-    sealed class RunningWork(CancellationTokenSource cancellation) : IDisposable
+    sealed class RunningWork(CancellationTokenSource cancellation, IDisposable operation) : IDisposable
     {
         public CancellationTokenSource Cancellation { get; } = cancellation;
         public Task Task { get; set; } = Task.CompletedTask;
-        public void Dispose() => Cancellation.Dispose();
+        public void Dispose()
+        {
+            Cancellation.Dispose();
+            operation.Dispose();
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} created on {Scanner} with preset {Preset}")]

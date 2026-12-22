@@ -38,4 +38,13 @@ public sealed class Account
 
     public string? LastScanner { get; set; }
     public string? LastPreset { get; set; }
+
+    /// <summary>
+    /// The paid AI amount that belongs to this local day but whose cost history was erased by a data reset.
+    /// It is an aggregate guard, never request provenance, and all accounts carry the same current value.
+    /// </summary>
+    public long DailySpendFloorMicroUsd { get; set; }
+
+    /// <summary>The local date to which <see cref="DailySpendFloorMicroUsd"/> belongs.</summary>
+    public DateOnly? DailySpendFloorDate { get; set; }
 }

@@ -580,11 +580,14 @@
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>Filed {0} of {1} documents; {2} failed, {3} pending.</value></data>
   <data name="DevSupport.Issues" xml:space="preserve"><value>Source mapping issues ({0}; first 50 shown)</value></data>
   <data name="DevSupport.ResetHeading" xml:space="preserve"><value>Reset documents</value></data>
-  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Permanently delete all documents, jobs, imports and their stored files. Accounts, settings, correction rules and the spending ledger are kept. This cannot be undone.</value></data>
-  <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny will stop. Restart him to complete the reset before any work resumes. Stop any other Kenny processes using this database first.</value></data>
+  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Permanently delete all documents, jobs, settings, history and their stored files in this Kenny instance, including production data and thumbnails. Accounts are kept. This cannot be undone.</value></data>
+  <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny stays running. Wait for active work to finish and stop any other Kenny processes using this database. Deleting spending history resets today's recorded usage to zero; paid requests remain available.</value></data>
   <data name="DevSupport.Confirmation" xml:space="preserve"><value>Type DELETE DOCUMENTS to confirm</value></data>
-  <data name="DevSupport.Delete" xml:space="preserve"><value>Delete documents and stop Kenny</value></data>
-  <data name="DevSupport.ResetFailed" xml:space="preserve"><value>The reset could not be scheduled. Check your administrator access and server logs.</value></data>
+  <data name="DevSupport.Delete" xml:space="preserve"><value>Delete all data except accounts</value></data>
+  <data name="DevSupport.ResetFailed" xml:space="preserve"><value>The reset failed and may be incomplete. Do not add data until you have checked the server logs and successfully retried the reset.</value></data>
+  <data name="DevSupport.ResetComplete" xml:space="preserve"><value>Data wiped. Accounts were kept.</value></data>
+  <data name="DevSupport.ResetBusy" xml:space="preserve"><value>Work is still running or another Kenny process is connected. Stop it and try again.</value></data>
+  <data name="DevSupport.ResetRefused" xml:space="preserve"><value>The reset was refused. Check your administrator access, confirmation and any pending reset.</value></data>
   <data name="DevSupport.Status.Ready" xml:space="preserve"><value>Ready to import.</value></data>
   <data name="DevSupport.Status.Running" xml:space="preserve"><value>Import is running on the server.</value></data>
   <data name="DevSupport.Status.Completed" xml:space="preserve"><value>Import completed and reconciled.</value></data>

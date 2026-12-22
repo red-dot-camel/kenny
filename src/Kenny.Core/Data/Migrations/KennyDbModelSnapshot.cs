@@ -43,6 +43,14 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created");
 
+                    b.Property<DateOnly?>("DailySpendFloorDate")
+                        .HasColumnType("date")
+                        .HasColumnName("daily_spend_floor_date");
+
+                    b.Property<long>("DailySpendFloorMicroUsd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("daily_spend_floor_micro_usd");
+
                     b.Property<bool>("Disabled")
                         .HasColumnType("boolean")
                         .HasColumnName("disabled");

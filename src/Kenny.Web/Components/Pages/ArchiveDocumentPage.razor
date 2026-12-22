@@ -264,6 +264,9 @@ else
     [JSInvokable]
     public async Task SaveShortcutAsync()
     {
+        using var operation = await Gate.EnterAsync(CancellationToken.None);
+        if (ResetCircuit.IsStale)
+            return;
         var saving = ConfirmAsync();
         StateHasChanged();
         await saving;

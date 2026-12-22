@@ -628,14 +628,15 @@ GitHub Actions runs all tests except the paid live one on pull requests and push
 
 ### Development Paperless
 
-The unlinked `/dev-support` page is available only in the Development environment to signed-in administrators. Its
-import is restricted to `https://dev.paperless.home.arpa`, with an empty `Paperless:HostHeader`. It reads a complete,
+The Settings → Development support page is available to signed-in administrators in every environment for now. Its
+import is restricted to `https://dev.paperless.home.arpa`, with an empty `Paperless:HostHeader`; it files documents
+from development Paperless into the current Kenny instance, owned by the importing administrator. It reads a complete,
 unsplit directory export, excludes trashed documents and deleted notes and field values, and checks its active inventory,
 metadata and original hashes against the read-only Paperless API before filing anything. A restricted token or
 inconsistent export stops the run. The server continues independently of the browser, and a repeat with the same export
 and owner resumes checkpoints without duplicates.
 
-The importing administrator owns the imported documents. Supported metadata is mapped into Kenny; the covered source
+Supported metadata is mapped into Kenny; the covered source
 metadata, including document-wide text, notes and unsupported custom-field values, is also retained with each document.
 The text is searchable and shown with the notes without inventing page citations. Mapping issues are shown on the
 support page. Original Paperless permissions, versions, derivatives and relationships without a Kenny target are not
@@ -645,17 +646,27 @@ API, not the real development exporter. Setup, permissions and the private expor
 
 ### Development document reset
 
-The Development-only administrator support page can schedule an irreversible document reset after an explicit typed
-confirmation. Kenny stops; on the next start the reset runs before jobs or the web server start. It removes jobs,
-documents, archive vocabulary, import checkpoints, maintenance sessions, research workspaces, job folders and archive
-blobs. Accounts, settings, tags with a definition, explicit correction rules, AI task provenance and the spending ledger remain, so the daily
-paid-request limit cannot be reset. External Paperless exports and backups are not touched.
+The administrator support page can irreversibly wipe data in any environment, including production, after typed
+confirmation. Kenny stays running and confirms completion. It clears the current PostgreSQL schema's application
+tables, including settings, correction rules, AI provenance and spending history, as well as job folders and archive
+originals, derivatives and thumbnails. Accounts and migration history remain; account sign-in and scanner selection
+history are cleared. Database extensions and their own tables are not removed.
 
-Kenny processes hold a shared database lease, and a reset requires the exclusive lease; stop all other Kenny processes
-first. The reset refuses changed or unsafe storage paths, links and unexpected storage entries. A failure prevents startup
-and leaves the request pending for retry after the cause is fixed; file deletion and the database transaction cannot be
-atomic, so a failed reset may already have deleted some files. Older Kenny versions and external tools do not take the
-lease and must also be stopped. Completion or failure is recorded in the server log without document content.
+The configured context file, credentials, operational configuration, external Paperless exports and backups are not
+deleted. The configured context remains available in memory and its vocabulary is imported again when needed for new
+work. Other open browser circuits reload after a successful wipe so they do not retain the old displayed state.
+Erasing the `costs` rows also erases request history, but the amount spent on the current local day survives as one
+aggregate guard on every account. Paid requests cannot use the reset to exceed the configured daily limit. The floor has
+no provider, job or request IDs, is never logged, expires at local midnight, and is removed only with the account.
+
+Kenny refuses a reset while work is active or another Kenny process holds its shared database lease; retry after the work
+finishes and stop other processes. Older Kenny versions and external tools do not take the lease and must also be stopped.
+Changed or unsafe storage paths, links and unexpected entries are refused. File deletion and the database transaction
+cannot be atomic: a failed reset may be incomplete and leaves a pending request. Do not add data until the problem is
+fixed and the reset is successfully retried. A restart also retries a pending request before serving; if recovery fails,
+Kenny refuses to start. A reset requested by an older version retains that version's narrower deletion scope. The
+current version clears tag definitions with the rest of the database settings; the configured archive context seeds
+the OmNom tag rules again when new work next needs it.
 
 ## Development loop
 
@@ -728,7 +739,7 @@ Build on [classic archive search](#classic-archive-search) with saved searches, 
 
 **Status:** development support and synthetic/resumable import are implemented. The real export rehearsal and owner-operated NAS cutover remain open.
 
-The development-only support page combines the P1 coverage check, an unsplit exporter projection, P2 mapping and the
+The administrator support page combines the P1 coverage check, an unsplit exporter projection, P2 mapping and the
 resumable P3 filing run. The integration has synthetic coverage but still needs a real development-export rehearsal.
 It does not request AI enrichment. Keep optional quality assessment and AI enrichment separate.
 

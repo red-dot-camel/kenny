@@ -45,6 +45,28 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
     public Task SaveGeneralAsync(GeneralSettings settings, string changedBy, CancellationToken cancellationToken) =>
         SaveAsync(GeneralKey, settings, changedBy, cancellationToken);
 
+    /// <summary>Discards cached settings and notifies options after the database has been reset.</summary>
+    public async Task ReloadAfterResetAsync(CancellationToken cancellationToken)
+    {
+        await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            CancellationTokenSource changed;
+            lock (_lock)
+            {
+                _rows = null;
+                changed = _changed;
+                _changed = new CancellationTokenSource();
+            }
+            await changed.CancelAsync().ConfigureAwait(false);
+            changed.Dispose();
+        }
+        finally
+        {
+            _write.Release();
+        }
+    }
+
     internal Task SaveScannersAsync(IReadOnlyList<ScannerOptions> scanners, string? oldName, string? newName, string changedBy, CancellationToken cancellationToken) =>
         SaveAsync(ScannersKey, new ScannerSection(Guid.NewGuid(), [.. scanners]), changedBy, cancellationToken, oldName, newName);
 

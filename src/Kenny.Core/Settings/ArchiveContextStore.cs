@@ -28,6 +28,7 @@ public sealed partial class ArchiveContextStore(
     ArchiveContext? _context;
     SettingChange? _change;
     bool _initialized;
+    bool _needsReinitialization;
 
     /// <summary>The context currently read by the review and AI services, or null before initialisation.</summary>
     public ArchiveContext? Current
@@ -57,6 +58,28 @@ public sealed partial class ArchiveContextStore(
             lock (_lock)
                 return _change;
         }
+    }
+
+    /// <summary>Forgets the stored copy and its history, retaining the configured context until it is needed again.</summary>
+    public void ForgetStoredContext()
+    {
+        lock (_lock)
+        {
+            _change = null;
+            _initialized = false;
+            _needsReinitialization = true;
+        }
+    }
+
+    /// <summary>Restores configured vocabulary before new work after a data reset.</summary>
+    public Task InitializeAfterResetAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            if (!_needsReinitialization)
+                return Task.CompletedTask;
+        }
+        return InitializeAsync(cancellationToken);
     }
 
     /// <summary>
@@ -179,6 +202,7 @@ public sealed partial class ArchiveContextStore(
             _context = context;
             _change = change;
             _initialized = true;
+            _needsReinitialization = false;
         }
     }
 
