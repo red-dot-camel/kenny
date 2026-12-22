@@ -31,6 +31,7 @@
                     @foreach (var tag in Shown)
                     {
                         var governing = _catalog.Find(tag.Definition.Name);
+                        var track = _tracks.GetValueOrDefault(tag.Id);
                         <li>
                             <button type="button" disabled="@_busy" @onclick="() => Edit(tag)"
                                     aria-current="@(tag.Id == _editing?.Id ? "true" : null)"
@@ -46,7 +47,11 @@
                                 }
                                 else
                                 {
-                                    <span class="badge tag-@governing.Mode">@Text.For(governing.Mode)</span>
+                                    <span class="badge tag-@(track?.EffectiveMode ?? governing.Mode)">@Text.For(track?.EffectiveMode ?? governing.Mode)</span>
+                                    @if (track?.Demoted == true)
+                                    {
+                                        <span class="badge bg-brick-100! text-brick-700!">@Text["Tags.Demoted"]</span>
+                                    }
                                     @if (governing.Name != tag.Definition.Name)
                                     {
                                         <span class="w-full text-sm text-ink-500">@Text.Format("Tags.Follows", governing.Name)</span>
@@ -128,6 +133,39 @@
                         </InputSelect>
                         <p class="mt-1 text-sm text-ink-500">@(IsStatusTag ? Text["Tags.StatusTagHint"] : Text["Tags.ModeHint"])</p>
                     </div>
+                    @if (_editing is not null && _tracks.GetValueOrDefault(_editing.Id) is { } track)
+                    {
+                        <section class="rounded-xl border border-cream-200 bg-cream-50 p-4" aria-labelledby="tag-record">
+                            <h3 id="tag-record" class="font-semibold">@Text["Tags.TrackRecord"]</h3>
+                            <p class="mt-1 text-sm text-ink-500">@Text["Tags.TrackWindow"]</p>
+                            <dl class="mt-3 grid grid-cols-2 gap-3 text-sm md:grid-cols-5">
+                                <div><dt class="text-ink-500">@Text["Tags.PrefillKept"]</dt><dd class="font-semibold">@track.PrefillKept</dd></div>
+                                <div><dt class="text-ink-500">@Text["Tags.PrefillRemoved"]</dt><dd class="font-semibold">@track.PrefillRemoved</dd></div>
+                                <div><dt class="text-ink-500">@Text["Tags.SuggestKept"]</dt><dd class="font-semibold">@track.SuggestKept</dd></div>
+                                <div><dt class="text-ink-500">@Text["Tags.SuggestRemoved"]</dt><dd class="font-semibold">@track.SuggestRemoved</dd></div>
+                                <div><dt class="text-ink-500">@Text["Tags.AddedByHand"]</dt><dd class="font-semibold">@track.AddedByHand</dd></div>
+                            </dl>
+                            @if (track.Demoted)
+                            {
+                                <p class="alert alert-warn mt-4" role="status">
+                                    @Text.Format("Tags.DemotionReason", track.PrefillProposals, TextFormatRate(track.PrefillRemovalRate))
+                                </p>
+                            }
+                            @if (track.Disagreements.Count > 0)
+                            {
+                                <h4 class="mt-4 font-semibold">@Text["Tags.Disagreements"]</h4>
+                                <ul class="mt-2 list-inside list-disc text-sm">
+                                    @foreach (var disagreement in track.Disagreements)
+                                    {
+                                        <li>
+                                            <a href="/archive/@disagreement.DocumentId">@disagreement.Title</a>
+                                            <span class="text-ink-500"> · @Text[disagreement.Outcome == TagTrackOutcome.Removed ? "Tags.OutcomeRemoved" : "Tags.OutcomeAdded"]</span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </section>
+                    }
                 </div>
 
                 @if (_problem is { } problem)
@@ -162,7 +200,11 @@
 </div>
 
 @code {
+    [CascadingParameter]
+    Task<AuthenticationState>? Authentication { get; set; }
+
     IReadOnlyList<TagRecord> _tags = [];
+    IReadOnlyDictionary<int, TagTrackRecord> _tracks = new Dictionary<int, TagTrackRecord>();
     TagCatalog _catalog = TagCatalog.Empty;
     TagRecord? _editing;
     TagForm _form = new();
@@ -191,6 +233,9 @@
     {
         _tags = await Store.ListAsync(CancellationToken.None);
         _catalog = new TagCatalog(_tags.Select(tag => tag.Definition));
+        var state = Authentication is null ? null : await Authentication;
+        _tracks = (await Store.TracksAsync(state is null ? null : KennyClaims.SignedIn(state.User), CancellationToken.None))
+            .ToDictionary(track => track.TagId);
     }
 
     void New()
@@ -258,6 +303,10 @@
             _busy = false;
         }
     }
+
+    string TextFormatRate(decimal? rate) => rate is { } value
+        ? value.ToString("P0", System.Globalization.CultureInfo.CurrentCulture)
+        : "0%";
 
     sealed class TagForm
     {

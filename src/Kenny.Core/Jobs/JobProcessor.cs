@@ -133,7 +133,7 @@ public sealed partial class JobProcessor(
         var context = contexts.Get();
         if (context is null)
             return new Proposal(reply, null);
-        var catalog = await tags.CatalogAsync(cancellationToken).ConfigureAwait(false);
+        var catalog = await tags.CatalogForJobAsync(jobId, cancellationToken).ConfigureAwait(false);
         var tagJson = await folders.ReadTextAsync(jobId, JobFolders.AiTagReply, cancellationToken).ConfigureAwait(false);
         var tagDecisions = tagJson is null
             ? []

@@ -223,7 +223,13 @@ public sealed partial class ArchiveContextStore(
         db.Set<DocumentTag>().AddRange(context.TagRules
             .Where(rule => !string.IsNullOrWhiteSpace(rule.Key) && rule.Key.Length <= TagStore.MaxNameLength && !existingTags.Contains(rule.Key))
             .Select(rule => TagDefinition.Imported(rule.Key, rule.Value?.ToString() ?? ""))
-            .Select(definition => new DocumentTag { Name = definition.Name, Rule = definition.Rule, Mode = definition.Mode }));
+            .Select(definition => new DocumentTag
+            {
+                Name = definition.Name,
+                Rule = definition.Rule,
+                Mode = definition.Mode,
+                DefinitionChanged = changed,
+            }));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 

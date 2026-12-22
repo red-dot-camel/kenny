@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
@@ -12,7 +13,11 @@ namespace Kenny.Core.Tags;
 /// The tags and their definitions in PostgreSQL (docs/design.md, "Tags"). They are Kenny's own: OmNom's
 /// <c>tagregeln</c> only seeds them when a context file is first imported.
 /// </summary>
-public sealed class TagStore(IDbContextFactory<KennyDb> databases, ArchiveContextProvider contexts)
+public sealed class TagStore(
+    IDbContextFactory<KennyDb> databases,
+    ArchiveContextProvider contexts,
+    TagPerformanceService performance,
+    TimeProvider time)
 {
     public const int MaxNameLength = 128;
     public const int MaxRuleLength = 2000;
@@ -27,6 +32,29 @@ public sealed class TagStore(IDbContextFactory<KennyDb> databases, ArchiveContex
         if (!contexts.Stored)
             return contexts.Get() is { } context ? TagCatalog.FromContext(context) : TagCatalog.Empty;
         return new TagCatalog((await ListAsync(cancellationToken).ConfigureAwait(false)).Select(tag => tag.Definition));
+    }
+
+    /// <summary>The job owner's visible track record determines whether a prefill rule is temporarily demoted.</summary>
+    public async Task<TagCatalog> CatalogForJobAsync(string jobId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
+        if (!contexts.Stored)
+            return await CatalogAsync(cancellationToken).ConfigureAwait(false);
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var username = await db.Jobs.AsNoTracking().Where(job => job.Id == jobId)
+            .Select(job => job.User).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (username is null)
+            return await CatalogAsync(cancellationToken).ConfigureAwait(false);
+        var normalizedUsername = username.ToUpperInvariant();
+        var owner = await db.Accounts.AsNoTracking()
+            .Where(account => account.NormalizedUsername == normalizedUsername)
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (owner is null || owner.Disabled)
+            return TagCatalog.Empty;
+        var caller = new SignedInUser(owner.Id, owner.Username, owner.DisplayName, owner.IsAdmin,
+            owner.SecurityStamp, owner.Language);
+        return await performance.ApplyAsync(caller, await ListAsync(cancellationToken).ConfigureAwait(false), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>The tags a person can assign. A yearly definition stands for its years and is not one of them.</summary>
@@ -54,6 +82,13 @@ public sealed class TagStore(IDbContextFactory<KennyDb> databases, ArchiveContex
         return tags.OrderBy(tag => tag.Name, StringComparer.Ordinal).Select(Record).ToList();
     }
 
+    /// <summary>Accepted-review outcomes visible to the caller, including any effective demotion.</summary>
+    public async Task<IReadOnlyList<TagTrackRecord>> TracksAsync(
+        SignedInUser? caller,
+        CancellationToken cancellationToken) =>
+        await performance.ListAsync(caller, await ListAsync(cancellationToken).ConfigureAwait(false), cancellationToken)
+            .ConfigureAwait(false);
+
     /// <summary>Adds a tag or changes the one that was loaded. A problem leaves the stored tags unchanged.</summary>
     public async Task<TagSaveResult> SaveAsync(TagDraft draft, CancellationToken cancellationToken)
     {
@@ -78,18 +113,26 @@ public sealed class TagStore(IDbContextFactory<KennyDb> databases, ArchiveContex
         }
         else
         {
-            tag = new DocumentTag { Name = definition.Name };
+            tag = new DocumentTag { Name = definition.Name, DefinitionChanged = time.GetUtcNow() };
             db.Add(tag);
         }
         if (await db.Set<DocumentTag>().AnyAsync(other => other.Name == definition.Name && other.Id != tag.Id, cancellationToken)
             .ConfigureAwait(false))
             return new(TagProblem.NameTaken);
 
+        var previousDefinition = Record(tag).Definition;
+        var definitionChanged = previousDefinition.Name != definition.Name
+            || previousDefinition.Rule != definition.Rule
+            || previousDefinition.Exclusion != definition.Exclusion
+            || previousDefinition.Reach != definition.Reach
+            || !SubjectsEqual(previousDefinition.Subjects, definition.Subjects);
         tag.Name = definition.Name;
         tag.Rule = definition.Rule;
         tag.Exclusion = definition.Exclusion;
         tag.Reach = definition.Reach;
         tag.Mode = definition.Mode;
+        if (definitionChanged)
+            tag.DefinitionChanged = time.GetUtcNow();
         for (var position = 0; position < definition.Subjects.Count; position++)
         {
             var subject = definition.Subjects[position];
@@ -191,8 +234,14 @@ public sealed class TagStore(IDbContextFactory<KennyDb> databases, ArchiveContex
         var snapshot = JsonSerializer.Serialize(new object[]
         {
             definition.Name, definition.Rule, definition.Exclusion, definition.Reach, definition.Mode,
-            definition.Subjects.Select(s => new object[] { s.Name, s.Terms }),
+            definition.Subjects.Select(s => new object[] { s.Name, s.Terms }), tag.DefinitionChanged,
         });
-        return new TagRecord(tag.Id, definition, snapshot);
+        return new TagRecord(tag.Id, definition, tag.DefinitionChanged, snapshot);
     }
+
+    static bool SubjectsEqual(IReadOnlyList<TagSubject> left, IReadOnlyList<TagSubject> right) =>
+        left.Count == right.Count
+        && left.Select(subject => (subject.Name, Terms: subject.Terms.ToArray()))
+            .Zip(right.Select(subject => (subject.Name, Terms: subject.Terms.ToArray())))
+            .All(pair => pair.First.Name == pair.Second.Name && pair.First.Terms.SequenceEqual(pair.Second.Terms));
 }

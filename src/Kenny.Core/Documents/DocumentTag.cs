@@ -14,5 +14,7 @@ public sealed class DocumentTag
     public string Exclusion { get; set; } = "";
     public TagReach Reach { get; set; }
     public TagMode Mode { get; set; }
+    /// <summary>The start of the current rule's track record.</summary>
+    public DateTimeOffset DefinitionChanged { get; set; }
     public IList<DocumentTagSubject> Subjects { get; } = new List<DocumentTagSubject>();
 }
