@@ -1,19 +1,36 @@
 # Kenny: development plan for parallel work
 
-**Proposal · 20 December 2026 · [main at d9e21ea][baseline]**
+**Refreshed · 22 December 2026 · [main at b25b327][baseline]**
 
 **First demonstration:** capture twenty documents while analysis is deliberately slow, close the browser, then continue reviewing on another device. No document waits for the previous review. No captured work disappears.
 
 The six stages follow the [product vision][vision] and [roadmap][roadmap]. They are demonstrations, not six consecutive queues. Start a work package when its inputs are ready. The plan does not change [owner decisions][decisions] or turn [open choices][choices] into approvals.
 
+## Where the project stands
+
+The first three product stages and the archive/maintenance foundations are implemented in development.
+The remaining boundaries are integration and operations: a real export rehearsal and NAS restore,
+the owner-controlled cutover, and the backup application's UI and additional transports.
+
+| Area | Refreshed status |
+| --- | --- |
+| Ingest | I1–I7 are implemented: protected captures, reliable drafts, inbox review, continuous capture, page identity and multi-PDF jobs. Session grouping and reversible page editing remain follow-up work. |
+| Archive | D1–D8 are implemented: immutable originals, the document model, retry-safe filing, acceptance and backfill, PostgreSQL vocabulary, shared AI tasks, viewer and correction history. |
+| Research | R1–R2, Q1–Q2 are implemented: classic search, saved selections and cited answers with hybrid retrieval and deterministic arithmetic. |
+| Maintenance | M1–M3 are implemented: deterministic suggestions, resumable sessions and reuse of accepted corrections. |
+| Paperless migration | P1–P3 have synthetic/development support, P4 has a local synthetic restore rehearsal, and P5 still needs owner sign-off for the migration cutover. |
+| Deployment | Version 0.1.0 is deployed on the NAS through Doco-CD; see [deployment and operation](deployment.md). The Paperless migration cutover remains separate. |
+| Backup | The manifest/package foundation is implemented. Consistent database/job/archive export, administrator actions and alternate destinations remain future work. |
+
 ## Starting point
 
 | Reuse | What is missing |
 | --- | --- |
-| .NET and Blazor, Kenny accounts, settings, PostgreSQL with pgvector, one [EF model][db] and migration history | The database holds jobs, costs, settings and accounts, not independent documents or a search index. |
-| eSCL capture, atomic page writes, restart recovery and [separate scanner and processing locks][runner] | Scanning can already overlap processing. The UI still follows one job. [Expiry][expiry] can remove inactive scans, failed jobs and reviews after 14 days by default, even with pages. |
-| Enhancement, local and Mistral OCR, checked proposals, manual fallback, side-by-side review and [saved drafts][drafts] | Saving is hard to see. [Accept][accept] records the reviewer and keeps a `Done` job folder. It does not file an archive document. Both [local][localtext] and [Mistral][cloudtext] text paths currently flatten page boundaries. |
-| [Read-only Paperless client][paperless], fake scanner, mocked providers and PostgreSQL test harness | No complete inventory or importer. The existing account cannot be assumed to see the whole archive. NAS deployment and restore are unverified. |
+| .NET and Blazor, Kenny accounts, settings, PostgreSQL with pgvector, migrations and [independent archive/search models][db] | Capturing a session still needs to expose grouped independent jobs; reversible page editing and mixed-stack splitting remain incomplete. |
+| eSCL capture, atomic page writes, restart recovery, [separate scanner and processing locks][runner], protected captures and a keyboard review queue | Session grouping, full pause/resume controls and recovery UX can still be improved. |
+| Enhancement, local and Mistral OCR, checked proposals, side-by-side review, [saved drafts][drafts], PDF intake and page identity | OCR and text presentation need continued per-page editing and exact correction workflows. |
+| Independent archive filing, document viewer/correction, full-text and hybrid search, cited answers and resumable maintenance | Real migration rehearsal and cutover remain outstanding. |
+| [Read-only Paperless support][paperless], fake scanner, mocked providers, synthetic recovery and PostgreSQL test harness | A complete real-export rehearsal and a verified NAS restore remain outstanding. |
 
 ## How to run the work in parallel
 
@@ -125,20 +142,20 @@ destination contracts rather than introduce another archive format.
 - **Test locally first.** Use synthetic data, the fake scanner, mocked Mistral and Paperless, and PostgreSQL Testcontainers. Exercise restart, retries, concurrent edits, no provider and exhausted budget. Record missing test prerequisites, not false passes. Follow the [development checks][workflow] and [OCR retention gate][ocr]; never log document content.
 - **Keep later work off the critical path.** After page identity and reliable review, add reversible page edits and mixed-stack splitting with editable boundaries; never discard a page on AI judgement. Add mail, folder and API sources through the same intake path. Lumo and local models follow demonstrated need, not the first release.
 
-[baseline]: https://github.com/red-dot-camel/kenny/tree/d9e21ead4eab36e02bc24a3b70aa657f8e113327
-[vision]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/docs/vision.md
-[roadmap]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/docs/design.md#roadmap
-[decisions]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/docs/design.md#owner-decisions-2026-12-19
-[choices]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/docs/vision.md#10-product-choices-to-confirm-before-implementation
-[budgets]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/docs/vision.md#8-speed-and-friction-budgets
-[archive]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/docs/paperless-architecture-review.md#7-owner-decisions-2026-12-20
-[workflow]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/AGENTS.md#git
-[ocr]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/docs/design.md#ocr
-[db]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/src/Kenny.Core/Data/KennyDb.cs#L18
-[runner]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/src/Kenny.Core/Jobs/JobRunner.cs#L30
-[expiry]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/src/Kenny.Core/Jobs/JobRunner.cs#L379
-[accept]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/src/Kenny.Core/Jobs/JobRunner.cs#L157
-[drafts]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/src/Kenny.Core/Jobs/ReviewDrafts.cs#L34
-[localtext]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/src/Kenny.Core/Jobs/JobProcessor.cs#L153
-[cloudtext]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/src/Kenny.Core/Ocr/MistralOcrClient.cs#L83
-[paperless]: https://github.com/red-dot-camel/kenny/blob/d9e21ead4eab36e02bc24a3b70aa657f8e113327/src/Kenny.Core/Paperless/PaperlessClient.cs#L35
+[baseline]: https://github.com/red-dot-camel/kenny/tree/b25b327
+[vision]: https://github.com/red-dot-camel/kenny/blob/b25b327/docs/vision.md
+[roadmap]: https://github.com/red-dot-camel/kenny/blob/b25b327/docs/design.md#roadmap
+[decisions]: https://github.com/red-dot-camel/kenny/blob/b25b327/docs/design.md#owner-decisions-2026-12-19
+[choices]: https://github.com/red-dot-camel/kenny/blob/b25b327/docs/vision.md#10-product-choices-to-confirm-before-implementation
+[budgets]: https://github.com/red-dot-camel/kenny/blob/b25b327/docs/vision.md#8-speed-and-friction-budgets
+[archive]: https://github.com/red-dot-camel/kenny/blob/b25b327/docs/paperless-architecture-review.md#7-owner-decisions-2026-12-20
+[workflow]: https://github.com/red-dot-camel/kenny/blob/b25b327/AGENTS.md#git
+[ocr]: https://github.com/red-dot-camel/kenny/blob/b25b327/docs/design.md#ocr
+[db]: https://github.com/red-dot-camel/kenny/blob/b25b327/src/Kenny.Core/Data/KennyDb.cs#L18
+[runner]: https://github.com/red-dot-camel/kenny/blob/b25b327/src/Kenny.Core/Jobs/JobRunner.cs#L30
+[expiry]: https://github.com/red-dot-camel/kenny/blob/b25b327/src/Kenny.Core/Jobs/JobRunner.cs#L379
+[accept]: https://github.com/red-dot-camel/kenny/blob/b25b327/src/Kenny.Core/Jobs/JobRunner.cs#L157
+[drafts]: https://github.com/red-dot-camel/kenny/blob/b25b327/src/Kenny.Core/Jobs/ReviewDrafts.cs#L34
+[localtext]: https://github.com/red-dot-camel/kenny/blob/b25b327/src/Kenny.Core/Jobs/JobProcessor.cs#L153
+[cloudtext]: https://github.com/red-dot-camel/kenny/blob/b25b327/src/Kenny.Core/Ocr/MistralOcrClient.cs#L83
+[paperless]: https://github.com/red-dot-camel/kenny/blob/b25b327/src/Kenny.Core/Paperless/PaperlessClient.cs#L35

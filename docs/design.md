@@ -660,11 +660,13 @@ None while Kenny uploads nothing (decision 24). With the upload, OmNom's `replan
 
 ## Roadmap
 
-The scan pipeline, rules, AI proposals and review are in place. The real HP scanner has been checked. PostgreSQL and accounts are in place ([foundation handover](history/archive-foundation-handover.md)). The [product vision](vision.md) sets the direction; the [architecture review](paperless-architecture-review.md) records the archive decisions.
+The scan pipeline, rules, AI proposals and review are in place. The real HP scanner has been checked. PostgreSQL, accounts, archive filing, page identity, PDF intake, search, cited answers and maintenance sessions are implemented ([foundation handover](history/archive-foundation-handover.md)). The [product vision](vision.md) sets the direction; the [architecture review](paperless-architecture-review.md) records the archive decisions.
 
-This is a proposed development plan, not a change to current behaviour. Each phase ends with a user-visible outcome. Confirm the relevant [open product choices](vision.md#10-product-choices-to-confirm-before-implementation) before changing existing decisions.
+This separates shipped development work from future integration work. It is not a change to current behaviour. Confirm the relevant [open product choices](vision.md#10-product-choices-to-confirm-before-implementation) before changing existing decisions.
 
 ### 1. Capture a pile of mail and review it later
+
+**Status:** core ingest loop implemented; session grouping and reversible page editing remain follow-up work.
 
 Deliver in small steps, using the existing job runner and review rather than building a generic workflow engine up front.
 
@@ -677,6 +679,8 @@ Deliver in small steps, using the existing job runner and review rather than bui
 
 ### 2. File independent archive documents
 
+**Status:** implemented for acceptance, backfill, viewing and metadata correction.
+
 Build on the [archive document model](#archive-document-model) and the [archive blob store](#archive-blob-storage). The archive context now lives in PostgreSQL (D6, decision 22), with one-time import, vocabulary settings and an atomic OmNom-compatible export. Reuse review components for viewing and editing.
 
 File on acceptance and migrate already accepted jobs without losing their folders or creating duplicates on retry. Reuse the shared `Microsoft.Extensions.AI` chat task capability, separate OCR and the per-value/cost provenance now in place.
@@ -685,11 +689,15 @@ File on acceptance and migrate already accepted jobs without losing their folder
 
 ### 3. Find and retrieve documents without AI
 
+**Status:** indexed search, saved selections and export are implemented. AI-independent retrieval is the baseline for Ask Kenny.
+
 Build on [classic archive search](#classic-archive-search) with saved searches, previews, download and export. Preserve research selections and context across devices.
 
 **Exit check:** with AI offline, find a document by text and metadata, inspect the matching passage and export a selection. Measure indexed search against a representative synthetic archive.
 
 ### 4. Bring the Paperless archive home
+
+**Status:** development support and synthetic/resumable import are implemented. The real export rehearsal and owner-operated NAS cutover remain open.
 
 The development-only support page combines the P1 coverage check, an unsplit exporter projection, P2 mapping and the
 resumable P3 filing run. The integration has synthetic coverage but still needs a real development-export rehearsal.
@@ -699,11 +707,15 @@ It does not request AI enrichment. Keep optional quality assessment and AI enric
 
 ### 5. Ask questions of the archive
 
+**Status:** hybrid retrieval and cited answers are implemented. Comparative verification against a real archive remains future work.
+
 Add embeddings with `pgvector`, hybrid retrieval, scoped conversations, page citations, structured queries, deterministic calculations and document comparison. Let users move between filters and chat without losing their selection.
 
 **Exit check:** answer a comparative question over a selected synthetic collection, reproduce the calculation from cited documents and identify missing evidence.
 
 ### 6. Improve the archive a little at a time
+
+**Status:** ranked suggestions, resumable sessions and correction reuse are implemented.
 
 Build optional maintenance sessions for duplicates, correspondent consolidation, metadata corrections and poor OCR. Preview bulk changes, preserve decisions and reuse accepted examples. Extend provider coverage to Lumo and local models as needed. Later sources (consume folder, mail, API) should reuse the ingest workflow.
 
