@@ -131,6 +131,7 @@ internal static class DocumentModel
             tag.Property(t => t.Exclusion).HasDefaultValue("");
             tag.Property(t => t.Reach).HasDefaultValue(TagReach.Direct);
             tag.Property(t => t.Mode).HasDefaultValue(TagMode.Prefill);
+            tag.Property(t => t.DefinitionChanged).HasDefaultValueSql("now()");
             tag.HasMany(t => t.Subjects).WithOne().HasForeignKey(s => s.TagId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<DocumentTagSubject>(subject =>

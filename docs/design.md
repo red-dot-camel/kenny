@@ -518,7 +518,36 @@ Decision 28. A tag is a row in `document_tags` with what the user told Kenny abo
 - **Limits.** A unique name of up to 128 characters; rule and exclusion up to 2,000 characters each; up to 40 subjects per tag with 40 terms each; subject names and terms up to 128 characters, and subject names unique within the tag. Whitespace is collapsed, and empty subjects and terms are dropped.
 - **Privacy.** Rules and terms name people and numbers. They live only in PostgreSQL and in the request to the provider, never in a log, a task record or Git.
 
-Not built yet: a track record per tag (#143); trying a rule on accepted documents before saving it (#144).
+Not built yet: trying a rule on accepted documents before saving it (#144).
+
+### Tag review record
+
+Decision of 2026-12-22. The review record is derived from what acceptance already keeps, rather than being a second
+history:
+
+1. `document_review_evidence` says which tags the proposal offered and whether each had grade *Filled in* or *Suggested*.
+2. The accepted document's `document_tags` say which tags were actually kept.
+3. A final tag with no proposal check was added by hand.
+
+Only accepted documents with a job link take part; a Paperless import is not a human review of Kenny's proposal. The
+window is the most recent **100 accepted reviews visible to the caller**. No OCR, quotation or model reason is copied for
+the record. The settings page shows counts and up to 20 disagreement links: a document where a proposal was removed or a
+tag was added by hand. Both the counts and links use `DocumentReader.VisibleTo`, so another account's private or household
+scope cannot appear.
+
+Each tag stores `definition_changed`, the UTC start of its current definition. A change to its name, rule, exclusion,
+subject list or reach moves this epoch and starts a fresh record. A mode-only change does not erase history: choosing
+*Suggest* already prevents another fill-in, while changing it back to *Fill in* deliberately restores the old record.
+
+A *Fill in* tag is temporarily demoted when the visible record has at least **10 fill-in proposals** and at least
+**25 %** of them were removed. It keeps its stored mode, but the next tag task treats it as *Suggest*: one
+confirmation therefore cannot make a poor rule return to automatic filling. The Tags page marks it *Demoted to suggest*
+and shows the counts and percentage. Changing its name, rule, exclusion, subjects or reach resets the demotion. A window
+with fewer than 10 fill-in proposals is never demoted.
+
+The page labels the five counts separately: fill-in kept, fill-in removed, suggested and kept, suggested and removed,
+and added by hand. A suggested-but-unused tag is recorded as a suggested removal; it is not silently treated as no
+proposal. A yearly definition matches its concrete `JJJJ` years in the record.
 
 ### Costs
 

@@ -967,6 +967,12 @@ namespace Kenny.Core.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTimeOffset>("DefinitionChanged")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("definition_changed")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<string>("Exclusion")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

@@ -1,6 +1,14 @@
 using Bunit;
+using Kenny.Core.Access;
+using Kenny.Core.Data;
+using Kenny.Core.Documents;
+using Kenny.Core.Jobs;
+using Kenny.Core.Rules;
 using Kenny.Core.Tags;
+using Kenny.Web.Access;
 using Kenny.Web.Components.Pages.Settings;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kenny.Tests.Web;
@@ -21,6 +29,7 @@ public sealed class TagSettingsTests
         page.Find("#tag-name").Change("Familie Muster");
         page.Find("#tag-rule").Change("Alles, was Familie Muster betrifft.");
         Button(page, "Add a person or thing").Click();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("#tag-subject-name-0")));
         page.Find("#tag-subject-name-0").Change("Erika Muster");
         page.Find("#tag-subject-terms-0").Change("E. Muster\nMusterweg 5");
         page.Find("#tag-reach").Change(TagReach.Mentioned.ToString());
@@ -59,6 +68,77 @@ public sealed class TagSettingsTests
 
         Assert.DoesNotContain(await store.ListAsync(Ct), tag => tag.Definition.Name == "Fahrzeug");
         Assert.Contains("Tag removed.", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_tag_page_shows_visible_outcomes_and_marks_a_demoted_tag()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>());
+        var store = app.Services.GetRequiredService<TagStore>();
+        var caller = (await app.Services.GetRequiredService<AccountService>()
+            .CreateAsync("track-user", "Track User", "synthetic-password-1", false, null, Ct)).Account;
+        Assert.NotNull(caller);
+        var database = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var db = await database.CreateDbContextAsync(Ct))
+        {
+            var tag = db.Set<DocumentTag>().Single(stored => stored.Name == "Versicherung");
+            var reviewedAt = TimeProvider.System.GetUtcNow();
+            for (var i = 0; i < TagPerformanceService.MinimumPrefillProposals; i++)
+            {
+                var id = Guid.CreateVersion7().ToString("N");
+                db.Jobs.Add(new Job
+                {
+                    Id = id,
+                    User = caller.Username,
+                    Scanner = "synthetic",
+                    Preset = "synthetic",
+                    State = JobState.Done,
+                    Created = reviewedAt,
+                    Updated = reviewedAt,
+                });
+                var document = new Document
+                {
+                    OwnerId = caller.Id,
+                    Source = "scan",
+                    SourceItemId = id,
+                    SourcePart = 1,
+                    Title = $"Synthetic review {i}",
+                    FiledAt = reviewedAt,
+                    ReviewedAt = reviewedAt,
+                };
+                document.Jobs.Add(new DocumentJob { JobId = id });
+                if (i < 3)
+                    document.Tags.Add(tag);
+                document.ReviewEvidence.Add(new DocumentReviewEvidence
+                {
+                    Target = TargetKind.Tag,
+                    TargetName = tag.Name,
+                    Value = tag.Name,
+                    Quote = "Synthetic quotation",
+                    EvidenceGrade = EvidenceGrade.Verbatim,
+                    Grade = ValueGrade.Review,
+                });
+                db.Documents.Add(document);
+            }
+            await db.SaveChangesAsync(Ct);
+        }
+
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(store);
+        context.AddAuthorization().SetAuthorized(caller.Username);
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        var page = context.Render<TagsSettingsPage>(parameters => parameters.AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("ul.divide-y button")));
+        page.FindAll("ul.divide-y button").Single(button =>
+            button.TextContent.Contains("Versicherung", StringComparison.Ordinal)).Click();
+
+        page.WaitForAssertion(() =>
+        {
+            Assert.Contains("Demoted to suggest", page.Markup, StringComparison.Ordinal);
+            Assert.Contains("Review record", page.Markup, StringComparison.Ordinal);
+            Assert.Contains("Synthetic review 3", page.Markup, StringComparison.Ordinal);
+        });
     }
 
     static BunitContext Context(TagStore store)

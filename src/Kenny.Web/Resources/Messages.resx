@@ -815,4 +815,16 @@
   <data name="TagSignal.Text" xml:space="preserve"><value>text match</value></data>
   <data name="TagSignal.Precedent" xml:space="preserve"><value>similar accepted document</value></data>
   <data name="TagSignals.Summary" xml:space="preserve"><value>Signals: {0}.</value></data>
+  <data name="Tags.Demoted" xml:space="preserve"><value>Demoted to suggest</value></data>
+  <data name="Tags.TrackRecord" xml:space="preserve"><value>Review record</value></data>
+  <data name="Tags.TrackWindow" xml:space="preserve"><value>The latest 100 visible accepted reviews. A rule, subject, reach or name change starts a new record.</value></data>
+  <data name="Tags.PrefillKept" xml:space="preserve"><value>Filled in and kept</value></data>
+  <data name="Tags.PrefillRemoved" xml:space="preserve"><value>Filled in and removed</value></data>
+  <data name="Tags.SuggestKept" xml:space="preserve"><value>Suggested and kept</value></data>
+  <data name="Tags.SuggestRemoved" xml:space="preserve"><value>Suggested and removed</value></data>
+  <data name="Tags.AddedByHand" xml:space="preserve"><value>Added by hand</value></data>
+  <data name="Tags.DemotionReason" xml:space="preserve"><value>With {0} fill-in proposals, {1} were removed. Kenny offers this tag as a suggestion until its definition changes.</value></data>
+  <data name="Tags.Disagreements" xml:space="preserve"><value>Documents where the reviewer disagreed</value></data>
+  <data name="Tags.OutcomeRemoved" xml:space="preserve"><value>removed</value></data>
+  <data name="Tags.OutcomeAdded" xml:space="preserve"><value>added by hand</value></data>
 </root>

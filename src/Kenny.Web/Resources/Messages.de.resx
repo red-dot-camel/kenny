@@ -815,4 +815,16 @@
   <data name="TagSignal.Text" xml:space="preserve"><value>OCR-Treffer</value></data>
   <data name="TagSignal.Precedent" xml:space="preserve"><value>ähnliches akzeptiertes Dokument</value></data>
   <data name="TagSignals.Summary" xml:space="preserve"><value>Signale: {0}.</value></data>
+  <data name="Tags.Demoted" xml:space="preserve"><value>Zum Vorschlag herabgestuft</value></data>
+  <data name="Tags.TrackRecord" xml:space="preserve"><value>Prüfungsbilanz</value></data>
+  <data name="Tags.TrackWindow" xml:space="preserve"><value>Die letzten 100 sichtbaren akzeptierten Prüfungen. Eine neue Regel, ein Betroffener, eine Reichweite oder ein Name beginnen eine neue Bilanz.</value></data>
+  <data name="Tags.PrefillKept" xml:space="preserve"><value>Eingetragen und behalten</value></data>
+  <data name="Tags.PrefillRemoved" xml:space="preserve"><value>Eingetragen und entfernt</value></data>
+  <data name="Tags.SuggestKept" xml:space="preserve"><value>Vorgeschlagen und behalten</value></data>
+  <data name="Tags.SuggestRemoved" xml:space="preserve"><value>Vorgeschlagen und entfernt</value></data>
+  <data name="Tags.AddedByHand" xml:space="preserve"><value>Von Hand hinzugefügt</value></data>
+  <data name="Tags.DemotionReason" xml:space="preserve"><value>Bei {0} eingetragenen Vorschlägen wurden {1} entfernt. Kenny bietet das Tag nur noch als Vorschlag an, bis sich seine Definition ändert.</value></data>
+  <data name="Tags.Disagreements" xml:space="preserve"><value>Dokumente, bei denen die Prüfung abwich</value></data>
+  <data name="Tags.OutcomeRemoved" xml:space="preserve"><value>entfernt</value></data>
+  <data name="Tags.OutcomeAdded" xml:space="preserve"><value>von Hand hinzugefügt</value></data>
 </root>

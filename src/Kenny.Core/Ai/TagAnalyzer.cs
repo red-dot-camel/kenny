@@ -39,7 +39,7 @@ public sealed partial class TagAnalyzer(
         var task = await tasks.StartAsync(
             new AiTaskDefinition(TaskName, AiTaskSource.ForJob(jobId), TaggingPrompt.Version, CheckVersion),
             cancellationToken).ConfigureAwait(false);
-        var candidates = TaggingPrompt.Candidates(await tags.CatalogAsync(cancellationToken).ConfigureAwait(false));
+        var candidates = TaggingPrompt.Candidates(await tags.CatalogForJobAsync(jobId, cancellationToken).ConfigureAwait(false));
         if (candidates.Count == 0)
         {
             await tasks.CompleteAsync(task, AiTaskState.Skipped, "NoCandidates", [], cancellationToken).ConfigureAwait(false);
