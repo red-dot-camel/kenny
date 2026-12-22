@@ -6,6 +6,15 @@ namespace Kenny.Tests.Escl;
 public sealed class EsclClientTests
 {
     [Fact]
+    public void Parser_rejects_responses_that_are_not_escl_documents()
+    {
+        const string wrongRoot = """<scan:Other xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03"><scan:Platen><scan:PlatenInputCaps /></scan:Platen></scan:Other>""";
+
+        Assert.Throws<FormatException>(() => EsclParser.ParseCapabilities(wrongRoot));
+        Assert.Throws<FormatException>(() => EsclParser.ParseStatus(wrongRoot));
+    }
+
+    [Fact]
     public async Task Reads_capabilities_of_a_scanner_with_glass_and_duplex_feeder()
     {
         await using var scanner = new FakeScannerFactory();

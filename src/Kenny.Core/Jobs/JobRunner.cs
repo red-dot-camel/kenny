@@ -3,6 +3,7 @@ using System.Data.Common;
 using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
 using Kenny.Core.Escl;
+using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -26,6 +27,7 @@ public sealed partial class JobRunner(
     ReviewDocumentFiler filer,
     ScanTimings timings,
     IOptionsMonitor<KennyOptions> options,
+    ScannerSettingsGate scannerSettingsGate,
     TimeProvider time,
     ILogger<JobRunner> logger) : IHostedService, IDisposable
 {
@@ -53,35 +55,44 @@ public sealed partial class JobRunner(
     {
         ArgumentNullException.ThrowIfNull(user);
         LogStartingCapture(scannerName, presetId);
-        var settings = options.CurrentValue;
-        var scanner = settings.Scanners.FirstOrDefault(s => string.Equals(s.Name, scannerName, StringComparison.OrdinalIgnoreCase));
-        if (scanner is null)
+        Job job;
+        await scannerSettingsGate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            LogUnknownCaptureScanner(scannerName);
-            return new JobStart(null, JobCommandResult.UnknownScanner);
-        }
-        var preset = settings.Presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
-        if (preset is null)
-        {
-            LogUnknownCapturePreset(presetId);
-            return new JobStart(null, JobCommandResult.UnknownPreset);
-        }
+            var settings = options.CurrentValue;
+            var scanner = settings.Scanners.FirstOrDefault(s => string.Equals(s.Name, scannerName, StringComparison.OrdinalIgnoreCase));
+            if (scanner is null)
+            {
+                LogUnknownCaptureScanner(scannerName);
+                return new JobStart(null, JobCommandResult.UnknownScanner);
+            }
+            var preset = settings.Presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+            if (preset is null)
+            {
+                LogUnknownCapturePreset(presetId);
+                return new JobStart(null, JobCommandResult.UnknownPreset);
+            }
 
-        var now = time.GetUtcNow();
-        var job = new Job
+            var now = time.GetUtcNow();
+            job = new Job
+            {
+                Id = JobFolders.NewId(),
+                User = user,
+                Scanner = scanner.Name,
+                Preset = preset.Id,
+                Mode = preset.Mode,
+                State = JobState.Scanning,
+                Created = now,
+                Updated = now,
+            };
+            folders.Create(job.Id);
+            await store.AddCaptureAsync(job, cancellationToken).ConfigureAwait(false);
+            LogCreated(job.Id, scanner.Name, preset.Id);
+        }
+        finally
         {
-            Id = JobFolders.NewId(),
-            User = user,
-            Scanner = scanner.Name,
-            Preset = preset.Id,
-            Mode = preset.Mode,
-            State = JobState.Scanning,
-            Created = now,
-            Updated = now,
-        };
-        folders.Create(job.Id);
-        await store.AddCaptureAsync(job, cancellationToken).ConfigureAwait(false);
-        LogCreated(job.Id, scanner.Name, preset.Id);
+            scannerSettingsGate.Semaphore.Release();
+        }
         return new JobStart(job.Id, await ScanAsync(job.Id, ScanAction.Next, cancellationToken).ConfigureAwait(false));
     }
 

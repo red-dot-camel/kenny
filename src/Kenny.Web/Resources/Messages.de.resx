@@ -264,7 +264,39 @@
   <data name="Home.ScanHint" xml:space="preserve"><value>Papier in durchsuchbare Dokumente verwandeln.</value></data>
   <data name="Home.CheckingScanners" xml:space="preserve"><value>Scanner werden geprüft…</value></data>
   <data name="Home.ScannerUnavailable" xml:space="preserve"><value>Scannerstatus nicht verfügbar · {0}</value></data>
-  <data name="Home.NoScanners" xml:space="preserve"><value>Keine Scanner eingerichtet. Prüfe Kennys Konfiguration.</value></data>
+  <data name="Home.NoScanners" xml:space="preserve"><value>Noch keine Scanner eingerichtet.</value></data>
+  <data name="ScannerSettings.Open" xml:space="preserve"><value>Scanner einrichten</value></data>
+  <data name="ScannerSettings.Title" xml:space="preserve"><value>Scanner</value></data>
+  <data name="ScannerSettings.Intro" xml:space="preserve"><value>Verbinde Netzwerkscanner für alle, die Kenny verwenden.</value></data>
+  <data name="ScannerSettings.Empty" xml:space="preserve"><value>Es wurden noch keine Scanner hinzugefügt.</value></data>
+  <data name="ScannerSettings.LastDiscovered" xml:space="preserve"><value>Zuletzt erkannte Fähigkeiten (kein aktueller Status)</value></data>
+  <data name="ScannerSettings.NotDiscovered" xml:space="preserve"><value>Fähigkeiten wurden noch nicht gespeichert. Bearbeite und prüfe den Scanner, um sie zu erkennen.</value></data>
+  <data name="ScannerSettings.Glass" xml:space="preserve"><value>Vorlagenglas</value></data>
+  <data name="ScannerSettings.Simplex" xml:space="preserve"><value>Einseitiger Einzug</value></data>
+  <data name="ScannerSettings.Duplex" xml:space="preserve"><value>Beidseitiger Einzug</value></data>
+  <data name="ScannerSettings.ResolutionUnknown" xml:space="preserve"><value>Auflösung nicht gemeldet</value></data>
+  <data name="ScannerSettings.Resolutions" xml:space="preserve"><value>{0} dpi</value></data>
+  <data name="ScannerSettings.Add" xml:space="preserve"><value>Scanner hinzufügen</value></data>
+  <data name="ScannerSettings.Edit" xml:space="preserve"><value>Bearbeiten</value></data>
+  <data name="ScannerSettings.Remove" xml:space="preserve"><value>Entfernen</value></data>
+  <data name="ScannerSettings.ConfirmRemove" xml:space="preserve"><value>Diesen Scanner entfernen?</value></data>
+  <data name="ScannerSettings.Address" xml:space="preserve"><value>IP-Adresse</value></data>
+  <data name="ScannerSettings.AddressHint" xml:space="preserve"><value>Gib die IPv4- oder IPv6-Adresse des Scanners ohne http:// und ohne Port ein.</value></data>
+  <data name="ScannerSettings.Port" xml:space="preserve"><value>Port (optional)</value></data>
+  <data name="ScannerSettings.PortHint" xml:space="preserve"><value>Für den Standardport leer lassen.</value></data>
+  <data name="ScannerSettings.Https" xml:space="preserve"><value>HTTPS verwenden (ein vertrauenswürdiges Zertifikat ist erforderlich)</value></data>
+  <data name="ScannerSettings.Check" xml:space="preserve"><value>Scanner prüfen</value></data>
+  <data name="ScannerSettings.Found" xml:space="preserve"><value>Scanner gefunden: {0}</value></data>
+  <data name="ScannerSettings.Name" xml:space="preserve"><value>Scannername</value></data>
+  <data name="ScannerSettings.Saved" xml:space="preserve"><value>Scannereinstellungen gespeichert.</value></data>
+  <data name="ScannerSettings.Reset" xml:space="preserve"><value>Leeren und aktualisieren</value></data>
+  <data name="ScannerSettingsProblem.InvalidAddress" xml:space="preserve"><value>Gib eine gültige IP-Adresse und optional einen Port zwischen 1 und 65535 ein.</value></data>
+  <data name="ScannerSettingsProblem.InvalidName" xml:space="preserve"><value>Gib einen Scannernamen mit 1 bis 100 Zeichen ein.</value></data>
+  <data name="ScannerSettingsProblem.DuplicateName" xml:space="preserve"><value>Ein anderer Scanner verwendet diesen Namen bereits.</value></data>
+  <data name="ScannerSettingsProblem.DuplicateAddress" xml:space="preserve"><value>Ein anderer Scanner verwendet diese Adresse und diesen Port bereits.</value></data>
+  <data name="ScannerSettingsProblem.Changed" xml:space="preserve"><value>Die Scannereinstellungen wurden anderswo geändert. Leere und aktualisiere die Ansicht und versuche es erneut.</value></data>
+  <data name="ScannerSettingsProblem.InUse" xml:space="preserve"><value>Schließe die offene Erfassung dieses Scanners ab oder verwirf sie, bevor du den Scanner änderst oder entfernst.</value></data>
+  <data name="ScannerSettingsProblem.InvalidConfiguration" xml:space="preserve"><value>Kenny kann die Änderung nicht speichern, weil die resultierende Konfiguration ungültig ist.</value></data>
   <data name="Home.ScannerUnreachable" xml:space="preserve"><value>Der Scanner ist nicht erreichbar. Prüfe, ob er eingeschaltet und verbunden ist.</value></data>
   <data name="Home.ScannerCheckFailed" xml:space="preserve"><value>Kenny konnte den Scanner nicht prüfen. Öffne die Scanoptionen für Einzelheiten.</value></data>
   <data name="Home.ChooseScanner" xml:space="preserve"><value>Wähle in den Scanoptionen einen Scanner und eine Vorlage.</value></data>

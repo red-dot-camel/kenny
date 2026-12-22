@@ -7,7 +7,7 @@
 @inject JobEvents Events
 @inject ReviewDrafts Drafts
 @inject ReviewNavigator Queue
-@inject IOptions<KennyOptions> Options
+@inject IOptionsMonitor<KennyOptions> Options
 @inject NavigationManager Navigation
 @inject DateDisplay Dates
 
@@ -385,7 +385,7 @@ else
     };
 
     string PresetLabel =>
-        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase)) is { } preset
+        Options.CurrentValue.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase)) is { } preset
             ? Text.For(preset) : _job?.Preset ?? "";
 
     string JobLabel => _job?.Source == JobSource.Pdf && _job.OriginalFileName is { } file
@@ -400,8 +400,8 @@ else
         _ => Text["Job.Accepted"],
     };
 
-    bool CanRepeat => Options.Value.Scanners.Any(s => string.Equals(s.Name, _job?.Scanner, StringComparison.OrdinalIgnoreCase))
-        && Options.Value.Presets.Any(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase));
+    bool CanRepeat => Options.CurrentValue.Scanners.Any(s => string.Equals(s.Name, _job?.Scanner, StringComparison.OrdinalIgnoreCase))
+        && Options.CurrentValue.Presets.Any(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase));
 
     bool ScanControlsDisabled => _captureCommand || _confirmCancel || _job?.Scanning == true;
 
