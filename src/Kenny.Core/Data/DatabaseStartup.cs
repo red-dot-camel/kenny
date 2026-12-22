@@ -133,7 +133,11 @@ public sealed partial class DatabaseStartup(
         catch (Exception e) when (e is NpgsqlException || e.InnerException is NpgsqlException)
         {
             // EF wraps errors it considers transient in an InvalidOperationException.
-            LogMigrationFailed(e);
+            if (logger.IsEnabled(LogLevel.Critical))
+            {
+                var errorType = e.GetType().Name;
+                LogMigrationFailed(errorType);
+            }
             return DatabaseStartResult.MigrationFailed;
         }
     }
@@ -152,15 +156,19 @@ public sealed partial class DatabaseStartup(
             }
             catch (PostgresException e) when (e.SqlState != CannotConnectNow)
             {
-                // The server answered: waiting will not help. Its message names the user or database, never the password.
-                LogRefused(options.Host, options.Port, options.Name, options.User, e.SqlState, e.MessageText);
+                // The server answered: waiting will not help. Do not log its potentially sensitive message.
+                LogRefused(options.Host, options.Port, options.Name, e.SqlState);
                 return DatabaseStartResult.Refused;
             }
             catch (NpgsqlException e)
             {
                 if (time.GetUtcNow() >= deadline)
                 {
-                    LogUnreachable(options.Host, options.Port, timings.StartupWait.TotalSeconds, e.Message);
+                    if (logger.IsEnabled(LogLevel.Critical))
+                    {
+                        var errorType = e.GetType().Name;
+                        LogUnreachable(options.Host, options.Port, timings.StartupWait.TotalSeconds, errorType);
+                    }
                     return DatabaseStartResult.Unreachable;
                 }
                 LogWaiting(options.Host, options.Port);
@@ -181,11 +189,11 @@ public sealed partial class DatabaseStartup(
     [LoggerMessage(Level = LogLevel.Critical, Message = "The database at {Host}:{Port} did not answer within {Seconds} s: {Reason}")]
     partial void LogUnreachable(string host, int port, double seconds, string reason);
 
-    [LoggerMessage(Level = LogLevel.Critical, Message = "The database at {Host}:{Port} refused database {Name} for user {User}: {SqlState} {Reason}")]
-    partial void LogRefused(string host, int port, string name, string user, string sqlState, string reason);
+    [LoggerMessage(Level = LogLevel.Critical, Message = "The database at {Host}:{Port} refused database {Name}: {SqlState}")]
+    partial void LogRefused(string host, int port, string name, string sqlState);
 
-    [LoggerMessage(Level = LogLevel.Critical, Message = "Applying the database migrations failed")]
-    partial void LogMigrationFailed(Exception exception);
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Applying the database migrations failed ({ErrorType})")]
+    partial void LogMigrationFailed(string errorType);
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "{Count} database migrations are pending and Kenny:Database:MigrateOnStartup is off; run `kenny database migrate`")]
     partial void LogMigrationsPending(int count);

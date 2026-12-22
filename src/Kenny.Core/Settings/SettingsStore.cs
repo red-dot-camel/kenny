@@ -90,7 +90,7 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
                 changed = _changed;
                 _changed = new CancellationTokenSource();
             }
-            LogSaved(key, changedBy);
+            LogSaved(key);
             // Outside the lock: listeners rebuild the options, which reads the rows again.
             await changed.CancelAsync().ConfigureAwait(false);
             changed.Dispose();
@@ -110,7 +110,6 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
     [LoggerMessage(Level = LogLevel.Information, Message = "Settings loaded: {Count} sections changed in the UI")]
     partial void LogLoaded(int count);
 
-    // Names the section and the user, never the values.
-    [LoggerMessage(Level = LogLevel.Information, Message = "Settings section {Section} changed by {User}")]
-    partial void LogSaved(string section, string user);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Settings section {Section} changed")]
+    partial void LogSaved(string section);
 }

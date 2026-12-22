@@ -41,6 +41,8 @@
     <!-- The tests run the PostgreSQL image pinned here, and check that the NAS template pins the same. -->
     <None Include="../../deploy/dev/compose.yml" Link="deploy/dev/compose.yml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../deploy/docker-compose.yml" Link="deploy/docker-compose.yml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Kenny.Web/appsettings.json" Link="logging/appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Kenny.Web/appsettings.Development.json" Link="logging/appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

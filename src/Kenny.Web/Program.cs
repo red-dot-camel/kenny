@@ -50,7 +50,7 @@ if (builder.Environment.IsDevelopment())
     });
 }
 
-LoggingConfiguration.Apply(builder.Logging, builder.Configuration);
+LoggingConfiguration.Apply(builder.Logging, builder.Configuration, enforceMinimum: !builder.Environment.IsDevelopment());
 
 // Configuration: kenny refuses to start with settings that break the owner's rules (docs/design.md, decision 18).
 builder.Services.AddSingleton<IValidateOptions<KennyOptions>, KennyOptionsValidator>();
@@ -248,7 +248,6 @@ app.Use(async (context, next) =>
             KennyWebLogs.LogHttpCompleted(
                 startupLogger,
                 context.Request.Method,
-                context.Request.Path.Value,
                 context.Response.StatusCode,
                 elapsed);
         }
@@ -287,6 +286,6 @@ static partial class KennyWebLogs
     [LoggerMessage(Level = LogLevel.Information, Message = "Development document reset completed")]
     public static partial void LogResetCompleted(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "HTTP {Method} {Path} completed with {StatusCode} in {ElapsedMs} ms")]
-    public static partial void LogHttpCompleted(ILogger logger, string method, string? path, int statusCode, long elapsedMs);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "HTTP {Method} completed with {StatusCode} in {ElapsedMs} ms")]
+    public static partial void LogHttpCompleted(ILogger logger, string method, int statusCode, long elapsedMs);
 }

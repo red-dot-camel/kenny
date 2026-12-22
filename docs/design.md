@@ -510,7 +510,7 @@ Decision 25: Kenny's own accounts, in the table `accounts` (`src/Kenny.Core/Acce
 - **Your account** (`/account`, the name in the header): everyone changes their display name, chooses English or German for the web interface and, with the current password, changes their password. A language change applies to every device signed in to that account and renews this device's cookie; it does not end sessions. A new password ends the other sessions; this device's cookie is issued again in the same request, so it stays signed in.
 - **Settings → Accounts** (`/settings/accounts`, admins only, the role checked on the page and again in `AccountService`): add an account with a first password to pass on, reset a password, make or remove an admin, disable or enable. Admins cannot disable themselves or remove their own admin role, so the last admin always stays. The other settings stay open to every account (decision 22).
 - **The command** `kenny accounts add <username> [--admin] [--name "…"]`, `kenny accounts set-password <username>` and `kenny accounts list`, run in the container (`docker exec -it kenny /app/kenny accounts …`) or on the workstation (`dotnet run --project src/Kenny.Web -- accounts …`). It migrates the database like a start, then works on it and exits, logging only warnings. Passwords are asked for twice without echo, or read one per line from redirected input; never as arguments, which would leave them in the shell history and the process list. Only someone who can run commands in the container can use it, so it needs no sign-in. The sign-in page points to it while no account exists.
-- **Logs** name the username and account ID of each sign-in, refusal and account change, and the admin who made it; never a password or hash.
+- **Logs** use account IDs for successful sign-ins and account changes, and record refusals without usernames; never a password or hash.
 
 ## Settings
 
@@ -522,7 +522,7 @@ Decision 22. The settings pages (*Settings* in the header) change settings while
 - **Checks.** A change is saved only when every field is valid and the whole configuration with it passes the start-up validation, so a saved setting never keeps Kenny from starting.
 - **Not editable.** The safety gates of decision 18 (`Ocr:*`), addresses, file paths and secrets stay in the files.
 - **Archive context.** The database copy is imported once from `Context:File`, and is then the source of truth. *Settings → Archive context* edits the lossless OmNom JSON. A save validates it, synchronizes D2's tags, fixed document types and custom fields in the same PostgreSQL transaction, and atomically exports it for OmNom with mode 600. If the vocabulary is still used by a document, or the export mount is not writable, nothing is saved and the page gives a specific diagnostic. The file is never reread on an ordinary restart.
-- **Log.** The section and the user name, never the values.
+- **Log.** The section, never the user name or values.
 
 **Implemented so far: general settings and archive context.** Date and time format (with a live example), the daily Mistral limit (0 to 1,000 USD), abandoned empty job retention (1 to 365 days), how long a session lasts (1 to 365 days), and the lossless editable OmNom context. *Accounts* is described in [Sign-in and access](#sign-in-and-access); scanners and presets follow in their own branches.
 
@@ -534,7 +534,7 @@ To undo every general-settings change made in the UI, delete only that row: `del
 
 | Setting | Example | Notes |
 | --- | --- | --- |
-| `Logging:Level` | `Error` | Startup minimum applied to every category: `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`; development and normal builds default to `Error`; environment variable `Kenny__Logging__Level`; VS Code's **Kenny (full logging)** profile sets `Trace` |
+| `Logging:Level` | `Information` | Startup minimum in production: `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`, set by `Kenny__Logging__Level`. More specific category or provider rules can be stricter, not less strict. Development retains its existing `Error` setting and category precedence; VS Code's **Kenny (full logging)** profile sets `Trace`. See [deployment.md](deployment.md#logs) for production diagnostics |
 | `Paperless:Url` / `Paperless:HostHeader` | `http://webserver:8000` / `localhost` | `Host` is sent only when set; leave it empty for an HTTPS address. Development: `~/.config/kenny/paperless_token` as `TokenFile` |
 | `Paperless:TokenFile` | `/run/secrets/paperless_token` | Private file on the NAS, for the later import; Kenny starts without it |
 | `SignIn:KeyFolder` | `/data/keys` | Data protection keys for the sign-in cookie, on the volume so sessions survive a new container (development: `data/keys`) |
@@ -569,11 +569,11 @@ The owner's real `context.json` stays on the NAS and is never in Git, the image,
 ## Privacy and logging
 
 - Job images, OCR text, AI replies and review drafts (`review.json`: titles, values, summaries) remain in the job folder (mode 700) and the signed-in review UI. Explicit discard deletes the folder; automatic expiry is limited to abandoned empty jobs (see [Job lifecycle](#job-lifecycle)). An accepted job keeps its files. Acceptance copies originals and derivatives into the private archive blob store and stores document text, reviewed metadata and proposal evidence in PostgreSQL behind the document read policy. No document bytes or content are written to logs.
-- Development log levels are trace-heavy for Kenny's own namespaces and debug-heavy for framework components; production logging remains debug for Kenny and EF Core. The extra detail covers lifecycle actions and timing but follows the same privacy rule for content and secrets.
+- Production defaults to `Information` and higher, with EF Core categories disabled, including failed-command SQL and exceptions that may contain private database values. EF sensitive-data logging is explicitly disabled in every environment. Development keeps its trace-heavy Kenny and debug-heavy framework category settings. Production diagnostics require explicit configuration; see [deployment.md](deployment.md#logs).
 - Exact uploaded PDF bytes are separately verified and kept in the private archive original store. Explicit discard deletes the job folder but does not alter an immutable, content-addressed blob.
 - The archive context's owner-specific names and rules live in the private `archive-context` settings row and the authenticated settings UI, then in a mode-600 `context.json` export. Its values never enter logs. A synthetic example, never the imported owner data, is used by tests and is the only context kept in Git.
 - Paperless import job rows contain only counts, IDs and diagnostic codes.
-- Logs contain job IDs, user names, page counts, durations, HTTP status codes, token counts and estimated costs, never content, quotations, reasoning or secrets. AI task provenance is subject to the same rule: it contains IDs, versions, provider/model names, target names and decisions, but no prompt, OCR text, proposed values or replies.
+- Kenny's application logs use job and account IDs, page counts, durations, HTTP status codes, token counts and estimated costs, not usernames, content, quotations, prompts, reasoning or secrets. Unexpected application failures record an exception type rather than its potentially sensitive message. AI task provenance is subject to the same content rule: it contains IDs, versions, provider/model names, target names and decisions, but no prompt, OCR text, proposed values or replies.
 - Metadata corrections preserve immutable bytes and record reviewed history.
 - Mistral receives the OCR text (chat) and, with `Mistral` or `Compare`, the enhanced PDF (OCR). Before retention for OCR is confirmed, only test documents are scanned. Paperless receives nothing but sign-in checks (decision 24). Nothing else leaves the NAS.
 - Kenny is reachable only in the home network through the DSM reverse proxy with HTTPS; it is never exposed publicly.

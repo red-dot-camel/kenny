@@ -37,7 +37,8 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public static void Configure(DbContextOptionsBuilder builder, string connectionString)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.UseNpgsql(connectionString, postgres => postgres.UseVector()).UseSnakeCaseNamingConvention();
+        builder.EnableSensitiveDataLogging(false)
+            .UseNpgsql(connectionString, postgres => postgres.UseVector()).UseSnakeCaseNamingConvention();
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

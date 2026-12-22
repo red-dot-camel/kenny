@@ -29,7 +29,7 @@ public sealed partial class PdfIntake(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(user);
         ArgumentNullException.ThrowIfNull(source);
-        LogIntakeStarted(user, length);
+        LogIntakeStarted(length);
         var name = Path.GetFileName(fileName).Trim();
         if (name.Length == 0)
             return new PdfIntakeResult(fileName, null, false, PdfIntakeProblem.NoFile);
@@ -104,7 +104,7 @@ public sealed partial class PdfIntake(
         }
         catch (Exception ex)
         {
-            LogFailed(ex);
+            LogFailed(ex.GetType().Name);
             folders.Delete(id);
             return new PdfIntakeResult(name, null, false, PdfIntakeProblem.Error);
         }
@@ -164,9 +164,9 @@ public sealed partial class PdfIntake(
     [LoggerMessage(Level = LogLevel.Information, Message = "PDF intake {JobId}: queued {Pages} pages, exact duplicate {Duplicate}")]
     partial void LogAccepted(string jobId, int pages, bool duplicate);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "PDF intake failed for an uploaded file")]
-    partial void LogFailed(Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "PDF intake failed for an uploaded file ({ErrorType})")]
+    partial void LogFailed(string errorType);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "PDF intake started by {User}: length {Length}")]
-    partial void LogIntakeStarted(string user, long length);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "PDF intake started: length {Length}")]
+    partial void LogIntakeStarted(long length);
 }

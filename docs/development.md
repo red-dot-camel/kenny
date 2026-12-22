@@ -106,11 +106,11 @@ GitHub Actions runs this dev suite for pushes and pull requests targeting `dev`.
 
 ### Logging
 
-Development and normal builds default to `Error`. Set the startup level once with `Kenny__Logging__Level` (`Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`), for example `Kenny__Logging__Level=Warning dotnet run --project src/Kenny.Web`. The setting is `Kenny:Logging:Level` in configuration files and it applies to every logging category. Invalid values stop startup with a clear error. Category entries in `appsettings*.json` are still compatible, but the startup level is the global ceiling.
+Development retains `Kenny:Logging:Level=Error` and its existing category and provider precedence: more specific settings in `appsettings.Development.json` can emit more verbose messages. Set `Kenny__Logging__Level` to `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`; invalid values stop startup. Production instead enforces this level as a minimum across every category and provider; its defaults and troubleshooting controls are in [deployment.md](deployment.md#logs).
 
 In VS Code, use **Kenny (full logging)** to run at `Trace`; the regular **Kenny** profile uses the `Error` default and disables the Debug logging provider. The provider override keeps messages out of the debugger output window; other providers, such as the console, are unaffected.
 
-Logs describe jobs, users, counts, states, durations, status codes and costs; they do not contain document text, PDF bytes, OCR output, AI replies or secrets.
+Application logs describe job and account IDs, counts, states, durations, status codes and costs, without usernames, document text, PDF bytes, OCR output, AI replies or secrets. Diagnostic framework logs can nevertheless contain sensitive data; use synthetic documents and protect the logs.
 
 After `dotnet build`, open `tests/Kenny.Tests/Web/Fixtures/pdf-intake.html` in a browser to run the synthetic PDF selection and upload fixture. It reports `PASS` or a failure on the page; it is separate from `dotnet test` and makes no network requests.
 
