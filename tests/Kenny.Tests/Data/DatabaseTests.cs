@@ -3,7 +3,12 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Jobs;
 using Kenny.Core.Settings;
+using Kenny.Web.Access;
+using Kenny.Web.Health;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kenny.Tests.Data;
@@ -114,6 +119,58 @@ public sealed class DatabaseTests
         var connection = new DatabaseConnection(new DatabaseOptions { Host = options.Host, Port = options.Port, Name = options.Name, User = options.User, PasswordFile = wrong });
 
         Assert.Equal(DatabaseStartResult.Refused, await Startup(connection).RunAsync(Ct));
+    }
+
+    [Fact]
+    public async Task With_migrate_on_startup_off_pending_migrations_stop_the_start_until_the_command_applies_them()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase(empty: true);
+        database.Options.MigrateOnStartup = false;
+        var startup = Startup(database.Connection, database);
+        using var output = new StringWriter();
+        var command = new DatabaseCommand(startup, database.Connection, output);
+
+        Assert.Equal(DatabaseStartResult.MigrationsPending, await startup.RunAsync(Ct));
+        Assert.Equal(1, await command.RunAsync(["status"], Ct));
+        Assert.Empty((await startup.ReadSchemaAsync(Ct)).Applied);
+
+        Assert.Equal(0, await command.RunAsync(["migrate"], Ct));
+
+        Assert.Equal(DatabaseStartResult.Ready, await startup.RunAsync(Ct));
+        Assert.Equal(0, await command.RunAsync(["status"], Ct));
+        Assert.Contains("The database is up to date.", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_database_newer_than_kenny_is_refused_unless_kenny_migrates_on_startup()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using (var db = database.CreateDbContext())
+        {
+            var history = db.GetService<IHistoryRepository>();
+            await db.Database.ExecuteSqlRawAsync(history.GetInsertScript(new HistoryRow("99990101000000_FromTheFuture", "10.0.0")), Ct);
+        }
+        var startup = Startup(database.Connection, database);
+        using var output = new StringWriter();
+
+        Assert.Equal(DatabaseStartResult.Ready, await startup.RunAsync(Ct));
+        database.Options.MigrateOnStartup = false;
+        Assert.Equal(DatabaseStartResult.SchemaNewer, await startup.RunAsync(Ct));
+        Assert.Equal(1, await new DatabaseCommand(startup, database.Connection, output).RunAsync(["migrate"], Ct));
+        Assert.Contains("SchemaNewer", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Readiness_is_unhealthy_when_the_database_does_not_answer()
+    {
+        using var folder = new TempFolder();
+        var password = Path.Combine(folder.Path, "postgres_password");
+        await File.WriteAllTextAsync(password, "synthetic", Ct);
+        var check = new DatabaseHealthCheck(new DatabaseConnection(new DatabaseOptions { Host = Path.Combine(folder.Path, "no-socket"), PasswordFile = password }));
+
+        var result = await check.CheckHealthAsync(new HealthCheckContext(), Ct);
+
+        Assert.Equal(HealthStatus.Unhealthy, result.Status);
     }
 
     [Fact]

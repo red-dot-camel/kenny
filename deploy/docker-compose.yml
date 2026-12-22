@@ -1,43 +1,103 @@
-# Template for /volume1/docker/kenny on the NAS (docs/design.md, "Deployment on the NAS").
-# Secrets are files next to this one with mode 600; they are never part of the image or of Git.
+# Production Compose project for Kenny on the Synology NAS (docs/deployment.md). Docker Engine 24.0.2, Compose 2.20+.
+#
+# Deployment settings are environment variables (deploy/.env.example); secrets are files under $KENNY_DIR/secrets,
+# never in Git or the image. Every host path is absolute, because relative paths would point into the Git checkout
+# that a GitOps tool deploys from.
+name: kenny
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-database: &database
+  Kenny__Logging__Level: ${KENNY_LOG_LEVEL:-Information}
+  # The container name, not the service name: with compose.paperless.yml "postgres" could mean another database.
+  Kenny__Database__Host: kenny-postgres
+  Kenny__Database__Port: "5432"
+  Kenny__Database__Name: kenny
+  Kenny__Database__User: kenny
+  Kenny__Database__PasswordFile: /run/secrets/postgres_password
+  # The migrate service applies migrations; Kenny only starts against a matching schema.
+  Kenny__Database__MigrateOnStartup: "false"
+
+x-kenny: &kenny
+  image: ${KENNY_IMAGE:?set KENNY_IMAGE, for example ghcr.io/red-dot-camel/kenny:<version>}
+  # The image's non-root user. $KENNY_DIR/data and context must belong to it.
+  user: "${KENNY_UID:-1654}:${KENNY_GID:-1654}"
+  # Reaps the subprocesses of ocrmypdf.
+  init: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
+
 services:
+  migrate:
+    <<: *kenny
+    command: ["database", "migrate"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *database
+    secrets:
+      - postgres_password
+    networks:
+      - database
+    healthcheck:
+      disable: true
+
   kenny:
-    image: kenny:latest
+    <<: *kenny
     container_name: kenny
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
-      - "127.0.0.1:8020:8080"   # reached only through the DSM reverse proxy
+      # Loopback: only the reverse proxy on the NAS reaches Kenny, which trusts its forwarded headers.
+      - "${KENNY_BIND_ADDRESS:-127.0.0.1}:${KENNY_PORT:-8020}:8080"
     environment:
-      Kenny__Logging__Level: "Information"
-      Kenny__Paperless__Url: "http://webserver:8000"
-      Kenny__Paperless__TokenFile: /run/secrets/paperless_token
+      <<: *database
+      TZ: ${TZ:-Europe/Berlin}
+      AllowedHosts: ${KENNY_ALLOWED_HOSTS:-*}
+      # Request logs of the framework: the health check alone would write thousands of lines a day.
+      Logging__LogLevel__Microsoft.AspNetCore: Warning
+      Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Warning
+      Logging__LogLevel__Microsoft.AspNetCore.Routing: Warning
       Kenny__Mistral__KeyFile: /run/secrets/mistral_key
       Kenny__Context__File: /config/context.json
-      # The container name, not the service name: kenny is also on the Paperless network, where "postgres" could mean another database.
-      Kenny__Database__Host: kenny-postgres
-      Kenny__Database__Port: "5432"
-      Kenny__Database__Name: kenny
-      Kenny__Database__User: kenny
-      Kenny__Database__PasswordFile: /run/secrets/postgres_password
-      Kenny__Scanners__0__Name: "HP LaserJet Pro MFP 3102fdw"
-      Kenny__Scanners__0__Url: "http://192.168.178.152"
+      Kenny__Scanners__0__Name: ${KENNY_SCANNER_NAME:-HP LaserJet Pro MFP 3102fdw}
+      Kenny__Scanners__0__Url: ${KENNY_SCANNER_URL:-http://192.168.178.152}
     volumes:
-      - ./data:/data
-      # Mount the parent directory: a single-file bind mount cannot be replaced atomically by Kenny's exporter.
-      - ./context:/config
-      - ./paperless_token:/run/secrets/paperless_token:ro
-      - ./mistral_key:/run/secrets/mistral_key:ro
-      - ./postgres_password:/run/secrets/postgres_password:ro
+      - type: bind
+        source: ${KENNY_DIR:-/volume1/docker/kenny}/data
+        target: /data
+        bind:
+          create_host_path: false
+      # The folder, not the file: Kenny replaces context.json atomically.
+      - type: bind
+        source: ${KENNY_DIR:-/volume1/docker/kenny}/context
+        target: /config
+        bind:
+          create_host_path: false
+    secrets:
+      - postgres_password
+      - mistral_key
     networks:
       - default
-      - paperless
-    mem_limit: 2g
+      - database
+    # Longer than .NET's 30 s shutdown timeout, so running work is cancelled and recorded first.
+    stop_grace_period: 40s
+    mem_limit: ${KENNY_MEMORY_LIMIT:-2g}
 
   postgres:
     # Pinned by version and digest; the same image as deploy/dev/compose.yml and the tests (a test checks this).
+    # It includes pg_trgm and pgvector; the migrations create both extensions.
     image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
     container_name: kenny-postgres
     restart: unless-stopped
@@ -45,23 +105,40 @@ services:
       POSTGRES_DB: kenny
       POSTGRES_USER: kenny
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      TZ: ${TZ:-Europe/Berlin}
     volumes:
       # From PostgreSQL 18 on, the image keeps its data in a versioned folder below this path.
-      - ./postgres:/var/lib/postgresql
-      - ./postgres_password:/run/secrets/postgres_password:ro
-    # No published port: only kenny reaches it, on this project's own network.
+      - type: bind
+        source: ${KENNY_DIR:-/volume1/docker/kenny}/postgres
+        target: /var/lib/postgresql
+        bind:
+          create_host_path: false
+    secrets:
+      - postgres_password
+    # No published port and no route out: only Kenny reaches it.
     networks:
-      - default
+      - database
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "kenny", "-d", "kenny"]
+      # Over TCP: the temporary server that initialises a new database listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "kenny", "-d", "kenny"]
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 30s
-    mem_limit: 1g
+      start_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    shm_size: 256mb
+    stop_grace_period: 60s
+    mem_limit: ${KENNY_POSTGRES_MEMORY_LIMIT:-1g}
+
+secrets:
+  postgres_password:
+    file: ${KENNY_DIR:-/volume1/docker/kenny}/secrets/postgres_password
+  mistral_key:
+    file: ${KENNY_DIR:-/volume1/docker/kenny}/secrets/mistral_key
 
 networks:
   default:
-  paperless:
-    external: true
-    name: paperless_default   # for the development Paperless: paperless-dev_default
+  database:
+    internal: true

@@ -20,4 +20,10 @@ public enum DatabaseStartResult
 
     /// <summary>Connected, but a migration failed.</summary>
     MigrationFailed,
+
+    /// <summary>Migrations are pending and <c>Kenny:Database:MigrateOnStartup</c> is off.</summary>
+    MigrationsPending,
+
+    /// <summary>The database has migrations this Kenny does not know, such as after going back to an older image.</summary>
+    SchemaNewer,
 }
