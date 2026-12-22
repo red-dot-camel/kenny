@@ -11,29 +11,29 @@
 @inject NavigationManager Navigation
 @inject DateDisplay Dates
 
-<PageTitle>@(_job is null ? "Job" : JobLabel) – Kenny</PageTitle>
+<PageTitle>@(_job is null ? Text["Job.Title"] : JobLabel) – Kenny</PageTitle>
 
 @if (_job is null)
 {
-    <h1>Job</h1>
-    <p class="muted mt-2">@(_loaded ? Messages.For(JobCommandResult.NotFound) : "Loading…")</p>
-    <p class="mt-4"><a href="">← Back to the scanners</a></p>
+    <h1>@Text["Job.Title"]</h1>
+    <p class="muted mt-2">@(_loaded ? Text.For(JobCommandResult.NotFound) : Text["Common.Loading"])</p>
+    <p class="mt-4"><a href="">← @Text["Common.BackToScanners"]</a></p>
 }
 else
 {
-    <p class="mb-2 text-sm"><a href="">← Scanners</a></p>
+    <p class="mb-2 text-sm"><a href="">← @Text["Job.Scanners"]</a></p>
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div>
             <h1>@JobLabel</h1>
-            <p class="muted mt-1">Started @Dates.DateTime(_job.Created)</p>
+            <p class="muted mt-1">@Text.Format("Job.StartedAt", Dates.DateTime(_job.Created))</p>
             @if (_job.ExactDuplicate)
             {
-                <p class="mt-2"><span class="badge">Exact duplicate · kept as a separate job</span></p>
+                <p class="mt-2"><span class="badge">@Text["Job.ExactDuplicate"]</span></p>
             }
         </div>
         @if (StepIndex is { } current)
         {
-            <ol class="flex w-full flex-wrap items-center gap-x-1 gap-y-2 text-sm md:ml-auto md:w-auto" aria-label="Progress">
+            <ol class="flex w-full flex-wrap items-center gap-x-1 gap-y-2 text-sm md:ml-auto md:w-auto" aria-label="@Text["Job.Progress"]">
                 @for (var i = 0; i < Steps.Length; i++)
                 {
                     var done = i < current;
@@ -59,14 +59,14 @@ else
 
     @if (_job.State is JobState.Scanning)
     {
-        <p class="muted mt-2" role="status">@_job.Pages @(_job.Pages == 1 ? "page" : "pages") saved so far.</p>
+        <p class="muted mt-2" role="status">@Text.Format(_job.Pages == 1 ? "Job.PageSavedSoFarOne" : "Job.PageSavedSoFarMany", _job.Pages)</p>
     }
     else if (_job is { Pages: > 0, State: not JobState.Cancelled })
     {
         <div class="card mt-4 flex flex-wrap items-center justify-between gap-3">
             <div role="status">
-                <p class="font-semibold">Capture saved: @_job.Pages @(_job.Pages == 1 ? "page" : "pages").</p>
-                <p class="muted text-sm">You don't need to wait for analysis to scan another document.</p>
+                <p class="font-semibold">@Text.Format(_job.Pages == 1 ? "Job.CaptureSavedOne" : "Job.CaptureSavedMany", _job.Pages)</p>
+                <p class="muted text-sm">@Text["Job.ScanAnotherHint"]</p>
             </div>
             @if (CanRepeat)
             {
@@ -74,7 +74,7 @@ else
                     <AntiforgeryToken />
                     <input type="hidden" name="scanner" value="@_job.Scanner" />
                     <input type="hidden" name="preset" value="@_job.Preset" />
-                    <button type="submit" class="btn btn-primary min-h-11">Scan next document</button>
+                    <button type="submit" class="btn btn-primary min-h-11">@Text["Job.ScanNextDocument"]</button>
                 </form>
             }
         </div>
@@ -83,22 +83,22 @@ else
     <div class="mt-6 space-y-3">
         @if (_job.Scanning)
         {
-            <p class="alert alert-info flex items-center gap-3" role="status"><span class="spinner"></span> Scanning… the page appears here as soon as the scanner delivers it.</p>
+            <p class="alert alert-info flex items-center gap-3" role="status"><span class="spinner"></span> @Text["Job.ScanningHint"]</p>
         }
         else if (_job.ScanProblem is { } scanProblem)
         {
-            <p class="alert alert-problem" role="alert">@Messages.For(scanProblem)</p>
+            <p class="alert alert-problem" role="alert">@Text.For(scanProblem)</p>
         }
         @if (_commandProblem is { } commandProblem)
         {
-            <p class="alert alert-problem" role="alert">@Messages.For(commandProblem)</p>
+            <p class="alert alert-problem" role="alert">@Text.For(commandProblem)</p>
         }
         @if (_confirmCancel && _job.State is JobState.Scanning or JobState.Processing or JobState.Failed)
         {
             <div class="alert alert-warn flex flex-wrap items-center gap-2">
-                <span>Discard this job@(_job.Pages > 0 ? $" and its {_job.Pages} pages" : "")?</span>
-                <button class="btn btn-danger min-h-11" @onclick="CancelAsync">Discard</button>
-                <button class="btn min-h-11" @onclick="() => _confirmCancel = false">Keep</button>
+                <span>@(_job.Pages > 0 ? Text.Format(_job.Pages == 1 ? "Job.DiscardJobPagesOne" : "Job.DiscardJobPagesMany", _job.Pages) : Text["Job.DiscardJob"])</span>
+                <button class="btn btn-danger min-h-11" @onclick="CancelAsync">@Text["Common.Discard"]</button>
+                <button class="btn min-h-11" @onclick="() => _confirmCancel = false">@Text["Common.Keep"]</button>
             </div>
         }
         @if (_queue is not null && (_job.State == JobState.Review || _queue.Count > 0))
@@ -106,7 +106,7 @@ else
             <ReviewQueueBar Position="_queue" InReview="@(_job.State == JobState.Review && _draft is not null)" Busy="_advancing"
                             OnAcceptNext="AcceptAndNextAsync" OnNext="NextAsync" OnSave="FlushDraftAsync" />
         }
-        @if (_queueNotice is { } notice && Messages.For(notice) is { } noticeText)
+        @if (_queueNotice is { } notice && Text.For(notice) is { } noticeText)
         {
             <p class="alert @(notice.Outcome == ReviewQueueOutcome.Finished ? "alert-info" : "alert-problem")" role="alert">@noticeText</p>
         }
@@ -118,18 +118,18 @@ else
             @if (_job.Mode == ScanMode.PageByPage)
             {
                 <button class="btn btn-primary min-h-11" disabled="@ScanControlsDisabled" aria-keyshortcuts="Space N" data-capture-key="n space"
-                        @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan page" : "Next page") <kbd class="text-xs">Space / N</kbd></button>
+                        @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? Text["Job.ScanPage"] : Text["Job.NextPage"]) <kbd class="text-xs">Space / N</kbd></button>
                 <button class="btn min-h-11" disabled="@(ScanControlsDisabled || _job.Pages == 0)" aria-keyshortcuts="R" data-capture-key="r"
-                        @onclick="() => ScanAsync(ScanAction.Rescan)">Rescan page @_job.Pages <kbd class="text-xs">R</kbd></button>
+                        @onclick="() => ScanAsync(ScanAction.Rescan)">@Text.Format("Job.RescanPage", _job.Pages) <kbd class="text-xs">R</kbd></button>
             }
             else
             {
                 <button class="btn btn-primary min-h-11" disabled="@ScanControlsDisabled" aria-keyshortcuts="N" data-capture-key="n"
-                        @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? "Scan" : "Scan more sheets") <kbd class="text-xs">N</kbd></button>
+                        @onclick="() => ScanAsync(ScanAction.Next)">@(_job.Pages == 0 ? Text["Job.Scan"] : Text["Job.ScanMoreSheets"]) <kbd class="text-xs">N</kbd></button>
             }
             <button class="btn min-h-11" disabled="@(ScanControlsDisabled || _job.Pages == 0)" aria-keyshortcuts="D" data-capture-key="d"
-                    @onclick="FinishAsync">Done <kbd class="text-xs">D</kbd></button>
-            <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">Cancel job</button>
+                    @onclick="FinishAsync">@Text["Common.Done"] <kbd class="text-xs">D</kbd></button>
+            <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">@Text["Job.CancelJob"]</button>
         </div>
     }
     else if (_job.State == JobState.Processing)
@@ -137,10 +137,10 @@ else
         <div class="card my-6 flex flex-wrap items-center gap-4">
             <img src="@Assets["img/kenny-128.webp"]" alt="" width="56" height="56" class="size-14 motion-safe:animate-bounce rounded-full bg-lagoon-100 p-1 [animation-duration:2s]" />
             <div>
-                <p class="font-display text-lg font-semibold" role="status">@Messages.For(_job.Step ?? ProcessingStep.Waiting)</p>
-                <p class="muted text-sm">Kenny is on it. You can close this page; the job keeps running.</p>
+                <p class="font-display text-lg font-semibold" role="status">@Text.For(_job.Step ?? ProcessingStep.Waiting)</p>
+                <p class="muted text-sm">@Text["Job.ProcessingHint"]</p>
             </div>
-            <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">Discard job</button>
+            <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">@Text["Job.DiscardJobButton"]</button>
         </div>
     }
     else if (_job.State == JobState.Failed)
@@ -148,11 +148,11 @@ else
         <div class="my-6 space-y-3">
             @if (_job.ProcessingProblem is { } processingProblem)
             {
-                <p class="alert alert-problem" role="alert">@Messages.For(processingProblem)</p>
+                <p class="alert alert-problem" role="alert">@Text.For(processingProblem)</p>
             }
             <div class="flex flex-wrap items-center gap-3">
-                <button class="btn btn-primary" @onclick="ProcessAgainAsync">Process again</button>
-                <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">Discard job</button>
+                <button class="btn btn-primary" @onclick="ProcessAgainAsync">@Text["Job.ProcessAgain"]</button>
+                <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">@Text["Job.DiscardJobButton"]</button>
             </div>
         </div>
     }
@@ -166,53 +166,53 @@ else
         <div class="mb-4 space-y-3 empty:hidden">
             @if (!string.IsNullOrWhiteSpace(_proposal?.Reply.Decision))
             {
-                <p class="alert alert-warn" role="alert"><strong>Decision needed:</strong> @_proposal.Reply.Decision</p>
+                <p class="alert alert-warn" role="alert"><strong>@Text["Job.DecisionNeeded"]</strong> @_proposal.Reply.Decision</p>
             }
             @if (_job.AnalysisProblem is { } analysisProblem)
             {
-                <p class="alert alert-problem" role="alert">@Messages.For(analysisProblem) Fill in the values by hand.</p>
+                <p class="alert alert-problem" role="alert">@Text.For(analysisProblem) @Text["Job.FillByHand"]</p>
             }
             @if (_job.MistralProblem is { } mistralProblem)
             {
-                <p class="alert alert-problem" role="alert">@Messages.For(mistralProblem) The AI read Tesseract's text.</p>
+                <p class="alert alert-problem" role="alert">@Text.For(mistralProblem) @Text["Job.AiReadTesseract"]</p>
             }
             @if (_proposal?.Review is { Unreadable: true })
             {
-                <p class="alert alert-problem">The AI found the document unreadable or unknown.</p>
+                <p class="alert alert-problem">@Text["Job.Unreadable"]</p>
             }
             @if (_proposal?.Review?.Notes.Any(n => n.Kind == ReviewNoteKind.TitleHasDocumentNumber) == true)
             {
-                <p class="alert alert-warn">The AI's title may contain a document number.</p>
+                <p class="alert alert-warn">@Text["Job.TitleHasNumber"]</p>
             }
         </div>
 
         <section class="card @@container md:p-7" data-review-editor>
             <h2 class="flex flex-wrap items-center gap-3">
-                Review
+                @Text["Job.Review"]
                 @if (_proposal?.Review is { } verdict)
                 {
-                    <span class="badge status-@verdict.Status">@Messages.For(verdict.Status)</span>
+                    <span class="badge status-@verdict.Status">@Text.For(verdict.Status)</span>
                 }
             </h2>
             <div class="mt-2 min-h-6 text-sm" aria-live="polite">
                 @switch (_saveState)
                 {
                     case DraftSaveState.Saving:
-                        <span class="inline-flex items-center gap-2 text-ink-500"><span class="spinner"></span> Saving…</span>
+                        <span class="inline-flex items-center gap-2 text-ink-500"><span class="spinner"></span> @Text["Common.Saving"]</span>
                         break;
                     case DraftSaveState.Saved:
-                        <span class="text-sage-700" role="status">✓ Saved.</span>
+                        <span class="text-sage-700" role="status">✓ @Text["Common.Saved"]</span>
                         break;
                     case DraftSaveState.Failed:
                         <span class="inline-flex flex-wrap items-center gap-2 text-brick-700" role="alert">
-                            Saving failed. Your edits are still here.
-                            <button type="button" class="btn btn-small" @onclick="SaveDraftAsync">Try again</button>
+                            @Text["Job.SavingFailed"]
+                            <button type="button" class="btn btn-small" @onclick="SaveDraftAsync">@Text["Common.TryAgain"]</button>
                         </span>
                         break;
                     case DraftSaveState.Conflict:
                         <span class="inline-flex flex-wrap items-center gap-2 text-brick-700" role="alert">
-                            This draft changed in another browser. Your unsaved edits are still here.
-                            <button type="button" class="btn btn-small" @onclick="ReloadLatestAsync">Reload latest saved version</button>
+                            @Text["Job.DraftConflict"]
+                            <button type="button" class="btn btn-small" @onclick="ReloadLatestAsync">@Text["Job.ReloadLatest"]</button>
                         </span>
                         break;
                 }
@@ -225,39 +225,37 @@ else
                 <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
                     @foreach (var problem in _draftProblems)
                     {
-                        <li><a href="#@ProblemField(problem)" class="font-medium underline">@Messages.For(problem)</a></li>
+                        <li><a href="#@ProblemField(problem)" class="font-medium underline">@Text.For(problem)</a></li>
                     }
                 </ul>
             }
-            <div class="sticky bottom-0 -mx-5 mt-6 -mb-5 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-cream-200 bg-white/95 px-5 py-4 backdrop-blur md:-mx-7 md:-mb-7 md:px-7">
-                <button class="btn btn-primary px-6" disabled="@(!CanAccept || _advancing)" @onclick="AcceptAndNextAsync"
-                        aria-keyshortcuts="Control+Enter" title="Save, accept and open the next review (Ctrl+Enter)">@(_queue?.NextId is null ? "Accept" : "Accept & next")</button>
+            <div class="sticky bottom-0 -mx-5 mt-6 -mb-5 grid grid-cols-1 gap-3 rounded-b-2xl border-t border-cream-200 bg-white/95 px-5 py-4 backdrop-blur md:-mx-7 md:-mb-7 md:px-7 @@xs:grid-cols-2 @@2xl:grid-cols-3">
+                <button class="btn btn-primary min-h-11 @@xs:col-span-2 @@2xl:col-span-1" disabled="@(!CanAccept || _advancing)" @onclick="AcceptAndNextAsync"
+                        aria-keyshortcuts="Control+Enter" title="@Text["Job.AcceptNextTitle"]">@(_queue?.NextId is null ? Text["Common.Accept"] : Text["Job.AcceptNext"])</button>
                 @if (_confirmAnalyse)
                 {
-                    <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-honey-100 px-3 py-1.5 text-honey-800">
-                        Ask Mistral again? This is paid and replaces your changes.
-                        <button class="btn btn-small" @onclick="AnalyseAgainAsync">Analyse again</button>
-                        <button class="btn btn-small" @onclick="() => _confirmAnalyse = false">Keep</button>
+                    <span class="col-span-full flex flex-wrap items-center gap-2 rounded-xl bg-honey-100 px-3 py-1.5 text-honey-800">
+                        @Text["Job.AnalyseAgainConfirm"]
+                        <button class="btn btn-small" @onclick="AnalyseAgainAsync">@Text["Job.AnalyseAgain"]</button>
+                        <button class="btn btn-small" @onclick="() => _confirmAnalyse = false">@Text["Common.Keep"]</button>
                     </span>
                 }
                 else
                 {
-                    <button class="btn" @onclick="() => _confirmAnalyse = true">Analyse again</button>
+                    <button class="btn min-h-11" @onclick="() => _confirmAnalyse = true">@Text["Job.AnalyseAgain"]</button>
                 }
-                <span class="ml-auto">
-                    @if (_confirmCancel)
-                    {
-                        <span class="inline-flex flex-wrap items-center gap-2 rounded-xl bg-brick-100 px-3 py-1.5 text-brick-700">
-                            Discard this job and its scan?
-                            <button class="btn btn-small btn-danger" @onclick="CancelAsync">Discard</button>
-                            <button class="btn btn-small" @onclick="() => _confirmCancel = false">Keep</button>
-                        </span>
-                    }
-                    else
-                    {
-                        <button class="btn btn-danger" @onclick="() => _confirmCancel = true">Discard job</button>
-                    }
-                </span>
+                @if (_confirmCancel)
+                {
+                    <span class="col-span-full flex flex-wrap items-center gap-2 rounded-xl bg-brick-100 px-3 py-1.5 text-brick-700">
+                        @Text["Job.DiscardScanConfirm"]
+                        <button class="btn btn-small btn-danger" @onclick="CancelAsync">@Text["Common.Discard"]</button>
+                        <button class="btn btn-small" @onclick="() => _confirmCancel = false">@Text["Common.Keep"]</button>
+                    </span>
+                }
+                else
+                {
+                    <button class="btn btn-danger min-h-11" @onclick="() => _confirmCancel = true">@Text["Job.DiscardJobButton"]</button>
+                }
             </div>
         </section>
         </div>
@@ -267,50 +265,50 @@ else
     {
         <div class="card my-6 flex flex-col items-center gap-3 py-10 text-center">
             <img src="@Assets["img/kenny-512.webp"]" alt="" width="128" height="128" class="size-32 rounded-full bg-lagoon-100 p-2" />
-            <h2 class="text-2xl">Fetched and filed. Good boy!</h2>
+            <h2 class="text-2xl">@Text["Job.DoneHeading"]</h2>
             <p class="max-w-xl text-ink-700">
-                Accepted@(_job.ReviewedBy is { } reviewer ? $" by {reviewer}" : "")@(_job.Reviewed is { } reviewed ? $" on {Dates.DateTime(reviewed)}" : "").
-                The independent archive document is stored with its originals, derivatives, reviewed values and evidence.
+                @AcceptedDescription()
+                @Text["Job.ArchiveStored"]
             </p>
             <div class="mt-2 flex flex-wrap justify-center gap-3">
                 @if (_queue?.NextId is { } nextReview)
                 {
-                    <a href="jobs/@nextReview" class="btn btn-primary no-underline hover:no-underline">Review next</a>
+                    <a href="jobs/@nextReview" class="btn btn-primary no-underline hover:no-underline">@Text["Queue.ReviewNext"]</a>
                 }
-                <a href="" class="btn @(_queue?.NextId is null ? "btn-primary" : "") no-underline hover:no-underline">Fetch the next paper</a>
+                <a href="" class="btn @(_queue?.NextId is null ? "btn-primary" : "") no-underline hover:no-underline">@Text["Job.FetchNext"]</a>
             </div>
             @if (_job.DocumentId is { } documentId)
             {
-                <p class="text-sm text-ink-700">Archive document <code>@documentId</code></p>
+                <p class="text-sm text-ink-700">@Text["Job.ArchiveDocument"] <code>@documentId</code></p>
             }
         </div>
     }
     else if (_job.State == JobState.Cancelled)
     {
         <div class="card my-6 flex flex-col items-center gap-3 py-8 text-center">
-            <p class="text-ink-700">This job was discarded.</p>
-            <a href="" class="btn no-underline hover:no-underline">Back to the scanners</a>
+            <p class="text-ink-700">@Text["Job.Discarded"]</p>
+            <a href="" class="btn no-underline hover:no-underline">@Text["Common.BackToScanners"]</a>
         </div>
     }
 
     @if (_capturedPages.Count > 0 && _job.State is JobState.Scanning or JobState.Processing or JobState.Failed)
     {
-        <section class="mt-6" aria-label="Captured pages">
+        <section class="mt-6" aria-label="@Text["Job.CapturedPages"]">
             @{ var latest = _capturedPages[^1]; }
-            <p class="font-semibold">Latest page · @latest.Number</p>
+            <p class="font-semibold">@Text.Format("Job.LatestPage", latest.Number)</p>
             <a href="@Source(latest)" target="_blank" rel="noopener" class="mt-2 block w-fit max-w-full">
                 @if (latest.HasImage)
                 {
-                    <img src="@Source(latest)" alt="Page @latest.Number" class="max-h-[55vh] rounded-lg object-contain" />
+                    <img src="@Source(latest)" alt="@Text.Format("PageViewer.Page", latest.Number)" class="max-h-[55vh] rounded-lg object-contain" />
                 }
                 else
                 {
-                    <span class="btn min-h-11">Open page @latest.Number</span>
+                    <span class="btn min-h-11">@Text.Format("Job.OpenPage", latest.Number)</span>
                 }
             </a>
             @if (_capturedPages.Count > 1)
             {
-                <ol class="mt-4 flex gap-3 overflow-x-auto pb-2" aria-label="Earlier pages">
+                <ol class="mt-4 flex gap-3 overflow-x-auto pb-2" aria-label="@Text["Job.EarlierPages"]">
                     @foreach (var earlier in _capturedPages.Take(_capturedPages.Count - 1))
                     {
                         <li @key="earlier.Number" class="w-24 shrink-0 text-center text-sm">
@@ -319,7 +317,7 @@ else
                                 {
                                     <img src="jobs/@_job.Id/thumbnails/@(earlier.Number)?v=@earlier.Version" alt="" loading="lazy" class="page-thumb" />
                                 }
-                                <span>Page @earlier.Number</span>
+                                <span>@Text.Format("PageViewer.Page", earlier.Number)</span>
                             </a>
                         </li>
                     }
@@ -374,7 +372,7 @@ else
             .Concat(_context.Communities).Concat(_context.Properties.Select(p => p.Name)).Concat(_context.Vehicles.Select(v => v.Name)))
         .Distinct().Order(StringComparer.CurrentCulture);
 
-    static readonly string[] Steps = ["Scan", "Process", "Review", "Done"];
+    string[] Steps => [Text["Job.Step.Scan"], Text["Job.Step.Process"], Text["Job.Step.Review"], Text["Job.Step.Done"]];
 
     // Where the job stands in Steps; none for a discarded job. Only processing can fail.
     int? StepIndex => _job?.State switch
@@ -387,11 +385,20 @@ else
     };
 
     string PresetLabel =>
-        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase))?.Label ?? _job?.Preset ?? "";
+        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase)) is { } preset
+            ? Text.For(preset) : _job?.Preset ?? "";
 
     string JobLabel => _job?.Source == JobSource.Pdf && _job.OriginalFileName is { } file
         ? file
         : $"{PresetLabel} · {_job?.Scanner}";
+
+    string AcceptedDescription() => (_job?.ReviewedBy, _job?.Reviewed) switch
+    {
+        ({ } reviewer, { } reviewed) => Text.Format("Job.AcceptedByOn", reviewer, Dates.DateTime(reviewed)),
+        ({ } reviewer, null) => Text.Format("Job.AcceptedBy", reviewer),
+        (null, { } reviewed) => Text.Format("Job.AcceptedOn", Dates.DateTime(reviewed)),
+        _ => Text["Job.Accepted"],
+    };
 
     bool CanRepeat => Options.Value.Scanners.Any(s => string.Equals(s.Name, _job?.Scanner, StringComparison.OrdinalIgnoreCase))
         && Options.Value.Presets.Any(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase));
@@ -583,7 +590,7 @@ else
 
     IReadOnlyDictionary<string, IReadOnlyList<string>> FieldErrors =>
         _draftProblems.GroupBy(ProblemField).ToDictionary(g => g.Key,
-            g => (IReadOnlyList<string>)g.Select(Messages.For).ToArray(), StringComparer.Ordinal);
+            g => (IReadOnlyList<string>)g.Select(Text.For).ToArray(), StringComparer.Ordinal);
 
     string ProblemField(DraftProblem problem) => problem.Kind switch
     {

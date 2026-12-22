@@ -11,31 +11,31 @@
                 {
                     <span class="text-ink-500">@job.Scanner</span>
                 }
-                <span class="text-ink-500">@job.Pages @(job.Pages == 1 ? "page" : "pages")</span>
+                <span class="text-ink-500">@Text.Format(job.Pages == 1 ? "JobList.PageOne" : "JobList.PageMany", job.Pages)</span>
                 @if (job.ExactDuplicate)
                 {
-                    <span class="badge">Exact duplicate</span>
+                    <span class="badge">@Text["JobList.ExactDuplicate"]</span>
                 }
                 @if (job.State == JobState.Done && job.Reviewed is { } reviewed)
                 {
-                    <span class="text-ink-500">accepted @Dates.DateTime(reviewed)</span>
+                    <span class="text-ink-500">@Text.Format("JobList.AcceptedAt", Dates.DateTime(reviewed))</span>
                 }
                 else
                 {
-                    <span class="text-ink-500">started @Dates.DateTime(job.Created)</span>
+                    <span class="text-ink-500">@Text.Format("JobList.StartedAt", Dates.DateTime(job.Created))</span>
                 }
                 <span class="ml-auto">
                     @if (job.ScanProblem is { } scanProblem)
                     {
-                        <span class="badge">@Messages.For(scanProblem)</span>
+                        <span class="badge">@Text.For(scanProblem)</span>
                     }
                     else if (job.ProcessingProblem is { } processingProblem)
                     {
-                        <span class="badge">@Messages.For(processingProblem)</span>
+                        <span class="badge">@Text.For(processingProblem)</span>
                     }
                     else
                     {
-                        <span class="badge">@Messages.For(job.State)</span>
+                        <span class="badge">@Text.For(job.State)</span>
                     }
                 </span>
                 <span class="text-lagoon-600" aria-hidden="true">→</span>
@@ -49,9 +49,10 @@
     public IReadOnlyList<Job> Jobs { get; set; } = [];
 
     string PresetLabel(string id) =>
-        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))?.Label ?? id;
+        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)) is { } preset
+            ? Text.For(preset) : id;
 
     string JobLabel(Job job) => job.Source == JobSource.Pdf
-        ? job.OriginalFileName ?? "PDF upload"
+        ? job.OriginalFileName ?? Text["JobList.PdfUpload"]
         : PresetLabel(job.Preset);
 }

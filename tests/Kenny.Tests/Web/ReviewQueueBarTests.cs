@@ -9,7 +9,11 @@ public sealed class ReviewQueueBarTests : BunitContext
 {
     readonly List<string> _raised = [];
 
-    public ReviewQueueBarTests() => JSInterop.Mode = JSRuntimeMode.Loose;
+    public ReviewQueueBarTests()
+    {
+        Services.AddKennyLocalization();
+        JSInterop.Mode = JSRuntimeMode.Loose;
+    }
 
     IRenderedComponent<ReviewQueueBar> Render(ReviewQueuePosition position, bool inReview = true, bool busy = false) =>
         Render<ReviewQueueBar>(p => p

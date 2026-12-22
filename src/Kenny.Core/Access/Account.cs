@@ -17,6 +17,9 @@ public sealed class Account
 
     public string DisplayName { get; set; } = "";
 
+    /// <summary>The account's web UI language.</summary>
+    public string Language { get; set; } = UiLanguage.English;
+
     public string PasswordHash { get; set; } = "";
 
     /// <summary>Admins manage accounts; every account may use the rest of Kenny.</summary>

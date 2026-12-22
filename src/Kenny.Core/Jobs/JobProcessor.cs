@@ -71,7 +71,7 @@ public sealed partial class JobProcessor(
         catch (Exception ex)
         {
             // Processing runs detached from any request, so this is the last place to record the failure.
-            LogError(ex, jobId);
+            LogError(jobId, ex.GetType().Name);
             await FailAsync(jobId, ProcessingProblem.Error).ConfigureAwait(false);
         }
     }
@@ -384,8 +384,8 @@ public sealed partial class JobProcessor(
     [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: required tool {Tool} is missing")]
     partial void LogToolMissing(string jobId, string tool);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: processing failed unexpectedly")]
-    partial void LogError(Exception exception, string jobId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: processing failed unexpectedly ({ErrorType})")]
+    partial void LogError(string jobId, string errorType);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Processing requested for job {JobId}")]
     partial void LogProcessingRequested(string jobId);

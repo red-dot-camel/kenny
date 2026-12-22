@@ -65,7 +65,7 @@ function initializePdfIntake() {
         renderSelection();
         results.classList.add("hidden");
         results.replaceChildren();
-        progress.textContent = "Uploading and adding PDFs to the inbox…";
+        progress.textContent = form.dataset.uploading;
         progress.classList.remove("hidden");
         const submitted = [...files];
         try {
@@ -84,13 +84,13 @@ function initializePdfIntake() {
             const items = await response.json();
             if (!Array.isArray(items) || items.length !== submitted.length || items.some(item => !validResult(item)))
                 throw new Error("Invalid upload response");
-            showResults(items, results);
+            showResults(items, results, form);
             files = submitted.filter((_, index) => items[index].problem);
         } catch {
             const alert = document.createElement("p");
             alert.className = "alert alert-problem";
             alert.setAttribute("role", "alert");
-            alert.textContent = "The upload could not be confirmed. Check the inbox before trying again.";
+            alert.textContent = form.dataset.uploadFailed;
             results.append(alert);
             results.classList.remove("hidden");
         } finally {
@@ -116,8 +116,8 @@ function initializePdfIntake() {
             const remove = document.createElement("button");
             remove.type = "button";
             remove.className = "cursor-pointer font-semibold text-lagoon-700";
-            remove.textContent = "Remove";
-            remove.setAttribute("aria-label", `Remove ${file.name}`);
+            remove.textContent = form.dataset.remove;
+            remove.setAttribute("aria-label", form.dataset.removeFile.replace("{0}", file.name));
             remove.disabled = busy;
             remove.addEventListener("click", () => {
                 files.splice(index, 1);
@@ -142,7 +142,7 @@ function validResult(item) {
             && typeof item.exactDuplicate === "boolean");
 }
 
-function showResults(items, results) {
+function showResults(items, results, form) {
     const list = document.createElement("ul");
     list.className = "divide-y divide-cream-200";
     for (const item of items) {
@@ -155,17 +155,17 @@ function showResults(items, results) {
         if (item.problem) {
             const problem = document.createElement("span");
             problem.className = "badge";
-            problem.textContent = problemText(item.problem);
+            problem.textContent = problemText(item.problem, form);
             row.append(problem);
         } else {
             const message = document.createElement("span");
             message.textContent = item.exactDuplicate
-                ? "This looks familiar. An exact duplicate was added as a separate document."
-                : "Got it! Your document is in the inbox.";
+                ? form.dataset.duplicateAdded
+                : form.dataset.addedToInbox;
             const link = document.createElement("a");
             link.className = "ml-auto font-semibold";
             link.href = `jobs/${encodeURIComponent(item.jobId)}`;
-            link.textContent = "Open document →";
+            link.textContent = form.dataset.openDocument;
             row.append(message, link);
         }
         list.append(row);
@@ -174,16 +174,16 @@ function showResults(items, results) {
     results.classList.remove("hidden");
 }
 
-function problemText(problem) {
+function problemText(problem, form) {
     const labels = {
-        NoFile: "No file",
-        NotPdf: "Not a PDF",
-        TooLarge: "File is too large",
-        TooManyFiles: "Too many files in one batch",
-        TooManyPages: "PDF has too many pages",
-        InvalidPdf: "Cannot read this PDF",
-        ToolMissing: "PDF tools unavailable",
-        Error: "Could not add this PDF"
+        NoFile: form.dataset.problemNoFile,
+        NotPdf: form.dataset.problemNotPdf,
+        TooLarge: form.dataset.problemTooLarge,
+        TooManyFiles: form.dataset.problemTooManyFiles,
+        TooManyPages: form.dataset.problemTooManyPages,
+        InvalidPdf: form.dataset.problemInvalidPdf,
+        ToolMissing: form.dataset.problemToolMissing,
+        Error: form.dataset.problemError
     };
     return labels[problem] ?? problem;
 }

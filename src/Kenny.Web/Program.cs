@@ -9,13 +9,16 @@ using Kenny.Web;
 using Kenny.Web.Access;
 using Kenny.Web.Components;
 using Kenny.Web.Endpoints;
+using Kenny.Web.Health;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
@@ -24,6 +27,7 @@ using Microsoft.Extensions.Options;
 // configuration: the command-line provider would otherwise interpret flags as settings.
 string? commandName = args is [AccountCommand.Name, ..] ? AccountCommand.Name
     : args is [ArchiveCommand.Name, ..] ? ArchiveCommand.Name
+    : args is [DatabaseCommand.Name, ..] ? DatabaseCommand.Name
     : null;
 string[]? command = commandName is null ? null : args[1..];
 var builder = WebApplication.CreateBuilder(command is null ? args : []);
@@ -46,7 +50,7 @@ if (builder.Environment.IsDevelopment())
     });
 }
 
-LoggingConfiguration.Apply(builder.Logging, builder.Configuration);
+LoggingConfiguration.Apply(builder.Logging, builder.Configuration, enforceMinimum: !builder.Environment.IsDevelopment());
 
 // Configuration: kenny refuses to start with settings that break the owner's rules (docs/design.md, decision 18).
 builder.Services.AddSingleton<IValidateOptions<KennyOptions>, KennyOptionsValidator>();
@@ -65,6 +69,18 @@ builder.Services.AddSingleton(provider =>
     return new DatabaseConnection(database);
 });
 builder.Services.AddSingleton<DateDisplay>();
+builder.Services.AddSingleton<Messages>();
+builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    options.DefaultRequestCulture = new RequestCulture(UiLanguage.English);
+    options.SupportedCultures = options.SupportedUICultures =
+    [
+        System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.English),
+        System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.German),
+    ];
+    options.RequestCultureProviders = [new AccountRequestCultureProvider()];
+});
 
 // Relative job and context paths (as in appsettings.Development.json) are relative to the project, not to the working
 // directory; a leading ~/ is the home folder.
@@ -112,7 +128,10 @@ builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddCascadingAuthenticationState();
 
-builder.Services.AddHealthChecks();
+// /healthz says the process answers; /readyz that it can also reach its database and write its folders.
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(5))
+    .AddCheck<StorageHealthCheck>("storage", tags: ["ready"]);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
@@ -135,8 +154,16 @@ KennyWebLogs.LogHostStarting(
     app.Environment.ContentRootPath,
     app.Environment.ApplicationName);
 
-// The database is migrated before anything reads it: building the options reads the settings from it, before the
-// hosted services start. Kenny refuses to start without it; DatabaseStartup has logged why.
+if (commandName == DatabaseCommand.Name)
+{
+    return await new DatabaseCommand(app.Services.GetRequiredService<DatabaseStartup>(),
+            app.Services.GetRequiredService<DatabaseConnection>(), Console.Out)
+        .RunAsync(command!, app.Lifetime.ApplicationStopping).ConfigureAwait(false);
+}
+
+// The database is migrated (or, with MigrateOnStartup off, checked) before anything reads it: building the options
+// reads the settings from it, before the hosted services start. Kenny refuses to start without it; DatabaseStartup has
+// logged why.
 DatabaseLease? lease = null;
 DatabaseStartResult databaseStart;
 try
@@ -214,20 +241,25 @@ app.Use(async (context, next) =>
     }
     finally
     {
-        var elapsed = (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        KennyWebLogs.LogHttpCompleted(
-            startupLogger,
-            context.Request.Method,
-            context.Request.Path.Value,
-            context.Response.StatusCode,
-            elapsed);
+        // The container health check asks every few seconds.
+        if (!context.Request.Path.StartsWithSegments("/readyz") && !context.Request.Path.StartsWithSegments("/healthz"))
+        {
+            var elapsed = (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            KennyWebLogs.LogHttpCompleted(
+                startupLogger,
+                context.Request.Method,
+                context.Response.StatusCode,
+                elapsed);
+        }
     }
 });
 app.UseAuthentication();
+app.UseRequestLocalization();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapHealthChecks("/healthz").AllowAnonymous();
+app.MapHealthChecks("/healthz", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/readyz", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 app.MapAccessEndpoints();
 app.MapJobEndpoints();
 app.MapArchiveEndpoints();
@@ -254,6 +286,6 @@ static partial class KennyWebLogs
     [LoggerMessage(Level = LogLevel.Information, Message = "Development document reset completed")]
     public static partial void LogResetCompleted(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "HTTP {Method} {Path} completed with {StatusCode} in {ElapsedMs} ms")]
-    public static partial void LogHttpCompleted(ILogger logger, string method, string? path, int statusCode, long elapsedMs);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "HTTP {Method} completed with {StatusCode} in {ElapsedMs} ms")]
+    public static partial void LogHttpCompleted(ILogger logger, string method, int statusCode, long elapsedMs);
 }

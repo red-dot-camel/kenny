@@ -1,6 +1,6 @@
 # Kenny: development
 
-Everything needed to build, run and test Kenny on the workstation. Development builds, runs and tests Kenny **locally** (owner, 2026-12-19); the Docker image is built only on request and for deployment. The working rules and coding conventions are in [AGENTS.md](../AGENTS.md), the design and the owner's decisions in [design.md](design.md).
+Everything needed to build, run and test Kenny on the workstation. Development builds, runs and tests Kenny **locally** (owner, 2026-12-19); the Docker image is built locally only on request, and by GitHub Actions for deployment. The working rules and coding conventions are in [AGENTS.md](../AGENTS.md), the design and the owner's decisions in [design.md](design.md).
 
 ## Prerequisites
 
@@ -102,15 +102,15 @@ dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
   --filter-not-class Kenny.Tests.Live.LiveMistralTests
 ```
 
-GitHub Actions runs this dev suite for pushes and pull requests targeting `dev`. It runs the full test project for pushes and pull requests targeting `main`. The workflow installs the OCR/PDF tools, verifies Docker and keeps live Mistral requests disabled.
+GitHub Actions runs the full test project, with live Mistral requests disabled, on every pull request and on pushes to `main`, and builds and tests the production image; see [deployment.md](deployment.md#github-actions). Pushes to `dev` run nothing: their pull requests were already tested.
 
 ### Logging
 
-Development and normal builds default to `Error`. Set the startup level once with `Kenny__Logging__Level` (`Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`), for example `Kenny__Logging__Level=Warning dotnet run --project src/Kenny.Web`. The setting is `Kenny:Logging:Level` in configuration files and it applies to every logging category. Invalid values stop startup with a clear error. Category entries in `appsettings*.json` are still compatible, but the startup level is the global ceiling.
+Development retains `Kenny:Logging:Level=Error` and its existing category and provider precedence: more specific settings in `appsettings.Development.json` can emit more verbose messages. Set `Kenny__Logging__Level` to `Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical` or `None`; invalid values stop startup. Production instead enforces this level as a minimum across every category and provider; its defaults and troubleshooting controls are in [deployment.md](deployment.md#logs).
 
 In VS Code, use **Kenny (full logging)** to run at `Trace`; the regular **Kenny** profile uses the `Error` default and disables the Debug logging provider. The provider override keeps messages out of the debugger output window; other providers, such as the console, are unaffected.
 
-Logs describe jobs, users, counts, states, durations, status codes and costs; they do not contain document text, PDF bytes, OCR output, AI replies or secrets.
+Application logs describe job and account IDs, counts, states, durations, status codes and costs, without usernames, document text, PDF bytes, OCR output, AI replies or secrets. Diagnostic framework logs can nevertheless contain sensitive data; use synthetic documents and protect the logs.
 
 After `dotnet build`, open `tests/Kenny.Tests/Web/Fixtures/pdf-intake.html` in a browser to run the synthetic PDF selection and upload fixture. It reports `PASS` or a failure on the page; it is separate from `dotnet test` and makes no network requests.
 
@@ -455,12 +455,13 @@ Add a case to `tests/Kenny.Tests/Rules/Parity/cases.json` for every rule change,
 
 ## Container
 
-Built on request only:
+Built locally on request only; GitHub Actions builds it for pull requests, `main` and releases:
 
 ```bash
-docker build -t kenny:dev .
-docker run --rm --entrypoint /app/smoke-test.sh kenny:dev    # checks the OCR tools in the image
-docker run --rm -p 127.0.0.1:8080:8080 kenny:dev             # http://localhost:8080/healthz
+docker build -t kenny:local .
+docker run --rm --entrypoint /app/smoke-test.sh kenny:local    # checks Blazor's script and the OCR tools in the image
 ```
 
-The image is based on `mcr.microsoft.com/dotnet/aspnet:10.0` (Ubuntu 24.04), runs as a non-root user, listens on port 8080 and keeps jobs, archive blobs and sign-in keys in `/data`; it needs a PostgreSQL (`Kenny__Database__*`) to start. The Dockerfile avoids BuildKit-only features, so it also builds with the Docker on the NAS. Deployment is described in the [README](../README.md#deployment-on-the-nas) and [design.md](design.md#deployment-on-the-nas).
+The [full image test](deployment.md#testing-the-image) runs it on Docker Engine 24.0.2 with the production Compose project.
+
+The image needs a PostgreSQL to start, so run it with the production Compose project: see [deployment.md](deployment.md), which also describes the image, its configuration and the migration step. To try it locally, set `KENNY_DIR` to a scratch folder with synthetic data.

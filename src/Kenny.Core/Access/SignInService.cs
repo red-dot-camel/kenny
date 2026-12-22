@@ -22,7 +22,7 @@ public sealed partial class SignInService(
             return new SignInResult(SignInOutcome.Incomplete);
         if (throttle.IsBlocked(client, username))
         {
-            LogThrottled(username);
+            LogThrottled();
             return new SignInResult(SignInOutcome.TooManyAttempts);
         }
 
@@ -30,21 +30,21 @@ public sealed partial class SignInService(
         if (user is null)
         {
             throttle.Failed(client, username);
-            LogRefused(username);
+            LogRefused();
             return new SignInResult(SignInOutcome.WrongCredentials);
         }
 
         throttle.Succeeded(username);
-        LogSignedIn(user.Username, user.Id);
+        LogSignedIn(user.Id);
         return new SignInResult(SignInOutcome.SignedIn, user);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "User {User} signed in (account {AccountId})")]
-    partial void LogSignedIn(string user, int accountId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Account {AccountId} signed in")]
+    partial void LogSignedIn(int accountId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in refused for {User}")]
-    partial void LogRefused(string user);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in refused")]
+    partial void LogRefused();
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in for {User} throttled after too many failed attempts")]
-    partial void LogThrottled(string user);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in throttled after too many failed attempts")]
+    partial void LogThrottled();
 }

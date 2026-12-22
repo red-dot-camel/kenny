@@ -6,7 +6,15 @@
 
   <PropertyGroup>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <!-- The Docker build restores before the sources are there; without this .NET 10 leaves out blazor.web.js. -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Development data and machine settings hold private content; the Web SDK would publish them with the JSON files. -->
+    <Content Remove="data/**" />
+    <Content Update="appsettings.Local.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 
   <Import Project="Tailwind.targets" />
 

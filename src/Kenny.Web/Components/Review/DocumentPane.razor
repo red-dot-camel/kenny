@@ -1,7 +1,7 @@
 @* The document half of the review (docs/design.md, "Review screen"): the pages, the OCR texts and what the AI proposed,
    as tabs, so the form beside it stays short. Shows state only; it changes nothing in the job. *@
 
-<section class="@Class flex flex-col rounded-2xl border border-cream-200 bg-white shadow-sm shadow-cream-300/40" aria-label="Document">
+<section class="@Class flex flex-col rounded-2xl border border-cream-200 bg-white shadow-sm shadow-cream-300/40" aria-label="@Text["DocumentPane.Label"]">
     <PageViewer Pages="PreviewPages" Page="_page" PageChanged="Show" ShowPages="@(_tab == DocumentTab.Pages)"
                 PdfUrl="@($"jobs/{Job.Id}/document.pdf")" PanelId="@($"panel-{_tab}")" TabId="@($"tab-{_tab}")">
     <ToolbarContent>
@@ -20,13 +20,13 @@
         @switch (_tab)
         {
             case DocumentTab.Embedded:
-                @TextView("PDF text layer", EmbeddedText, EmbeddedText?.Length ?? 0, 0, PageTextEngine.Embedded)
+                @TextView(Text["DocumentPane.EmbeddedText"], EmbeddedText, EmbeddedText?.Length ?? 0, 0, PageTextEngine.Embedded)
                 break;
             case DocumentTab.Mistral:
-                @TextView("Mistral OCR", MistralText, Job.MistralCharacters, Job.MistralMs, PageTextEngine.Mistral)
+                @TextView(Text["DocumentPane.MistralOcr"], MistralText, Job.MistralCharacters, Job.MistralMs, PageTextEngine.Mistral)
                 break;
             case DocumentTab.Tesseract:
-                @TextView("Tesseract", TesseractText, Job.TesseractCharacters, Job.TesseractMs, PageTextEngine.Tesseract)
+                @TextView(Text["DocumentPane.TesseractText"], TesseractText, Job.TesseractCharacters, Job.TesseractMs, PageTextEngine.Tesseract)
                 break;
             case DocumentTab.Checks:
                 @ChecksView()
@@ -84,13 +84,13 @@
         }
     }
 
-    static string TabLabel(DocumentTab tab) => tab switch
+    string TabLabel(DocumentTab tab) => tab switch
     {
-        DocumentTab.Pages => "Pages",
-        DocumentTab.Embedded => "PDF text layer",
-        DocumentTab.Mistral => "Mistral text",
-        DocumentTab.Tesseract => "Tesseract text",
-        _ => "AI checks",
+        DocumentTab.Pages => Text["DocumentPane.Pages"],
+        DocumentTab.Embedded => Text["DocumentPane.EmbeddedText"],
+        DocumentTab.Mistral => Text["DocumentPane.MistralText"],
+        DocumentTab.Tesseract => Text["DocumentPane.TesseractText"],
+        _ => Text["DocumentPane.AiChecks"],
     };
 
     protected override void OnParametersSet()
@@ -122,13 +122,13 @@
     RenderFragment TextView(string name, string? text, int characters, long milliseconds, PageTextEngine engine) => __builder =>
     {
         <p class="flex flex-wrap items-center gap-2 border-b border-cream-100 px-4 py-2 text-sm text-ink-500">
-            <span>@characters characters · @(milliseconds / 1000.0) s</span>
+            <span>@Text.Format("DocumentPane.Statistics", characters, (milliseconds / 1000.0).ToString("0.0", CultureInfo.CurrentCulture))</span>
             @if ((Job.TextSource ?? PageTextEngine.Tesseract) == engine)
             {
-                <span class="badge">The AI read this text</span>
+                <span class="badge">@Text["DocumentPane.AiReadThis"]</span>
             }
         </p>
-        <pre class="min-h-0 flex-1 overflow-auto p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap" aria-label="@name text">@text</pre>
+        <pre class="min-h-0 flex-1 overflow-auto p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap" aria-label="@Text.Format("DocumentPane.TextLabel", name)">@text</pre>
     };
 
     RenderFragment ChecksView() => __builder =>
@@ -139,28 +139,28 @@
         var review = proposal.Review;
         <div class="min-h-0 flex-1 space-y-4 overflow-auto p-5">
             <dl class="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-[8rem_1fr] md:gap-y-2">
-                <dt class="text-ink-500">Title</dt>
+                <dt class="text-ink-500">@Text["Snapshot.Title"]</dt>
                 <dd>@reply.Title</dd>
-                <dt class="text-ink-500">Summary</dt>
+                <dt class="text-ink-500">@Text["Snapshot.Summary"]</dt>
                 <dd>@reply.Summary</dd>
             </dl>
             @if (review is { Checks.Count: > 0 })
             {
                 <div class="overflow-x-auto">
                     <table class="table">
-                        <thead><tr><th>Value for</th><th>Value</th><th>Quotation</th><th>Result</th></tr></thead>
+                        <thead><tr><th>@Text["DocumentPane.ValueFor"]</th><th>@Text["DocumentPane.Value"]</th><th>@Text["DocumentPane.Quotation"]</th><th>@Text["DocumentPane.Result"]</th></tr></thead>
                         <tbody>
                         @foreach (var check in review.Checks)
                         {
                             <tr>
-                                <td>@Messages.For(check.Target)</td>
+                                <td>@Text.For(check.Target)</td>
                                 <td class="font-medium">@check.Value</td>
                                 <td class="text-ink-500 italic">@check.Quote</td>
                                 <td>
-                                    <span class="badge grade-@check.Grade">@Messages.For(check.Grade)</span>
+                                    <span class="badge grade-@check.Grade">@Text.For(check.Grade)</span>
                                     @if (check.Reason is { } reason)
                                     {
-                                        <span class="mt-1 block text-sm text-ink-500">@Messages.For(reason)</span>
+                                        <span class="mt-1 block text-sm text-ink-500">@Text.For(reason)</span>
                                     }
                                 </td>
                             </tr>
@@ -171,25 +171,25 @@
             }
             @if (review is not null)
             {
-                var missing = review.Notes.Where(n => n.Kind == ReviewNoteKind.Missing).Select(n => n.Target).OfType<ReviewTarget>().Select(Messages.For).ToList();
+                var missing = review.Notes.Where(n => n.Kind == ReviewNoteKind.Missing).Select(n => n.Target).OfType<ReviewTarget>().Select(Text.For).ToList();
                 if (missing.Count > 0)
                 {
-                    <p class="muted">Not found in the document: @string.Join(", ", missing)</p>
+                    <p class="muted">@Text.Format("DocumentPane.NotFound", string.Join(", ", missing))</p>
                 }
             }
             else
             {
-                <p class="muted">The checks need context.json; the proposal is shown unchecked.</p>
+                <p class="muted">@Text["DocumentPane.ChecksNeedContext"]</p>
             }
             @if (!string.IsNullOrWhiteSpace(reply.Uncertain))
             {
-                <p><strong>The AI's doubts:</strong> @reply.Uncertain</p>
+                <p><strong>@Text["DocumentPane.AiDoubts"]</strong> @reply.Uncertain</p>
             }
             <p class="text-sm text-ink-400">
-                @Job.ChatPromptTokens + @Job.ChatCompletionTokens tokens · @(Job.ChatMs / 1000.0) s · prompt version @Job.PromptVersion
+                @Text.Format("DocumentPane.CostStatistics", Job.ChatPromptTokens + Job.ChatCompletionTokens, (Job.ChatMs / 1000.0).ToString("0.0", CultureInfo.CurrentCulture), Job.PromptVersion?.ToString(CultureInfo.InvariantCulture) ?? "")
                 @if (Job.CostMicroUsd > 0)
                 {
-                    <text> · estimated cost of this job @Messages.Usd(Job.CostMicroUsd / 1_000_000m)</text>
+                    <text> · @Text.Format("DocumentPane.EstimatedCost", Text.Usd(Job.CostMicroUsd / 1_000_000m))</text>
                 }
             </p>
         </div>

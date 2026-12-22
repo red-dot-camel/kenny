@@ -12,11 +12,11 @@ public sealed class DateDisplay(IOptionsMonitor<KennyOptions> options, TimeProvi
 
     /// <summary>The date alone, such as 26.12.2026.</summary>
     public string Date(DateTimeOffset moment) =>
-        Local(moment).ToString(Display.DateFormat, CultureInfo.InvariantCulture);
+        Local(moment).ToString(Display.DateFormat, CultureInfo.CurrentCulture);
 
     /// <summary>Date and time, such as 26.12.2026 14:05.</summary>
     public string DateTime(DateTimeOffset moment) =>
-        Date(moment) + " " + Local(moment).ToString(Display.TimeFormat, CultureInfo.InvariantCulture);
+        Date(moment) + " " + Local(moment).ToString(Display.TimeFormat, CultureInfo.CurrentCulture);
 
     DateTimeOffset Local(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, time.LocalTimeZone);
 }

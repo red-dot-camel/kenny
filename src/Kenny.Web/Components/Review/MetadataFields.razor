@@ -1,6 +1,6 @@
 <div class="mt-5 space-y-5">
     <div>
-        <label for="title" class="label block font-medium">Title</label>
+        <label for="title" class="label block font-medium">@Text["Snapshot.Title"]</label>
         <input id="title" @ref="_title" class="@InputClass("title", "w-full")" maxlength="200" value="@Draft.Title"
                aria-invalid="@AriaInvalid("title")" aria-describedby="@ErrorDescription("title")"
                @oninput="e => SetTitleAsync(e, true)" @onchange="e => SetTitleAsync(e, false)" />
@@ -14,7 +14,7 @@
 
     <div class="grid gap-5 md:grid-cols-2">
         <div>
-            <label for="date" class="label block font-medium">Date</label>
+            <label for="date" class="label block font-medium">@Text["Snapshot.Date"]</label>
             <input id="date" class="@InputClass("date", "w-full")" type="date" value="@Draft.Date"
                    aria-invalid="@AriaInvalid("date")" aria-describedby="@ErrorDescription("date")" @onchange="SetDateAsync" />
             @SourceLink("date")
@@ -22,7 +22,7 @@
             <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.Date, null) ?? [])" OnUse="UseSuggestionAsync" />
         </div>
         <div>
-            <label for="correspondent" class="label block font-medium">Correspondent</label>
+            <label for="correspondent" class="label block font-medium">@Text["Snapshot.Correspondent"]</label>
             <input id="correspondent" class="@InputClass("correspondent", "w-full")" list="correspondents" value="@Draft.Correspondent"
                    aria-invalid="@AriaInvalid("correspondent")" aria-describedby="@ErrorDescription("correspondent")"
                    @oninput="e => SetTextAsync(e, v => Draft.Correspondent = v, true)" @onchange="e => SetTextAsync(e, v => Draft.Correspondent = v, false)" />
@@ -39,17 +39,17 @@
     </div>
 
     <div>
-        <label for="tag" class="label block font-medium">Tags</label>
+        <label for="tag" class="label block font-medium">@Text["Snapshot.Tags"]</label>
         <div class="@InputClass("tag", "flex w-full flex-wrap items-center gap-2 focus-within:border-lagoon-400 focus-within:ring-3 focus-within:ring-lagoon-200")">
             @foreach (var tag in Draft.Tags)
             {
                 <span class="inline-flex items-center gap-1 rounded-full bg-lagoon-100 py-1 pr-1.5 pl-3 text-sm font-medium text-lagoon-800">
                     @tag
                     <button type="button" data-removes-value="tag" class="grid size-5 cursor-pointer place-items-center rounded-full text-lagoon-700 hover:bg-lagoon-200"
-                            aria-label="Remove @tag" @onclick="() => RemoveTagAsync(tag)">×</button>
+                            aria-label="@Text.Format("Metadata.RemoveNamed", tag)" @onclick="() => RemoveTagAsync(tag)">×</button>
                 </span>
             }
-            <input id="tag" class="min-w-32 flex-1 border-0 bg-transparent outline-none" list="tags" placeholder="Add tag…"
+            <input id="tag" class="min-w-32 flex-1 border-0 bg-transparent outline-none" list="tags" placeholder="@Text["Metadata.AddTag"]"
                    aria-invalid="@AriaInvalid("tag")" aria-describedby="@ErrorDescription("tag")"
                    value="@_newTag" @oninput="SetPendingTagAsync" @onkeydown="TagKeyAsync" @onblur="AddTagAsync" />
         </div>
@@ -65,7 +65,7 @@
     </div>
 
     <div>
-        <label for="summary" class="label block font-medium">Summary</label>
+        <label for="summary" class="label block font-medium">@Text["Snapshot.Summary"]</label>
         <textarea id="summary" rows="5" class="input w-full"
                   @oninput="e => SetTextAsync(e, v => Draft.Summary = v, true)" @onchange="e => SetTextAsync(e, v => Draft.Summary = v, false)">@Draft.Summary</textarea>
         @SourceLink("summary")
@@ -75,8 +75,8 @@
     {
         <div>
             <div class="flex items-center justify-between gap-2">
-                <label for="type" class="label block font-medium">Document type</label>
-                <button type="button" data-removes-value="field" class="text-sm font-semibold" @onclick="RemoveTypeAsync">Remove</button>
+                <label for="type" class="label block font-medium">@Text["Metadata.DocumentType"]</label>
+                <button type="button" data-removes-value="field" class="text-sm font-semibold" @onclick="RemoveTypeAsync">@Text["Common.Remove"]</button>
             </div>
             <input id="type" @ref="_typeInput" class="@InputClass("type", "w-full")" list="types" value="@Draft.DocumentType"
                    aria-invalid="@AriaInvalid("type")" aria-describedby="@ErrorDescription("type")"
@@ -100,7 +100,7 @@
         <div @key="field">
             <div class="flex items-center justify-between gap-2">
                 <label for="@id" class="label block font-medium">@field.Name</label>
-                <button type="button" data-removes-value="field" class="text-sm font-semibold" aria-label="Remove @field.Name" @onclick="() => RemoveFieldAsync(field)">Remove</button>
+                <button type="button" data-removes-value="field" class="text-sm font-semibold" aria-label="@Text.Format("Metadata.RemoveNamed", field.Name)" @onclick="() => RemoveFieldAsync(field)">@Text["Common.Remove"]</button>
             </div>
             <input id="@id" @ref="_fieldInputs[field.Name]" class="@InputClass(id, "w-full")" value="@field.Value"
                    aria-invalid="@AriaInvalid(id)" aria-describedby="@ErrorDescription(id)"
@@ -114,18 +114,18 @@
 
     <div>
         <button type="button" class="cursor-pointer font-semibold text-lagoon-700" aria-expanded="@(_pickerOpen ? "true" : "false")"
-                aria-controls="field-picker" @onclick="TogglePicker">+ Add field</button>
+                aria-controls="field-picker" @onclick="TogglePicker">+ @Text["Metadata.AddField"]</button>
         @if (_pickerOpen)
         {
-        var showType = !_shown.Contains(TypeKey) && MatchesSearch("Document type");
+        var showType = !_shown.Contains(TypeKey) && MatchesSearch(Text["Metadata.DocumentType"]);
         var fields = Draft.Fields.Where(f => !_shown.Contains(FieldKey(f.Name)) && MatchesSearch(f.Name)).ToArray();
         <div id="field-picker" class="mt-2 rounded-xl border border-cream-200 bg-white p-3">
-            <label for="field-search" class="label block font-medium">Search fields</label>
-            <input id="field-search" @ref="_searchInput" class="input w-full" placeholder="Search metadata fields" @bind="_search" @bind:event="oninput" />
+            <label for="field-search" class="label block font-medium">@Text["Metadata.SearchFields"]</label>
+            <input id="field-search" @ref="_searchInput" class="input w-full" placeholder="@Text["Metadata.SearchPlaceholder"]" @bind="_search" @bind:event="oninput" />
             <ul class="mt-2 max-h-48 overflow-auto">
                 @if (showType)
                 {
-                    <li><button type="button" class="w-full rounded px-2 py-1 text-left hover:bg-cream-100" @onclick="() => Show(TypeKey)">Document type</button></li>
+                    <li><button type="button" class="w-full rounded px-2 py-1 text-left hover:bg-cream-100" @onclick="() => Show(TypeKey)">@Text["Metadata.DocumentType"]</button></li>
                 }
                 @foreach (var field in fields)
                 {
@@ -133,7 +133,7 @@
                 }
                 @if (!showType && fields.Length == 0)
                 {
-                    <li class="px-2 py-1 text-sm text-ink-500">No matching fields.</li>
+                    <li class="px-2 py-1 text-sm text-ink-500">@Text["Metadata.NoMatchingFields"]</li>
                 }
             </ul>
         </div>
@@ -291,7 +291,7 @@
         builder.AddAttribute(1, "type", "button");
         builder.AddAttribute(2, "class", "mt-1 text-sm font-semibold text-lagoon-700 underline");
         builder.AddAttribute(3, "onclick", EventCallback.Factory.Create(this, () => ShowSource.InvokeAsync(page)));
-        builder.AddContent(4, $"Source page {page}");
+        builder.AddContent(4, Text.Format("Metadata.SourcePage", page));
         builder.CloseElement();
     };
 

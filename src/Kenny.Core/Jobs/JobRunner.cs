@@ -52,7 +52,7 @@ public sealed partial class JobRunner(
     public async Task<JobStart> StartAsync(string user, string scannerName, string presetId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
-        LogStartingCapture(user, scannerName, presetId);
+        LogStartingCapture(scannerName, presetId);
         var settings = options.CurrentValue;
         var scanner = settings.Scanners.FirstOrDefault(s => string.Equals(s.Name, scannerName, StringComparison.OrdinalIgnoreCase));
         if (scanner is null)
@@ -81,7 +81,7 @@ public sealed partial class JobRunner(
         };
         folders.Create(job.Id);
         await store.AddCaptureAsync(job, cancellationToken).ConfigureAwait(false);
-        LogCreated(job.Id, user, scanner.Name, preset.Id);
+        LogCreated(job.Id, scanner.Name, preset.Id);
         return new JobStart(job.Id, await ScanAsync(job.Id, ScanAction.Next, cancellationToken).ConfigureAwait(false));
     }
 
@@ -221,7 +221,7 @@ public sealed partial class JobRunner(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reviewer);
-        LogAcceptanceRequested(jobId, reviewer, expectedRevision);
+        LogAcceptanceRequested(jobId, expectedRevision);
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
@@ -245,7 +245,7 @@ public sealed partial class JobRunner(
                 }, cancellationToken).ConfigureAwait(false);
                 if (accepted is null)
                     return JobCommandResult.WrongState;
-                LogAccepted(jobId, filing.ReviewedBy, accepted.Pages);
+                LogAccepted(jobId, accepted.Pages);
                 return JobCommandResult.Accepted;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DbException or DbUpdateException)
@@ -313,7 +313,7 @@ public sealed partial class JobRunner(
         }
         catch (Exception ex)
         {
-            LogProcessingError(ex, jobId);
+            LogProcessingError(jobId, ex.GetType().Name);
         }
         finally
         {
@@ -369,7 +369,7 @@ public sealed partial class JobRunner(
         catch (Exception ex)
         {
             // The scan runs detached from any request, so this is the last place to record the failure.
-            LogScanError(ex, job.Id);
+            LogScanError(job.Id, ex.GetType().Name);
             outcome = new ScanOutcome(0, ScanProblem.Error);
         }
 
@@ -405,7 +405,7 @@ public sealed partial class JobRunner(
         }
         catch (Exception ex)
         {
-            LogScanError(ex, job.Id);
+            LogScanError(job.Id, ex.GetType().Name);
         }
         finally
         {
@@ -569,14 +569,14 @@ public sealed partial class JobRunner(
         public void Dispose() => Cancellation.Dispose();
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} created by {User} on {Scanner} with preset {Preset}")]
-    partial void LogCreated(string jobId, string user, string scanner, string preset);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} created on {Scanner} with preset {Preset}")]
+    partial void LogCreated(string jobId, string scanner, string preset);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: scan on {Scanner} ended with {Pages} new pages, problem {Problem}, after {ElapsedMs} ms")]
     partial void LogScanEnded(string jobId, string scanner, int pages, ScanProblem? problem, long elapsedMs);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: scan failed unexpectedly")]
-    partial void LogScanError(Exception exception, string jobId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: scan failed unexpectedly ({ErrorType})")]
+    partial void LogScanError(string jobId, string errorType);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: scanning finished with {Pages} pages")]
     partial void LogFinished(string jobId, int pages);
@@ -587,11 +587,11 @@ public sealed partial class JobRunner(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: scan interrupted by a restart, {Pages} pages kept")]
     partial void LogRecovered(string jobId, int pages);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: processing failed unexpectedly")]
-    partial void LogProcessingError(Exception exception, string jobId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: processing failed unexpectedly ({ErrorType})")]
+    partial void LogProcessingError(string jobId, string errorType);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: accepted by {Reviewer}, {Pages} pages")]
-    partial void LogAccepted(string jobId, string reviewer, int pages);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: accepted, {Pages} pages")]
+    partial void LogAccepted(string jobId, int pages);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Could not file the accepted review for job {JobId} ({Failure})")]
     partial void LogFilingFailed(string jobId, string failure);
@@ -605,8 +605,8 @@ public sealed partial class JobRunner(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not clean job {JobId}: {ErrorType}")]
     partial void LogCleanupFailed(string jobId, string errorType);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Starting capture for user {User} on scanner {Scanner} with preset {Preset}")]
-    partial void LogStartingCapture(string user, string scanner, string preset);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Starting capture on scanner {Scanner} with preset {Preset}")]
+    partial void LogStartingCapture(string scanner, string preset);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Capture refused: scanner {Scanner} is not configured")]
     partial void LogUnknownCaptureScanner(string scanner);
@@ -623,8 +623,8 @@ public sealed partial class JobRunner(
     [LoggerMessage(Level = LogLevel.Debug, Message = "Processing retry requested for job {JobId}")]
     partial void LogProcessAgain(string jobId);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Acceptance requested for job {JobId} by {Reviewer} at revision {Revision}")]
-    partial void LogAcceptanceRequested(string jobId, string reviewer, int revision);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Acceptance requested for job {JobId} at revision {Revision}")]
+    partial void LogAcceptanceRequested(string jobId, int revision);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Cancellation requested for job {JobId}")]
     partial void LogCancellationRequested(string jobId);

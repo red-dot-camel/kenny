@@ -3,20 +3,20 @@
 @inject SettingsEditor Editor
 @inject DateDisplay Dates
 
-<PageTitle>Archive context – Kenny</PageTitle>
+<PageTitle>@Text["ArchiveContext.Title"] – Kenny</PageTitle>
 
-<h1>Settings</h1>
-<p class="muted mt-1">The database is the source of truth. The first start imports the private context once; every saved change is exported for OmNom.</p>
+<h1>@Text["Navigation.Settings"]</h1>
+<p class="muted mt-1">@Text["ArchiveContext.Intro"]</p>
 
 <div class="mt-6 grid items-start gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
     <SettingsNav />
 
     <section class="card @@container max-w-5xl md:p-7" aria-labelledby="archive-context">
-        <h2 id="archive-context">Archive context</h2>
-        <p class="muted mt-1">Edit the complete OmNom vocabulary and rules. The JSON stays private; the log never contains values.</p>
+        <h2 id="archive-context">@Text["Settings.ArchiveContext"]</h2>
+        <p class="muted mt-1">@Text["ArchiveContext.Hint"]</p>
 
         <EditForm Model="_form" OnSubmit="SaveAsync" class="mt-5">
-            <label for="archive-context-json" class="label">OmNom-compatible context.json</label>
+            <label for="archive-context-json" class="label">@Text["ArchiveContext.JsonLabel"]</label>
             <InputTextArea id="archive-context-json" class="input mt-2 w-full resize-y font-mono text-sm leading-6"
                            rows="28" spellcheck="false" @bind-Value="_form.Json" />
 
@@ -25,21 +25,21 @@
                 <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
                     @foreach (var problem in result.Problems)
                     {
-                        <li>@Messages.For(problem)</li>
+                        <li>@Text.For(problem)</li>
                     }
                 </ul>
             }
             else if (_result is { Saved: true })
             {
-                <p class="alert alert-info mt-6" role="status">Saved. Kenny uses the new vocabulary now, and context.json was exported for OmNom.</p>
+                <p class="alert alert-info mt-6" role="status">@Text["ArchiveContext.Saved"]</p>
             }
 
             <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-cream-200 pt-5">
-                <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? "Saving…" : "Save and export")</button>
-                <button type="button" class="btn" disabled="@_saving" @onclick="Load">Undo changes</button>
+                <button type="submit" class="btn btn-primary" disabled="@_saving">@(_saving ? Text["Common.Saving"] : Text["ArchiveContext.SaveExport"])</button>
+                <button type="button" class="btn" disabled="@_saving" @onclick="Load">@Text["Common.UndoChanges"]</button>
                 @if (Editor.ArchiveContextChange is { } change)
                 {
-                    <span class="ml-auto text-sm text-ink-400">Last changed by @change.ChangedBy, @Dates.DateTime(change.Changed)</span>
+                    <span class="ml-auto text-sm text-ink-400">@Text.Format("Settings.LastChangedBy", change.ChangedBy, Dates.DateTime(change.Changed))</span>
                 }
             </div>
         </EditForm>

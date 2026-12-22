@@ -1,0 +1,726 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="SignInOutcome.SignedIn" xml:space="preserve"><value>Signed in.</value></data>
+  <data name="SignInOutcome.Incomplete" xml:space="preserve"><value>Enter your username and password.</value></data>
+  <data name="SignInOutcome.WrongCredentials" xml:space="preserve"><value>Kenny did not accept this username and password.</value></data>
+  <data name="SignInOutcome.TooManyAttempts" xml:space="preserve"><value>Too many failed attempts. Try again in 15 minutes.</value></data>
+  <data name="AccountProblem.UsernameInvalid" xml:space="preserve"><value>A username has 1 to 64 letters, digits and the characters . _ - @, and no spaces.</value></data>
+  <data name="AccountProblem.UsernameTaken" xml:space="preserve"><value>There is already an account with this username.</value></data>
+  <data name="AccountProblem.DisplayNameInvalid" xml:space="preserve"><value>The name must have 1 to 100 characters.</value></data>
+  <data name="AccountProblem.LanguageInvalid" xml:space="preserve"><value>The language must be English or German.</value></data>
+  <data name="AccountProblem.PasswordTooShort" xml:space="preserve"><value>The password needs at least {0} characters. A few words in a row make a good one.</value></data>
+  <data name="AccountProblem.PasswordTooLong" xml:space="preserve"><value>The password may have at most {0} characters.</value></data>
+  <data name="AccountProblem.PasswordIsUsername" xml:space="preserve"><value>The password must not be the username.</value></data>
+  <data name="AccountProblem.WrongPassword" xml:space="preserve"><value>Your current password is not right.</value></data>
+  <data name="AccountProblem.NotFound" xml:space="preserve"><value>There is no such account.</value></data>
+  <data name="AccountProblem.NotAdmin" xml:space="preserve"><value>Only admins manage accounts.</value></data>
+  <data name="AccountProblem.OwnAccount" xml:space="preserve"><value>You cannot disable your own account or take your own admin role; another admin can.</value></data>
+  <data name="ProbeFailure.Unreachable" xml:space="preserve"><value>Scanner not reachable.</value></data>
+  <data name="ProbeFailure.Timeout" xml:space="preserve"><value>Scanner did not answer in time.</value></data>
+  <data name="ProbeFailure.InvalidResponse" xml:space="preserve"><value>Scanner sent an answer Kenny cannot read.</value></data>
+  <data name="PresetProblem.NoGlass" xml:space="preserve"><value>This scanner has no glass.</value></data>
+  <data name="PresetProblem.NoFeeder" xml:space="preserve"><value>This scanner has no single-sided feeder.</value></data>
+  <data name="PresetProblem.NoDuplexFeeder" xml:space="preserve"><value>This scanner has no duplex feeder.</value></data>
+  <data name="PresetProblem.ResolutionNotSupported" xml:space="preserve"><value>Resolution not supported.</value></data>
+  <data name="PresetProblem.ColorModeNotSupported" xml:space="preserve"><value>Colour mode not supported.</value></data>
+  <data name="PresetProblem.NoUsableFormat" xml:space="preserve"><value>No usable file format (JPEG or PDF).</value></data>
+  <data name="ScannerState.Idle" xml:space="preserve"><value>Ready</value></data>
+  <data name="ScannerState.Processing" xml:space="preserve"><value>Busy</value></data>
+  <data name="ScannerState.Stopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="ScannerState.Unknown" xml:space="preserve"><value>State unknown</value></data>
+  <data name="AdfState.Loaded" xml:space="preserve"><value>paper in feeder</value></data>
+  <data name="AdfState.Empty" xml:space="preserve"><value>feeder empty</value></data>
+  <data name="AdfState.Jam" xml:space="preserve"><value>paper jam</value></data>
+  <data name="AdfState.DoorOpen" xml:space="preserve"><value>feeder open</value></data>
+  <data name="ScannerStatus.Format" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="ScanProblem.Unreachable" xml:space="preserve"><value>Scanner not reachable.</value></data>
+  <data name="ScanProblem.Busy" xml:space="preserve"><value>Scanner busy. Try again in a moment.</value></data>
+  <data name="ScanProblem.NotReady" xml:space="preserve"><value>Scanner not ready. Check its display.</value></data>
+  <data name="ScanProblem.FeederEmpty" xml:space="preserve"><value>Feeder empty. Put the sheets in and scan again.</value></data>
+  <data name="ScanProblem.PaperJam" xml:space="preserve"><value>Paper jam. The pages so far are kept; clear the jam and scan the remaining sheets.</value></data>
+  <data name="ScanProblem.DoorOpen" xml:space="preserve"><value>Feeder open. Close it and scan again.</value></data>
+  <data name="ScanProblem.Aborted" xml:space="preserve"><value>The scanner stopped the scan. The pages so far are kept.</value></data>
+  <data name="ScanProblem.PageTimeout" xml:space="preserve"><value>No page arrived in time; the scan was stopped. The pages so far are kept.</value></data>
+  <data name="ScanProblem.NoPage" xml:space="preserve"><value>The scanner delivered no page.</value></data>
+  <data name="ScanProblem.Refused" xml:space="preserve"><value>The scanner refused the scan settings.</value></data>
+  <data name="ScanProblem.InvalidResponse" xml:space="preserve"><value>Scanner sent an answer Kenny cannot read.</value></data>
+  <data name="ScanProblem.Cancelled" xml:space="preserve"><value>Scan cancelled.</value></data>
+  <data name="ScanProblem.Interrupted" xml:space="preserve"><value>Kenny restarted during the scan. The pages so far are kept.</value></data>
+  <data name="ScanProblem.Error" xml:space="preserve"><value>Something went wrong in Kenny. The log has the details.</value></data>
+  <data name="JobCommandResult.Accepted" xml:space="preserve"><value>Done.</value></data>
+  <data name="JobCommandResult.NotFound" xml:space="preserve"><value>This job no longer exists.</value></data>
+  <data name="JobCommandResult.UnknownScanner" xml:space="preserve"><value>This scanner is no longer configured.</value></data>
+  <data name="JobCommandResult.UnknownPreset" xml:space="preserve"><value>This preset is no longer configured.</value></data>
+  <data name="JobCommandResult.ScanRunning" xml:space="preserve"><value>A scan is still running.</value></data>
+  <data name="JobCommandResult.WrongState" xml:space="preserve"><value>The job has moved on; this is no longer possible.</value></data>
+  <data name="JobCommandResult.NoPages" xml:space="preserve"><value>Scan at least one page first.</value></data>
+  <data name="JobCommandResult.NothingToRescan" xml:space="preserve"><value>There is no page to rescan.</value></data>
+  <data name="JobCommandResult.InvalidDraft" xml:space="preserve"><value>This job has no valid saved draft. Correct the review before accepting.</value></data>
+  <data name="JobCommandResult.StaleDraft" xml:space="preserve"><value>The draft changed in another browser. Reload the latest version before continuing.</value></data>
+  <data name="JobCommandResult.FilingFailed" xml:space="preserve"><value>Kenny could not file the document. The review is still here; try again.</value></data>
+  <data name="ReviewQueueOutcome.Finished" xml:space="preserve"><value>No other review is ready. Good boy!</value></data>
+  <data name="ReviewQueueOutcome.SaveFailed" xml:space="preserve"><value>Kenny stayed here: the draft could not be saved. Your edits are still here; try again.</value></data>
+  <data name="ReviewQueueOutcome.Conflict" xml:space="preserve"><value>Kenny stayed here: the draft changed in another browser. Your edits are still here; reload the latest saved version to continue.</value></data>
+  <data name="ReviewQueueOutcome.Invalid" xml:space="preserve"><value>Kenny stayed here: fix the problems below before accepting.</value></data>
+  <data name="ReviewQueueOutcome.Refused" xml:space="preserve"><value>Kenny stayed here: {0}</value></data>
+  <data name="ReviewQueueOutcome.CannotAcceptNow" xml:space="preserve"><value>the job cannot be accepted now.</value></data>
+  <data name="JobState.Scanning" xml:space="preserve"><value>Scanning</value></data>
+  <data name="JobState.Processing" xml:space="preserve"><value>Processing</value></data>
+  <data name="JobState.Review" xml:space="preserve"><value>Ready for review</value></data>
+  <data name="JobState.Done" xml:space="preserve"><value>Done</value></data>
+  <data name="JobState.Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="JobState.Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="ProcessingStep.Waiting" xml:space="preserve"><value>Waiting for another job to finish processing…</value></data>
+  <data name="ProcessingStep.Enhancing" xml:space="preserve"><value>Enhancing the pages…</value></data>
+  <data name="ProcessingStep.Tesseract" xml:space="preserve"><value>Building the PDF and reading it with Tesseract…</value></data>
+  <data name="ProcessingStep.MistralOcr" xml:space="preserve"><value>Reading the PDF with Mistral OCR…</value></data>
+  <data name="ProcessingStep.Analysing" xml:space="preserve"><value>Asking Mistral for the metadata proposal…</value></data>
+  <data name="ProcessingProblem.ToolMissing" xml:space="preserve"><value>ocrmypdf is not installed on the server.</value></data>
+  <data name="ProcessingProblem.TesseractFailed" xml:space="preserve"><value>ocrmypdf could not build the PDF. The log has the exit code.</value></data>
+  <data name="ProcessingProblem.UnsupportedPageFormat" xml:space="preserve"><value>The scanner delivered pages in a format Kenny cannot process yet.</value></data>
+  <data name="ProcessingProblem.Error" xml:space="preserve"><value>Something went wrong in Kenny. The log has the details.</value></data>
+  <data name="MistralOcrProblem.NoKey" xml:space="preserve"><value>No Mistral API key: the key file is missing or empty.</value></data>
+  <data name="MistralOcrProblem.Unauthorized" xml:space="preserve"><value>Mistral refused the API key.</value></data>
+  <data name="MistralOcrProblem.PaymentRequired" xml:space="preserve"><value>The Mistral account has no credit.</value></data>
+  <data name="MistralOcrProblem.RateLimited" xml:space="preserve"><value>Mistral's rate limit was hit, even after retries.</value></data>
+  <data name="MistralOcrProblem.ServerError" xml:space="preserve"><value>Mistral had a server error, even after retries.</value></data>
+  <data name="MistralOcrProblem.Unreachable" xml:space="preserve"><value>Mistral could not be reached.</value></data>
+  <data name="MistralOcrProblem.InvalidResponse" xml:space="preserve"><value>Mistral sent an answer Kenny cannot read.</value></data>
+  <data name="MistralOcrProblem.EmptyText" xml:space="preserve"><value>Mistral OCR found no text.</value></data>
+  <data name="MistralOcrProblem.DailyLimit" xml:space="preserve"><value>Today's spending limit for Mistral is reached.</value></data>
+  <data name="OcrEngine.Tesseract" xml:space="preserve"><value>Tesseract</value></data>
+  <data name="OcrEngine.Mistral" xml:space="preserve"><value>Mistral OCR</value></data>
+  <data name="OcrEngine.Compare" xml:space="preserve"><value>both engines</value></data>
+  <data name="AnalysisProblem.NoText" xml:space="preserve"><value>The OCR found no text, so there is no AI proposal.</value></data>
+  <data name="AnalysisProblem.NoContext" xml:space="preserve"><value>context.json is missing or invalid, so the AI step was skipped.</value></data>
+  <data name="AnalysisProblem.NoKey" xml:space="preserve"><value>No Mistral API key: the key file is missing or empty.</value></data>
+  <data name="AnalysisProblem.Unauthorized" xml:space="preserve"><value>Mistral refused the API key; the AI is unavailable.</value></data>
+  <data name="AnalysisProblem.PaymentRequired" xml:space="preserve"><value>The Mistral account has no credit; the AI is unavailable.</value></data>
+  <data name="AnalysisProblem.ModelNotFound" xml:space="preserve"><value>Mistral does not know the configured model; the AI is unavailable.</value></data>
+  <data name="AnalysisProblem.RateLimited" xml:space="preserve"><value>Mistral's rate limit was hit. Try again later.</value></data>
+  <data name="AnalysisProblem.ServerError" xml:space="preserve"><value>Mistral had a server error, even after retries.</value></data>
+  <data name="AnalysisProblem.Refused" xml:space="preserve"><value>Mistral refused the request.</value></data>
+  <data name="AnalysisProblem.Unreachable" xml:space="preserve"><value>Mistral could not be reached.</value></data>
+  <data name="AnalysisProblem.InvalidReply" xml:space="preserve"><value>The AI's reply broke the format three times.</value></data>
+  <data name="AnalysisProblem.TokenLimit" xml:space="preserve"><value>The AI's reply was cut off, even with the larger limit.</value></data>
+  <data name="AnalysisProblem.DailyLimit" xml:space="preserve"><value>Today's spending limit for Mistral is reached.</value></data>
+  <data name="ReviewStatus.Proposal" xml:space="preserve"><value>No remarks</value></data>
+  <data name="ReviewStatus.QuickReview" xml:space="preserve"><value>Quick look</value></data>
+  <data name="ReviewStatus.NeedsReview" xml:space="preserve"><value>Needs review</value></data>
+  <data name="ValueGrade.TextMatch" xml:space="preserve"><value>Found in text</value></data>
+  <data name="ValueGrade.Review" xml:space="preserve"><value>Check</value></data>
+  <data name="ValueGrade.HeldBack" xml:space="preserve"><value>Held back</value></data>
+  <data name="ValueGrade.Manual" xml:space="preserve"><value>Manual only</value></data>
+  <data name="ReviewReason.OutsideRules" xml:space="preserve"><value>Not an allowed value under the rules.</value></data>
+  <data name="ReviewReason.MultipleValues" xml:space="preserve"><value>Proposed with different values.</value></data>
+  <data name="ReviewReason.MultipleDocuments" xml:space="preserve"><value>Several invoice or contract numbers; values may mix documents.</value></data>
+  <data name="ReviewReason.OwnSide" xml:space="preserve"><value>This is one of your own names, not the other party.</value></data>
+  <data name="ReviewReason.CheckIssuer" xml:space="preserve"><value>No word of the name is in its quotation; check the issuer.</value></data>
+  <data name="ReviewReason.CheckDateReference" xml:space="preserve"><value>The quotation does not contain the date.</value></data>
+  <data name="ReviewReason.CutOffInsteadOfPeriod" xml:space="preserve"><value>A cut-off date where a period was expected.</value></data>
+  <data name="ReviewReason.DateFormat" xml:space="preserve"><value>Not a date in the form YYYY-MM-DD.</value></data>
+  <data name="ReviewReason.CheckAmount" xml:space="preserve"><value>The amount's digits are not in the quotation.</value></data>
+  <data name="ReviewReason.CheckNumber" xml:space="preserve"><value>The number is not in the quotation.</value></data>
+  <data name="ReviewReason.NoClearCustomerNumber" xml:space="preserve"><value>No customer number label next to the value.</value></data>
+  <data name="ReviewReason.NoProductReference" xml:space="preserve"><value>A bank or payment where a product was expected.</value></data>
+  <data name="ReviewReason.CheckDepotNumber" xml:space="preserve"><value>A depot number proposed as contract number.</value></data>
+  <data name="ReviewReason.CheckPaymentDate" xml:space="preserve"><value>The quotation does not mention a payment.</value></data>
+  <data name="ReviewReason.NoTextMatch" xml:space="preserve"><value>The quotation is not in the OCR text.</value></data>
+  <data name="ReviewReason.NotAnInvoice" xml:space="preserve"><value>An invoice field on a document that is not an invoice.</value></data>
+  <data name="ReviewReason.ManualOnly" xml:space="preserve"><value>Tax and status tags are set by hand only.</value></data>
+  <data name="ReviewReason.InheritanceNotEvidenced" xml:space="preserve"><value>No evidence of an inheritance.</value></data>
+  <data name="ReviewReason.TypeMismatch" xml:space="preserve"><value>The tag does not fit the document type.</value></data>
+  <data name="ReviewReason.VehicleConflict" xml:space="preserve"><value>Tags of vehicles that exclude each other.</value></data>
+  <data name="ReviewReason.NameOnlyInText" xml:space="preserve"><value>The name is in the text, but not in its quotation.</value></data>
+  <data name="ReviewReason.TypeWithoutQuote" xml:space="preserve"><value>Allowed type, but its quotation is not in the text.</value></data>
+  <data name="ReviewReason.PeriodDerived" xml:space="preserve"><value>Period derived from a month or year.</value></data>
+  <data name="ReviewReason.LabelOnlyInText" xml:space="preserve"><value>The customer number label is only in the surrounding text.</value></data>
+  <data name="TargetKind.Date" xml:space="preserve"><value>Date</value></data>
+  <data name="TargetKind.Correspondent" xml:space="preserve"><value>Correspondent</value></data>
+  <data name="TargetKind.DocumentType" xml:space="preserve"><value>Document type</value></data>
+  <data name="TargetKind.TagFormat" xml:space="preserve"><value>Tag {0}</value></data>
+  <data name="DraftProblemKind.TitleMissing" xml:space="preserve"><value>The title is empty.</value></data>
+  <data name="DraftProblemKind.TitleTooLong" xml:space="preserve"><value>The title is longer than 128 characters.</value></data>
+  <data name="DraftProblemKind.DateInvalid" xml:space="preserve"><value>The date is not a valid date (YYYY-MM-DD).</value></data>
+  <data name="DraftProblemKind.NameTooLong" xml:space="preserve"><value>A name ({0}) is longer than 128 characters.</value></data>
+  <data name="DraftProblemKind.FieldInvalid" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="DraftProblem.InvalidValue" xml:space="preserve"><value>invalid value</value></data>
+  <data name="FieldValueProblem.AmountOrCurrencyUnclear" xml:space="preserve"><value>amount or currency unclear (for example 123,45 EUR)</value></data>
+  <data name="FieldValueProblem.DateFormat" xml:space="preserve"><value>not a date (YYYY-MM-DD)</value></data>
+  <data name="FieldValueProblem.TooLong" xml:space="preserve"><value>longer than 128 characters</value></data>
+  <data name="FieldValueProblem.UnsupportedType" xml:space="preserve"><value>Kenny cannot write this field type</value></data>
+  <data name="DocumentCorrectionProblem.TitleMissing" xml:space="preserve"><value>The title is empty.</value></data>
+  <data name="DocumentCorrectionProblem.TitleTooLong" xml:space="preserve"><value>The title is longer than 128 characters.</value></data>
+  <data name="DocumentCorrectionProblem.DateInvalid" xml:space="preserve"><value>The date is not a valid date (YYYY-MM-DD).</value></data>
+  <data name="DocumentCorrectionProblem.LabelTooLong" xml:space="preserve"><value>A correspondent, type or tag name is longer than 128 characters.</value></data>
+  <data name="DocumentCorrectionProblem.FieldInvalid" xml:space="preserve"><value>The value does not fit this field's type.</value></data>
+  <data name="DocumentCorrectionProblem.FieldInvalidWithDetail" xml:space="preserve"><value>The value is invalid: {0}.</value></data>
+  <data name="SettingsProblem.DateFormat" xml:space="preserve"><value>The date format must show day, month and year, such as dd.MM.yyyy.</value></data>
+  <data name="SettingsProblem.TimeFormat" xml:space="preserve"><value>The time format is not a valid .NET format, such as HH:mm.</value></data>
+  <data name="SettingsProblem.DailyLimit" xml:space="preserve"><value>The daily Mistral limit must be between $0 and $1,000.</value></data>
+  <data name="SettingsProblem.RetentionDays" xml:space="preserve"><value>Empty job retention must be between 1 and 365 days.</value></data>
+  <data name="SettingsProblem.SessionDays" xml:space="preserve"><value>The session length must be between 1 and 365 days.</value></data>
+  <data name="SettingsProblem.InvalidConfiguration" xml:space="preserve"><value>These settings would make Kenny's configuration invalid. The log names the setting.</value></data>
+  <data name="SettingsProblem.ArchiveContextInvalid" xml:space="preserve"><value>The archive context is not valid OmNom JSON. The log names the kind of validation error, never a value.</value></data>
+  <data name="SettingsProblem.ArchiveExportNotWritable" xml:space="preserve"><value>The database change was not saved because context.json cannot be replaced. Check the mount, directory permissions and ownership; it must be writable, not a read-only single-file mount.</value></data>
+  <data name="SettingsProblem.ArchiveVocabularyInUse" xml:space="preserve"><value>The database change was not saved because a removed tag or field, or a changed field type, is still used by an archive document.</value></data>
+  <data name="Common.Reload" xml:space="preserve"><value>Reload</value></data>
+  <data name="Common.Dismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="Common.Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Common.Use" xml:space="preserve"><value>Use</value></data>
+  <data name="Common.BackToScanners" xml:space="preserve"><value>Back to the scanners</value></data>
+  <data name="Layout.Error" xml:space="preserve"><value>Something went wrong. Kenny dropped the ball.</value></data>
+  <data name="Layout.HomeLink" xml:space="preserve"><value>Kenny, home</value></data>
+  <data name="Navigation.Home" xml:space="preserve"><value>Home</value></data>
+  <data name="Navigation.Inbox" xml:space="preserve"><value>Inbox</value></data>
+  <data name="Navigation.Research" xml:space="preserve"><value>Research</value></data>
+  <data name="Navigation.History" xml:space="preserve"><value>History</value></data>
+  <data name="Navigation.MyAccount" xml:space="preserve"><value>My account</value></data>
+  <data name="Navigation.Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Navigation.UsageCosts" xml:space="preserve"><value>Usage &amp; costs</value></data>
+  <data name="Navigation.Maintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="Navigation.SignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Reconnect.First" xml:space="preserve"><value>Kenny lost the scent. Reconnecting…</value></data>
+  <data name="Reconnect.RejoinFailedPrefix" xml:space="preserve"><value>Rejoin failed... trying again in</value></data>
+  <data name="Reconnect.SecondsSuffix" xml:space="preserve"><value>seconds.</value></data>
+  <data name="Reconnect.Failed" xml:space="preserve"><value>Failed to rejoin.</value></data>
+  <data name="Reconnect.RetryOrReload" xml:space="preserve"><value>Please retry or reload the page.</value></data>
+  <data name="Reconnect.Paused" xml:space="preserve"><value>The session has been paused by the server.</value></data>
+  <data name="Reconnect.ResumeFailed" xml:space="preserve"><value>Failed to resume the session.</value></data>
+  <data name="Reconnect.Resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="HomeActivity.AriaLabel" xml:space="preserve"><value>Inbox activity</value></data>
+  <data name="HomeActivity.ReadyOne" xml:space="preserve"><value>{0} ready for review</value></data>
+  <data name="HomeActivity.ReadyMany" xml:space="preserve"><value>{0} ready for review</value></data>
+  <data name="HomeActivity.ProcessingOne" xml:space="preserve"><value>{0} processing</value></data>
+  <data name="HomeActivity.ProcessingMany" xml:space="preserve"><value>{0} processing</value></data>
+  <data name="HomeActivity.ScanningOne" xml:space="preserve"><value>{0} scanning</value></data>
+  <data name="HomeActivity.ScanningMany" xml:space="preserve"><value>{0} scanning</value></data>
+  <data name="HomeActivity.RecoveryOne" xml:space="preserve"><value>{0} needs attention</value></data>
+  <data name="HomeActivity.RecoveryMany" xml:space="preserve"><value>{0} need attention</value></data>
+  <data name="HomeActivity.Limited" xml:space="preserve"><value>AI processing was limited for a document.</value></data>
+  <data name="HomeActivity.ReviewNext" xml:space="preserve"><value>Review next</value></data>
+  <data name="HomeActivity.ViewProgress" xml:space="preserve"><value>View progress</value></data>
+  <data name="HomeActivity.CheckDocuments" xml:space="preserve"><value>Check documents</value></data>
+  <data name="HomeActivity.ViewUsage" xml:space="preserve"><value>View usage</value></data>
+  <data name="ReviewSuggestion.HeldBack" xml:space="preserve"><value>Checks held back:</value></data>
+  <data name="JobList.PageOne" xml:space="preserve"><value>{0} page</value></data>
+  <data name="JobList.PageMany" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="JobList.ExactDuplicate" xml:space="preserve"><value>Exact duplicate</value></data>
+  <data name="JobList.AcceptedAt" xml:space="preserve"><value>accepted {0}</value></data>
+  <data name="JobList.StartedAt" xml:space="preserve"><value>started {0}</value></data>
+  <data name="JobList.PdfUpload" xml:space="preserve"><value>PDF upload</value></data>
+  <data name="Settings.NavLabel" xml:space="preserve"><value>Settings</value></data>
+  <data name="Settings.General" xml:space="preserve"><value>General</value></data>
+  <data name="Settings.ArchiveContext" xml:space="preserve"><value>Archive context</value></data>
+  <data name="Settings.Accounts" xml:space="preserve"><value>Accounts</value></data>
+  <data name="NotFound.Title" xml:space="preserve"><value>Not found</value></data>
+  <data name="NotFound.Heading" xml:space="preserve"><value>Kenny sniffed everywhere…</value></data>
+  <data name="NotFound.Body" xml:space="preserve"><value>…but this page does not exist.</value></data>
+  <data name="Error.Title" xml:space="preserve"><value>Error</value></data>
+  <data name="Error.Heading" xml:space="preserve"><value>Kenny dropped the ball</value></data>
+  <data name="Error.Body" xml:space="preserve"><value>Something went wrong while handling your request. The log has the details.</value></data>
+  <data name="Error.RequestId" xml:space="preserve"><value>Request ID:</value></data>
+  <data name="Common.Saved" xml:space="preserve"><value>Saved.</value></data>
+  <data name="Language.English" xml:space="preserve"><value>English</value></data>
+  <data name="Language.German" xml:space="preserve"><value>German</value></data>
+  <data name="Account.Title" xml:space="preserve"><value>Your account</value></data>
+  <data name="Account.SignedInAs" xml:space="preserve"><value>Signed in as</value></data>
+  <data name="Account.NameHeading" xml:space="preserve"><value>Name</value></data>
+  <data name="Account.ShownAs" xml:space="preserve"><value>Shown as</value></data>
+  <data name="Account.NameHint" xml:space="preserve"><value>In the header and on the jobs you scan.</value></data>
+  <data name="Account.SaveName" xml:space="preserve"><value>Save name</value></data>
+  <data name="Account.LanguageHeading" xml:space="preserve"><value>Language</value></data>
+  <data name="Account.LanguageHint" xml:space="preserve"><value>Used for Kenny's interface on every device signed in to this account.</value></data>
+  <data name="Account.LanguageLabel" xml:space="preserve"><value>Interface language</value></data>
+  <data name="Account.SaveLanguage" xml:space="preserve"><value>Save language</value></data>
+  <data name="Account.PasswordHeading" xml:space="preserve"><value>Password</value></data>
+  <data name="Account.PasswordHint" xml:space="preserve"><value>At least {0} characters; a few words in a row make a good one. Your other devices are signed out.</value></data>
+  <data name="Account.CurrentPassword" xml:space="preserve"><value>Current password</value></data>
+  <data name="Account.NewPassword" xml:space="preserve"><value>New password</value></data>
+  <data name="Account.RepeatPassword" xml:space="preserve"><value>Repeat it</value></data>
+  <data name="Account.PasswordsDiffer" xml:space="preserve"><value>The new passwords differ.</value></data>
+  <data name="Account.PasswordChanged" xml:space="preserve"><value>Password changed. Your other devices are signed out.</value></data>
+  <data name="Account.ChangePassword" xml:space="preserve"><value>Change password</value></data>
+  <data name="SignIn.Title" xml:space="preserve"><value>Sign in</value></data>
+  <data name="SignIn.PortraitAlt" xml:space="preserve"><value>Kenny, a fluffy cream-coloured dog</value></data>
+  <data name="SignIn.Greeting" xml:space="preserve"><value>Hi, I'm Kenny!</value></data>
+  <data name="SignIn.Tagline" xml:space="preserve"><value>Fetch that paper</value></data>
+  <data name="SignIn.Intro" xml:space="preserve"><value>Sign in with your Kenny account.</value></data>
+  <data name="SignIn.NoAccounts" xml:space="preserve"><value>Kenny has no accounts yet. Create the first one in the container:</value></data>
+  <data name="SignIn.Username" xml:space="preserve"><value>Username</value></data>
+  <data name="SignIn.Password" xml:space="preserve"><value>Password</value></data>
+  <data name="SignIn.Submit" xml:space="preserve"><value>Sign in</value></data>
+  <data name="Home.Title" xml:space="preserve"><value>Home</value></data>
+  <data name="Home.Heading" xml:space="preserve"><value>How can Kenny help?</value></data>
+  <data name="Home.Scan" xml:space="preserve"><value>Scan</value></data>
+  <data name="Home.ScanHint" xml:space="preserve"><value>Turn paper into searchable documents.</value></data>
+  <data name="Home.CheckingScanners" xml:space="preserve"><value>Checking scanners…</value></data>
+  <data name="Home.ScannerUnavailable" xml:space="preserve"><value>Scanner status unavailable · {0}</value></data>
+  <data name="Home.NoScanners" xml:space="preserve"><value>No scanners configured. Check Kenny's configuration.</value></data>
+  <data name="Home.ScannerUnreachable" xml:space="preserve"><value>Can't reach the scanner. Check that it is switched on and connected.</value></data>
+  <data name="Home.ScannerCheckFailed" xml:space="preserve"><value>Kenny could not check the scanner. Open scan options for details.</value></data>
+  <data name="Home.ChooseScanner" xml:space="preserve"><value>Choose a scanner and preset in scan options.</value></data>
+  <data name="Home.ScanOptions" xml:space="preserve"><value>Scan options</value></data>
+  <data name="Home.Upload" xml:space="preserve"><value>Upload</value></data>
+  <data name="Home.UploadHint" xml:space="preserve"><value>Drop PDFs here or choose files from your computer.</value></data>
+  <data name="Home.InvalidPdfFile" xml:space="preserve"><value>Choose PDF files only.</value></data>
+  <data name="Home.Uploading" xml:space="preserve"><value>Adding PDFs to the inbox…</value></data>
+  <data name="Home.UploadFailed" xml:space="preserve"><value>Kenny could not add the PDFs. Try again.</value></data>
+  <data name="Home.UploadResultOne" xml:space="preserve"><value>1 PDF added to the inbox.</value></data>
+  <data name="Home.UploadResultMany" xml:space="preserve"><value>{0} PDFs added to the inbox.</value></data>
+  <data name="Home.RemoveFile" xml:space="preserve"><value>Remove {0}</value></data>
+  <data name="Home.ReviewNow" xml:space="preserve"><value>Review next</value></data>
+  <data name="Home.ChoosePdfs" xml:space="preserve"><value>Choose PDFs</value></data>
+  <data name="Home.SelectedPdfs" xml:space="preserve"><value>Selected PDF files</value></data>
+  <data name="Home.AboutPdfs" xml:space="preserve"><value>About your PDFs</value></data>
+  <data name="Home.PdfOriginalsHint" xml:space="preserve"><value>Original files are kept unchanged. Kenny reuses a usable text layer when one is present.</value></data>
+  <data name="Home.AddToInbox" xml:space="preserve"><value>Add to inbox</value></data>
+  <data name="Home.ResearchHint" xml:space="preserve"><value>Find documents and explore their contents.</value></data>
+  <data name="Home.SearchArchive" xml:space="preserve"><value>Search archive</value></data>
+  <data name="Home.ScanFromGlass" xml:space="preserve"><value>Scan from glass</value></data>
+  <data name="Home.ScanSimplex" xml:space="preserve"><value>Scan from feeder (one-sided)</value></data>
+  <data name="Home.ScanDuplex" xml:space="preserve"><value>Scan from feeder (two-sided)</value></data>
+  <data name="Preset.Glass" xml:space="preserve"><value>Glass - page by page</value></data>
+  <data name="Preset.Simplex" xml:space="preserve"><value>Feeder - one-sided</value></data>
+  <data name="Preset.Duplex" xml:space="preserve"><value>Feeder - two-sided</value></data>
+  <data name="Inbox.Title" xml:space="preserve"><value>Inbox</value></data>
+  <data name="Inbox.HistoryTitle" xml:space="preserve"><value>History</value></data>
+  <data name="Inbox.Intro" xml:space="preserve"><value>Review documents and follow unfinished work.</value></data>
+  <data name="Inbox.HistoryIntro" xml:space="preserve"><value>Previously reviewed and filed work.</value></data>
+  <data name="Inbox.ReviewNextDocument" xml:space="preserve"><value>Review next document</value></data>
+  <data name="Inbox.Gathering" xml:space="preserve"><value>Gathering activity…</value></data>
+  <data name="Inbox.AcceptedJobs" xml:space="preserve"><value>Accepted jobs</value></data>
+  <data name="Inbox.NoAcceptedJobs" xml:space="preserve"><value>No accepted jobs yet.</value></data>
+  <data name="Inbox.Views" xml:space="preserve"><value>Inbox views</value></data>
+  <data name="Inbox.All" xml:space="preserve"><value>All</value></data>
+  <data name="Inbox.Ready" xml:space="preserve"><value>Ready for review</value></data>
+  <data name="Inbox.Processing" xml:space="preserve"><value>Processing</value></data>
+  <data name="Inbox.Attention" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="Inbox.CaughtUp" xml:space="preserve"><value>All caught up!</value></data>
+  <data name="Inbox.NothingWaiting" xml:space="preserve"><value>Nothing is waiting in your inbox.</value></data>
+  <data name="Inbox.UnknownView" xml:space="preserve"><value>This inbox view does not exist.</value></data>
+  <data name="Inbox.OpenAll" xml:space="preserve"><value>Open all unfinished work</value></data>
+  <data name="Inbox.NoReady" xml:space="preserve"><value>No documents are ready for review.</value></data>
+  <data name="Inbox.NothingProcessing" xml:space="preserve"><value>Nothing is scanning or processing.</value></data>
+  <data name="Inbox.NoneAttention" xml:space="preserve"><value>No documents need attention.</value></data>
+  <data name="Queue.Label" xml:space="preserve"><value>Review queue</value></data>
+  <data name="Queue.Position" xml:space="preserve"><value>Review {0} of {1}</value></data>
+  <data name="Queue.Ready" xml:space="preserve"><value>{0} ready for review</value></data>
+  <data name="Queue.Empty" xml:space="preserve"><value>No reviews are waiting.</value></data>
+  <data name="Queue.RecoveryOne" xml:space="preserve"><value>{0} job needs recovery</value></data>
+  <data name="Queue.RecoveryMany" xml:space="preserve"><value>{0} jobs need recovery</value></data>
+  <data name="Queue.AcceptNextShortcut" xml:space="preserve"><value>accept &amp; next</value></data>
+  <data name="Queue.SkipTitle" xml:space="preserve"><value>Save this draft and open the next review; this one waits in the queue</value></data>
+  <data name="Queue.Skip" xml:space="preserve"><value>Skip</value></data>
+  <data name="Queue.ReviewNext" xml:space="preserve"><value>Review next</value></data>
+  <data name="PageViewer.Views" xml:space="preserve"><value>Document views</value></data>
+  <data name="PageViewer.Previous" xml:space="preserve"><value>Previous page</value></data>
+  <data name="PageViewer.Next" xml:space="preserve"><value>Next page</value></data>
+  <data name="PageViewer.PageOf" xml:space="preserve"><value>Page {0} of {1}</value></data>
+  <data name="PageViewer.Fit" xml:space="preserve"><value>Page fit</value></data>
+  <data name="PageViewer.FitPage" xml:space="preserve"><value>Fit page</value></data>
+  <data name="PageViewer.FitWidth" xml:space="preserve"><value>Fit width</value></data>
+  <data name="PageViewer.OpenPdf" xml:space="preserve"><value>Open PDF</value></data>
+  <data name="PageViewer.NoPreview" xml:space="preserve"><value>No preview pages.</value></data>
+  <data name="PageViewer.SourcePage" xml:space="preserve"><value>Source page {0}</value></data>
+  <data name="PageViewer.Blank" xml:space="preserve"><value>Blank, left out</value></data>
+  <data name="PageViewer.Straightened" xml:space="preserve"><value>Straightened by {0}°</value></data>
+  <data name="PageViewer.PageArrows" xml:space="preserve"><value>Page {0}; arrow keys change the page</value></data>
+  <data name="PageViewer.Page" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="PageViewer.AllPages" xml:space="preserve"><value>All pages</value></data>
+  <data name="Snapshot.Title" xml:space="preserve"><value>Title</value></data>
+  <data name="Snapshot.Date" xml:space="preserve"><value>Date</value></data>
+  <data name="Snapshot.Correspondent" xml:space="preserve"><value>Correspondent</value></data>
+  <data name="Snapshot.Type" xml:space="preserve"><value>Type</value></data>
+  <data name="Snapshot.Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Snapshot.Summary" xml:space="preserve"><value>Summary</value></data>
+  <data name="ArchivePane.Label" xml:space="preserve"><value>Archived document</value></data>
+  <data name="DocumentPane.Pages" xml:space="preserve"><value>Pages</value></data>
+  <data name="DocumentPane.MistralText" xml:space="preserve"><value>Mistral text</value></data>
+  <data name="DocumentPane.TesseractText" xml:space="preserve"><value>Tesseract text</value></data>
+  <data name="DocumentPane.EmbeddedText" xml:space="preserve"><value>Embedded text</value></data>
+  <data name="Common.Saving" xml:space="preserve"><value>Saving…</value></data>
+  <data name="Common.Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Common.Discard" xml:space="preserve"><value>Discard</value></data>
+  <data name="Common.Keep" xml:space="preserve"><value>Keep</value></data>
+  <data name="Common.Accept" xml:space="preserve"><value>Accept</value></data>
+  <data name="Common.TryAgain" xml:space="preserve"><value>Try again</value></data>
+  <data name="Common.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Common.Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="Home.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Home.DuplicateAdded" xml:space="preserve"><value>This looks familiar. An exact duplicate was added as a separate document.</value></data>
+  <data name="Home.AddedToInbox" xml:space="preserve"><value>Got it! Your document is in the inbox.</value></data>
+  <data name="Home.OpenDocument" xml:space="preserve"><value>Open document →</value></data>
+  <data name="Home.Problem.NoFile" xml:space="preserve"><value>No file</value></data>
+  <data name="Home.Problem.NotPdf" xml:space="preserve"><value>Not a PDF</value></data>
+  <data name="Home.Problem.TooLarge" xml:space="preserve"><value>File is too large</value></data>
+  <data name="Home.Problem.TooManyFiles" xml:space="preserve"><value>Too many files in one batch</value></data>
+  <data name="Home.Problem.TooManyPages" xml:space="preserve"><value>PDF has too many pages</value></data>
+  <data name="Home.Problem.InvalidPdf" xml:space="preserve"><value>Cannot read this PDF</value></data>
+  <data name="Home.Problem.ToolMissing" xml:space="preserve"><value>PDF tools unavailable</value></data>
+  <data name="Home.Problem.Error" xml:space="preserve"><value>Could not add this PDF</value></data>
+  <data name="DocumentPane.Label" xml:space="preserve"><value>Document</value></data>
+  <data name="DocumentPane.MistralOcr" xml:space="preserve"><value>Mistral OCR</value></data>
+  <data name="DocumentPane.AiChecks" xml:space="preserve"><value>AI checks</value></data>
+  <data name="DocumentPane.Statistics" xml:space="preserve"><value>{0} characters · {1} s</value></data>
+  <data name="DocumentPane.AiReadThis" xml:space="preserve"><value>The AI read this text</value></data>
+  <data name="DocumentPane.TextLabel" xml:space="preserve"><value>{0} text</value></data>
+  <data name="DocumentPane.ValueFor" xml:space="preserve"><value>Value for</value></data>
+  <data name="DocumentPane.Value" xml:space="preserve"><value>Value</value></data>
+  <data name="DocumentPane.Quotation" xml:space="preserve"><value>Quotation</value></data>
+  <data name="DocumentPane.Result" xml:space="preserve"><value>Result</value></data>
+  <data name="DocumentPane.NotFound" xml:space="preserve"><value>Not found in the document: {0}</value></data>
+  <data name="DocumentPane.ChecksNeedContext" xml:space="preserve"><value>The checks need context.json; the proposal is shown unchecked.</value></data>
+  <data name="DocumentPane.AiDoubts" xml:space="preserve"><value>The AI's doubts:</value></data>
+  <data name="DocumentPane.CostStatistics" xml:space="preserve"><value>{0} tokens · {1} s · prompt version {2}</value></data>
+  <data name="DocumentPane.EstimatedCost" xml:space="preserve"><value>estimated cost of this job {0}</value></data>
+  <data name="Metadata.RemoveNamed" xml:space="preserve"><value>Remove {0}</value></data>
+  <data name="Metadata.AddTag" xml:space="preserve"><value>Add tag…</value></data>
+  <data name="Metadata.DocumentType" xml:space="preserve"><value>Document type</value></data>
+  <data name="Metadata.AddField" xml:space="preserve"><value>Add field</value></data>
+  <data name="Metadata.SearchFields" xml:space="preserve"><value>Search fields</value></data>
+  <data name="Metadata.SearchPlaceholder" xml:space="preserve"><value>Search metadata fields</value></data>
+  <data name="Metadata.NoMatchingFields" xml:space="preserve"><value>No matching fields.</value></data>
+  <data name="Metadata.SourcePage" xml:space="preserve"><value>Source page {0}</value></data>
+  <data name="Job.Title" xml:space="preserve"><value>Job</value></data>
+  <data name="Job.Scanners" xml:space="preserve"><value>Scanners</value></data>
+  <data name="Job.StartedAt" xml:space="preserve"><value>Started {0}</value></data>
+  <data name="Job.ExactDuplicate" xml:space="preserve"><value>Exact duplicate · kept as a separate job</value></data>
+  <data name="Job.Progress" xml:space="preserve"><value>Progress</value></data>
+  <data name="Job.PageSavedSoFarOne" xml:space="preserve"><value>{0} page saved so far.</value></data>
+  <data name="Job.PageSavedSoFarMany" xml:space="preserve"><value>{0} pages saved so far.</value></data>
+  <data name="Job.CaptureSavedOne" xml:space="preserve"><value>Capture saved: {0} page.</value></data>
+  <data name="Job.CaptureSavedMany" xml:space="preserve"><value>Capture saved: {0} pages.</value></data>
+  <data name="Job.ScanAnotherHint" xml:space="preserve"><value>You don't need to wait for analysis to scan another document.</value></data>
+  <data name="Job.ScanNextDocument" xml:space="preserve"><value>Scan next document</value></data>
+  <data name="Job.ScanningHint" xml:space="preserve"><value>Scanning… the page appears here as soon as the scanner delivers it.</value></data>
+  <data name="Job.DiscardJob" xml:space="preserve"><value>Discard this job?</value></data>
+  <data name="Job.DiscardJobPagesOne" xml:space="preserve"><value>Discard this job and its {0} page?</value></data>
+  <data name="Job.DiscardJobPagesMany" xml:space="preserve"><value>Discard this job and its {0} pages?</value></data>
+  <data name="Job.ScanPage" xml:space="preserve"><value>Scan page</value></data>
+  <data name="Job.NextPage" xml:space="preserve"><value>Next page</value></data>
+  <data name="Job.RescanPage" xml:space="preserve"><value>Rescan page {0}</value></data>
+  <data name="Job.Scan" xml:space="preserve"><value>Scan</value></data>
+  <data name="Job.ScanMoreSheets" xml:space="preserve"><value>Scan more sheets</value></data>
+  <data name="Job.CancelJob" xml:space="preserve"><value>Cancel job</value></data>
+  <data name="Job.ProcessingHint" xml:space="preserve"><value>Kenny is on it. You can close this page; the job keeps running.</value></data>
+  <data name="Job.DiscardJobButton" xml:space="preserve"><value>Discard job</value></data>
+  <data name="Job.ProcessAgain" xml:space="preserve"><value>Process again</value></data>
+  <data name="Job.DecisionNeeded" xml:space="preserve"><value>Decision needed:</value></data>
+  <data name="Job.FillByHand" xml:space="preserve"><value>Fill in the values by hand.</value></data>
+  <data name="Job.AiReadTesseract" xml:space="preserve"><value>The AI read Tesseract's text.</value></data>
+  <data name="Job.Unreadable" xml:space="preserve"><value>The AI found the document unreadable or unknown.</value></data>
+  <data name="Job.TitleHasNumber" xml:space="preserve"><value>The AI's title may contain a document number.</value></data>
+  <data name="Job.Review" xml:space="preserve"><value>Review</value></data>
+  <data name="Job.SavingFailed" xml:space="preserve"><value>Saving failed. Your edits are still here.</value></data>
+  <data name="Job.DraftConflict" xml:space="preserve"><value>This draft changed in another browser. Your unsaved edits are still here.</value></data>
+  <data name="Job.ReloadLatest" xml:space="preserve"><value>Reload latest saved version</value></data>
+  <data name="Job.AcceptNext" xml:space="preserve"><value>Accept &amp; next</value></data>
+  <data name="Job.AcceptNextTitle" xml:space="preserve"><value>Save, accept and open the next review (Ctrl+Enter)</value></data>
+  <data name="Job.AnalyseAgainConfirm" xml:space="preserve"><value>Ask Mistral again? This is paid and replaces your changes.</value></data>
+  <data name="Job.AnalyseAgain" xml:space="preserve"><value>Analyse again</value></data>
+  <data name="Job.DiscardScanConfirm" xml:space="preserve"><value>Discard this job and its scan?</value></data>
+  <data name="Job.DoneHeading" xml:space="preserve"><value>Fetched and filed. Good boy!</value></data>
+  <data name="Job.Accepted" xml:space="preserve"><value>Accepted.</value></data>
+  <data name="Job.AcceptedBy" xml:space="preserve"><value>Accepted by {0}.</value></data>
+  <data name="Job.AcceptedOn" xml:space="preserve"><value>Accepted on {0}.</value></data>
+  <data name="Job.AcceptedByOn" xml:space="preserve"><value>Accepted by {0} on {1}.</value></data>
+  <data name="Job.ArchiveStored" xml:space="preserve"><value>The independent archive document is stored with its originals, derivatives, reviewed values and evidence.</value></data>
+  <data name="Job.FetchNext" xml:space="preserve"><value>Fetch the next paper</value></data>
+  <data name="Job.ArchiveDocument" xml:space="preserve"><value>Archive document</value></data>
+  <data name="Job.Discarded" xml:space="preserve"><value>This job was discarded.</value></data>
+  <data name="Job.CapturedPages" xml:space="preserve"><value>Captured pages</value></data>
+  <data name="Job.LatestPage" xml:space="preserve"><value>Latest page · {0}</value></data>
+  <data name="Job.OpenPage" xml:space="preserve"><value>Open page {0}</value></data>
+  <data name="Job.EarlierPages" xml:space="preserve"><value>Earlier pages</value></data>
+  <data name="Job.Step.Scan" xml:space="preserve"><value>Scan</value></data>
+  <data name="Job.Step.Process" xml:space="preserve"><value>Process</value></data>
+  <data name="Job.Step.Review" xml:space="preserve"><value>Review</value></data>
+  <data name="Job.Step.Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Common.Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Common.Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Common.UndoChanges" xml:space="preserve"><value>Undo changes</value></data>
+  <data name="Common.Days" xml:space="preserve"><value>days</value></data>
+  <data name="Common.DaysCount" xml:space="preserve"><value>{0} days</value></data>
+  <data name="Common.BackToKenny" xml:space="preserve"><value>Back to Kenny</value></data>
+  <data name="Accounts.Title" xml:space="preserve"><value>Accounts</value></data>
+  <data name="Accounts.Intro" xml:space="preserve"><value>Who may sign in to Kenny. Only admins see this page.</value></data>
+  <data name="Accounts.Admin" xml:space="preserve"><value>admin</value></data>
+  <data name="Accounts.Disabled" xml:space="preserve"><value>disabled</value></data>
+  <data name="Accounts.LastSignedIn" xml:space="preserve"><value>Last signed in {0}</value></data>
+  <data name="Accounts.NeverSignedIn" xml:space="preserve"><value>Never signed in</value></data>
+  <data name="Accounts.ChangeOwn" xml:space="preserve"><value>Change your own name and password</value></data>
+  <data name="Accounts.NewPasswordFor" xml:space="preserve"><value>New password for {0}</value></data>
+  <data name="Accounts.SetPassword" xml:space="preserve"><value>Set password</value></data>
+  <data name="Accounts.ResetPassword" xml:space="preserve"><value>Reset password</value></data>
+  <data name="Accounts.RemoveAdmin" xml:space="preserve"><value>Remove admin</value></data>
+  <data name="Accounts.MakeAdmin" xml:space="preserve"><value>Make admin</value></data>
+  <data name="Accounts.Enable" xml:space="preserve"><value>Enable</value></data>
+  <data name="Accounts.Disable" xml:space="preserve"><value>Disable</value></data>
+  <data name="Accounts.AddHeading" xml:space="preserve"><value>Add an account</value></data>
+  <data name="Accounts.NameOptional" xml:space="preserve"><value>Optional; the username otherwise.</value></data>
+  <data name="Accounts.PasswordHint" xml:space="preserve"><value>At least {0} characters. Tell it to the person; they can change it on their account page.</value></data>
+  <data name="Accounts.Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Accounts.AdminMayManage" xml:space="preserve"><value>Admin: may manage accounts</value></data>
+  <data name="Accounts.Add" xml:space="preserve"><value>Add account</value></data>
+  <data name="Accounts.Added" xml:space="preserve"><value>Account {0} added.</value></data>
+  <data name="Accounts.PasswordSet" xml:space="preserve"><value>New password set for {0}; their sessions have ended.</value></data>
+  <data name="Accounts.NoLongerAdmin" xml:space="preserve"><value>{0} is no longer an admin.</value></data>
+  <data name="Accounts.NowAdmin" xml:space="preserve"><value>{0} is now an admin.</value></data>
+  <data name="Accounts.Enabled" xml:space="preserve"><value>{0} may sign in again.</value></data>
+  <data name="Accounts.DisabledResult" xml:space="preserve"><value>{0} is disabled and signed out.</value></data>
+  <data name="GeneralSettings.Intro" xml:space="preserve"><value>Changes apply at once, for everyone. A value you leave at its default follows the configuration file.</value></data>
+  <data name="GeneralSettings.UsageEstimate" xml:space="preserve"><value>Estimated AI cost today: {0} of the daily limit of {1}.</value></data>
+  <data name="GeneralSettings.BudgetUsed" xml:space="preserve"><value>Daily AI budget used</value></data>
+  <data name="GeneralSettings.LoadingUsage" xml:space="preserve"><value>Loading usage…</value></data>
+  <data name="GeneralSettings.DateFormat" xml:space="preserve"><value>Date format</value></data>
+  <data name="GeneralSettings.TimeFormat" xml:space="preserve"><value>Time format</value></data>
+  <data name="GeneralSettings.Today" xml:space="preserve"><value>Today:</value></data>
+  <data name="GeneralSettings.Now" xml:space="preserve"><value>Now:</value></data>
+  <data name="GeneralSettings.MistralLimit" xml:space="preserve"><value>Mistral limit per day</value></data>
+  <data name="GeneralSettings.MistralLimitHint" xml:space="preserve"><value>Estimated cost of Mistral OCR and the AI step. A request that would pass it is not sent.</value></data>
+  <data name="GeneralSettings.Retention" xml:space="preserve"><value>Keep abandoned empty jobs</value></data>
+  <data name="GeneralSettings.RetentionHint" xml:space="preserve"><value>Captured pages and saved drafts do not expire.</value></data>
+  <data name="GeneralSettings.SessionLength" xml:space="preserve"><value>Stay signed in</value></data>
+  <data name="GeneralSettings.DaysAfterVisit" xml:space="preserve"><value>days after the last visit</value></data>
+  <data name="GeneralSettings.Saved" xml:space="preserve"><value>Saved. The new settings apply now.</value></data>
+  <data name="GeneralSettings.InvalidFormat" xml:space="preserve"><value>not a valid format</value></data>
+  <data name="Settings.LastChangedBy" xml:space="preserve"><value>Last changed by {0}, {1}</value></data>
+  <data name="Settings.Default" xml:space="preserve"><value>Default</value></data>
+  <data name="Settings.ChangedDefault" xml:space="preserve"><value>Changed · default {0}</value></data>
+  <data name="Settings.UseDefault" xml:space="preserve"><value>Use the default</value></data>
+  <data name="ArchiveContext.Title" xml:space="preserve"><value>Archive context</value></data>
+  <data name="ArchiveContext.Intro" xml:space="preserve"><value>The database is the source of truth. The first start imports the private context once; every saved change is exported for OmNom.</value></data>
+  <data name="ArchiveContext.Hint" xml:space="preserve"><value>Edit the complete OmNom vocabulary and rules. The JSON stays private; the log never contains values.</value></data>
+  <data name="ArchiveContext.JsonLabel" xml:space="preserve"><value>OmNom-compatible context.json</value></data>
+  <data name="ArchiveContext.Saved" xml:space="preserve"><value>Saved. Kenny uses the new vocabulary now, and context.json was exported for OmNom.</value></data>
+  <data name="ArchiveContext.SaveExport" xml:space="preserve"><value>Save and export</value></data>
+  <data name="ArchiveDocument.Title" xml:space="preserve"><value>Archive document</value></data>
+  <data name="ArchiveDocument.Opening" xml:space="preserve"><value>Opening the archive…</value></data>
+  <data name="ArchiveDocument.NotFound" xml:space="preserve"><value>Document not found</value></data>
+  <data name="ArchiveDocument.NotAvailable" xml:space="preserve"><value>This document does not exist or is not available to your account.</value></data>
+  <data name="ArchiveDocument.HouseholdVisible" xml:space="preserve"><value>Household visible</value></data>
+  <data name="ArchiveDocument.Private" xml:space="preserve"><value>Private</value></data>
+  <data name="ArchiveDocument.Details" xml:space="preserve"><value>Document details</value></data>
+  <data name="ArchiveDocument.FileInfo" xml:space="preserve"><value>File info</value></data>
+  <data name="ArchiveDocument.FiledAt" xml:space="preserve"><value>Filed {0}</value></data>
+  <data name="ArchiveDocument.UnknownTime" xml:space="preserve"><value>at an unknown time</value></data>
+  <data name="ArchiveDocument.Revision" xml:space="preserve"><value>Revision {0}</value></data>
+  <data name="ArchiveDocument.PaperlessSource" xml:space="preserve"><value>Paperless source</value></data>
+  <data name="ArchiveDocument.SourceTextHint" xml:space="preserve"><value>Source text is document-wide, without page attribution.</value></data>
+  <data name="ArchiveDocument.FullText" xml:space="preserve"><value>Full text</value></data>
+  <data name="ArchiveDocument.Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="ArchiveDocument.SourceLinks" xml:space="preserve"><value>Source links</value></data>
+  <data name="ArchiveDocument.SourceLinksHint" xml:space="preserve"><value>Stable archive references remain usable without the source job.</value></data>
+  <data name="ArchiveDocument.Source" xml:space="preserve"><value>Source</value></data>
+  <data name="ArchiveDocument.Part" xml:space="preserve"><value>part {0}</value></data>
+  <data name="ArchiveDocument.Jobs" xml:space="preserve"><value>Jobs</value></data>
+  <data name="ArchiveDocument.None" xml:space="preserve"><value>None</value></data>
+  <data name="ArchiveDocument.Originals" xml:space="preserve"><value>Originals</value></data>
+  <data name="ArchiveDocument.CorrectionHistory" xml:space="preserve"><value>Correction history</value></data>
+  <data name="ArchiveDocument.NoCorrections" xml:space="preserve"><value>No corrections yet.</value></data>
+  <data name="ArchiveDocument.RevisionBy" xml:space="preserve"><value>Revision {0} · {1}</value></data>
+  <data name="ArchiveDocument.ValuesChanged" xml:space="preserve"><value>Values changed</value></data>
+  <data name="ArchiveDocument.Before" xml:space="preserve"><value>Before</value></data>
+  <data name="ArchiveDocument.After" xml:space="preserve"><value>After</value></data>
+  <data name="ArchiveDocument.SaveChanges" xml:space="preserve"><value>Save changes</value></data>
+  <data name="ArchiveDocument.ReloadLatest" xml:space="preserve"><value>Reload latest version</value></data>
+  <data name="ArchiveDocument.DiscardUnsaved" xml:space="preserve"><value>Discard unsaved changes?</value></data>
+  <data name="ArchiveDocument.Status.Saved" xml:space="preserve"><value>Correction saved. The archive keeps the original bytes and the prior values.</value></data>
+  <data name="ArchiveDocument.Status.Unchanged" xml:space="preserve"><value>No metadata changed.</value></data>
+  <data name="ArchiveDocument.Status.Conflict" xml:space="preserve"><value>This document changed in another browser. Reload the latest version before continuing.</value></data>
+  <data name="ArchiveDocument.Status.Invalid" xml:space="preserve"><value>Fix the marked values before confirming.</value></data>
+  <data name="ArchiveDocument.Status.Unavailable" xml:space="preserve"><value>This document is no longer available to your account.</value></data>
+  <data name="DevSupport.Title" xml:space="preserve"><value>Development support</value></data>
+  <data name="DevSupport.ImportHeading" xml:space="preserve"><value>Paperless import</value></data>
+  <data name="DevSupport.ImportIntro" xml:space="preserve"><value>Import the development Paperless archive from the configured complete export. Kenny first checks that the export and the Paperless API agree. Imported documents belong to your account.</value></data>
+  <data name="DevSupport.ImportHint" xml:space="preserve"><value>Paperless text and notes are retained without page attribution. Unsupported metadata is retained as source metadata, not mapped into Kenny fields.</value></data>
+  <data name="DevSupport.ImportDocuments" xml:space="preserve"><value>Import documents</value></data>
+  <data name="DevSupport.Refresh" xml:space="preserve"><value>Refresh status</value></data>
+  <data name="DevSupport.ImportCounts" xml:space="preserve"><value>Filed {0} of {1} documents; {2} failed, {3} pending.</value></data>
+  <data name="DevSupport.Issues" xml:space="preserve"><value>Source mapping issues ({0}; first 50 shown)</value></data>
+  <data name="DevSupport.ResetHeading" xml:space="preserve"><value>Reset documents</value></data>
+  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Permanently delete all documents, jobs, imports and their stored files. Accounts, settings, correction rules and the spending ledger are kept. This cannot be undone.</value></data>
+  <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny will stop. Restart him to complete the reset before any work resumes. Stop any other Kenny processes using this database first.</value></data>
+  <data name="DevSupport.Confirmation" xml:space="preserve"><value>Type DELETE DOCUMENTS to confirm</value></data>
+  <data name="DevSupport.Delete" xml:space="preserve"><value>Delete documents and stop Kenny</value></data>
+  <data name="DevSupport.ResetFailed" xml:space="preserve"><value>The reset could not be scheduled. Check your administrator access and server logs.</value></data>
+  <data name="DevSupport.Status.Ready" xml:space="preserve"><value>Ready to import.</value></data>
+  <data name="DevSupport.Status.Running" xml:space="preserve"><value>Import is running on the server.</value></data>
+  <data name="DevSupport.Status.Completed" xml:space="preserve"><value>Import completed and reconciled.</value></data>
+  <data name="DevSupport.Status.InvalidTarget" xml:space="preserve"><value>Import is restricted to the development Paperless instance.</value></data>
+  <data name="DevSupport.Status.Unauthorized" xml:space="preserve"><value>An active administrator account is required.</value></data>
+  <data name="DevSupport.Status.Coverage" xml:space="preserve"><value>Paperless coverage check failed: {0}.</value></data>
+  <data name="DevSupport.Status.InvalidExport" xml:space="preserve"><value>The export is invalid or unsupported.</value></data>
+  <data name="DevSupport.Status.ExportUnavailable" xml:space="preserve"><value>The configured export is unavailable.</value></data>
+  <data name="DevSupport.Status.Interrupted" xml:space="preserve"><value>Import stopped during shutdown; start it again to resume.</value></data>
+  <data name="DevSupport.Status.Failed" xml:space="preserve"><value>Import failed. Check the export and server logs before retrying.</value></data>
+  <data name="DevSupport.Status.Unavailable" xml:space="preserve"><value>Import status is unavailable.</value></data>
+  <data name="AskKenny.Title" xml:space="preserve"><value>Ask Kenny</value></data>
+  <data name="AskKenny.Intro" xml:space="preserve"><value>Questions stay inside the visible research scope, and every factual claim must cite a document page.</value></data>
+  <data name="AskKenny.BackToResults" xml:space="preserve"><value>Back to results</value></data>
+  <data name="AskKenny.ScopeLabel" xml:space="preserve"><value>Research scope</value></data>
+  <data name="AskKenny.SelectedDocuments" xml:space="preserve"><value>{0} selected documents</value></data>
+  <data name="AskKenny.FilteredPage" xml:space="preserve"><value>Current filtered result page</value></data>
+  <data name="AskKenny.ScopeHint" xml:space="preserve"><value>Follow-up questions keep this same scope and conversation. Kenny does not persist questions or answers in the archive.</value></data>
+  <data name="AskKenny.Conversation" xml:space="preserve"><value>Conversation</value></data>
+  <data name="AskKenny.You" xml:space="preserve"><value>You</value></data>
+  <data name="AskKenny.CalculatedOne" xml:space="preserve"><value>Calculated by Kenny from {0} exact cited amount.</value></data>
+  <data name="AskKenny.CalculatedMany" xml:space="preserve"><value>Calculated by Kenny from {0} exact cited amounts.</value></data>
+  <data name="AskKenny.DocumentPage" xml:space="preserve"><value>document {0}, page {1} ({2})</value></data>
+  <data name="AskKenny.Question" xml:space="preserve"><value>Question</value></data>
+  <data name="AskKenny.FollowUp" xml:space="preserve"><value>Follow-up question</value></data>
+  <data name="AskKenny.QuestionPlaceholder" xml:space="preserve"><value>For example: What is the total on the selected cited pages?</value></data>
+  <data name="AskKenny.Checking" xml:space="preserve"><value>Checking evidence…</value></data>
+  <data name="AskKenny.Searching" xml:space="preserve"><value>Searching and verifying citations</value></data>
+  <data name="AskKenny.CitationDocumentPage" xml:space="preserve"><value>Document {0} · page {1} ({2})</value></data>
+  <data name="AskKenny.Sum" xml:space="preserve"><value>Total</value></data>
+  <data name="AskKenny.Difference" xml:space="preserve"><value>Difference</value></data>
+  <data name="AskKenny.Average" xml:space="preserve"><value>Average</value></data>
+  <data name="AskKenny.Result" xml:space="preserve"><value>Result</value></data>
+  <data name="AskKenny.Filter.Text" xml:space="preserve"><value>text “{0}”</value></data>
+  <data name="AskKenny.Filter.Correspondent" xml:space="preserve"><value>correspondent {0}</value></data>
+  <data name="AskKenny.Filter.Type" xml:space="preserve"><value>type {0}</value></data>
+  <data name="AskKenny.Filter.Tags" xml:space="preserve"><value>{0} tags</value></data>
+  <data name="AskKenny.Filter.From" xml:space="preserve"><value>from {0}</value></data>
+  <data name="AskKenny.Filter.Through" xml:space="preserve"><value>through {0}</value></data>
+  <data name="AskKenny.Filter.Numeric" xml:space="preserve"><value>{0} numeric filters</value></data>
+  <data name="AskKenny.AllVisible" xml:space="preserve"><value>all visible archive documents</value></data>
+  <data name="Research.Opening" xml:space="preserve"><value>Opening the research workspace…</value></data>
+  <data name="Research.Unavailable" xml:space="preserve"><value>This research workspace is not available to the signed-in account.</value></data>
+  <data name="Research.SearchDocuments" xml:space="preserve"><value>Search documents</value></data>
+  <data name="Research.SearchPlaceholder" xml:space="preserve"><value>Search titles, summaries and document text</value></data>
+  <data name="Research.ClearSearch" xml:space="preserve"><value>Clear search text</value></data>
+  <data name="Research.Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Research.UnsavedChanges" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="Research.Saved" xml:space="preserve"><value>✓ Saved</value></data>
+  <data name="Research.FindCorrespondent" xml:space="preserve"><value>Find a correspondent</value></data>
+  <data name="Research.AnyCorrespondent" xml:space="preserve"><value>Any correspondent</value></data>
+  <data name="Research.DateRange" xml:space="preserve"><value>Date range</value></data>
+  <data name="Research.From" xml:space="preserve"><value>From</value></data>
+  <data name="Research.Through" xml:space="preserve"><value>Through</value></data>
+  <data name="Research.InvalidDateRange" xml:space="preserve"><value>The start date must not be after the end date.</value></data>
+  <data name="Research.FindTag" xml:space="preserve"><value>Find a tag</value></data>
+  <data name="Research.MatchEveryTag" xml:space="preserve"><value>Documents must match every selected tag.</value></data>
+  <data name="Research.ClearSelection" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="Research.Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Research.ActiveFilters" xml:space="preserve"><value>Active filters</value></data>
+  <data name="Research.RemoveSearchFilter" xml:space="preserve"><value>Remove search text filter</value></data>
+  <data name="Research.RemoveCorrespondentFilter" xml:space="preserve"><value>Remove correspondent filter</value></data>
+  <data name="Research.RemoveTypeFilter" xml:space="preserve"><value>Remove document type filter</value></data>
+  <data name="Research.RemoveDateFilter" xml:space="preserve"><value>Remove date filter</value></data>
+  <data name="Research.RemoveTagFilter" xml:space="preserve"><value>Remove {0} tag filter</value></data>
+  <data name="Research.NumericFilters" xml:space="preserve"><value>Numeric filters</value></data>
+  <data name="Research.ClearAll" xml:space="preserve"><value>Clear all</value></data>
+  <data name="Research.SelectPage" xml:space="preserve"><value>Select this page</value></data>
+  <data name="Research.DocumentsOnPage" xml:space="preserve"><value>{0} documents on this page</value></data>
+  <data name="Research.SelectedCount" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="Research.Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Research.ExportSelection" xml:space="preserve"><value>Export selection</value></data>
+  <data name="Research.DownloadOriginals" xml:space="preserve"><value>Download originals</value></data>
+  <data name="Research.Order" xml:space="preserve"><value>Order</value></data>
+  <data name="Research.GroupBy" xml:space="preserve"><value>Group by</value></data>
+  <data name="Research.GroupByValue" xml:space="preserve"><value>Group by: {0}</value></data>
+  <data name="Research.ResultView" xml:space="preserve"><value>Result view</value></data>
+  <data name="Research.Grid" xml:space="preserve"><value>Grid</value></data>
+  <data name="Research.List" xml:space="preserve"><value>List</value></data>
+  <data name="Research.NoMatches" xml:space="preserve"><value>No matches found</value></data>
+  <data name="Research.NoMatchesHint" xml:space="preserve"><value>Try another phrase or remove one of the filters.</value></data>
+  <data name="Research.SelectNamed" xml:space="preserve"><value>Select {0}</value></data>
+  <data name="Research.NoCorrespondent" xml:space="preserve"><value>No correspondent</value></data>
+  <data name="Research.Undated" xml:space="preserve"><value>Undated</value></data>
+  <data name="Research.PreviewNamed" xml:space="preserve"><value>Preview {0}</value></data>
+  <data name="Research.Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Research.Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Research.Page" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="Research.Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Research.NoPreview" xml:space="preserve"><value>No preview is available.</value></data>
+  <data name="Research.OpenDocument" xml:space="preserve"><value>Open document</value></data>
+  <data name="Research.Preset.Any" xml:space="preserve"><value>Any time</value></data>
+  <data name="Research.Preset.Last30" xml:space="preserve"><value>Last 30 days</value></data>
+  <data name="Research.Preset.ThisMonth" xml:space="preserve"><value>This month</value></data>
+  <data name="Research.Preset.LastMonth" xml:space="preserve"><value>Last month</value></data>
+  <data name="Research.Preset.ThisYear" xml:space="preserve"><value>This year</value></data>
+  <data name="Research.Preset.LastYear" xml:space="preserve"><value>Last year</value></data>
+  <data name="Research.Preset.Custom" xml:space="preserve"><value>Custom range…</value></data>
+  <data name="Research.Any" xml:space="preserve"><value>Any</value></data>
+  <data name="Research.Sort.Best" xml:space="preserve"><value>Best match</value></data>
+  <data name="Research.Sort.Newest" xml:space="preserve"><value>Newest first</value></data>
+  <data name="Research.Sort.Oldest" xml:space="preserve"><value>Oldest first</value></data>
+  <data name="Research.Sort.Title" xml:space="preserve"><value>Title</value></data>
+  <data name="Research.Group.None" xml:space="preserve"><value>None</value></data>
+  <data name="Research.Group.Month" xml:space="preserve"><value>Month</value></data>
+  <data name="Research.Group.NoType" xml:space="preserve"><value>No document type</value></data>
+  <data name="Research.Group.All" xml:space="preserve"><value>All results</value></data>
+  <data name="Maintenance.Title" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="Maintenance.Heading" xml:space="preserve"><value>Archive maintenance</value></data>
+  <data name="Maintenance.Intro" xml:space="preserve"><value>Preview a ranked snapshot, decide one suggestion at a time, and return later without repeating decisions.</value></data>
+  <data name="Maintenance.StopSession" xml:space="preserve"><value>Stop session</value></data>
+  <data name="Maintenance.Loading" xml:space="preserve"><value>Loading your session…</value></data>
+  <data name="Maintenance.StartHeading" xml:space="preserve"><value>Start a small session</value></data>
+  <data name="Maintenance.StartHint" xml:space="preserve"><value>Kenny will preview only documents currently visible to your account. It will not change anything until you confirm corrections.</value></data>
+  <data name="Maintenance.PreviewSuggestions" xml:space="preserve"><value>Preview suggestions</value></data>
+  <data name="Maintenance.SessionProgress" xml:space="preserve"><value>Session progress</value></data>
+  <data name="Maintenance.VisibleDocuments" xml:space="preserve"><value>Visible documents</value></data>
+  <data name="Maintenance.Decisions" xml:space="preserve"><value>Decisions</value></data>
+  <data name="Maintenance.Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Maintenance.NoSuggestions" xml:space="preserve"><value>No suggestions right now</value></data>
+  <data name="Maintenance.NoSuggestionsHint" xml:space="preserve"><value>The visible archive has no ranked maintenance suggestions.</value></data>
+  <data name="Maintenance.PreviewedScope" xml:space="preserve"><value>Previewed scope</value></data>
+  <data name="Maintenance.ScopeHint" xml:space="preserve"><value>This list is a snapshot. Decisions and evidence stay with the session.</value></data>
+  <data name="Maintenance.DocumentOne" xml:space="preserve"><value>{0} document</value></data>
+  <data name="Maintenance.DocumentMany" xml:space="preserve"><value>{0} documents</value></data>
+  <data name="Maintenance.Impact" xml:space="preserve"><value>{0} impact</value></data>
+  <data name="Maintenance.EvidenceAndIds" xml:space="preserve"><value>Evidence and document IDs</value></data>
+  <data name="Maintenance.SessionStopped" xml:space="preserve"><value>Session stopped</value></data>
+  <data name="Maintenance.Interrupted" xml:space="preserve"><value>Confirmed correction interrupted</value></data>
+  <data name="Maintenance.ResumeHint" xml:space="preserve"><value>Completed decisions are safe. Resume or reconcile without deciding the same item again.</value></data>
+  <data name="Maintenance.ResumeSession" xml:space="preserve"><value>Resume session</value></data>
+  <data name="Maintenance.SessionComplete" xml:space="preserve"><value>Session complete</value></data>
+  <data name="Maintenance.ReportHint" xml:space="preserve"><value>The report below contains exactly the records changed by confirmed corrections.</value></data>
+  <data name="Maintenance.StartAnother" xml:space="preserve"><value>Start another session</value></data>
+  <data name="Maintenance.SuggestionPosition" xml:space="preserve"><value>Suggestion {0} of {1}</value></data>
+  <data name="Maintenance.PreviewBefore" xml:space="preserve"><value>Preview before confirmation</value></data>
+  <data name="Maintenance.ScopeOne" xml:space="preserve"><value>Scope: {0} document. Nothing outside this scope can be changed.</value></data>
+  <data name="Maintenance.ScopeMany" xml:space="preserve"><value>Scope: {0} documents. Nothing outside this scope can be changed.</value></data>
+  <data name="Maintenance.ChooseDocument" xml:space="preserve"><value>Choose document in scope</value></data>
+  <data name="Maintenance.StopAfter" xml:space="preserve"><value>Stop after this decision</value></data>
+  <data name="Maintenance.Applying" xml:space="preserve"><value>Applying…</value></data>
+  <data name="Maintenance.ConfirmCorrections" xml:space="preserve"><value>Confirm corrections</value></data>
+  <data name="Maintenance.Skip" xml:space="preserve"><value>Skip</value></data>
+  <data name="Maintenance.KeepSeparate" xml:space="preserve"><value>Keep records separate</value></data>
+  <data name="Maintenance.ConfirmHint" xml:space="preserve"><value>Confirm writes only the drafts above through D8. Skip and keep separate make no archive changes.</value></data>
+  <data name="Maintenance.PartialReportHint" xml:space="preserve"><value>No later item was applied. Review any partial changed-record report before continuing.</value></data>
+  <data name="Maintenance.PreviewUnavailable" xml:space="preserve"><value>One or more previewed documents are no longer available. No correction was applied.</value></data>
+  <data name="Maintenance.Command.NotFound" xml:space="preserve"><value>The session or one of its previewed documents is no longer available.</value></data>
+  <data name="Maintenance.Command.Invalid" xml:space="preserve"><value>The correction needs attention. Check the marked fields.</value></data>
+  <data name="Maintenance.Command.Conflict" xml:space="preserve"><value>A document changed after its preview. Reload it before continuing.</value></data>
+  <data name="Maintenance.Command.Stopped" xml:space="preserve"><value>The session is stopped. Its previous decisions are preserved.</value></data>
+  <data name="Maintenance.Command.Completed" xml:space="preserve"><value>The session is complete.</value></data>
+  <data name="Maintenance.ChangedRecords" xml:space="preserve"><value>Changed records: {0}</value></data>
+  <data name="Maintenance.UnchangedRecords" xml:space="preserve"><value>Confirmed with no metadata change: {0}</value></data>
+  <data name="Maintenance.State.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Maintenance.State.Stopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="Maintenance.State.Complete" xml:space="preserve"><value>Complete</value></data>
+  <data name="Maintenance.Item.Confirmed" xml:space="preserve"><value>Confirmed</value></data>
+  <data name="Maintenance.Item.Applying" xml:space="preserve"><value>Applying</value></data>
+  <data name="Maintenance.Item.Skipped" xml:space="preserve"><value>Skipped</value></data>
+  <data name="Maintenance.Item.KeptSeparate" xml:space="preserve"><value>Kept separate</value></data>
+  <data name="Maintenance.Item.Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Maintenance.Suggestion.Duplicate" xml:space="preserve"><value>Duplicate originals</value></data>
+  <data name="Maintenance.Suggestion.Correspondent" xml:space="preserve"><value>Inconsistent correspondents</value></data>
+  <data name="Maintenance.Suggestion.MissingField" xml:space="preserve"><value>Missing typed field</value></data>
+  <data name="Maintenance.Suggestion.PoorOcr" xml:space="preserve"><value>Poor OCR</value></data>
+  <data name="Maintenance.Evidence.Duplicate" xml:space="preserve"><value>Original SHA-256 {0} is shared.</value></data>
+  <data name="Maintenance.Evidence.Variant" xml:space="preserve"><value>{0}: {1} document(s), correspondent #{2}.</value></data>
+  <data name="Maintenance.Evidence.MissingField" xml:space="preserve"><value>{0} of {1} documents in {2} #{3} contain {4}.</value></data>
+  <data name="Maintenance.Evidence.PoorOcr" xml:space="preserve"><value>Page {0}, {1}: {2}% of {3} non-whitespace characters are readable.</value></data>
+  <data name="Maintenance.Impact.Low" xml:space="preserve"><value>Low</value></data>
+  <data name="Maintenance.Impact.Medium" xml:space="preserve"><value>Medium</value></data>
+  <data name="Maintenance.Impact.High" xml:space="preserve"><value>High</value></data>
+  <data name="Research.SelectionChanged" xml:space="preserve"><value>The saved selection changed while Kenny was preparing it. Reload Research and try again.</value></data>
+</root>

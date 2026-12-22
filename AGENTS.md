@@ -4,17 +4,17 @@ Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes met
 
 ## Working rules
 
-- **Git approval:** work off `dev` does not require owner approval for commits, pushes, feature/fix/docs pull requests or merges into `dev`. Pull requests and merges into protected `main` require owner action: Kenny is a solo repository, so GitHub does not require a second-person approval. The repository is on GitHub (`github.com/red-dot-camel/kenny`, remote `origin`): use `gh`. The owner's Forgejo (`git.home.arpa/uwe/kenny`) is the remote `local-backup`; push `main` there after each merge from `origin/main`, and open no pull requests on it. Major development steps go issue → linked branch → pull request → merge, see [Git](#git).
+- **Git approval:** work off `dev` does not require owner approval for commits, pushes, feature/fix/docs pull requests or merges into `dev`. Pull requests and merges into `main` require owner action. The repository is on GitHub (`github.com/red-dot-camel/kenny`, remote `origin`): use `gh`. The owner's Forgejo (`git.home.arpa/uwe/kenny`) is the remote `local-backup`; push `main` there after each merge from `origin/main`, and open no pull requests on it. Major development steps go issue → linked branch → pull request → merge, see [Git](#git).
 - **Private data stays out.** No credentials, tokens, real documents, OCR text, model replies or the real `context.json` in Git, test fixtures, logs or the conversation. Only counts, IDs and field names may appear in chat. Never ask for a token; give commands that read it without echoing (`read -rs`). Test data is synthetic.
 - **No paid requests without the owner's go-ahead.** Develop against the fake scanner and mocked Mistral and Paperless APIs. Standing go-ahead (2026-12-19): Mistral OCR and chat on test documents only, against the development Paperless, once the pipeline works against the mocks. Live Mistral requests may be used during development from the start, up to 5 USD per development day (`Mistral:DailyLimitUsd` in `appsettings.Development.json`, enforced by Kenny); raising it needs the owner.
 - **Paperless:** the development instance `https://dev.paperless.home.arpa` first; production only with the owner's go-ahead.
 - **The NAS:** the owner runs commands there in a short interactive SSH session (`admin-user@omnom`; `git` only in a login shell, `sudo` needs a terminal). Long tasks must run unattended. Commands for the owner print no secrets and are safe to repeat.
-- **Language:** English throughout: code, comments, docs, commit messages and the UI. More UI languages come later, not now. Two exceptions, because the archive is German: document metadata (titles, summaries, document types, tags, custom field names) and the Mistral prompt and JSON schema keys, as in OmNom.
+- **Language:** English throughout code, comments, docs and commit messages. The web UI is localized in English and German through the `.resx` catalogs in `src/Kenny.Web/Resources`; archive metadata (titles, summaries, document types, tags, custom field names) and the Mistral prompt and JSON schema keys remain German, as in OmNom.
 - Keep changes focused. Update `docs/design.md` when behaviour or configuration changes, `docs/development.md` when the developer set-up changes, and `README.md` when status, deployment or layout change; each fact lives in one document, the others link to it. Do not claim something works on the NAS or with a real scanner unless it was observed there.
 
 ## Development loop and layout
 
-Kenny builds, runs and is tested **locally**; the Docker image is built only on request. Every command, the private files in `~/.config/kenny/`, the development database, VS Code debugging, the fake scanner and the development Paperless are described once, in [docs/development.md](docs/development.md); the project layout is in the [README](README.md#project-layout). The essentials:
+Kenny builds, runs and is tested **locally**; the Docker image is built locally only on request. GitHub Actions builds and tests the image; only a GitHub release publishes it, and publishing one needs the owner's approval ([docs/deployment.md](docs/deployment.md#publishing-a-release)). Every command, the private files in `~/.config/kenny/`, the development database, VS Code debugging, the fake scanner and the development Paperless are described once, in [docs/development.md](docs/development.md); the project layout is in the [README](README.md#project-layout). The essentials:
 
 ```bash
 docker compose -f deploy/dev/compose.yml up -d --wait   # development database
@@ -47,11 +47,11 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 
 **Logging**
 - `ILogger` with message templates and named placeholders, no string interpolation in log calls.
-- Log job IDs, user names, counts, durations, status codes, tokens and costs. Never document content, OCR text, quotations, model replies, reasoning, passwords, tokens or keys.
+- Log job and account IDs, counts, durations, status codes, token counts and costs. Never user names, document content, OCR text, quotations, prompts, model replies, reasoning, passwords, tokens or keys.
 
 **Blazor**
 - Components are thin: they show state and call services in `Kenny.Core`. Long work runs in the job runner, never in a component or on the circuit.
-- UI text is plain English in the markup; no localisation layer until more languages are planned. Keep UI text out of `Kenny.Core`: services return codes or enums that the UI turns into messages, so a later localisation touches only `Kenny.Web`.
+- Put user-visible web text, accessibility labels and dynamic copy in the `Messages` resource catalogs, not inline in markup or JavaScript. Keep UI text out of `Kenny.Core`: services return codes or enums that `Kenny.Web` turns into localized messages.
 - Layouts are designed for the PC first (decision 4). A phone is the exception: narrow screens must stay usable, with stacked sections, but get no separate design work.
 - Styling with Tailwind utility classes in the markup, using the theme in `src/Kenny.Web/Styles/app.css` (`lagoon`, `cream`, `ink`, `coral`, `sage`, `honey`, `brick`); no new scoped `.razor.css`. Repeated pieces use the component classes there (`btn`, `card`, `input`, `alert`, `badge`). A class name built at runtime (`badge status-@x`) is invisible to Tailwind and needs an explicit rule in that file. Text keeps 4.5:1 contrast.
 - The app's name in UI text and docs is *Kenny*; lowercase `kenny` only for technical names (the Paperless user, the `kenny` command in the container, the hostname, paths, the cookie). Kenny the dog is a boy: he/him, and lines like "Good boy!" are welcome. The tagline is *Kenny – fetch that paper*, without an exclamation mark.
@@ -71,7 +71,7 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 
 ## Git
 
-Every major development step (a feature, a redesign, a migration, a non-trivial fix) follows the same path: issue → linked branch → pull request → merge. Work from `dev` is autonomous; it waits for no owner approval. Pull requests into `main` and merges into `main` are owner-controlled releases. GitHub branch protection requires a PR and blocks force pushes and deletions; no second-person approval is configured because Kenny is a solo repository. Keep the privacy, paid-request, production and verification rules in force.
+Every major development step (a feature, a redesign, a migration, a non-trivial fix) follows the same path: issue → linked branch → pull request → merge. Work from `dev` is autonomous; it waits for no owner approval. Pull requests into `main` and merges into `main` are owner-controlled releases. GitHub does not enforce this: branch protection is not available for this private repository on its current plan. Never push to `main` directly, force-push it or delete it. Keep the privacy, paid-request, production and verification rules in force.
 
 1. **Issue first.** `gh issue create` with a short imperative title, the problem, the intended change and a checklist of acceptance criteria. One deliverable per issue. Private data stays out of issues as it does everywhere else.
 2. **Branch linked to the issue.** `gh issue develop <n> --base dev --name <type>/<n>-<slug> --checkout`, where `<type>` is `feature`, `fix` or `docs` and the slug is a few lowercase words, such as `feature/42-review-side-by-side`. This creates the branch on GitHub, links it to the issue and checks it out locally. Start from an up-to-date `dev` (`git pull --ff-only origin dev`). Do not switch branches while uncommitted work would be lost.
@@ -79,7 +79,7 @@ Every major development step (a feature, a redesign, a migration, a non-trivial 
 4. **Pull request.** `gh pr create --base dev --fill` with a body that summarises what and why, lists what was verified (tests, fake scanner, development Paperless) and ends with `Closes #<n>` so the merge closes the issue. Address review comments on the same branch.
 5. **Merge** with `gh pr merge <pr> --merge --delete-branch`, then `git switch dev && git pull --ff-only origin dev`.
 
-`dev` is the integration branch: completed features, fixes and documentation are merged into `dev`; `main` is the release branch and is not a feature integration branch. For a release, open a pull request from `dev` to `main`, verify the combined result and merge it with owner approval. After merging a release into `main`, run `git switch main && git pull --ff-only origin main && git push local-backup main` so the Forgejo backup follows.
+`dev` is the integration branch: completed features, fixes and documentation are merged into `dev`; `main` is the release branch and is not a feature integration branch. For a release, open a pull request from `dev` to `main`, verify the combined result and merge it with owner approval, always with a merge commit: `gh pr merge <pr> --merge`, without `--delete-branch`. Never squash or rebase a release: `main` then loses its link to `dev`, and the next release conflicts with changes it already contains. After merging a release into `main`, run `git switch main && git pull --ff-only origin main && git push local-backup main` so the Forgejo backup follows.
 
 For parallel agent work:
 

@@ -152,7 +152,7 @@ public sealed partial class ArchiveContextStore(
             }
 
             Set(context, new SettingChange(changedBy, changed));
-            LogSaved(changedBy);
+            LogSaved();
             return SettingsSaveResult.Ok;
         }
         finally
@@ -255,6 +255,6 @@ public sealed partial class ArchiveContextStore(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Archive context export to {Path} failed ({Problem}); the database change was rolled back")]
     partial void LogExportFailed(string path, ArchiveContextExportProblem problem);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Archive context changed by {User} and exported")]
-    partial void LogSaved(string user);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Archive context changed and exported")]
+    partial void LogSaved();
 }

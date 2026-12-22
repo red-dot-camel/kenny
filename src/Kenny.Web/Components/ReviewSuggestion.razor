@@ -5,17 +5,17 @@
 {
     <div class="mt-2 flex flex-wrap items-start gap-2 rounded-lg bg-honey-100/70 px-3 py-2 text-sm text-honey-800">
         <span class="min-w-0 flex-1">
-            <strong>Checks held back:</strong> @check.Value
+            <strong>@Text["ReviewSuggestion.HeldBack"]</strong> @check.Value
             @if (check.Reason is { } reason)
             {
-                <span class="block">@Messages.For(reason)</span>
+                <span class="block">@Text.For(reason)</span>
             }
             @if (!string.IsNullOrWhiteSpace(check.Quote))
             {
                 <q class="mt-1 block text-ink-500">@check.Quote</q>
             }
         </span>
-        <button type="button" class="btn btn-small" @onclick="() => OnUse.InvokeAsync(check)">Use</button>
+        <button type="button" class="btn btn-small" @onclick="() => OnUse.InvokeAsync(check)">@Text["Common.Use"]</button>
     </div>
 }
 

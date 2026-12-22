@@ -183,6 +183,29 @@ public sealed partial class AccessTests
     }
 
     [Fact]
+    public async Task Account_language_change_renews_the_cookie_and_changes_the_next_page()
+    {
+        var (app, _, _) = await AppAsync();
+        await using var _ = app;
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var signedIn = await SignInAsync(client, "erika", Password);
+        var page = await client.GetStringAsync(new Uri("/account", UriKind.Relative), Ct);
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = Field(page, "__RequestVerificationToken"),
+            ["_handler"] = "account-language",
+            ["LanguageForm.Language"] = UiLanguage.German,
+        });
+        using var changed = await client.PostAsync(new Uri("/account", UriKind.Relative), form, Ct);
+        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.Redirect, changed.StatusCode);
+        Assert.Contains("<html lang=\"de\">", home, StringComparison.Ordinal);
+        Assert.Contains("Wie kann Kenny helfen?", home, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Only_admins_reach_the_accounts_page()
     {
         var (app, _, _) = await AppAsync();

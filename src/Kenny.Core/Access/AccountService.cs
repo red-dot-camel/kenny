@@ -100,7 +100,7 @@ public sealed partial class AccountService(
             // Another request created the same username between the check and the save.
             return AccountResult.Fail(AccountProblem.UsernameTaken);
         }
-        LogCreated(account.Username, account.Id, isAdmin, actorId);
+        LogCreated(account.Id, isAdmin, actorId);
         return AccountResult.Ok(ToUser(account));
     }
 
@@ -157,7 +157,7 @@ public sealed partial class AccountService(
             return AccountResult.Fail(weak);
         SetPassword(account, newPassword);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        LogPasswordChanged(account.Username, account.Id, account.Id);
+        LogPasswordChanged(account.Id, account.Id);
         return AccountResult.Ok(ToUser(account));
     }
 
@@ -175,7 +175,7 @@ public sealed partial class AccountService(
             return AccountResult.Fail(weak);
         SetPassword(account, password);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        LogPasswordChanged(account.Username, account.Id, actorId);
+        LogPasswordChanged(account.Id, actorId);
         return AccountResult.Ok(ToUser(account));
     }
 
@@ -191,6 +191,22 @@ public sealed partial class AccountService(
         if (account is null)
             return AccountResult.Fail(AccountProblem.NotFound);
         account.DisplayName = displayName;
+        account.Changed = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return AccountResult.Ok(ToUser(account));
+    }
+
+    /// <summary>Changes one's own web UI language. The security stamp stays, so sessions on other devices go on.</summary>
+    public async Task<AccountResult> SetLanguageAsync(int id, string language, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(language);
+        if (!UiLanguage.IsSupported(language))
+            return AccountResult.Fail(AccountProblem.LanguageInvalid);
+        await using var db = await database.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var account = await db.Accounts.FirstOrDefaultAsync(a => a.Id == id, cancellationToken).ConfigureAwait(false);
+        if (account is null)
+            return AccountResult.Fail(AccountProblem.NotFound);
+        account.Language = language;
         account.Changed = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return AccountResult.Ok(ToUser(account));
@@ -221,7 +237,7 @@ public sealed partial class AccountService(
         account.SecurityStamp = NewStamp();
         account.Changed = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        LogFlagChanged(account.Username, account.Id, what, actorId);
+        LogFlagChanged(account.Id, what, actorId);
         return AccountResult.Ok(ToUser(account));
     }
 
@@ -264,17 +280,17 @@ public sealed partial class AccountService(
     }
 
     static SignedInUser ToUser(Account account) =>
-        new(account.Id, account.Username, account.DisplayName, account.IsAdmin, account.SecurityStamp);
+        new(account.Id, account.Username, account.DisplayName, account.IsAdmin, account.SecurityStamp, account.Language);
 
     [GeneratedRegex(@"^[\p{L}\p{N}._@-]{1,64}$")]
     private static partial Regex UsernamePattern();
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Account {User} ({AccountId}) created, admin {IsAdmin}, by account {ActorId}")]
-    partial void LogCreated(string user, int accountId, bool isAdmin, int? actorId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Account {AccountId} created, admin {IsAdmin}, by account {ActorId}")]
+    partial void LogCreated(int accountId, bool isAdmin, int? actorId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Password of account {User} ({AccountId}) changed by account {ActorId}")]
-    partial void LogPasswordChanged(string user, int accountId, int? actorId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Password of account {AccountId} changed by account {ActorId}")]
+    partial void LogPasswordChanged(int accountId, int? actorId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Account {User} ({AccountId}) {Change} by account {ActorId}")]
-    partial void LogFlagChanged(string user, int accountId, string change, int? actorId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Account {AccountId} {Change} by account {ActorId}")]
+    partial void LogFlagChanged(int accountId, string change, int? actorId);
 }
