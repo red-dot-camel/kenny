@@ -23,8 +23,11 @@ public sealed partial class TagAnalyzer(
 {
     public const int TokenLimit = 32_768;
     public const int LargerTokenLimit = 65_536;
+    public const int TrialTokenLimit = 2_048;
+    public const int LargerTrialTokenLimit = 4_096;
     const int Attempts = 3;
     const string TaskName = "tag-proposal";
+    const string TrialTaskName = "tag-rule-trial";
     const string CheckVersion = "signals-1";
 
     public async Task<TagAnalysisResult> AnalyseAsync(
@@ -36,10 +39,43 @@ public sealed partial class TagAnalyzer(
         ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
         ArgumentNullException.ThrowIfNull(ocrText);
         ArgumentNullException.ThrowIfNull(proposal);
-        var task = await tasks.StartAsync(
-            new AiTaskDefinition(TaskName, AiTaskSource.ForJob(jobId), TaggingPrompt.Version, CheckVersion),
-            cancellationToken).ConfigureAwait(false);
         var candidates = TaggingPrompt.Candidates(await tags.CatalogForJobAsync(jobId, cancellationToken).ConfigureAwait(false));
+        return await AnalyseAsync(
+            AiTaskSource.ForJob(jobId), TaskName, candidates, ocrText, proposal,
+            TokenLimit, LargerTokenLimit, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Tries one unsaved definition against one visible document without changing the tag catalog.</summary>
+    public Task<TagAnalysisResult> AnalyseTrialAsync(
+        AiTaskSource source,
+        TagDefinition definition,
+        string ocrText,
+        ModelReply proposal,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(definition);
+        return AnalyseAsync(
+            source, TrialTaskName, [definition with { Mode = TagMode.Prefill }], ocrText, proposal,
+            TrialTokenLimit, LargerTrialTokenLimit, cancellationToken);
+    }
+
+    async Task<TagAnalysisResult> AnalyseAsync(
+        AiTaskSource source,
+        string taskName,
+        IReadOnlyList<TagDefinition> candidates,
+        string ocrText,
+        ModelReply proposal,
+        int initialTokenLimit,
+        int largerTokenLimit,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ocrText);
+        ArgumentNullException.ThrowIfNull(proposal);
+        var task = await tasks.StartAsync(
+            new AiTaskDefinition(taskName, source, TaggingPrompt.Version, CheckVersion),
+            cancellationToken).ConfigureAwait(false);
+        var sourceId = source.JobId ?? source.DocumentId?.ToString("N") ?? source.SourceItemId ?? "tag-trial";
         if (candidates.Count == 0)
         {
             await tasks.CompleteAsync(task, AiTaskState.Skipped, "NoCandidates", [], cancellationToken).ConfigureAwait(false);
@@ -50,7 +86,7 @@ public sealed partial class TagAnalyzer(
         var usage = ChatUsage.None;
         var cost = 0m;
         var requests = 0;
-        var limit = TokenLimit;
+        var limit = initialTokenLimit;
         string? formatError = null;
         AnalysisProblem problem = AnalysisProblem.Unreachable;
         try
@@ -87,14 +123,14 @@ public sealed partial class TagAnalyzer(
                 cost += reply.CostUsd;
                 if (answer.FinishReason == "length")
                 {
-                    LogTokenLimit(jobId, limit);
-                    if (limit == LargerTokenLimit)
+                    LogTokenLimit(sourceId, limit);
+                    if (limit == largerTokenLimit)
                     {
                         await tasks.CompleteAsync(task, AiTaskState.Failed, AnalysisProblem.TokenLimit.ToString(), [], cancellationToken)
                             .ConfigureAwait(false);
                         return new(null, AnalysisProblem.TokenLimit, usage, cost, requests);
                     }
-                    limit = LargerTokenLimit;
+                    limit = largerTokenLimit;
                     attempt--;
                     continue;
                 }
@@ -106,10 +142,10 @@ public sealed partial class TagAnalyzer(
                     {
                         await tasks.CompleteAsync(task, AiTaskState.Succeeded, "Succeeded", Checks(valid), cancellationToken)
                             .ConfigureAwait(false);
-                        LogAnalysed(jobId, requests, usage.PromptTokens, usage.CompletionTokens, cost);
+                        LogAnalysed(sourceId, requests, usage.PromptTokens, usage.CompletionTokens, cost);
                         return new(content, null, usage, cost, requests);
                     }
-                    LogFormatError(jobId, attempt);
+                    LogFormatError(sourceId, attempt);
                     problem = AnalysisProblem.InvalidReply;
                 }
                 else if (answer.Failure == ChatFailure.NoText)
@@ -146,7 +182,7 @@ public sealed partial class TagAnalyzer(
                         .ConfigureAwait(false);
             }
             await tasks.CompleteAsync(task, AiTaskState.Failed, problem.ToString(), [], cancellationToken).ConfigureAwait(false);
-            LogFailed(jobId, problem, requests);
+            LogFailed(sourceId, problem, requests);
             return new(null, problem, usage, cost, requests);
         }
         catch (OperationCanceledException)

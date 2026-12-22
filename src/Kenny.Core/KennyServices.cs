@@ -56,6 +56,7 @@ public static class KennyServices
         services.AddSingleton<ArchiveContextProvider>();
         services.AddSingleton<TagStore>();
         services.AddSingleton<TagPerformanceService>();
+        services.AddSingleton<TagTrialService>();
         services.AddHostedService<ArchiveContextCheck>();
         services.AddHttpClient<MistralChatClient>((provider, http) =>
         {

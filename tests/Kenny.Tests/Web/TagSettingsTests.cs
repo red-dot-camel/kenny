@@ -5,6 +5,8 @@ using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Rules;
 using Kenny.Core.Tags;
+using Kenny.Tests.Jobs;
+using Kenny.Tests.Ocr;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages.Settings;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -22,7 +24,7 @@ public sealed class TagSettingsTests
     {
         await using var app = new KennyWebFactory(new Dictionary<string, string?>());
         var store = app.Services.GetRequiredService<TagStore>();
-        using var context = Context(store);
+        using var context = Context(store, app.Services.GetRequiredService<TagTrialService>());
         var page = context.Render<TagsSettingsPage>();
         page.WaitForAssertion(() => Assert.Contains("Versicherung", page.Find("ul.divide-y").TextContent, StringComparison.Ordinal));
 
@@ -50,7 +52,7 @@ public sealed class TagSettingsTests
     {
         await using var app = new KennyWebFactory(new Dictionary<string, string?>());
         var store = app.Services.GetRequiredService<TagStore>();
-        using var context = Context(store);
+        using var context = Context(store, app.Services.GetRequiredService<TagTrialService>());
         var page = context.Render<TagsSettingsPage>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("ul.divide-y button")));
 
@@ -126,6 +128,7 @@ public sealed class TagSettingsTests
         using var context = new BunitContext();
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(store);
+        context.Services.AddSingleton(app.Services.GetRequiredService<TagTrialService>());
         context.AddAuthorization().SetAuthorized(caller.Username);
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         var page = context.Render<TagsSettingsPage>(parameters => parameters.AddCascadingValue(authentication));
@@ -141,11 +144,72 @@ public sealed class TagSettingsTests
         });
     }
 
-    static BunitContext Context(TagStore store)
+    [Fact]
+    public async Task Trying_a_rule_previews_the_cost_before_confirming_the_paid_run()
+    {
+        using var mistral = new MistralMock();
+        await using var kenny = new JobHarness(null, options =>
+        {
+            options.Mistral.Url = mistral.Url;
+            options.Context.File = JobHarness.ParityContext;
+        });
+        await kenny.PrepareAsync();
+        await kenny.GetRequired<Kenny.Core.Settings.ArchiveContextStore>().InitializeAsync(Ct);
+        var caller = await kenny.TestUserAsync();
+        await using (var seedDb = kenny.Database())
+        {
+            var document = new Document
+            {
+                OwnerId = caller.Id,
+                Source = "test",
+                SourceItemId = "trial-ui",
+                SourcePart = 1,
+                Title = "Synthetic trial document",
+                FiledAt = DateTimeOffset.UtcNow,
+                ReviewedAt = DateTimeOffset.UtcNow,
+            };
+            var page = new DocumentPage { Number = 1, SourceNumber = 1 };
+            page.Texts.Add(new DocumentPageText { Engine = PageTextEngine.Mistral, Text = "Erika Muster received invoice 4711." });
+            document.Pages.Add(page);
+            seedDb.Documents.Add(document);
+            await seedDb.SaveChangesAsync(Ct);
+        }
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(kenny.GetRequired<TagStore>());
+        context.Services.AddSingleton(kenny.GetRequired<TagTrialService>());
+        context.AddAuthorization().SetAuthorized(caller.Username);
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        var component = context.Render<TagsSettingsPage>(parameters => parameters.AddCascadingValue(authentication));
+        component.WaitForAssertion(() => Assert.NotEmpty(component.FindAll("#tag-try-rule")));
+        component.Find("#tag-name").Change("Family trial");
+        component.Find("#tag-rule").Change("Documents that directly concern Erika Muster.");
+        await component.Find("#tag-try-rule").ClickAsync();
+
+        Assert.Empty(mistral.ChatRequests);
+        Assert.Contains("Try this definition?", component.Markup, StringComparison.Ordinal);
+        Assert.Contains("Estimated cost:", component.Markup, StringComparison.Ordinal);
+        mistral.Chat((200, MistralMock.ChatAnswer(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            tags = new[]
+            {
+                new { name = "Family trial", tag = "Family trial", urteil = "ja", grund = "Erika is the recipient.", beleg = "Erika Muster" },
+            },
+        }))));
+        await component.FindAll("button").Single(button => button.TextContent.Trim() == "Run paid trial").ClickAsync();
+
+        component.WaitForAssertion(() => Assert.Contains("Would gain the tag", component.Markup, StringComparison.Ordinal));
+        Assert.Single(mistral.ChatRequests);
+        await using var db = kenny.Database();
+        Assert.Empty((await db.Documents.Include(document => document.Tags).SingleAsync(Ct)).Tags);
+    }
+
+    static BunitContext Context(TagStore store, TagTrialService trials)
     {
         var context = new BunitContext();
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(store);
+        context.Services.AddSingleton(trials);
         context.AddAuthorization().SetAuthorized("tester");
         return context;
     }
