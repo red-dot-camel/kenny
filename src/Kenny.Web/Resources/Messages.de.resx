@@ -131,7 +131,7 @@
   <data name="ReviewReason.CheckPaymentDate" xml:space="preserve"><value>Das Zitat erwähnt keine Zahlung.</value></data>
   <data name="ReviewReason.NoTextMatch" xml:space="preserve"><value>Das Zitat steht nicht im OCR-Text.</value></data>
   <data name="ReviewReason.NotAnInvoice" xml:space="preserve"><value>Ein Rechnungsfeld in einem Dokument, das keine Rechnung ist.</value></data>
-  <data name="ReviewReason.ManualOnly" xml:space="preserve"><value>Steuer- und Status-Tags werden nur von Hand gesetzt.</value></data>
+  <data name="ReviewReason.ManualOnly" xml:space="preserve"><value>Dieses Tag wird nur von Hand gesetzt.</value></data>
   <data name="ReviewReason.InheritanceNotEvidenced" xml:space="preserve"><value>Eine Erbschaft ist nicht belegt.</value></data>
   <data name="ReviewReason.TypeMismatch" xml:space="preserve"><value>Das Tag passt nicht zum Dokumenttyp.</value></data>
   <data name="ReviewReason.VehicleConflict" xml:space="preserve"><value>Tags für Fahrzeuge schließen sich gegenseitig aus.</value></data>
@@ -531,7 +531,7 @@
   <data name="Settings.UseDefault" xml:space="preserve"><value>Standard verwenden</value></data>
   <data name="ArchiveContext.Title" xml:space="preserve"><value>Archivkontext</value></data>
   <data name="ArchiveContext.Intro" xml:space="preserve"><value>Die Datenbank ist die Quelle der Wahrheit. Beim ersten Start wird der private Kontext einmal importiert; jede gespeicherte Änderung wird für OmNom exportiert.</value></data>
-  <data name="ArchiveContext.Hint" xml:space="preserve"><value>Bearbeite das vollständige OmNom-Vokabular und die Regeln. Das JSON bleibt privat; das Protokoll enthält nie Werte.</value></data>
+  <data name="ArchiveContext.Hint" xml:space="preserve"><value>Bearbeite das vollständige OmNom-Vokabular und die Regeln. Tags haben ihre eigene Seite, Einstellungen → Tags; tagregeln bleibt hier nur für OmNom. Das JSON bleibt privat; das Protokoll enthält nie Werte.</value></data>
   <data name="ArchiveContext.JsonLabel" xml:space="preserve"><value>OmNom-kompatible context.json</value></data>
   <data name="ArchiveContext.Saved" xml:space="preserve"><value>Gespeichert. Kenny verwendet jetzt das neue Vokabular, und context.json wurde für OmNom exportiert.</value></data>
   <data name="ArchiveContext.SaveExport" xml:space="preserve"><value>Speichern und exportieren</value></data>
@@ -759,4 +759,52 @@
   <data name="Maintenance.Impact.Medium" xml:space="preserve"><value>Mittel</value></data>
   <data name="Maintenance.Impact.High" xml:space="preserve"><value>Hoch</value></data>
   <data name="Research.SelectionChanged" xml:space="preserve"><value>Die gespeicherte Auswahl wurde geändert, während Kenny sie vorbereitet hat. Lade die Recherche neu und versuche es erneut.</value></data>
+  <data name="Settings.Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Tags.Title" xml:space="preserve"><value>Tags</value></data>
+  <data name="Tags.Intro" xml:space="preserve"><value>Sag Kenny, wann ein Tag passt und wen es betrifft. Er schlägt nur Tags vor, die eine Regel oder Betroffene haben.</value></data>
+  <data name="Tags.List" xml:space="preserve"><value>Alle Tags</value></data>
+  <data name="Tags.Filter" xml:space="preserve"><value>Tags filtern</value></data>
+  <data name="Tags.Empty" xml:space="preserve"><value>Es gibt noch keine Tags.</value></data>
+  <data name="Tags.NoMatch" xml:space="preserve"><value>Kein Tag passt zum Filter.</value></data>
+  <data name="Tags.NoRule" xml:space="preserve"><value>Keine Regel</value></data>
+  <data name="Tags.Yearly" xml:space="preserve"><value>Jährlich</value></data>
+  <data name="Tags.Follows" xml:space="preserve"><value>Folgt {0}</value></data>
+  <data name="Tags.Add" xml:space="preserve"><value>Neues Tag</value></data>
+  <data name="Tags.Edit" xml:space="preserve"><value>{0} bearbeiten</value></data>
+  <data name="Tags.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Tags.NameHint" xml:space="preserve"><value>JJJJ im Namen steht für ein Jahr: Steuer JJJJ gilt für Steuer 2025, Steuer 2026 und so weiter.</value></data>
+  <data name="Tags.Rule" xml:space="preserve"><value>Wann passt das Tag?</value></data>
+  <data name="Tags.RuleHint" xml:space="preserve"><value>In eigenen Worten, zum Beispiel: Rechnungen, die für die Steuererklärung wichtig sein könnten.</value></data>
+  <data name="Tags.Exclusion" xml:space="preserve"><value>Wann nicht?</value></data>
+  <data name="Tags.ExclusionHint" xml:space="preserve"><value>Optional: Fälle, die ähnlich aussehen, aber das Tag nicht bekommen sollen.</value></data>
+  <data name="Tags.Subjects" xml:space="preserve"><value>Wen oder was betrifft es?</value></data>
+  <data name="Tags.SubjectsHint" xml:space="preserve"><value>Personen, Familien, Immobilien oder Fahrzeuge, jeweils mit den Angaben, unter denen sie in Dokumenten stehen: Schreibweisen, Adressen, Kunden- oder Vertragsnummern, Kennzeichen.</value></data>
+  <data name="Tags.SubjectName" xml:space="preserve"><value>Person oder Sache</value></data>
+  <data name="Tags.SubjectTerms" xml:space="preserve"><value>Steht im Dokument als (eine Angabe pro Zeile)</value></data>
+  <data name="Tags.AddSubject" xml:space="preserve"><value>Person oder Sache hinzufügen</value></data>
+  <data name="Tags.RemoveSubject" xml:space="preserve"><value>Entfernen</value></data>
+  <data name="Tags.Reach" xml:space="preserve"><value>Wie eng muss ein Dokument sie betreffen?</value></data>
+  <data name="Tags.Mode" xml:space="preserve"><value>Was soll Kenny tun?</value></data>
+  <data name="Tags.ModeHint" xml:space="preserve"><value>Eintragen: Das Tag ist bei der Prüfung schon gesetzt. Vorschlagen: Kenny bietet das Tag an und du übernimmst es. Mir überlassen: Kenny schlägt es nie vor.</value></data>
+  <data name="Tags.StatusTagHint" xml:space="preserve"><value>Bezahlt und ToDo halten fest, was du mit einem Dokument getan hast; deshalb setzt nur du sie.</value></data>
+  <data name="Tags.Saved" xml:space="preserve"><value>Tag gespeichert.</value></data>
+  <data name="Tags.Removed" xml:space="preserve"><value>Tag entfernt.</value></data>
+  <data name="Tags.Remove" xml:space="preserve"><value>Tag entfernen</value></data>
+  <data name="Tags.ConfirmRemove" xml:space="preserve"><value>Dieses Tag entfernen?</value></data>
+  <data name="TagMode.Prefill" xml:space="preserve"><value>Eintragen</value></data>
+  <data name="TagMode.Suggest" xml:space="preserve"><value>Vorschlagen</value></data>
+  <data name="TagMode.Manual" xml:space="preserve"><value>Mir überlassen</value></data>
+  <data name="TagReach.Direct" xml:space="preserve"><value>Nur wenn direkt betroffen</value></data>
+  <data name="Tags.ReachHint" xml:space="preserve"><value>Direkt betroffen heißt zum Beispiel: als Empfänger, Versicherte oder Vertragspartner.</value></data>
+  <data name="TagReach.Mentioned" xml:space="preserve"><value>Sobald sie erwähnt werden</value></data>
+  <data name="TagProblem.NameMissing" xml:space="preserve"><value>Gib dem Tag einen Namen.</value></data>
+  <data name="TagProblem.NameTooLong" xml:space="preserve"><value>Ein Tag-Name hat höchstens {0} Zeichen.</value></data>
+  <data name="TagProblem.NameTaken" xml:space="preserve"><value>Es gibt schon ein Tag mit diesem Namen.</value></data>
+  <data name="TagProblem.RuleTooLong" xml:space="preserve"><value>Eine Regel hat höchstens {0} Zeichen.</value></data>
+  <data name="TagProblem.SubjectInvalid" xml:space="preserve"><value>Jede Person oder Sache braucht einen eigenen Namen. Namen und Angaben haben höchstens {0} Zeichen, und ein Tag nimmt bis zu {1} Personen oder Sachen mit je {2} Angaben auf.</value></data>
+  <data name="TagProblem.NotFound" xml:space="preserve"><value>Dieses Tag gibt es nicht mehr.</value></data>
+  <data name="TagProblem.Changed" xml:space="preserve"><value>Jemand hat dieses Tag inzwischen geändert. Öffne es erneut aus der Liste und wiederhole deine Änderung.</value></data>
+  <data name="TagProblem.InUse" xml:space="preserve"><value>Dokumente tragen dieses Tag noch, deshalb bleibt es.</value></data>
+  <data name="ReviewSuggestion.Suggested" xml:space="preserve"><value>Vorschlag:</value></data>
+  <data name="ReviewReason.SuggestOnly" xml:space="preserve"><value>Dieses Tag wird vorgeschlagen, nicht eingetragen.</value></data>
 </root>

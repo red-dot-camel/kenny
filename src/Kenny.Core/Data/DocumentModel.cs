@@ -1,6 +1,7 @@
 using Kenny.Core.Access;
 using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
+using Kenny.Core.Tags;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kenny.Core.Data;
@@ -118,9 +119,25 @@ internal static class DocumentModel
         });
         model.Entity<DocumentTag>(tag =>
         {
-            tag.ToTable("document_tags");
+            tag.ToTable("document_tags", table =>
+            {
+                table.HasCheckConstraint("ck_document_tags_reach", "reach IN ('Direct', 'Mentioned')");
+                table.HasCheckConstraint("ck_document_tags_mode", "mode IN ('Prefill', 'Suggest', 'Manual')");
+            });
             tag.Property(t => t.Name).HasMaxLength(128);
             tag.HasIndex(t => t.Name).IsUnique();
+            // Existing and newly created vocabulary starts without a definition: no rule, filled in once it has one.
+            tag.Property(t => t.Rule).HasDefaultValue("");
+            tag.Property(t => t.Exclusion).HasDefaultValue("");
+            tag.Property(t => t.Reach).HasDefaultValue(TagReach.Direct);
+            tag.Property(t => t.Mode).HasDefaultValue(TagMode.Prefill);
+            tag.HasMany(t => t.Subjects).WithOne().HasForeignKey(s => s.TagId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<DocumentTagSubject>(subject =>
+        {
+            subject.ToTable("document_tag_subjects");
+            subject.Property(s => s.Name).HasMaxLength(128);
+            subject.HasIndex(s => new { s.TagId, s.Position }).IsUnique();
         });
         model.Entity<DocumentField>(field =>
         {

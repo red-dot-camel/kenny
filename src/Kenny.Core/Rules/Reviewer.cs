@@ -1,16 +1,17 @@
 using System.Text.RegularExpressions;
 using Kenny.Core.Ai;
+using Kenny.Core.Tags;
 
 namespace Kenny.Core.Rules;
 
 /// <summary>
 /// Checks the model's proposal against the OCR text and the domain rules (OmNom <c>review</c> and,
 /// for the status, <c>priority_checked</c> of a single complete pass). Every value needs a quotation
-/// that the text confirms; values without one are held back with their reason.
+/// that the text confirms; values without one are held back with their reason. Which tags are manual or only
+/// suggested comes from the tag definitions; OmNom's fixed list of tax and status tags is data there (decision 28).
 /// </summary>
 public static class Reviewer
 {
-    static readonly string[] ManualTags = ["Steuerrelevant", "Bezahlt", "ToDo"];
     static readonly string[] MultiDocumentFields = ["Rechnungsnummer", "Rechnungsbetrag", "Vertragsnummer"];
     static readonly string[] CorrespondentFillers = ["gmbh", "company", "gesellschaft"];
     static readonly ReviewTarget[] BaseTargets = [ReviewTarget.Date, ReviewTarget.Correspondent, ReviewTarget.DocumentType];
@@ -31,15 +32,16 @@ public static class Reviewer
         return Text.IsMatch(Text.Norm(text), @"(?:kund\w*[\s.:/-]*(?:nr|nummer|no)\b|kundennummer|debitor\w*)[^\d]{0,80}?" + number);
     }
 
-    public static ReviewResult Review(ModelReply reply, string ocrText, ArchiveContext context)
+    public static ReviewResult Review(ModelReply reply, string ocrText, ArchiveContext context, TagCatalog tags)
     {
         ArgumentNullException.ThrowIfNull(reply);
         ArgumentNullException.ThrowIfNull(ocrText);
         ArgumentNullException.ThrowIfNull(context);
-        return new Run(reply, ocrText, context).Execute();
+        ArgumentNullException.ThrowIfNull(tags);
+        return new Run(reply, ocrText, context, tags).Execute();
     }
 
-    sealed class Run(ModelReply reply, string body, ArchiveContext context)
+    sealed class Run(ModelReply reply, string body, ArchiveContext context, TagCatalog tags)
     {
         readonly OrderedDictionary<string, string> _values = new(StringComparer.Ordinal);
         readonly Dictionary<string, ReviewTarget> _targets = new(StringComparer.Ordinal);
@@ -87,8 +89,11 @@ public static class Reviewer
                     name = withoutPrefix;
                 var quote = t.Quote;
                 ReviewReason? reason = null;
-                var ok = KnownTag(name) || Text.FullMatch(name, @"Nebenkosten (19|20)\d\d").Success;
-                if (Text.FullMatch(name, @"Steuer (19|20)\d\d").Success || ManualTags.Contains(name))
+                // A name that still carries the year placeholder is no tag; the last branch below refuses it, as OmNom does.
+                var definition = name.Contains(TagDefinition.YearPlaceholder, StringComparison.Ordinal) ? null : tags.Find(name);
+                var ok = definition is not null || EntityTag(name) || Text.FullMatch(name, @"Nebenkosten (19|20)\d\d").Success;
+                // kenny: the tag's mode replaces OmNom's fixed list of tax and status tags.
+                if (definition?.Mode == TagMode.Manual)
                 {
                     reason = ReviewReason.ManualOnly;
                     ok = true;
@@ -101,7 +106,7 @@ public static class Reviewer
                     reason = ReviewReason.VehicleConflict;
                 else if (name.Contains("JJJJ", StringComparison.Ordinal))
                     ok = false;
-                Add(ReviewTarget.Tag(raw), name, quote, ok, reason, ReviewTarget.Tag(name));
+                Add(ReviewTarget.Tag(raw), name, quote, ok, reason, ReviewTarget.Tag(name), definition?.Mode == TagMode.Suggest);
             }
 
             var title = reply.Title;
@@ -130,7 +135,14 @@ public static class Reviewer
                 unreadable);
         }
 
-        void Add(ReviewTarget label, string? value, string? quote, bool ok = true, ReviewReason? reason = null, ReviewTarget? target = null)
+        void Add(
+            ReviewTarget label,
+            string? value,
+            string? quote,
+            bool ok = true,
+            ReviewReason? reason = null,
+            ReviewTarget? target = null,
+            bool suggestOnly = false)
         {
             if (value is null || Text.Clean(value).Length == 0)
                 return;
@@ -217,6 +229,9 @@ public static class Reviewer
                 weak = ReviewReason.NameOnlyInText;
             if (label.Kind == TargetKind.DocumentType && reason == ReviewReason.NoTextMatch)
                 weak = ReviewReason.TypeWithoutQuote;
+            // A value that passed every check is still only offered when its tag is in suggest mode.
+            if (suggestOnly && reason is null && weak is null)
+                reason = ReviewReason.SuggestOnly;
 
             ValueGrade grade;
             if (weak is not null)
@@ -261,8 +276,9 @@ public static class Reviewer
             return set;
         }
 
-        bool KnownTag(string name) =>
-            context.TagRuleNames.Contains(name) || context.Persons.Contains(name) || context.Households.Any(h => h.Name == name)
+        // The people, households, communities, properties and vehicles of the context are tags without a definition.
+        bool EntityTag(string name) =>
+            context.Persons.Contains(name) || context.Households.Any(h => h.Name == name)
             || context.Communities.Contains(name) || context.Properties.Any(p => p.Name == name) || context.Vehicles.Any(v => v.Name == name);
 
         // kenny: configured pairs of vehicles that exclude each other replace OmNom's hard-coded pair.

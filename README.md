@@ -65,7 +65,7 @@ That NAS step is owner-run and has not been performed by the local tooling or th
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server): pages, sign-in, endpoints, hosting. No business logic |
-| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Data` (the EF Core context `KennyDb` and its migrations), `Documents` and `Archive` (archive read/write contracts and immutable blobs), `Research` (persisted workspaces and scoped cited answers), `Maintenance` (ranked suggestions and resumable review sessions), `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules` (ported from OmNom), `Paperless` (read-only coverage and resumable synthetic import), `Settings`, `Access` (accounts and sign-in) |
+| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Data` (the EF Core context `KennyDb` and its migrations), `Documents` and `Archive` (archive read/write contracts and immutable blobs), `Research` (persisted workspaces and scoped cited answers), `Maintenance` (ranked suggestions and resumable review sessions), `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules` (ported from OmNom), `Tags` (tag definitions for AI tagging), `Paperless` (read-only coverage and resumable synthetic import), `Settings`, `Access` (accounts and sign-in) |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
 | `tools/Kenny.RecoveryRehearsal` | Synthetic database, job and archive restore verifier; used by `tools/recovery-rehearsal.sh` |
 | `tools/image-test`, `tools/publish-image.sh` | Test the production image on Docker Engine 24.0.2 and publish it; used by GitHub Actions |

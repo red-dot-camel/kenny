@@ -93,6 +93,7 @@ public sealed partial class DevelopmentReset(
                 File.Delete(file);
 
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            // A tag with a definition is a setting the user wrote, not archive data: it survives the reset.
             await db.Database.ExecuteSqlRawAsync("""
                 DELETE FROM maintenance_sessions;
                 DELETE FROM research_workspaces;
@@ -101,7 +102,9 @@ public sealed partial class DevelopmentReset(
                 DELETE FROM jobs;
                 DELETE FROM correspondents;
                 DELETE FROM document_types;
-                DELETE FROM document_tags;
+                DELETE FROM document_tags AS t
+                WHERE t.rule = '' AND t.exclusion = '' AND t.mode = 'Prefill'
+                    AND NOT EXISTS (SELECT 1 FROM document_tag_subjects AS s WHERE s.tag_id = t.id);
                 DELETE FROM document_fields;
                 """, cancellationToken).ConfigureAwait(false);
             row.Json = JsonSerializer.Serialize(new Request("completed", null, null));

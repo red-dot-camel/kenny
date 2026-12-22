@@ -4,6 +4,7 @@ using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Imaging;
 using Kenny.Core.Ocr;
+using Kenny.Core.Tags;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -22,6 +23,7 @@ public sealed partial class JobProcessor(
     MistralOcrClient mistral,
     MetadataAnalyzer analyzer,
     ArchiveContextProvider contexts,
+    TagStore tags,
     Spending spending,
     IOptionsMonitor<KennyOptions> options,
     ILogger<JobProcessor> logger)
@@ -114,7 +116,7 @@ public sealed partial class JobProcessor(
 
     /// <summary>
     /// The metadata proposal of a job with the local checks run on it (docs/design.md, "Local checks"), or null without one.
-    /// The checks are cheap and run again on each read, so a corrected <c>context.json</c> applies at once.
+    /// The checks are cheap and run again on each read, so a corrected context or tag definition applies at once.
     /// </summary>
     public async Task<Proposal?> ProposalAsync(string jobId, CancellationToken cancellationToken)
     {
@@ -127,7 +129,10 @@ public sealed partial class JobProcessor(
             ?? await folders.ReadTextAsync(jobId, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false)
             ?? "";
         var context = contexts.Get();
-        return new Proposal(reply, context is null ? null : Rules.Reviewer.Review(reply, text, context));
+        if (context is null)
+            return new Proposal(reply, null);
+        var catalog = await tags.CatalogAsync(cancellationToken).ConfigureAwait(false);
+        return new Proposal(reply, Rules.Reviewer.Review(reply, text, context, catalog));
     }
 
     async Task<IReadOnlyList<EnhancedPage>?> EnhanceAsync(Job job, CancellationToken cancellationToken)

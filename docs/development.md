@@ -217,7 +217,7 @@ Then point Kenny at it in `src/Kenny.Web/appsettings.Local.json`:
 { "Kenny": { "Context": { "File": "~/.config/kenny/context.json" } } }
 ```
 
-On the first start against an empty database, Kenny refuses to start when the context file is missing or lacks a key, so copy it first. After that it no longer rereads external changes. *Settings → Archive context* edits the stored JSON, synchronizes the tag and custom-field vocabulary and atomically exports the same OmNom-compatible JSON to the configured file. The parent directory must be writable; a read-only or single-file Docker bind mount is refused explicitly and no database change is committed. A workstation save changes only `~/.config/kenny/context.json`; it does not send the file back to the NAS.
+On the first start against an empty database, Kenny refuses to start when the context file is missing or lacks a key, so copy it first. After that it no longer rereads external changes. The first import also creates a tag for every rule in `tagregeln`; from then on tags are edited on *Settings → Tags* ([design.md](design.md#tags)). *Settings → Archive context* edits the stored JSON, synchronizes the custom-field vocabulary and atomically exports the same OmNom-compatible JSON to the configured file. The parent directory must be writable; a read-only or single-file Docker bind mount is refused explicitly and no database change is committed. A workstation save changes only `~/.config/kenny/context.json`; it does not send the file back to the NAS.
 
 ### Sign-in
 

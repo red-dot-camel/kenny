@@ -1,0 +1,198 @@
+using System.Text.Json;
+using Kenny.Core.Ai;
+using Kenny.Core.Data;
+using Kenny.Core.Documents;
+using Kenny.Core.Rules;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Kenny.Core.Tags;
+
+/// <summary>
+/// The tags and their definitions in PostgreSQL (docs/design.md, "Tags"). They are Kenny's own: OmNom's
+/// <c>tagregeln</c> only seeds them when a context file is first imported.
+/// </summary>
+public sealed class TagStore(IDbContextFactory<KennyDb> databases, ArchiveContextProvider contexts)
+{
+    public const int MaxNameLength = 128;
+    public const int MaxRuleLength = 2000;
+    public const int MaxSubjects = 40;
+    public const int MaxTerms = 40;
+
+    /// <summary>The definitions for the metadata request and the review checks, ordered by name.</summary>
+    public async Task<TagCatalog> CatalogAsync(CancellationToken cancellationToken)
+    {
+        // Until the archive context is in PostgreSQL (tests, standalone services) the configured file stands in for the
+        // import, as it does in ArchiveContextProvider.
+        if (!contexts.Stored)
+            return contexts.Get() is { } context ? TagCatalog.FromContext(context) : TagCatalog.Empty;
+        return new TagCatalog((await ListAsync(cancellationToken).ConfigureAwait(false)).Select(tag => tag.Definition));
+    }
+
+    /// <summary>The tags a person can assign. A yearly definition stands for its years and is not one of them.</summary>
+    public async Task<IReadOnlyList<string>> NamesAsync(CancellationToken cancellationToken)
+    {
+        IEnumerable<string> names;
+        if (contexts.Stored)
+        {
+            await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            names = await db.Set<DocumentTag>().AsNoTracking().Select(tag => tag.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            names = (await CatalogAsync(cancellationToken).ConfigureAwait(false)).Definitions.Select(d => d.Name);
+        }
+        return names.Where(name => !name.Contains(TagDefinition.YearPlaceholder, StringComparison.Ordinal)).ToList();
+    }
+
+    /// <summary>Every tag with its definition, ordered by name.</summary>
+    public async Task<IReadOnlyList<TagRecord>> ListAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var tags = await db.Set<DocumentTag>().AsNoTracking().Include(tag => tag.Subjects)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return tags.OrderBy(tag => tag.Name, StringComparer.Ordinal).Select(Record).ToList();
+    }
+
+    /// <summary>Adds a tag or changes the one that was loaded. A problem leaves the stored tags unchanged.</summary>
+    public async Task<TagSaveResult> SaveAsync(TagDraft draft, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var definition = Normalize(draft.Definition);
+        if (Problem(definition) is { } problem)
+            return new(problem);
+
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        DocumentTag tag;
+        if (draft.Id is { } id)
+        {
+            var found = await LockAsync(db, id, cancellationToken).ConfigureAwait(false);
+            if (found is null)
+                return new(TagProblem.NotFound);
+            if (Record(found).Snapshot != draft.Snapshot)
+                return new(TagProblem.Changed);
+            tag = found;
+            db.RemoveRange(tag.Subjects);
+            tag.Subjects.Clear();
+        }
+        else
+        {
+            tag = new DocumentTag { Name = definition.Name };
+            db.Add(tag);
+        }
+        if (await db.Set<DocumentTag>().AnyAsync(other => other.Name == definition.Name && other.Id != tag.Id, cancellationToken)
+            .ConfigureAwait(false))
+            return new(TagProblem.NameTaken);
+
+        tag.Name = definition.Name;
+        tag.Rule = definition.Rule;
+        tag.Exclusion = definition.Exclusion;
+        tag.Reach = definition.Reach;
+        tag.Mode = definition.Mode;
+        for (var position = 0; position < definition.Subjects.Count; position++)
+        {
+            var subject = definition.Subjects[position];
+            tag.Subjects.Add(new DocumentTagSubject { Position = position, Name = subject.Name, Terms = [.. subject.Terms] });
+        }
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return new(TagProblem.NameTaken);
+        }
+        return new(null, tag.Id);
+    }
+
+    /// <summary>Removes a tag that no document carries.</summary>
+    public async Task<TagSaveResult> RemoveAsync(int id, string snapshot, CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        var tag = await LockAsync(db, id, cancellationToken).ConfigureAwait(false);
+        if (tag is null)
+            return new(TagProblem.NotFound);
+        if (Record(tag).Snapshot != snapshot)
+            return new(TagProblem.Changed);
+        // Removing the row would silently take the tag off every document that carries it.
+        if (await db.Documents.AnyAsync(document => document.Tags.Any(t => t.Id == id), cancellationToken).ConfigureAwait(false))
+            return new(TagProblem.InUse);
+        db.Remove(tag);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new(null, id);
+    }
+
+    /// <summary>The cleaned definition as it is stored: no empty subjects or terms, and the fixed mode of a status tag.</summary>
+    public static TagDefinition Normalize(TagDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var name = Text.Clean(definition.Name);
+        var subjects = definition.Subjects
+            .Select(subject => new TagSubject(
+                Text.Clean(subject.Name),
+                subject.Terms.Select(Text.Clean).Where(term => term.Length > 0).Distinct(StringComparer.Ordinal).ToList()))
+            .Where(subject => subject.Name.Length > 0 || subject.Terms.Count > 0)
+            .ToList();
+        return new TagDefinition(name)
+        {
+            Rule = Text.Clean(definition.Rule),
+            Exclusion = Text.Clean(definition.Exclusion),
+            // Reach only means something for subjects.
+            Reach = subjects.Count == 0 ? TagReach.Direct : definition.Reach,
+            Mode = TagDefinition.StatusTags.Contains(name) ? TagMode.Manual : definition.Mode,
+            Subjects = subjects,
+        };
+    }
+
+    static TagProblem? Problem(TagDefinition definition)
+    {
+        if (definition.Name.Length == 0)
+            return TagProblem.NameMissing;
+        if (definition.Name.Length > MaxNameLength)
+            return TagProblem.NameTooLong;
+        if (definition.Rule.Length > MaxRuleLength || definition.Exclusion.Length > MaxRuleLength)
+            return TagProblem.RuleTooLong;
+        if (!Enum.IsDefined(definition.Reach) || !Enum.IsDefined(definition.Mode))
+            throw new ArgumentOutOfRangeException(nameof(definition), "Unknown tag reach or mode.");
+        var subjects = definition.Subjects;
+        // Subject names are the keys of the tag's entry in the metadata request, so they must differ.
+        if (subjects.Count > MaxSubjects
+            || subjects.Any(s => s.Name.Length is 0 or > MaxNameLength || s.Terms.Count > MaxTerms || s.Terms.Any(t => t.Length > MaxNameLength))
+            || subjects.Select(s => s.Name).Distinct(StringComparer.Ordinal).Count() != subjects.Count)
+            return TagProblem.SubjectInvalid;
+        return null;
+    }
+
+    // The row lock makes a concurrent edit wait, and keeps a document from taking the tag while it is being removed.
+    static async Task<DocumentTag?> LockAsync(KennyDb db, int id, CancellationToken cancellationToken)
+    {
+        var tag = await db.Set<DocumentTag>().FromSql($"SELECT * FROM document_tags WHERE id = {id} FOR UPDATE")
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (tag is not null)
+            await db.Entry(tag).Collection(t => t.Subjects).LoadAsync(cancellationToken).ConfigureAwait(false);
+        return tag;
+    }
+
+    static TagRecord Record(DocumentTag tag)
+    {
+        var definition = new TagDefinition(tag.Name)
+        {
+            Rule = tag.Rule,
+            Exclusion = tag.Exclusion,
+            Reach = tag.Reach,
+            // A status tag created outside the settings page, for example in a review, is manual all the same.
+            Mode = TagDefinition.StatusTags.Contains(tag.Name) ? TagMode.Manual : tag.Mode,
+            Subjects = tag.Subjects.OrderBy(s => s.Position).Select(s => new TagSubject(s.Name, s.Terms)).ToList(),
+        };
+        var snapshot = JsonSerializer.Serialize(new object[]
+        {
+            definition.Name, definition.Rule, definition.Exclusion, definition.Reach, definition.Mode,
+            definition.Subjects.Select(s => new object[] { s.Name, s.Terms }),
+        });
+        return new TagRecord(tag.Id, definition, snapshot);
+    }
+}

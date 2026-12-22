@@ -345,6 +345,7 @@ else
     ReviewDraft? _draft;
     DraftSaveState _saveState = DraftSaveState.Saved;
     ArchiveContext? _context;
+    IReadOnlyList<string> _tagNames = [];
     IReadOnlyList<DraftProblem> _draftProblems = [];
     bool _confirmAnalyse;
     string? _shownId;
@@ -366,9 +367,9 @@ else
 
     bool CanAccept => _draftProblems.Count == 0 && _saveState == DraftSaveState.Saved;
 
-    // The names the checks accept as tags (context.json).
+    // The archive's tags and the people and things of the context, which are tags as well.
     IEnumerable<string> TagVocabulary =>
-        (_context is null ? [] : _context.TagRuleNames.Concat(_context.Persons).Concat(_context.Households.Select(h => h.Name))
+        _tagNames.Concat(_context is null ? [] : _context.Persons.Concat(_context.Households.Select(h => h.Name))
             .Concat(_context.Communities).Concat(_context.Properties.Select(p => p.Name)).Concat(_context.Vehicles.Select(v => v.Name)))
         .Distinct().Order(StringComparer.CurrentCulture);
 
@@ -505,6 +506,7 @@ else
         _mistralText = snapshot.MistralText;
         _proposal = snapshot.Proposal;
         _context = snapshot.Context;
+        _tagNames = snapshot.TagNames;
         _draft = snapshot.Draft;
         IncludeHeldBackFields();
         _saveState = snapshot.DraftStatus switch

@@ -4,6 +4,7 @@ using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
 using Kenny.Core.Settings;
+using Kenny.Core.Tags;
 using Kenny.Tests.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -30,15 +31,17 @@ public sealed class ArchiveContextSettingsTests
         using var restarted = Store(database, path);
         await restarted.InitializeAsync(Ct);
 
-        Assert.DoesNotContain("Extern geändert", restarted.Current!.TagRuleNames);
+        Assert.False(restarted.Current!.TagRules.ContainsKey("Extern geändert"));
         await using var db = database.CreateDbContext();
-        Assert.Equal("Versicherung", (await db.Set<DocumentTag>().SingleAsync(t => t.Name == "Versicherung", Ct)).Name);
+        var rule = (string?)JsonNode.Parse(await File.ReadAllTextAsync(Example, Ct))!["tagregeln"]!["Versicherung"];
+        Assert.Equal(rule, (await db.Set<DocumentTag>().SingleAsync(t => t.Name == "Versicherung", Ct)).Rule);
+        Assert.False(await db.Set<DocumentTag>().AnyAsync(t => t.Name == "Extern geändert", Ct));
         Assert.True(await db.Set<DocumentField>().AnyAsync(f => f.Name == "Zahlungsbetrag", Ct));
         Assert.True(await db.Set<DocumentType>().AnyAsync(t => t.Name == "Rechnung", Ct));
     }
 
     [Fact]
-    public async Task Saving_updates_the_database_rules_and_exports_omn_on_compatible_json()
+    public async Task Saving_updates_the_database_fields_and_exports_omn_on_compatible_json()
     {
         using var folder = new TempFolder();
         using var database = PostgresFixture.Instance.CreateDatabase();
@@ -54,9 +57,8 @@ public sealed class ArchiveContextSettingsTests
         var expected = JsonNode.Parse(changed);
         Assert.True(JsonNode.DeepEquals(expected, exported));
         var provider = new ArchiveContextProvider(store, Monitor(path), NullLogger<ArchiveContextProvider>.Instance);
-        Assert.Contains("Versand", provider.Get()!.TagRuleNames);
+        Assert.True(provider.Get()!.TagRules.ContainsKey("Versand"));
         await using var db = database.CreateDbContext();
-        Assert.True(await db.Set<DocumentTag>().AnyAsync(t => t.Name == "Versand", Ct));
         Assert.True(await db.Set<DocumentField>().AnyAsync(f => f.Name == "Lieferadresse", Ct));
         Assert.Equal(TestUser.Username, (await db.Settings.SingleAsync(s => s.Key == ArchiveContextStore.Key, Ct)).ChangedBy);
     }
@@ -74,12 +76,12 @@ public sealed class ArchiveContextSettingsTests
         File.SetUnixFileMode(folder.Path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
-            var result = await store.SaveAsync(Change(Example, "Versand"), TestUser.Username, Ct);
+            var result = await store.SaveAsync(Change(Example, "Versand", "Lieferadresse"), TestUser.Username, Ct);
 
             Assert.Equal([SettingsProblem.ArchiveExportNotWritable], result.Problems);
-            Assert.DoesNotContain("Versand", store.Current!.TagRuleNames);
+            Assert.False(store.Current!.TagRules.ContainsKey("Versand"));
             await using var db = database.CreateDbContext();
-            Assert.False(await db.Set<DocumentTag>().AnyAsync(t => t.Name == "Versand", Ct));
+            Assert.False(await db.Set<DocumentField>().AnyAsync(f => f.Name == "Lieferadresse", Ct));
             Assert.Equal("import", (await db.Settings.SingleAsync(s => s.Key == ArchiveContextStore.Key, Ct)).ChangedBy);
         }
         finally
@@ -119,7 +121,67 @@ public sealed class ArchiveContextSettingsTests
     }
 
     [Fact]
-    public async Task Removing_vocabulary_used_by_a_document_is_refused()
+    public async Task First_import_turns_tag_rules_into_definitions_with_cautious_modes()
+    {
+        using var folder = new TempFolder();
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var path = Path.Combine(folder.Path, "context.json");
+        var raw = (JsonObject)JsonNode.Parse(File.ReadAllText(Example))!;
+        var rules = (JsonObject)raw["tagregeln"]!;
+        rules["Steuer JJJJ"] = "  Belege für die\nSteuererklärung des Jahres.  ";
+        rules["Bezahlt"] = "Bezahlte Rechnungen.";
+        await File.WriteAllTextAsync(path, raw.ToJsonString(), Ct);
+        using var store = Store(database, path);
+
+        await store.InitializeAsync(Ct);
+
+        await using var db = database.CreateDbContext();
+        var tags = await db.Set<DocumentTag>().ToDictionaryAsync(t => t.Name, Ct);
+        Assert.Equal(("Belege für die Steuererklärung des Jahres.", TagMode.Suggest), (tags["Steuer JJJJ"].Rule, tags["Steuer JJJJ"].Mode));
+        Assert.Equal(TagMode.Manual, tags["Bezahlt"].Mode);
+        Assert.Equal(TagMode.Prefill, tags["Versicherung"].Mode);
+    }
+
+    [Fact]
+    public async Task A_context_change_never_adds_or_removes_a_tag()
+    {
+        using var folder = new TempFolder();
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var path = CopyExample(folder.Path);
+        using var store = Store(database, path);
+        await store.InitializeAsync(Ct);
+        var raw = (JsonObject)JsonNode.Parse(File.ReadAllText(Example))!;
+        var rules = (JsonObject)raw["tagregeln"]!;
+        rules.Remove("Versicherung");
+        rules["Versand"] = "Synthetische Regel";
+
+        var result = await store.SaveAsync(raw.ToJsonString(), TestUser.Username, Ct);
+
+        Assert.True(result.Saved);
+        await using var db = database.CreateDbContext();
+        Assert.True(await db.Set<DocumentTag>().AnyAsync(t => t.Name == "Versicherung", Ct));
+        Assert.False(await db.Set<DocumentTag>().AnyAsync(t => t.Name == "Versand", Ct));
+    }
+
+    [Fact]
+    public async Task A_context_without_tag_rules_is_valid()
+    {
+        using var folder = new TempFolder();
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var path = CopyExample(folder.Path);
+        using var store = Store(database, path);
+        await store.InitializeAsync(Ct);
+        var raw = (JsonObject)JsonNode.Parse(File.ReadAllText(Example))!;
+        raw.Remove("tagregeln");
+
+        var result = await store.SaveAsync(raw.ToJsonString(), TestUser.Username, Ct);
+
+        Assert.True(result.Saved);
+        Assert.Empty(store.Current!.TagRules);
+    }
+
+    [Fact]
+    public async Task Removing_a_custom_field_used_by_a_document_is_refused()
     {
         using var folder = new TempFolder();
         using var database = PostgresFixture.Instance.CreateDatabase();
@@ -140,9 +202,7 @@ public sealed class ArchiveContextSettingsTests
             };
             db.Accounts.Add(account);
             await db.SaveChangesAsync(Ct);
-            var tag = await db.Set<DocumentTag>().SingleAsync(t => t.Name == "Versicherung", Ct);
-            var correspondent = new Correspondent { Name = "Synthetischer Partner" };
-            var type = await db.Set<DocumentType>().SingleAsync(t => t.Name == "Rechnung", Ct);
+            var field = await db.Set<DocumentField>().SingleAsync(f => f.Name == "Rechnungsnummer", Ct);
             var document = new Document
             {
                 Id = Guid.NewGuid(),
@@ -151,21 +211,19 @@ public sealed class ArchiveContextSettingsTests
                 SourcePart = 1,
                 OwnerId = account.Id,
                 Title = "Synthetisches Dokument",
-                Type = type,
-                Correspondent = correspondent,
                 FiledAt = TimeProvider.System.GetUtcNow(),
             };
-            document.Tags.Add(tag);
+            document.Fields.Add(new DocumentFieldValue { Kind = field.Kind, Field = field, Text = "R-1" });
             db.Documents.Add(document);
             await db.SaveChangesAsync(Ct);
         }
 
         var raw = (JsonObject)JsonNode.Parse(File.ReadAllText(Example))!;
-        ((JsonObject)raw["tagregeln"]!).Remove("Versicherung");
+        ((JsonObject)raw["zusatzfelder"]!).Remove("Rechnungsnummer");
         var result = await store.SaveAsync(raw.ToJsonString(), TestUser.Username, Ct);
 
         Assert.Equal([SettingsProblem.ArchiveVocabularyInUse], result.Problems);
-        Assert.Contains("Versicherung", store.Current!.TagRuleNames);
+        Assert.True(store.Current!.HasCustomField("Rechnungsnummer"));
     }
 
     static ArchiveContextStore Store(TestDatabase database, string path) =>

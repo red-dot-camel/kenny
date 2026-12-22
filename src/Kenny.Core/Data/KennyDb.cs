@@ -59,6 +59,8 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<DocumentAssetKind>().HaveConversion<string>();
         configurationBuilder.Properties<DocumentFieldKind>().HaveConversion<string>();
         configurationBuilder.Properties<PageTextEngine>().HaveConversion<string>();
+        configurationBuilder.Properties<Tags.TagMode>().HaveConversion<string>();
+        configurationBuilder.Properties<Tags.TagReach>().HaveConversion<string>();
         configurationBuilder.Properties<Rules.TargetKind>().HaveConversion<string>();
         configurationBuilder.Properties<Rules.EvidenceGrade>().HaveConversion<string>();
         configurationBuilder.Properties<Rules.ValueGrade>().HaveConversion<string>();

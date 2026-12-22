@@ -12,6 +12,7 @@ using Kenny.Core.Ocr;
 using Kenny.Core.Paperless;
 using Kenny.Core.Research;
 using Kenny.Core.Settings;
+using Kenny.Core.Tags;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,6 +54,7 @@ public static class KennyServices
         services.AddSingleton<Spending>();
         services.AddSingleton<ArchiveContextStore>();
         services.AddSingleton<ArchiveContextProvider>();
+        services.AddSingleton<TagStore>();
         services.AddHostedService<ArchiveContextCheck>();
         services.AddHttpClient<MistralChatClient>((provider, http) =>
         {

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Kenny.Core.Ai;
 using Kenny.Core.Rules;
+using Kenny.Core.Tags;
 
 namespace Kenny.Tests.Ai;
 
@@ -15,7 +16,7 @@ public sealed class ExampleContextTests
     {
         var context = ArchiveContext.Load(Example);
 
-        var prompt = MetadataPrompt.System(context, "Rechnung der Musterfirma");
+        var prompt = MetadataPrompt.System(context, TagCatalog.FromContext(context), "Rechnung der Musterfirma");
 
         Assert.Contains("\"typen\":[\"Rechnung\"", prompt, StringComparison.Ordinal);
     }
@@ -25,13 +26,12 @@ public sealed class ExampleContextTests
     {
         var context = ArchiveContext.Load(HandoverExample);
 
-        Assert.Contains("Versicherung", context.TagRuleNames);
+        Assert.True(context.TagRules.ContainsKey("Versicherung"));
         Assert.Contains("Lena", context.Persons);
         Assert.Contains(context.Vehicles, v => v.Name == "Familienauto");
     }
 
     [Theory]
-    [InlineData("tagregeln")]
     [InlineData("personenregel")]
     [InlineData("zusatzfelder")]
     public void Missing_key_is_named(string key)
@@ -74,7 +74,7 @@ public sealed class ExampleContextTests
         var context = ArchiveContext.Parse(raw.ToJsonString());
 
         Assert.Contains("WEG Beispielstraße", context.Communities);
-        Assert.Contains("\"schema\":\"Typ – Gegenstand\"", MetadataPrompt.System(context, "Rechnung"), StringComparison.Ordinal);
+        Assert.Contains("\"schema\":\"Typ – Gegenstand\"", MetadataPrompt.System(context, TagCatalog.FromContext(context), "Rechnung"), StringComparison.Ordinal);
     }
 
     static JsonObject Raw() => (JsonObject)JsonNode.Parse(File.ReadAllText(HandoverExample))!; // the example is an object
