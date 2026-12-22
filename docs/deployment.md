@@ -158,9 +158,24 @@ waits 40. Interrupted processing resumes at the next start; an interrupted scan 
 
 ## Logs
 
-`docker compose logs kenny`. Docker keeps three files of 10 MB per service. The Compose file turns the framework's
-request logging down to `Warning`; Kenny and EF Core still log at debug level (see
-[design.md](design.md#privacy-and-logging)). Logs never hold document content or secrets.
+`docker compose logs kenny`. The Compose `json-file` driver rotates each container's logs at 10 MB and retains at
+most three files, including the current file; retention is size-based, not time-based. Docker manages these files on
+the host. Restrict access to them and to log exports.
+
+Production defaults to `Information` and above. `KENNY_LOG_LEVEL` sets the global minimum; category settings can
+only make it stricter. Framework request and HTTP-client logging default to `Warning`; EF Core categories default
+to `None`, so failed commands and other potentially sensitive EF exceptions are not logged. EF sensitive-data logging is explicitly
+disabled. Kenny avoids logging usernames, document contents, OCR results, prompts and credentials, but framework,
+database-server and diagnostic logs can still include sensitive information; handle all logs as private.
+
+For troubleshooting, temporarily set `KENNY_LOG_LEVEL=Debug` and `KENNY_CATEGORY_LOG_LEVEL=Debug` in the deployment
+environment and recreate the Kenny container. To opt in to EF SQL statements as well, set
+`KENNY_EF_COMMAND_LOG_LEVEL=Information` (or `Debug`); for other EF diagnostics set `KENNY_EF_LOG_LEVEL=Debug`.
+The global minimum still applies. SQL and exceptions themselves can contain
+literal values even with sensitive-data logging disabled. Use synthetic data, protect and review any logs before
+sharing, then restore `KENNY_LOG_LEVEL=Information`, `KENNY_CATEGORY_LOG_LEVEL=Information` and
+`KENNY_EF_LOG_LEVEL=None`, `KENNY_EF_COMMAND_LOG_LEVEL=None` and recreate the container. `Warning` framework category overrides in Compose
+remain in effect unless explicitly changed there. See [design.md](design.md#privacy-and-logging).
 
 ## Backup and restore
 

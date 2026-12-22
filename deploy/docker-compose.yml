@@ -13,6 +13,9 @@ x-logging: &logging
 
 x-database: &database
   Kenny__Logging__Level: ${KENNY_LOG_LEVEL:-Information}
+  Logging__LogLevel__Default: ${KENNY_CATEGORY_LOG_LEVEL:-Information}
+  Logging__LogLevel__Microsoft.EntityFrameworkCore: ${KENNY_EF_LOG_LEVEL:-None}
+  Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: ${KENNY_EF_COMMAND_LOG_LEVEL:-None}
   # The container name, not the service name: with compose.paperless.yml "postgres" could mean another database.
   Kenny__Database__Host: kenny-postgres
   Kenny__Database__Port: "5432"

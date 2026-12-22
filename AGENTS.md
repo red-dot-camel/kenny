@@ -47,7 +47,7 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 
 **Logging**
 - `ILogger` with message templates and named placeholders, no string interpolation in log calls.
-- Log job IDs, user names, counts, durations, status codes, tokens and costs. Never document content, OCR text, quotations, model replies, reasoning, passwords, tokens or keys.
+- Log job and account IDs, counts, durations, status codes, token counts and costs. Never user names, document content, OCR text, quotations, prompts, model replies, reasoning, passwords, tokens or keys.
 
 **Blazor**
 - Components are thin: they show state and call services in `Kenny.Core`. Long work runs in the job runner, never in a component or on the circuit.
