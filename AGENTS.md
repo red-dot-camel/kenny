@@ -14,7 +14,7 @@ Kenny scans documents with AirScan (eSCL), enhances them, runs OCR, proposes met
 
 ## Development loop and layout
 
-Kenny builds, runs and is tested **locally**; the Docker image is built only on request. Every command, the private files in `~/.config/kenny/`, the development database, VS Code debugging, the fake scanner and the development Paperless are described once, in [docs/development.md](docs/development.md); the project layout is in the [README](README.md#project-layout). The essentials:
+Kenny builds, runs and is tested **locally**; the Docker image is built locally only on request. GitHub Actions builds and tests the image; only a GitHub release publishes it, and publishing one needs the owner's approval ([docs/deployment.md](docs/deployment.md#publishing-a-release)). Every command, the private files in `~/.config/kenny/`, the development database, VS Code debugging, the fake scanner and the development Paperless are described once, in [docs/development.md](docs/development.md); the project layout is in the [README](README.md#project-layout). The essentials:
 
 ```bash
 docker compose -f deploy/dev/compose.yml up -d --wait   # development database

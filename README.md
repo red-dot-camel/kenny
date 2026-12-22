@@ -43,7 +43,7 @@ The real `context.json` is private and stays outside Git. Kenny imports it once 
 
 ## Deployment on the NAS
 
-Not done yet. The image (`docker build -t kenny:local .`) runs as a non-root user on port 8080, keeps its data in `/data` and needs PostgreSQL with `pg_trgm` and `vector`. The production Compose project, [deploy/docker-compose.yml](deploy/docker-compose.yml), and its configuration, migrations, health checks, reverse proxy, backup and operation are in [docs/deployment.md](docs/deployment.md). Images are not published yet.
+Not done yet. The image (`docker build -t kenny:local .`) runs as a non-root user on port 8080, keeps its data in `/data` and needs PostgreSQL with `pg_trgm` and `vector`. The production Compose project, [deploy/docker-compose.yml](deploy/docker-compose.yml), and its configuration, migrations, health checks, reverse proxy, backup and operation are in [docs/deployment.md](docs/deployment.md). Publishing a GitHub release builds, tests and publishes the image to a private GHCR package ([how](docs/deployment.md#publishing-a-release)); none has been published yet.
 
 In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise); `archive backfill-done` safely files accepted jobs.
 
@@ -66,6 +66,7 @@ That NAS step is owner-run and has not been performed by the local tooling or th
 | `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Data` (the EF Core context `KennyDb` and its migrations), `Documents` and `Archive` (archive read/write contracts and immutable blobs), `Research` (persisted workspaces and scoped cited answers), `Maintenance` (ranked suggestions and resumable review sessions), `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules` (ported from OmNom), `Paperless` (read-only coverage and resumable synthetic import), `Settings`, `Access` (accounts and sign-in) |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
 | `tools/Kenny.RecoveryRehearsal` | Synthetic database, job and archive restore verifier; used by `tools/recovery-rehearsal.sh` |
+| `tools/image-test`, `tools/publish-image.sh` | Test the production image on Docker Engine 24.0.2 and publish it; used by GitHub Actions |
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tools/paperless-dev` | Creates the `kenny` user in the development Paperless |
 | `tests/Kenny.Tests` | All tests |

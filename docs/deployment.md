@@ -1,12 +1,14 @@
 # Deployment and operation
 
 Kenny runs on the Synology DS918+ as one Compose project, [deploy/docker-compose.yml](../deploy/docker-compose.yml),
-behind the DSM reverse proxy. The planned delivery (decision 27 in [design.md](design.md)) is GitHub Actions for CI,
-images in GitHub Container Registry (GHCR) and Doco-CD pulling and deploying them. **Not implemented yet:** the image
-publishing workflow and the Doco-CD configuration. Until then images are built locally.
+behind the DSM reverse proxy. Delivery (decision 27 in [design.md](design.md)): GitHub Actions tests Kenny and
+[publishes the image of a release](#publishing-a-release) to GitHub Container Registry (GHCR). Doco-CD on the NAS polls
+the private repository `red-dot-camel/omnom-infrastructure` every five minutes and deploys the image digest that is
+committed there. GitHub never connects to the NAS.
 
-**Verified** on a workstation (linux/amd64), also against Docker Engine 24.0.2 with Compose 2.20.1. **Not verified:**
-anything on the NAS itself (its 4.4 kernel, shared-folder ACLs, the DSM proxy) and Doco-CD against Engine 24.
+**Verified** on a workstation (linux/amd64), also against Docker Engine 24.0.2 with Compose 2.20.1 and 5.8.1. The owner reports
+Doco-CD v0.143.0 running on the NAS with Engine 24.0.2 (API 1.43), with a first GitOps deployment (2026-12-22).
+**Not verified:** Kenny itself on the NAS (its 4.4 kernel, shared-folder ACLs, the DSM proxy) and a pull from GHCR.
 
 ## The image
 
@@ -20,6 +22,100 @@ docker run --rm --entrypoint /app/smoke-test.sh kenny:local   # Blazor script an
 - Runs as the non-root user 1654 on port 8080. Data is under `/data`, the archive context under `/config`.
 - `.dockerignore` is an allowlist: local data, settings and secrets never enter the build context.
 - `HEALTHCHECK` asks `/readyz` with bash, so the image needs no `curl`.
+
+### Testing the image
+
+[tools/image-test/run.sh](../tools/image-test/run.sh) is the full test that CI and publishing run. It starts Docker
+Engine 24.0.2 with Compose 5.8.1 (the version in Doco-CD v0.143.0) in a container, lets it pull the image by digest
+from a local registry, and checks there:
+
+- **Manifest:** a single `linux/amd64` manifest with gzip layers, not an index with attestations or other platforms.
+- **Metadata:** version, revision and source labels, the non-root user, and no credential variables.
+- **Contents, in every layer:** only known kinds of files in `/app`, an empty `/data`, and no local settings, context,
+  tokens or secrets. CI first plants synthetic private files in the checkout, so a gap in `.dockerignore` fails the test.
+- **Behaviour:** the smoke test above, then the production Compose project with synthetic data: migrations, health,
+  pages and a clean stop.
+
+Deploy with Compose 2.20 or later; Doco-CD v0.143.0 contains 5.8.1. Compose 2.19.1, which the `docker:24.0.2` image contains, sometimes starts `kenny`
+without its second network: the container is healthy, but its port is not published, and a restart does not help.
+
+To run it locally, with `skopeo`, `jq` and Docker's containerd image store (the default for new installations since
+Docker 29):
+
+```bash
+docker build -t kenny:local --label org.opencontainers.image.version=local \
+  --label org.opencontainers.image.revision="$(git rev-parse HEAD)" .
+docker save kenny:local -o /tmp/kenny.tar
+tools/image-test/run.sh /tmp/kenny.tar local "$(git rev-parse HEAD)"
+```
+
+## GitHub Actions
+
+| Workflow | Runs on | Does |
+| --- | --- | --- |
+| [ci.yml](../.github/workflows/ci.yml) | Pull requests, pushes to `main`; not for Markdown-only changes | Calls `build.yml`; publishes nothing |
+| [publish.yml](../.github/workflows/publish.yml) | A published GitHub release | Checks tag and commit, calls `build.yml`, publishes the image it tested |
+| [build.yml](../.github/workflows/build.yml) | Called by the two above | Solution build, all tests except the paid live one, image build and image test |
+
+- Only GitHub-hosted runners and the built-in `GITHUB_TOKEN`; no stored secrets. Everything has `contents: read`; only
+  the publishing job has `packages: write`.
+- Actions are pinned to full commit SHAs, with the version in a comment. To update one, take the SHA of the new release
+  tag from the action's own repository: `gh api repos/actions/checkout/commits/<tag> --jq .sha`.
+- CI reuses the layer cache that `main` writes. Release images are built without a cache, with current packages.
+
+## Publishing a release
+
+Kenny publishes only when the owner publishes a GitHub release. Its tag is a semantic version such as `v0.1.0` or
+`v0.2.0-rc.1`, on a commit that is on `main`; anything else fails before the build.
+
+1. Merge the release pull request from `dev` into `main` and wait for CI on `main` to pass.
+2. Publish the release:
+
+   ```bash
+   gh release create v0.1.0 --target main --title "Kenny 0.1.0" --generate-notes
+   sleep 10    # until the run exists
+   gh run watch "$(gh run list --workflow publish.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   ```
+
+3. Copy the `KENNY_IMAGE=ghcr.io/red-dot-camel/kenny:0.1.0@sha256:…` line from the summary of the run.
+4. [Check that the package is private](#checking-that-the-package-is-private).
+5. To deploy, commit that line to the infrastructure repository after approving it. Nothing else deploys it.
+
+The image is tagged with the version (`0.1.0`) and the commit (`sha-<full SHA>`); there is no `latest`. A version is
+never overwritten: a second image under the same version is refused, so fix a bad release with a new version. The commit
+tag moves if the same commit is released again. Only the digest is immutable; deploy by digest.
+
+If publishing itself fails, use *Re-run failed jobs* within a day: it publishes the image that was tested. Later, or
+with *Re-run all jobs*, the image is built again and gets a new digest.
+
+**Docker Engine 24.0.2:** the image is built once, tested on Engine 24.0.2 and copied to GHCR byte for byte. The digest
+in the summary is therefore the one the old engine pulled and ran. To check the published manifest again:
+
+```bash
+skopeo inspect --raw docker://ghcr.io/red-dot-camel/kenny@sha256:<digest> | jq '{mediaType, layers: [.layers[].mediaType]}'
+```
+
+It must show `application/vnd.oci.image.manifest.v1+json` and only `…tar+gzip` layers. This needs a sign-in to GHCR.
+
+### Checking that the package is private
+
+A new package is private, but its visibility is separate from the repository's and is not inherited. The publishing
+workflow fails if the image can be pulled without signing in; by then it is already published. To check it yourself:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' 'https://ghcr.io/token?service=ghcr.io&scope=repository:red-dot-camel/kenny:pull'
+```
+
+`401` or `403` means that anonymous access is refused; `200` means the package is public. The package page
+(GitHub → profile → *Packages* → `kenny`) must show *Private*, and *Package settings* must list only the repository
+`kenny` and the intended accounts. With the scope `read:packages` (`gh auth refresh -s read:packages`):
+
+```bash
+gh api user/packages/container/kenny --jq .visibility    # private
+```
+
+The NAS needs its own credential to pull a private image: a classic personal access token with only `read:packages`,
+kept with Doco-CD's configuration on the NAS and never in Git or GitHub Actions.
 
 ## Services
 
@@ -42,7 +138,7 @@ Deployment settings are environment variables for Compose: copy [deploy/.env.exa
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `KENNY_IMAGE` | required | Image to run. Pin a version or digest, not a moving tag |
+| `KENNY_IMAGE` | required | Image to run, pinned by digest: `ghcr.io/red-dot-camel/kenny:<version>@sha256:…` |
 | `KENNY_DIR` | `/volume1/docker/kenny` | Absolute host folder for data and secrets |
 | `KENNY_BIND_ADDRESS` / `KENNY_PORT` | `127.0.0.1` / `8020` | Where the reverse proxy reaches Kenny |
 | `KENNY_ALLOWED_HOSTS` | `*` | Host names Kenny answers to, `;`-separated. Include `localhost` for the health check |
@@ -201,5 +297,8 @@ separate folder and project before relying on it.
 ## Notes for Doco-CD
 
 - Doco-CD runs Compose from its own Git checkout, so every host path is absolute through `KENNY_DIR`.
+- Doco-CD v0.143.0 uses its own Compose 5.8.1, not the one installed on the NAS. After updating Doco-CD, set the same
+  version in [tools/image-test/run.sh](../tools/image-test/run.sh).
 - Secrets and `context.json` are created on the NAS as above; Git holds none of them.
-- Doco-CD must talk to Docker API 1.43 (Engine 24.0.2). This is untested.
+- Pin `KENNY_IMAGE` to an approved digest, `ghcr.io/red-dot-camel/kenny:<version>@sha256:…`. A new release changes
+  nothing on the NAS until that line changes. Back up first; see [Database migrations](#database-migrations).
