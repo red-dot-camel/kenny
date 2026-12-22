@@ -61,6 +61,22 @@
         </datalist>
         @SourceLink("tag")
         @Errors("tag")
+        @if (TagChecks is not null)
+        {
+            @foreach (var check in Draft.Tags.SelectMany(TagChecks).DistinctBy(check => check.Target.Key))
+            {
+                @if (check.Signals is { Count: > 0 } signals)
+                {
+                    <div class="mt-1 text-sm text-ink-500" data-tag-signals="@check.Value">
+                        @check.Value: @Text.Format("TagSignals.Summary", string.Join(", ", signals.Select(Text.For)))
+                        @if (!string.IsNullOrWhiteSpace(check.Detail))
+                        {
+                            <span class="block">@check.Detail</span>
+                        }
+                    </div>
+                }
+            }
+        }
         <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.Tag, null) ?? [])" OnUse="UseSuggestionAsync" />
     </div>
 
@@ -150,6 +166,7 @@
     [Parameter] public IEnumerable<string> TagVocabulary { get; set; } = [];
     [Parameter] public Func<string, string?>? FieldHint { get; set; }
     [Parameter] public Func<TargetKind, string?, IEnumerable<ValueCheck>>? HeldBackFor { get; set; }
+    [Parameter] public Func<string, IEnumerable<ValueCheck>>? TagChecks { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
     [Parameter] public EventCallback<ValueCheck> UseSuggestion { get; set; }
     [Parameter] public Func<string, int?>? SourcePage { get; set; }

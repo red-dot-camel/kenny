@@ -219,7 +219,7 @@ else
             </div>
             <MetadataFields @ref="_metadataFields" Draft="draft" ErrorsByField="FieldErrors" Correspondents="[]"
                             DocumentTypes="DocumentTypes.All" TagVocabulary="TagVocabulary" FieldHint="FieldHint"
-                            HeldBackFor="HeldBackFor" Changed="SaveDraftAsync" UseSuggestion="TakeOverAsync" />
+                            HeldBackFor="HeldBackFor" TagChecks="TagChecks" Changed="SaveDraftAsync" UseSuggestion="TakeOverAsync" />
             @if (_draftProblems.Count > 0)
             {
                 <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
@@ -364,6 +364,9 @@ else
             c.Grade == ValueGrade.HeldBack &&
             c.Target.Kind == kind &&
             (name is null || c.Target.Name == name)) ?? [];
+
+    IEnumerable<ValueCheck> TagChecks(string name) =>
+        _proposal?.Review?.Checks.Where(check => check.Target.Kind == TargetKind.Tag && check.Target.Name == name) ?? [];
 
     bool CanAccept => _draftProblems.Count == 0 && _saveState == DraftSaveState.Saved;
 

@@ -125,8 +125,8 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     {
         var folder = PathOf(jobId);
         var names = preserveIntake
-            ? new[] { DocumentPdf, TesseractText, TesseractPagesJson, MistralText, MistralPagesJson, AiReply, ReviewDraft }
-            : new[] { PagesJson, DocumentPdf, TesseractText, TesseractPagesJson, MistralText, MistralPagesJson, EmbeddedText, EmbeddedPagesJson, AiReply, ReviewDraft };
+            ? new[] { DocumentPdf, TesseractText, TesseractPagesJson, MistralText, MistralPagesJson, AiReply, AiTagReply, ReviewDraft }
+            : new[] { PagesJson, DocumentPdf, TesseractText, TesseractPagesJson, MistralText, MistralPagesJson, EmbeddedText, EmbeddedPagesJson, AiReply, AiTagReply, ReviewDraft };
         foreach (var name in names)
         {
             var file = Path.Combine(folder, name);
@@ -151,6 +151,9 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
 
     /// <summary>The validated metadata proposal as the model returned it (German keys); stays in the job folder only.</summary>
     public const string AiReply = "ai-reply.json";
+
+    /// <summary>The separate tag verdicts; private model content stays in the job folder only.</summary>
+    public const string AiTagReply = "ai-tags-reply.json";
 
     /// <summary>The values set in the review (<see cref="Jobs.ReviewDraft"/>); stays in the job folder only.</summary>
     public const string ReviewDraft = "review.json";
@@ -223,7 +226,7 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     [GeneratedRegex("^[0-9a-f]{32}$")]
     private static partial Regex IdPattern();
 
-    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|original\.pdf|ai-reply\.json|review\.json|ocr-(tesseract|mistral|embedded)(-pages\.json|\.txt))$")]
+    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|original\.pdf|ai-(reply|tags-reply)\.json|review\.json|ocr-(tesseract|mistral|embedded)(-pages\.json|\.txt))$")]
     private static partial Regex FileName();
 
     [GeneratedRegex(@"^page-(\d{3,})\.(jpg|png|pdf|bin)$")]

@@ -15,7 +15,7 @@ namespace Kenny.Core.Ai;
 /// </summary>
 public static class MetadataPrompt
 {
-    public const int Version = 3;
+    public const int Version = 4;
 
     /// <summary>OmNom's second pass reads up to this many characters; scans at the scanner are far shorter.</summary>
     public const int MaxOcrCharacters = 600_000;
@@ -47,7 +47,7 @@ public static class MetadataPrompt
         return prompt;
     }
 
-    /// <summary>The rules and allowed values for this document: <c>kontext</c>, <c>partner</c>, <c>titel</c>, <c>typen</c>, <c>tags</c>, <c>felder</c>.</summary>
+    /// <summary>The rules and allowed values for this document. Tags are decided in the separate tagging task.</summary>
     public static JsonObject Rules(ArchiveContext context, TagCatalog tags, string ocrText)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -58,7 +58,7 @@ public static class MetadataPrompt
             ["partner"] = context.CorrespondentRule?.DeepClone(),
             ["titel"] = context.TitleScheme?.DeepClone(),
             ["typen"] = new JsonArray([.. DocumentTypes.All.Select(t => (JsonNode)t)]),
-            ["tags"] = tags.PromptJson(),
+            ["tags"] = new JsonObject(),
             ["felder"] = context.CustomFieldsJson.DeepClone(),
         };
     }

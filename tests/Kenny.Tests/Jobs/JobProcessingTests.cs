@@ -68,22 +68,36 @@ public sealed class JobProcessingTests
         Tools.SkipUnlessOcrToolsAreInstalled();
         using var mistral = new MistralMock()
             .Ocr(200, MistralMock.Answer("# Synthetisches Testdokument"))
-            .Chat((200, MistralMock.ChatAnswer(MistralMock.ValidReply)));
+            .Chat(
+                (200, MistralMock.ChatAnswer(MistralMock.ValidReply)),
+                (200, MistralMock.ChatAnswer(TagReply())));
         await using var kenny = await Compare(mistral).StartAsync();
 
         var job = await kenny.ScanAndProcessAsync();
 
-        Assert.Equal(JobState.Review, job.State);
+        Assert.True(job.State == JobState.Review, job.ProcessingProblem?.ToString() ?? job.State.ToString());
         Assert.Null(job.AnalysisProblem);
         Assert.Equal(Kenny.Core.Ai.MetadataPrompt.Version, job.PromptVersion);
-        Assert.Equal((1000, 500), (job.ChatPromptTokens, job.ChatCompletionTokens));
-        Assert.Equal(4000 + 1750, job.CostMicroUsd);
+        Assert.Equal((2000, 1000), (job.ChatPromptTokens, job.ChatCompletionTokens));
+        Assert.Equal(4000 + 3500, job.CostMicroUsd);
         var reply = await File.ReadAllTextAsync(kenny.Folders.File(job.Id, JobFolders.AiReply), Ct);
         Assert.Contains("Rechnung Musterfirma", reply, StringComparison.Ordinal);
+        Assert.True(kenny.Folders.Exists(job.Id, JobFolders.AiTagReply));
         // The AI read Mistral's text.
         var user = mistral.ChatRequests[0].RootElement.GetProperty("messages")[1].GetProperty("content").GetString() ?? "";
         Assert.Contains("# Synthetisches Testdokument", user, StringComparison.Ordinal);
     }
+
+    static string TagReply() => """
+        {"tags":[
+          {"name":"Versicherung","tag":"Versicherung","urteil":"nein","grund":"Nicht belegt.","beleg":""},
+          {"name":"Fahrzeug","tag":"Fahrzeug","urteil":"nein","grund":"Nicht belegt.","beleg":""},
+          {"name":"Nachlass","tag":"Nachlass","urteil":"nein","grund":"Nicht belegt.","beleg":""},
+          {"name":"Rechnung","tag":"Rechnung","urteil":"ja","grund":"Rechnung.","beleg":"# Synthetisches Testdokument"},
+          {"name":"Urkunde","tag":"Urkunde","urteil":"nein","grund":"Nicht belegt.","beleg":""},
+          {"name":"Nebenkosten JJJJ","tag":"Nebenkosten 2024","urteil":"nein","grund":"Nicht belegt.","beleg":""}
+        ]}
+        """;
 
     [Fact]
     public async Task Failing_analysis_still_reaches_the_review()

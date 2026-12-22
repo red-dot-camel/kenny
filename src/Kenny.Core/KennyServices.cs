@@ -73,6 +73,9 @@ public static class KennyServices
         services.AddSingleton<AiTaskEmbeddings>();
         services.AddSingleton<AiTaskChat>();
         services.AddSingleton<MetadataAnalyzer>();
+        services.AddSingleton<TagAnalyzer>();
+        services.AddSingleton<TagPrecedentService>();
+        services.AddSingleton<TagProposalService>();
         services.AddSingleton<JobProcessor>();
         services.AddSingleton<PdfTools>();
         services.AddSingleton<PdfIntake>();

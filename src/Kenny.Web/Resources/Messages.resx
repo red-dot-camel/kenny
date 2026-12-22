@@ -810,4 +810,9 @@
   <data name="TagProblem.InUse" xml:space="preserve"><value>Documents still carry this tag, so it stays.</value></data>
   <data name="ReviewSuggestion.Suggested" xml:space="preserve"><value>Suggested:</value></data>
   <data name="ReviewReason.SuggestOnly" xml:space="preserve"><value>This tag is set to be suggested, not filled in.</value></data>
+  <data name="ReviewReason.OneTagSignal" xml:space="preserve"><value>Only one independent tagging signal spoke for this tag.</value></data>
+  <data name="TagSignal.Model" xml:space="preserve"><value>tagging rule</value></data>
+  <data name="TagSignal.Text" xml:space="preserve"><value>text match</value></data>
+  <data name="TagSignal.Precedent" xml:space="preserve"><value>similar accepted document</value></data>
+  <data name="TagSignals.Summary" xml:space="preserve"><value>Signals: {0}.</value></data>
 </root>
