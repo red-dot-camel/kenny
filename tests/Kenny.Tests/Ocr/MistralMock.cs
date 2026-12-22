@@ -67,6 +67,14 @@ public sealed class MistralMock : IDisposable
         return this;
     }
 
+    public MistralMock DelayedChat(TimeSpan delay, string content)
+    {
+        Server.Given(Request.Create().WithPath("/v1/chat/completions").UsingPost())
+            .RespondWith(Response.Create().WithDelay(delay).WithStatusCode(200)
+                .WithHeader("Content-Type", "application/json").WithBody(ChatAnswer(content)));
+        return this;
+    }
+
     public IReadOnlyList<System.Text.Json.JsonDocument> ChatRequests =>
         [.. Server.LogEntries.Where(e => e.RequestMessage?.Path == "/v1/chat/completions").Select(e => System.Text.Json.JsonDocument.Parse(e.RequestMessage?.Body ?? "{}"))];
 

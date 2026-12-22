@@ -94,7 +94,7 @@ public sealed class TagStore(
     {
         ArgumentNullException.ThrowIfNull(draft);
         var definition = Normalize(draft.Definition);
-        if (Problem(definition) is { } problem)
+        if (ValidationProblem(definition) is { } problem)
             return new(problem);
 
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -191,7 +191,7 @@ public sealed class TagStore(
         };
     }
 
-    static TagProblem? Problem(TagDefinition definition)
+    internal static TagProblem? ValidationProblem(TagDefinition definition)
     {
         if (definition.Name.Length == 0)
             return TagProblem.NameMissing;

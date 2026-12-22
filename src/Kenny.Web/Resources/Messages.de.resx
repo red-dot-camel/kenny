@@ -827,4 +827,26 @@
   <data name="Tags.Disagreements" xml:space="preserve"><value>Dokumente, bei denen die Prüfung abwich</value></data>
   <data name="Tags.OutcomeRemoved" xml:space="preserve"><value>entfernt</value></data>
   <data name="Tags.OutcomeAdded" xml:space="preserve"><value>von Hand hinzugefügt</value></data>
+  <data name="TagTrialProblem.InvalidDefinition" xml:space="preserve"><value>Gib dem Tag einen Namen und eine Regel oder einen Betroffenen, bevor du ihn ausprobierst.</value></data>
+  <data name="TagTrialProblem.NoDocuments" xml:space="preserve"><value>Es gibt keine sichtbaren akzeptierten Dokumente mit nutzbarem Text für die Stichprobe.</value></data>
+  <data name="TagTrialProblem.Changed" xml:space="preserve"><value>Die Tag-Definition hat sich geändert. Bereite den Versuch erneut vor.</value></data>
+  <data name="TagTrialProblem.NotAvailable" xml:space="preserve"><value>Das angemeldete Konto kann nicht mehr alle Dokumente dieser Stichprobe lesen.</value></data>
+  <data name="TagTrialProblem.DailyLimit" xml:space="preserve"><value>Das tägliche AI-Limit ist erreicht. Der Versuch stoppte vor jeder weiteren Anfrage.</value></data>
+  <data name="TagTrialProblem.Provider" xml:space="preserve"><value>Der AI-Anbieter konnte den Versuch nicht abschließen. Das Archiv wurde nicht verändert.</value></data>
+  <data name="TagTrialProblem.Cancelled" xml:space="preserve"><value>Der Versuch wurde abgebrochen.</value></data>
+  <data name="TagTrialOutcome.WouldGain" xml:space="preserve"><value>Würde das Tag bekommen</value></data>
+  <data name="TagTrialOutcome.WouldLose" xml:space="preserve"><value>Würde das Tag verlieren</value></data>
+  <data name="TagTrialOutcome.Unchanged" xml:space="preserve"><value>Würde gleich bleiben</value></data>
+  <data name="TagTrialOutcome.Unclear" xml:space="preserve"><value>Entscheidung nötig</value></data>
+  <data name="Tags.TryRule" xml:space="preserve"><value>Regel testen</value></data>
+  <data name="Tags.TrialReady" xml:space="preserve"><value>Diese Definition testen?</value></data>
+  <data name="Tags.TrialPlan" xml:space="preserve"><value>Stichprobe: {0} Dokumente ({1} mit dem Tag, {2} ohne). Geschätzte Kosten: {3}.</value></data>
+  <data name="Tags.TrialPrivacy" xml:space="preserve"><value>Nichts wird gespeichert oder geändert. Beim Bestätigen gehen die Stichprobentexte und diese ungespeicherte Definition an den eingestellten AI-Anbieter.</value></data>
+  <data name="Tags.TrialRun" xml:space="preserve"><value>Kostenpflichtigen Versuch starten</value></data>
+  <data name="Tags.TrialRunning" xml:space="preserve"><value>Regel wird getestet…</value></data>
+  <data name="Tags.TrialCancel" xml:space="preserve"><value>Versuch abbrechen</value></data>
+  <data name="Tags.TrialResults" xml:space="preserve"><value>Ergebnis des Versuchs</value></data>
+  <data name="Tags.TrialDone" xml:space="preserve"><value>{0} Dokumente mit {1} Anfragen für {2} geprüft.</value></data>
+  <data name="Tags.TrialHasTag" xml:space="preserve"><value>trägt das Tag</value></data>
+  <data name="Tags.TrialNoTag" xml:space="preserve"><value>trägt das Tag nicht</value></data>
 </root>

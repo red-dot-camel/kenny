@@ -173,6 +173,10 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
 
     public string For(TagReach reach) => Get(reach);
 
+    public string For(TagTrialProblem problem) => Get(problem);
+
+    public string For(TagTrialOutcome outcome) => Get(outcome);
+
     /// <summary>Stable English command output for the container's account maintenance command.</summary>
     public static string ForCommand(AccountProblem? problem) => problem switch
     {

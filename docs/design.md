@@ -518,8 +518,6 @@ Decision 28. A tag is a row in `document_tags` with what the user told Kenny abo
 - **Limits.** A unique name of up to 128 characters; rule and exclusion up to 2,000 characters each; up to 40 subjects per tag with 40 terms each; subject names and terms up to 128 characters, and subject names unique within the tag. Whitespace is collapsed, and empty subjects and terms are dropped.
 - **Privacy.** Rules and terms name people and numbers. They live only in PostgreSQL and in the request to the provider, never in a log, a task record or Git.
 
-Not built yet: trying a rule on accepted documents before saving it (#144).
-
 ### Tag review record
 
 Decision of 2026-12-22. The review record is derived from what acceptance already keeps, rather than being a second
@@ -548,6 +546,31 @@ with fewer than 10 fill-in proposals is never demoted.
 The page labels the five counts separately: fill-in kept, fill-in removed, suggested and kept, suggested and removed,
 and added by hand. A suggested-but-unused tag is recorded as a suggested removal; it is not silently treated as no
 proposal. A yearly definition matches its concrete `JJJJ` years in the record.
+
+### Try a tag rule
+
+*Settings → Tags → Try rule* is a paid-action workflow, not a save. The first click prepares and displays everything that
+needs confirmation without contacting the provider:
+
+- a sample of at most **12** accepted documents visible to the caller, using up to 1,000 recent reviewed documents to choose
+  six with the tag and six similar without it;
+- documents with the same correspondent or type and overlapping title/summary words rank first among the negatives;
+- the number with and without the tag and a conservative estimate for the initial request to each document.
+
+If one side has fewer matches, the remaining space goes to the other side. Documents with no usable page text or retained
+import content cannot be sampled. Preparing the plan never creates an AI task, reservation or provider request.
+
+*Run paid trial* sends the unsaved definition as the only candidate of the existing `tag-rule-trial` task, one task per
+visible document. The prompt version and strict yes/no/unsure schema are those of [Tagging task](#tagging-task), but the
+initial output limit is 2,048 tokens (4,096 after a length retry). A tag `yes` for a document that lacks it is *Would gain*;
+a `no` for a document that carries it is *Would lose*; the other matches stay *Unchanged*; `unsure` is *Needs a decision*.
+The result shows the title, current tag state, reason and supporting passage as a link to the archive document.
+
+The run rechecks access to every sampled document and refuses a definition that changed after the estimate. It stops at the
+first daily-limit or provider failure and shows the partial result and actual reserved/settled cost. The *Cancel trial*
+button and circuit disposal cancel the active request; an unknown transport outcome keeps the reservation counted, as for
+every other paid task. No document, tag assignment, rule or review record is changed by a trial. Its source is the
+document ID and safe task checks only; no plan or reply enters archive metadata.
 
 ### Costs
 
@@ -695,7 +718,7 @@ GitHub Actions runs all tests except the paid live one on pull requests and push
 - **PDF intake:** synthetic generated PDFs cover a multi-file batch, one result per file, private SHA-256 original preservation, independent exact duplicates, bad-sibling isolation, I6 source/page identity, embedded-text reuse and OCR fallback. Multipart tests check the per-file response and antiforgery. Poppler and OCR tool tests skip clearly when those tools are unavailable.
 - **Review queue:** the next review follows the queue order and wraps around, so a skipped review comes back; *Skip* saves an incomplete draft and leaves the job in review; *Accept & next* accepts only the job on screen and continues after its place; a validation problem, a stale revision and a failed save each block both actions and keep the edits; the read-ahead review is not accepted and is refreshed after edits or an accept elsewhere.
 - **UI:** the review page renders the saved draft for editing with *Accept*, without asking Paperless, and shows its place in the queue, the shortcuts, *Skip* and the recovery count; a done job offers the next review (prerendered HTML). The archive page renders independently of job folders, links values to available source pages, and serves every original/preview through the document access check. bUnit tests cover the queue bar: the shortcuts, ignoring them while a save runs, *Skip* without another review and the keyboard module's registration.
-- **Tags:** rule tests cover the three modes, yearly definitions and the request entry of a tag with subjects; database tests cover saving, the stale-form and in-use refusals, the first import and the migration that copied the stored rules; component tests drive *Settings → Tags*. OmNom parity runs with OmNom's manual list as tag definitions and the deliberate empty `tags` object in the metadata request. Mocked chat and database tests cover one verdict per candidate, format retries, OCR boundaries, inaccessible precedents, signal combination, daily-limit failure and re-running tags from stored OCR.
+- **Tags:** rule tests cover the three modes, yearly definitions and the request entry of a tag with subjects; database tests cover saving, the stale-form and in-use refusals, the first import and the migration that copied the stored rules; component tests drive *Settings → Tags*. OmNom parity runs with OmNom's manual list as tag definitions and the deliberate empty `tags` object in the metadata request. Mocked chat and database tests cover one verdict per candidate, format retries, OCR boundaries, inaccessible precedents, signal combination, daily-limit failure, re-running tags from stored OCR, the review record and rule trials. Trial tests verify a free capped preparation, the cost confirmation in the component, gain/loss results, access rechecks, budget and stale-definition stops, cancellation and unchanged document tags.
 - **Correction reuse:** synthetic database tests verify that accepted D8 examples and explicit rules cannot escape the archive access predicate. Mocked metadata requests contain relevant support without changing the provider reply, and a held-out evaluator fixture reports repeated mistakes without network calls. OmNom parity still runs over the unchanged no-support path.
 
 ### Development Paperless

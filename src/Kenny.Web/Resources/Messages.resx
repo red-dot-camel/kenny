@@ -827,4 +827,26 @@
   <data name="Tags.Disagreements" xml:space="preserve"><value>Documents where the reviewer disagreed</value></data>
   <data name="Tags.OutcomeRemoved" xml:space="preserve"><value>removed</value></data>
   <data name="Tags.OutcomeAdded" xml:space="preserve"><value>added by hand</value></data>
+  <data name="TagTrialProblem.InvalidDefinition" xml:space="preserve"><value>Give the tag a name and a rule or subject before trying it.</value></data>
+  <data name="TagTrialProblem.NoDocuments" xml:space="preserve"><value>No visible accepted documents with usable text matched the sample.</value></data>
+  <data name="TagTrialProblem.Changed" xml:space="preserve"><value>The tag definition changed. Prepare the trial again.</value></data>
+  <data name="TagTrialProblem.NotAvailable" xml:space="preserve"><value>The signed-in account can no longer read all documents in this sample.</value></data>
+  <data name="TagTrialProblem.DailyLimit" xml:space="preserve"><value>The daily AI limit was reached. The trial stopped before any further request.</value></data>
+  <data name="TagTrialProblem.Provider" xml:space="preserve"><value>The AI provider could not complete the trial. The archive was not changed.</value></data>
+  <data name="TagTrialProblem.Cancelled" xml:space="preserve"><value>The trial was cancelled.</value></data>
+  <data name="TagTrialOutcome.WouldGain" xml:space="preserve"><value>Would gain the tag</value></data>
+  <data name="TagTrialOutcome.WouldLose" xml:space="preserve"><value>Would lose the tag</value></data>
+  <data name="TagTrialOutcome.Unchanged" xml:space="preserve"><value>Would stay unchanged</value></data>
+  <data name="TagTrialOutcome.Unclear" xml:space="preserve"><value>Needs a decision</value></data>
+  <data name="Tags.TryRule" xml:space="preserve"><value>Try rule</value></data>
+  <data name="Tags.TrialReady" xml:space="preserve"><value>Try this definition?</value></data>
+  <data name="Tags.TrialPlan" xml:space="preserve"><value>Sample: {0} documents ({1} with the tag, {2} without it). Estimated cost: {3}.</value></data>
+  <data name="Tags.TrialPrivacy" xml:space="preserve"><value>Nothing is saved or changed. Confirming sends the sample texts and this unsaved definition to the configured AI provider.</value></data>
+  <data name="Tags.TrialRun" xml:space="preserve"><value>Run paid trial</value></data>
+  <data name="Tags.TrialRunning" xml:space="preserve"><value>Trying the rule…</value></data>
+  <data name="Tags.TrialCancel" xml:space="preserve"><value>Cancel trial</value></data>
+  <data name="Tags.TrialResults" xml:space="preserve"><value>Trial results</value></data>
+  <data name="Tags.TrialDone" xml:space="preserve"><value>Checked {0} documents with {1} requests for {2}.</value></data>
+  <data name="Tags.TrialHasTag" xml:space="preserve"><value>has the tag</value></data>
+  <data name="Tags.TrialNoTag" xml:space="preserve"><value>does not have the tag</value></data>
 </root>
