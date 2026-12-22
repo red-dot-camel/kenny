@@ -9,8 +9,9 @@ COPY src/Kenny.Web/Kenny.Web.csproj src/Kenny.Web/
 RUN dotnet restore src/Kenny.Web/Kenny.Web.csproj -r linux-x64
 COPY src/ src/
 # For linux-x64 only: Magick.NET otherwise ships native libraries for every platform.
+ARG SOURCE_REVISION
 RUN dotnet publish src/Kenny.Web/Kenny.Web.csproj -c Release -r linux-x64 --self-contained false \
-    -p:UseAppHost=false -o /app --no-restore
+    -p:UseAppHost=false -p:SourceRevisionId="$SOURCE_REVISION" -o /app --no-restore
 
 FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0-noble AS runtime
 LABEL org.opencontainers.image.source="https://github.com/red-dot-camel/kenny" \

@@ -96,6 +96,20 @@ public sealed class SettingsTests
         Assert.Contains("value=\"dd.MM.yyyy\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Sign-in group", html, StringComparison.Ordinal);
         Assert.Contains("Mistral limit per day", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"settings/about\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task About_page_shows_the_running_build()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        using var client = app.CreateClient();
+
+        var html = await client.GetStringAsync(new Uri("/settings/about", UriKind.Relative), Ct);
+
+        Assert.Contains("Build date", html, StringComparison.Ordinal);
+        Assert.Contains("Source commit", html, StringComparison.Ordinal);
+        Assert.Contains(BuildInformation.Current.Commit ?? "Unavailable", html, StringComparison.Ordinal);
     }
 
     [Fact]
