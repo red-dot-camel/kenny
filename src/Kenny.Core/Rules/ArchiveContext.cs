@@ -5,7 +5,9 @@ namespace Kenny.Core.Rules;
 
 /// <summary>
 /// The domain context in OmNom's <c>context.json</c> format: own names, people, households, properties,
-/// vehicles, correspondent and tag rules, custom fields and the title scheme. The real file is private.
+/// vehicles, correspondent rules, custom fields and the title scheme. The real file is private. OmNom's tag rules
+/// (<c>tagregeln</c>) are optional here: Kenny reads them only to seed its own tag definitions on the first import
+/// (docs/design.md, "Tags") and otherwise keeps the key unchanged for OmNom.
 /// Three optional keys are kenny's own and replace special cases that OmNom has in code
 /// (docs/design.md, "Local checks"): <c>fahrzeuge.*.stichworte</c>, <c>fahrzeugkonflikte</c> and
 /// <c>korrespondenten.schreibweisen</c>.
@@ -15,7 +17,7 @@ public sealed class ArchiveContext
     static readonly string[] RequiredKeys =
     [
         "eigene_namen", "personen", "haushalte", "gemeinschaften", "immobilien", "fahrzeuge",
-        "korrespondenten", "zielbetrieb", "tagregeln", "zusatzfelder",
+        "korrespondenten", "zielbetrieb", "zusatzfelder",
         "personenregel", "immobilienregel", "fahrzeugregel",
     ];
 
@@ -37,8 +39,7 @@ public sealed class ArchiveContext
             .Select(p => new Spelling(p.Key, (string?)p.Value ?? "")).Where(s => s.Canonical.Length > 0).ToList();
 
         TitleScheme = (raw["zielbetrieb"] as JsonObject)?["titel"]?.DeepClone();
-        TagRules = (JsonObject)raw["tagregeln"]!.DeepClone();
-        TagRuleNames = TagRules.Select(p => p.Key).ToList();
+        TagRules = (JsonObject?)raw["tagregeln"]?.DeepClone() ?? [];
 
         // OmNom adds these two fields after loading the context.
         var fields = (JsonObject)raw["zusatzfelder"]!.DeepClone();
@@ -63,11 +64,11 @@ public sealed class ArchiveContext
     public IReadOnlyList<BankHint> BankHints { get; }
     public IReadOnlyList<Spelling> CorrespondentSpellings { get; }
     public IReadOnlyList<IReadOnlyList<string>> VehicleConflicts { get; }
-    public IReadOnlyList<string> TagRuleNames { get; }
     public IReadOnlyList<CustomFieldRule> CustomFields { get; }
 
     public JsonNode? CorrespondentRule { get; }
     public JsonNode? TitleScheme { get; }
+    /// <summary>OmNom's <c>tagregeln</c>, tag name to rule text; empty without the key.</summary>
     public JsonObject TagRules { get; }
 
     /// <summary>Custom field definitions including the two OmNom adds (<c>Zahlungsbetrag</c>, <c>Ablesefrist</c>).</summary>

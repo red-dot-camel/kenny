@@ -12,6 +12,7 @@ using Kenny.Core.Ocr;
 using Kenny.Core.Paperless;
 using Kenny.Core.Research;
 using Kenny.Core.Settings;
+using Kenny.Core.Tags;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,7 +35,8 @@ public static class KennyServices
         services.TryAddSingleton(Random.Shared);
 
         // EsclClient sets a timeout per request (10 s, 90 s while a page is read); this is only a backstop.
-        services.AddHttpClient(EsclClientFactory.HttpClientName, http => http.Timeout = TimeSpan.FromMinutes(3));
+        services.AddHttpClient(EsclClientFactory.HttpClientName, http => http.Timeout = TimeSpan.FromMinutes(3))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddSingleton<EsclClientFactory>();
         services.AddSingleton<ScannerProbe>();
         services.AddSingleton<ScanOperation>();
@@ -52,6 +54,7 @@ public static class KennyServices
         services.AddSingleton<Spending>();
         services.AddSingleton<ArchiveContextStore>();
         services.AddSingleton<ArchiveContextProvider>();
+        services.AddSingleton<TagStore>();
         services.AddHostedService<ArchiveContextCheck>();
         services.AddHttpClient<MistralChatClient>((provider, http) =>
         {
@@ -103,6 +106,8 @@ public static class KennyServices
         services.AddSingleton<IOptionsChangeTokenSource<KennyOptions>>(provider =>
             new SettingsChangeTokenSource<KennyOptions>(provider.GetRequiredService<SettingsStore>()));
         services.AddSingleton<SettingsEditor>();
+        services.AddSingleton<ScannerSettingsGate>();
+        services.AddSingleton<ScannerSettings>();
 
         // PostgreSQL (docs/design.md, "Job store"). DatabaseConnection is registered by the host, from the configuration and not
         // from KennyOptions, because building those options reads the settings from this database.

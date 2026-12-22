@@ -45,7 +45,7 @@ public sealed class Spending(IDbContextFactory<KennyDb> databases, IOptionsMonit
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({BudgetLock})", cancellationToken).ConfigureAwait(false);
         var midnight = Midnight();
-        var today = await db.Costs.Where(c => c.Time >= midnight).SumAsync(c => c.MicroUsd, cancellationToken).ConfigureAwait(false);
+        var today = await TodayAsync(db, midnight, DateOnly.FromDateTime(time.GetLocalNow().Date), cancellationToken).ConfigureAwait(false);
         if (today / Micro + estimateUsd > options.CurrentValue.Mistral.DailyLimitUsd)
         {
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -125,8 +125,21 @@ public sealed class Spending(IDbContextFactory<KennyDb> databases, IOptionsMonit
     {
         var midnight = Midnight();
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var today = await db.Costs.AsNoTracking().Where(c => c.Time >= midnight).SumAsync(c => c.MicroUsd, cancellationToken).ConfigureAwait(false);
+        var today = await TodayAsync(db, midnight, DateOnly.FromDateTime(time.GetLocalNow().Date), cancellationToken).ConfigureAwait(false);
         return new SpendingSummary(today / Micro, options.CurrentValue.Mistral.DailyLimitUsd);
+    }
+
+    static async Task<long> TodayAsync(
+        KennyDb db,
+        DateTimeOffset midnight,
+        DateOnly localDate,
+        CancellationToken cancellationToken)
+    {
+        var costs = await db.Costs.AsNoTracking().Where(c => c.Time >= midnight)
+            .SumAsync(c => c.MicroUsd, cancellationToken).ConfigureAwait(false);
+        var floor = await db.Accounts.AsNoTracking().Where(a => a.DailySpendFloorDate == localDate)
+            .Select(a => a.DailySpendFloorMicroUsd).DefaultIfEmpty().MaxAsync(cancellationToken).ConfigureAwait(false);
+        return checked(costs + floor);
     }
 
     DateTimeOffset Midnight()

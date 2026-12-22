@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -13,6 +14,7 @@ namespace Kenny.Core.Settings;
 public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, TimeProvider time, ILogger<SettingsStore> logger) : IDisposable
 {
     const string GeneralKey = "general";
+    const string ScannersKey = "scanners";
 
     static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
@@ -27,6 +29,11 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
 
     /// <summary>Who changed the general settings last, or null when they were never changed in the UI.</summary>
     public SettingChange? GeneralChange => Change(GeneralKey);
+
+    /// <summary>The saved complete scanner list, or null until the list is first changed in settings.</summary>
+    public List<ScannerOptions>? Scanners => Read<ScannerSection>(ScannersKey)?.Scanners;
+
+    internal Guid? ScannerRevision => Read<ScannerSection>(ScannersKey)?.Revision;
 
     /// <summary>Fires once after the next save.</summary>
     public IChangeToken GetChangeToken()
@@ -60,6 +67,9 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
         }
     }
 
+    internal Task SaveScannersAsync(IReadOnlyList<ScannerOptions> scanners, string? oldName, string? newName, string changedBy, CancellationToken cancellationToken) =>
+        SaveAsync(ScannersKey, new ScannerSection(Guid.NewGuid(), [.. scanners]), changedBy, cancellationToken, oldName, newName);
+
     T? Read<T>(string key) where T : class
     {
         var rows = Rows();
@@ -83,7 +93,7 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
         }
     }
 
-    async Task SaveAsync<T>(string key, T value, string changedBy, CancellationToken cancellationToken)
+    async Task SaveAsync<T>(string key, T value, string changedBy, CancellationToken cancellationToken, string? oldScannerName = null, string? newScannerName = null)
     {
         var json = JsonSerializer.Serialize(value, Json);
         await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -91,6 +101,7 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
         {
             _ = Rows();
             await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             var row = await db.Settings.FindAsync([key], cancellationToken).ConfigureAwait(false);
             if (row is null)
             {
@@ -103,7 +114,18 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
                 row.ChangedBy = changedBy;
                 row.Changed = time.GetUtcNow();
             }
+            if (oldScannerName is not null && oldScannerName != newScannerName)
+            {
+                var accounts = await db.Accounts.Where(a => a.LastScanner != null).ToListAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var account in accounts.Where(a => string.Equals(a.LastScanner, oldScannerName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    account.LastScanner = newScannerName;
+                    if (newScannerName is null)
+                        account.LastPreset = null;
+                }
+            }
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
             CancellationTokenSource changed;
             lock (_lock)
@@ -128,6 +150,8 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
         _write.Dispose();
         _changed.Dispose();
     }
+
+    sealed record ScannerSection(Guid Revision, List<ScannerOptions> Scanners);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Settings loaded: {Count} sections changed in the UI")]
     partial void LogLoaded(int count);

@@ -150,11 +150,11 @@
             text-lagoon-700;
     }
 
-    .badge.status-Proposal, .badge.grade-TextMatch {
+    .badge.status-Proposal, .badge.grade-TextMatch, .badge.tag-Prefill {
         @apply bg-sage-100 text-sage-700;
     }
 
-    .badge.status-QuickReview, .badge.grade-Review {
+    .badge.status-QuickReview, .badge.grade-Review, .badge.tag-Suggest {
         @apply bg-honey-100 text-honey-800;
     }
 
@@ -170,7 +170,7 @@
         @apply bg-brick-100 text-brick-700;
     }
 
-    .badge.grade-Manual {
+    .badge.grade-Manual, .badge.tag-Manual, .badge.tag-NoRule {
         @apply bg-cream-200 text-ink-500;
     }
 

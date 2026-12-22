@@ -25,7 +25,7 @@ public sealed class DevelopmentResetTests
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Wiping_cost_history_allows_paid_requests_immediately_under_the_daily_limit()
+    public async Task Wiping_cost_history_preserves_the_daily_limit_without_preserving_request_history()
     {
         await using var fixture = new Fixture();
         var admin = await fixture.CreateUserAsync(true);
@@ -36,12 +36,17 @@ public sealed class DevelopmentResetTests
 
         Assert.Equal(ResetResult.Completed, await fixture.Reset.ResetAsync(admin, "DELETE DOCUMENTS", Ct));
 
-        Assert.Equal(0m, (await fixture.Spending.SummaryAsync(Ct)).TodayUsd);
-        Assert.True(await fixture.Spending.FitsAsync(limit, Ct));
-        Assert.NotNull(await fixture.Spending.ReserveAsync(AiTaskSource.ForJob("synthetic"), null,
-            "Mistral", "synthetic", CostKind.Chat, 1, limit, Ct));
+        Assert.Equal(limit, (await fixture.Spending.SummaryAsync(Ct)).TodayUsd);
+        Assert.False(await fixture.Spending.FitsAsync(0.01m, Ct));
         Assert.Null(await fixture.Spending.ReserveAsync(AiTaskSource.ForJob("synthetic"), null,
             "Mistral", "synthetic", CostKind.Chat, 1, 0.01m, Ct));
+        await using var db = fixture.Database.CreateDbContext();
+        Assert.Empty(await db.Costs.ToListAsync(Ct));
+        Assert.All(await db.Accounts.ToListAsync(Ct), account =>
+        {
+            Assert.Equal(fixture.Options.Mistral.DailyLimitUsd, account.DailySpendFloorMicroUsd / 1_000_000m);
+            Assert.Equal(DateOnly.FromDateTime(TimeProvider.System.GetLocalNow().Date), account.DailySpendFloorDate);
+        });
     }
 
     [Fact]
@@ -59,8 +64,9 @@ public sealed class DevelopmentResetTests
         {
             db.Jobs.Add(new Job { Id = jobId, User = "admin", Scanner = "fake", Preset = "fake" });
             var tag = new DocumentTag { Name = "Synthetic" };
+            var defined = new DocumentTag { Name = "Synthetic rule", Rule = "Synthetische Regel." };
             var field = new DocumentField { Name = "Synthetic field", Kind = DocumentFieldKind.Text };
-            db.AddRange(tag, field);
+            db.AddRange(tag, defined, field);
             db.Settings.Add(new SettingRow { Key = "general", Json = "{}", ChangedBy = "admin", Changed = DateTimeOffset.UtcNow });
             db.Costs.Add(new Cost { Time = DateTimeOffset.UtcNow, MicroUsd = 100 });
             db.AiTaskRuns.Add(new AiTaskRun

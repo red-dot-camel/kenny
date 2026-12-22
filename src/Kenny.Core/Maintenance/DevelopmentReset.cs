@@ -142,6 +142,7 @@ public sealed partial class DevelopmentReset(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         if (request.Version == 0)
         {
+            // A reset started by an older Kenny keeps tag definitions that did not exist when its behaviour was decided.
             await db.Database.ExecuteSqlRawAsync("""
                 DELETE FROM maintenance_sessions;
                 DELETE FROM research_workspaces;
@@ -150,7 +151,9 @@ public sealed partial class DevelopmentReset(
                 DELETE FROM jobs;
                 DELETE FROM correspondents;
                 DELETE FROM document_types;
-                DELETE FROM document_tags;
+                DELETE FROM document_tags AS t
+                WHERE t.rule = '' AND t.exclusion = '' AND t.mode = 'Prefill'
+                    AND NOT EXISTS (SELECT 1 FROM document_tag_subjects AS s WHERE s.tag_id = t.id);
                 DELETE FROM document_fields;
                 """, cancellationToken).ConfigureAwait(false);
             row.Json = JsonSerializer.Serialize(new Request("completed", null, null));
@@ -158,12 +161,32 @@ public sealed partial class DevelopmentReset(
         }
         else
         {
+            await PreserveSpendingFloorAsync(db, cancellationToken).ConfigureAwait(false);
             await ClearTablesAsync(db, transaction.GetDbTransaction(), cancellationToken).ConfigureAwait(false);
             await db.Database.ExecuteSqlRawAsync("""
                 UPDATE accounts SET last_sign_in = NULL, last_scanner = NULL, last_preset = NULL;
                 """, cancellationToken).ConfigureAwait(false);
         }
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    async Task PreserveSpendingFloorAsync(KennyDb db, CancellationToken cancellationToken)
+    {
+        var local = time.GetLocalNow();
+        var date = DateOnly.FromDateTime(local.Date);
+        var midnight = new DateTimeOffset(local.Date, local.Offset).ToUniversalTime();
+        var costs = await db.Costs.Where(cost => cost.Time >= midnight)
+            .SumAsync(cost => cost.MicroUsd, cancellationToken).ConfigureAwait(false);
+        var accounts = await db.Accounts.ToListAsync(cancellationToken).ConfigureAwait(false);
+        var previous = accounts.Where(account => account.DailySpendFloorDate == date)
+            .Select(account => account.DailySpendFloorMicroUsd).DefaultIfEmpty().Max();
+        var floor = checked(previous + costs);
+        foreach (var account in accounts)
+        {
+            account.DailySpendFloorDate = date;
+            account.DailySpendFloorMicroUsd = floor;
+        }
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     static async Task ClearTablesAsync(KennyDb db, System.Data.Common.DbTransaction transaction, CancellationToken cancellationToken)

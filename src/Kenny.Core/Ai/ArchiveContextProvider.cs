@@ -18,6 +18,9 @@ public sealed partial class ArchiveContextProvider(
     readonly Lock _lock = new();
     (string Path, DateTime Written, ArchiveContext Context)? _cached;
 
+    /// <summary>True once the context comes from PostgreSQL, false while the configured file stands in for it.</summary>
+    public bool Stored => store.Current is not null;
+
     public ArchiveContext? Get()
     {
         if (store.Current is { } stored)

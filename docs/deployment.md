@@ -220,12 +220,14 @@ Deployment settings are environment variables for Compose: copy [deploy/.env.exa
 | `KENNY_ALLOWED_HOSTS` | `*` | Host names Kenny answers to, `;`-separated. Include `localhost` for the health check |
 | `TZ` | `Europe/Berlin` | Local time: displayed times and the daily Mistral limit |
 | `KENNY_LOG_LEVEL` | `Information` | `Kenny__Logging__Level` |
-| `KENNY_SCANNER_NAME` / `KENNY_SCANNER_URL` | the HP at `192.168.178.152` | The eSCL scanner |
+| `KENNY_SCANNER_NAME` / `KENNY_SCANNER_URL` | the HP at `192.168.178.152` | Initial eSCL scanner; the saved scanner list takes precedence |
 | `KENNY_UID` / `KENNY_GID` | `1654` | User of `kenny` and `migrate`; must own `data/`, `context/` and the secret files |
 | `KENNY_MEMORY_LIMIT` / `KENNY_POSTGRES_MEMORY_LIMIT` | `2g` / `1g` | Memory limits |
 
 All other app settings are in [design.md](design.md#configuration) and can be added to the `environment` of the
 `kenny` service; values saved on the settings pages override them. No CPU limit is set.
+After signing in, use *Settings → Scanners* to add a reachable scanner by IP address without editing Compose;
+see [scanner settings](design.md#scanners-and-capabilities).
 
 ## Storage and secrets
 

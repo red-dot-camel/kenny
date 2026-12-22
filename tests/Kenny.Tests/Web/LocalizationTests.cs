@@ -63,6 +63,22 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public async Task A_non_admin_can_open_scanner_settings_in_German()
+    {
+        await using var app = new KennyWebFactory(Settings, signedIn: false);
+        var accounts = app.Services.GetRequiredService<AccountService>();
+        var account = await accounts.CreateAsync("erika", "Erika", "lange-passphrase-1", isAdmin: false, actorId: null, Ct);
+        await accounts.SetLanguageAsync(account.Account!.Id, UiLanguage.German, Ct);
+        using var client = app.CreateClient();
+        using var signIn = await SignInAsync(client, "erika", "lange-passphrase-1");
+
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync(new Uri("/settings/scanners", UriKind.Relative), Ct));
+
+        Assert.Contains("IP-Adresse", page, StringComparison.Ordinal);
+        Assert.Contains("Scanner prüfen", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Existing_session_observes_a_language_change_without_a_new_sign_in()
     {
         await using var app = new KennyWebFactory(Settings, signedIn: false);

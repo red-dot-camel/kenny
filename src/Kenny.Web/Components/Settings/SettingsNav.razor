@@ -3,6 +3,8 @@
 <nav aria-label="@Text["Settings.NavLabel"]" class="lg:sticky lg:top-4">
     <ul class="flex gap-1 overflow-x-auto lg:flex-col">
         @Item("settings", Text["Settings.General"])
+        @Item("settings/scanners", Text["ScannerSettings.Title"])
+        @Item("settings/tags", Text["Settings.Tags"])
         @Item("settings/archive-context", Text["Settings.ArchiveContext"])
         @* Admin-only settings pages also enforce the role at the route. *@
         <AuthorizeView Roles="@KennyClaims.AdminRole">

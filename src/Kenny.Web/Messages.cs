@@ -8,6 +8,7 @@ using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
 using Kenny.Core.Rules;
 using Kenny.Core.Settings;
+using Kenny.Core.Tags;
 using Microsoft.Extensions.Localization;
 
 namespace Kenny.Web;
@@ -155,6 +156,20 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
     }
 
     public string For(SettingsProblem problem) => Get(problem);
+
+    public string For(ScannerSettingsProblem problem) => Get(problem);
+
+    public string For(TagProblem problem) => problem switch
+    {
+        TagProblem.NameTooLong => Format("TagProblem.NameTooLong", TagStore.MaxNameLength),
+        TagProblem.RuleTooLong => Format("TagProblem.RuleTooLong", TagStore.MaxRuleLength),
+        TagProblem.SubjectInvalid => Format("TagProblem.SubjectInvalid", TagStore.MaxNameLength, TagStore.MaxSubjects, TagStore.MaxTerms),
+        _ => Get(problem),
+    };
+
+    public string For(TagMode mode) => Get(mode);
+
+    public string For(TagReach reach) => Get(reach);
 
     /// <summary>Stable English command output for the container's account maintenance command.</summary>
     public static string ForCommand(AccountProblem? problem) => problem switch

@@ -43,6 +43,14 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created");
 
+                    b.Property<DateOnly?>("DailySpendFloorDate")
+                        .HasColumnType("date")
+                        .HasColumnName("daily_spend_floor_date");
+
+                    b.Property<long>("DailySpendFloorMicroUsd")
+                        .HasColumnType("bigint")
+                        .HasColumnName("daily_spend_floor_micro_usd");
+
                     b.Property<bool>("Disabled")
                         .HasColumnType("boolean")
                         .HasColumnName("disabled");
@@ -959,11 +967,39 @@ namespace Kenny.Core.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Exclusion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("")
+                        .HasColumnName("exclusion");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Prefill")
+                        .HasColumnName("mode");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("name");
+
+                    b.Property<string>("Reach")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Direct")
+                        .HasColumnName("reach");
+
+                    b.Property<string>("Rule")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("")
+                        .HasColumnName("rule");
 
                     b.HasKey("Id")
                         .HasName("pk_document_tags");
@@ -972,7 +1008,50 @@ namespace Kenny.Core.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_document_tags_name");
 
-                    b.ToTable("document_tags", (string)null);
+                    b.ToTable("document_tags", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_tags_mode", "mode IN ('Prefill', 'Suggest', 'Manual')");
+
+                            t.HasCheckConstraint("ck_document_tags_reach", "reach IN ('Direct', 'Mentioned')");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentTagSubject", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("integer")
+                        .HasColumnName("tag_id");
+
+                    b.PrimitiveCollection<string[]>("Terms")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("terms");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_tag_subjects");
+
+                    b.HasIndex("TagId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_tag_subjects_tag_id_position");
+
+                    b.ToTable("document_tag_subjects", (string)null);
                 });
 
             modelBuilder.Entity("Kenny.Core.Documents.DocumentType", b =>
@@ -1807,6 +1886,16 @@ namespace Kenny.Core.Data.Migrations
                         .HasConstraintName("fk_document_review_evidence_documents_document_id");
                 });
 
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentTagSubject", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.DocumentTag", null)
+                        .WithMany("Subjects")
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_tag_subjects_document_tags_tag_id");
+                });
+
             modelBuilder.Entity("Kenny.Core.Maintenance.CorrectionRule", b =>
                 {
                     b.HasOne("Kenny.Core.Access.Account", null)
@@ -1934,6 +2023,11 @@ namespace Kenny.Core.Data.Migrations
             modelBuilder.Entity("Kenny.Core.Documents.DocumentPage", b =>
                 {
                     b.Navigation("Texts");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentTag", b =>
+                {
+                    b.Navigation("Subjects");
                 });
 
             modelBuilder.Entity("Kenny.Core.Maintenance.MaintenanceSession", b =>
