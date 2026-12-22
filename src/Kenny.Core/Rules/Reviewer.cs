@@ -32,16 +32,26 @@ public static class Reviewer
         return Text.IsMatch(Text.Norm(text), @"(?:kund\w*[\s.:/-]*(?:nr|nummer|no)\b|kundennummer|debitor\w*)[^\d]{0,80}?" + number);
     }
 
-    public static ReviewResult Review(ModelReply reply, string ocrText, ArchiveContext context, TagCatalog tags)
+    public static ReviewResult Review(
+        ModelReply reply,
+        string ocrText,
+        ArchiveContext context,
+        TagCatalog tags,
+        IReadOnlyList<TagDecision>? tagDecisions = null)
     {
         ArgumentNullException.ThrowIfNull(reply);
         ArgumentNullException.ThrowIfNull(ocrText);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(tags);
-        return new Run(reply, ocrText, context, tags).Execute();
+        return new Run(reply, ocrText, context, tags, tagDecisions).Execute();
     }
 
-    sealed class Run(ModelReply reply, string body, ArchiveContext context, TagCatalog tags)
+    sealed class Run(
+        ModelReply reply,
+        string body,
+        ArchiveContext context,
+        TagCatalog tags,
+        IReadOnlyList<TagDecision>? tagDecisions)
     {
         readonly OrderedDictionary<string, string> _values = new(StringComparer.Ordinal);
         readonly Dictionary<string, ReviewTarget> _targets = new(StringComparer.Ordinal);
@@ -79,6 +89,39 @@ public static class Reviewer
                 Add(ReviewTarget.Field(n), f.Value, f.Quote, context.HasCustomField(n), reason, ReviewTarget.Field(dest));
             }
 
+            if (tagDecisions is null)
+                ReviewMetadataTags();
+            else
+                ReviewTags(tagDecisions);
+
+            var title = reply.Title;
+            var normTitle = Text.Norm(title);
+            if (Text.IsMatch(title, @"\b(?:rechnung|depot|kunde|vertrag|auftrag)(?:s?(?:nummer|nr))?[ .:#-]*\d{4,}", RegexOptions.IgnoreCase)
+                || _distinct.Where(p => p.Key.EndsWith("nummer", StringComparison.Ordinal))
+                    .SelectMany(p => p.Value).Any(v => Text.Length(v) >= 4 && normTitle.Contains(v, StringComparison.Ordinal)))
+                _notes.Add(new ReviewNote(ReviewNoteKind.TitleHasDocumentNumber));
+
+            foreach (var target in BaseTargets)
+            {
+                if (!_values.ContainsKey(target.Key))
+                    _notes.Add(new ReviewNote(ReviewNoteKind.Missing, target));
+            }
+            if (reply.Uncertain.Length > 0)
+                _notes.Add(new ReviewNote(ReviewNoteKind.Uncertain, Text: Text.Clean(reply.Uncertain)));
+
+            var unreadable = IsUnreadableTitle(title);
+            var decision = Text.Clean(reply.Decision);
+            return new ReviewResult(
+                Proposed(),
+                _checks,
+                _notes.Distinct().ToList(),
+                unreadable ? ReviewStatus.NeedsReview : Status(decision),
+                decision.Length > 0 ? decision : null,
+                unreadable);
+        }
+
+        void ReviewMetadataTags()
+        {
             var tagNames = reply.Tags.Select(t => Text.Clean(t.Name)).ToHashSet(StringComparer.Ordinal);
             foreach (var t in reply.Tags)
             {
@@ -108,31 +151,48 @@ public static class Reviewer
                     ok = false;
                 Add(ReviewTarget.Tag(raw), name, quote, ok, reason, ReviewTarget.Tag(name), definition?.Mode == TagMode.Suggest);
             }
+        }
 
-            var title = reply.Title;
-            var normTitle = Text.Norm(title);
-            if (Text.IsMatch(title, @"\b(?:rechnung|depot|kunde|vertrag|auftrag)(?:s?(?:nummer|nr))?[ .:#-]*\d{4,}", RegexOptions.IgnoreCase)
-                || _distinct.Where(p => p.Key.EndsWith("nummer", StringComparison.Ordinal))
-                    .SelectMany(p => p.Value).Any(v => Text.Length(v) >= 4 && normTitle.Contains(v, StringComparison.Ordinal)))
-                _notes.Add(new ReviewNote(ReviewNoteKind.TitleHasDocumentNumber));
-
-            foreach (var target in BaseTargets)
+        void ReviewTags(IReadOnlyList<TagDecision> decisions)
+        {
+            var tagNames = decisions.Select(decision => Text.Clean(decision.Name)).ToHashSet(StringComparer.Ordinal);
+            foreach (var decision in decisions)
             {
-                if (!_values.ContainsKey(target.Key))
-                    _notes.Add(new ReviewNote(ReviewNoteKind.Missing, target));
+                var name = Text.Clean(decision.Name);
+                var definition = tags.Find(name);
+                var reason = decision.Reason;
+                if (definition is null || definition.Mode == TagMode.Manual)
+                    continue;
+                if (name == "Nachlass" && !Text.IsMatch(Text.Norm(decision.Quote), "nachlass|todes|verstorben|erbfall|erbschein|erbschaft|testament|ableben"))
+                    reason = ReviewReason.InheritanceNotEvidenced;
+                else if (name is "Rechnung" or "Urkunde" && name != _values.GetValueOrDefault("Typ"))
+                    reason = ReviewReason.TypeMismatch;
+                else if (VehicleConflict(name, tagNames))
+                    reason = ReviewReason.VehicleConflict;
+                var heldBack = reason is not null;
+                if (heldBack)
+                {
+                    var checkReason = reason!.Value;
+                    _notes.Add(new ReviewNote(ReviewNoteKind.Value, ReviewTarget.Tag(name), checkReason));
+                    _checks.Add(new ValueCheck(
+                        ReviewTarget.Tag(name), name, decision.Quote, decision.Evidence, ReviewTarget.Tag(name),
+                        ValueGrade.HeldBack, checkReason, decision.Detail, decision.Signals));
+                }
+                else if (decision.Grade == ValueGrade.HeldBack)
+                {
+                    _notes.Add(new ReviewNote(ReviewNoteKind.Value, ReviewTarget.Tag(name), decision.Reason));
+                    _checks.Add(new ValueCheck(
+                        ReviewTarget.Tag(name), name, decision.Quote, decision.Evidence, ReviewTarget.Tag(name),
+                        decision.Grade, decision.Reason, decision.Detail, decision.Signals));
+                }
+                else
+                {
+                    Store(ReviewTarget.Tag(name), name);
+                    _checks.Add(new ValueCheck(
+                        ReviewTarget.Tag(name), name, decision.Quote, decision.Evidence, ReviewTarget.Tag(name),
+                        ValueGrade.Review, null, decision.Detail, decision.Signals));
+                }
             }
-            if (reply.Uncertain.Length > 0)
-                _notes.Add(new ReviewNote(ReviewNoteKind.Uncertain, Text: Text.Clean(reply.Uncertain)));
-
-            var unreadable = IsUnreadableTitle(title);
-            var decision = Text.Clean(reply.Decision);
-            return new ReviewResult(
-                Proposed(),
-                _checks,
-                _notes.Distinct().ToList(),
-                unreadable ? ReviewStatus.NeedsReview : Status(decision),
-                decision.Length > 0 ? decision : null,
-                unreadable);
         }
 
         void Add(

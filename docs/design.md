@@ -391,7 +391,7 @@ and `IChatClient`:
 
 - `POST https://api.mistral.ai/v1/chat/completions`, model `mistral-large-4-0`, `temperature: 0`, `response_format: {"type": "json_object"}`, `reasoning_effort: "high"`.
 - `max_tokens` 32,768; one extra attempt with 65,536 when `finish_reason` is `length`, independent of the ordinary attempts. Timeout 900 s.
-- **System message:** OmNom's first-pass prompt verbatim (see the handover), followed by the rules as JSON (`kontext`, `partner`, `titel`, `typen` and `felder` from the archive context, `tags` from the [tag definitions](#tags)), then the single-pass additions below.
+- **System message:** OmNom's first-pass prompt verbatim (see the handover), followed by the rules as JSON (`kontext`, `partner`, `titel`, `typen` and `felder` from the archive context, and an empty `tags` object), then the single-pass additions below. Tag rules go to the separate [tagging task](#tagging-task), not to the metadata request.
 - **User message:** `{"OCR": "<complete text>"}`, up to 600,000 characters. There is no previous title for a new scan, so `Titel bisher` is left out.
 
 Single-pass additions to the system prompt, adapted from OmNom's second-pass wording without the draft:
@@ -399,16 +399,18 @@ Single-pass additions to the system prompt, adapted from OmNom's second-pass wor
 ```text
 Korrespondent ist immer die Gegenpartei, nie die eigene Seite. Bei selbst verfassten Schreiben ist es der Empfänger. Titel und Kurzfassung dürfen nur enthalten, was das OCR hergibt. Jedes Zitat muss wörtlich im OCR stehen.
 Zusätzliche Pflichtschlüssel: "nicht_vorhanden":[] mit den Namen aus datum, korrespondent, typ, die das Dokument tatsächlich nicht hergibt, sowie "entscheidung":"".
+Tags bleiben in diesem Metadaten-Durchgang immer ein leeres Array []. Kenny entscheidet sie getrennt nach der Regelprüfung.
 entscheidung nur ausfüllen, wenn Datum, Korrespondent, Typ oder ein Betrag trotz vollständigem OCR mehrdeutig bleibt oder der Scan mehrere eigenständige Dokumente enthält und ein Mensch zwischen konkreten Möglichkeiten wählen muss. Dann als eine kurze Frage mit den Möglichkeiten formulieren, sonst leer lassen. Alle übrigen Bemerkungen, etwa zu fehlenden Angaben, Anlagen, Lesefehlern, Tags, Steuer oder Zahlungsstatus, gehören nur unter unsicher.
 ```
 
-The prompts are kept in resource files under version control (`src/Kenny.Core/Ai/Prompts`: `first-pass.txt`, `single-pass.txt`) with a prompt version number (`MetadataPrompt.Version`), which is stored with each job. A parity group (`request`) captures the request OmNom's first pass would send for synthetic texts and checks that Kenny's prompt head, rules JSON and user message are identical, except for the empty `Titel bisher` that Kenny leaves out. The fixture's tag rules are plain rule texts, which Kenny sends as OmNom does.
+The prompts are kept in resource files under version control (`src/Kenny.Core/Ai/Prompts`: `first-pass.txt`, `single-pass.txt`) with a prompt version number (`MetadataPrompt.Version`), which is stored with each job. A parity group (`request`) captures the request OmNom's first pass would send for synthetic texts and checks that Kenny's prompt head, rules JSON and user message are identical, except for the empty `Titel bisher` that Kenny leaves out and the deliberate empty `tags` object. The tagging task consumes the definitions instead.
 
 The AI reads Mistral's OCR text when there is one, otherwise Tesseract's. Before each request `AiTaskChat` reserves an estimate against the
 daily budget (about three characters per token in, the whole token limit out); afterwards the request's real tokens settle the reservation
 at the chat prices. The validated reply is stored as `ai-reply.json` in the job folder; its content never reaches the database task record
 or log. The local rule decisions are stored as names/outcomes only. A first live run on a synthetic page (2026-12-19) took 39 s with 1,023
-prompt and 4,289 completion tokens, about 0.01 USD, and all five values were found in the text.
+prompt and 4,289 completion tokens, about 0.01 USD, and all five values were found in the text. That measurement predates
+the separate tagging request; a document with candidates now has one additional chat task and reservation.
 
 ### Reply handling
 
@@ -416,6 +418,47 @@ prompt and 4,289 completion tokens, about 0.01 USD, and all five values were fou
 - Validate: a JSON object with all keys; `titel` and `kurz` non-empty strings; `tags` and `felder` arrays of objects; `entscheidung` a string. On a schema or JSON error, retry up to three times with `Korrigiere folgenden Formatfehler beim neuen Versuch: <error> . Halte das JSON-Schema exakt ein.` appended, waiting 5 × attempt seconds plus jitter.
 - HTTP: stop at once on 401, 402, 403, 404 (key, billing, model) and show the user that the AI is unavailable; retry 408, 429, 500, 502, 503, 504. A persistent 429 fails the job's analysis step with *Try again later*.
 - If analysis fails, the job still reaches the review screen with empty fields, so the user can file the document by hand. On the first start Kenny imports `context.json` after the database is migrated and refuses to start when the file is missing, unreadable or invalid; the message names the path and keys, never values. Later starts read only the PostgreSQL copy, so an external change to the file does not silently replace reviewed settings. A change on the archive-context settings page is applied to the provider in memory at once.
+
+### Tagging task
+
+Decision 28 for tags, which deliberately departs from decision 7's one request. After the metadata reply is validated and
+stored, `TagAnalyzer` makes an `AiTaskChat` task named `tag-proposal`; it has `tagging.txt` and prompt version 1. It can run
+again as `RetagAsync` from the stored OCR and metadata reply without repeating OCR or metadata analysis.
+
+- **Candidates.** Every tag with a rule or subjects that is not manual, including a yearly definition such as `Steuer JJJJ`.
+  A rule with no subjects is still a candidate. Plain vocabulary and manual tags are not sent.
+- **Request.** The system message says that every candidate needs exactly one entry; each object has `name`, concrete `tag`,
+  `urteil` (`ja`, `nein`, `unsicher`), `grund` and `beleg`. The user message is the complete OCR (the same 600,000-character
+  limit) plus the proposed title, date, correspondent, type and summary as data. Candidate definitions carry rule,
+  exclusion, subject names and terms, and reach (`direkt_betroffen` or `erwähnt`).
+- **Validation.** A reply that omits or repeats a candidate is a format error and is retried up to three times. A yes needs a
+  concrete allowed tag name and a quotation that is present word for word in the OCR. A no or unsure may have no quotation,
+  and a supplied quotation must be in the OCR. A yearly yes must contain a year from 1900 to 2099.
+- **Safe provenance.** The private provider reply is atomic `ai-tags-reply.json` in the job folder. `ai_task_checks` gets
+  only the candidate name, `Yes`/`No`/`Unsure`, and `Passage`/`NoPassage`. The prompt, OCR, reason text and quotations never
+  enter the task record or a log.
+- **Failure.** The tagging file is removed before a rerun. A no-key, budget, HTTP or format failure leaves the valid metadata
+  proposal in place and the review with no tag proposals. The metadata task is not marked failed. Tokens and actual cost
+  are added to the job's totals and to the shared daily limit.
+
+Three signals are combined independently:
+
+1. **Model:** a `ja` verdict with checked quotation.
+2. **Text:** a subject name or term, normalised and case-folded like the OmNom rules. It matches only at Unicode word
+   boundaries, so a person or customer number does not match inside a longer word or number.
+3. **Precedent:** a tag carried by up to eight similar accepted documents from the most recent 1,000 visible to the job
+   owner's account. Exact typed customer, contract and insurance identifiers score highest, followed by the same
+   correspondent and overlap of long title/summary/correspondent words. The query uses `DocumentReader.VisibleTo`;
+   inaccessible and disabled accounts contribute no precedent. Page text never leaves PostgreSQL for this decision.
+
+Two positive signals fill the tag into the review draft. One positive signal, or any tag in suggest mode, is held back and
+offered with *Use*. Manual tags never become decisions. Filled and held-back tags show the signal names, and the model's
+short reason. A tag in one category does not inherit a model's confidence: the signal count, not a self-reported confidence,
+controls the grade. The OmNom vehicle, type and inheritance checks still run over the concrete result.
+
+The result is derived again when a review opens, using the same persisted provider reply and current tag definition. A
+changed or removed definition contributes nothing; `RetagAsync` can replace the reply. This keeps a rule edit visible
+without trusting old candidates.
 
 ### Local checks (port of OmNom)
 
@@ -469,13 +512,13 @@ Decision 28. A tag is a row in `document_tags` with what the user told Kenny abo
 - **Which tags Kenny proposes.** Only a tag with a rule or subjects. Any other tag is vocabulary for people: a tag typed in a review or imported from Paperless is not proposed until it gets a rule. The people, households, communities, properties and vehicles of the archive context remain tags of their own, as in OmNom.
 - **Yearly tags.** `JJJJ` in a name stands for a year from 1900 to 2099: the definition `Steuer JJJJ` governs `Steuer 2025`. A year with a definition of its own follows that instead. A yearly definition is not offered for assignment.
 - **Status tags.** `Bezahlt` and `ToDo` record what the owner did with a document, which no text shows, so they are always manual, whatever is stored.
-- **Request.** The `tags` part of the metadata request holds every tag with a rule or subjects. A tag with only a rule is sent as its rule text, exactly as OmNom sends `tagregeln`. A tag with more is an object with the German keys `regel`, `nicht`, `betrifft` (subject to terms) and `reichweite` (one sentence). A manual tag with a rule is sent too and dropped by the checks, as in OmNom.
-- **Checks.** A proposed tag still needs a quotation that the text confirms and has to pass the OmNom tag checks. Its mode then decides: a *Suggest* tag is held back with the reason `SuggestOnly` and shown as *Suggested*; a manual tag gets `ManualOnly` and is not shown.
+- **Request.** The metadata reply's `tags` array is always empty (decision 28). The definitions are sent only to the separate [tagging task](#tagging-task).
+- **Checks.** The tagging task checks the model quotation; the combined proposal additionally passes the OmNom tag checks. One positive signal gets `OneTagSignal`; a *Suggest* definition gets `SuggestOnly`. Both are shown as *Suggested* with their independent signals. A manual tag is excluded from the task and is not shown.
 - **Import.** `tagregeln` is read on two occasions only. The migration that introduced the definitions copied the rules of the stored context, and the first import of a context file creates a tag for each rule. Both make `Bezahlt` and `ToDo` manual and start `Steuer JJJJ` and `Steuerrelevant` as suggestions; every other rule fills in, as before. After that, no change to the archive context adds, changes or removes a tag. The key stays unchanged in the stored and exported JSON, because OmNom cannot start without it.
 - **Limits.** A unique name of up to 128 characters; rule and exclusion up to 2,000 characters each; up to 40 subjects per tag with 40 terms each; subject names and terms up to 128 characters, and subject names unique within the tag. Whitespace is collapsed, and empty subjects and terms are dropped.
 - **Privacy.** Rules and terms name people and numbers. They live only in PostgreSQL and in the request to the provider, never in a log, a task record or Git.
 
-Not built yet: a separate tagging request with a verdict for every candidate tag, text matches on subject terms and precedent from similar documents (#142); a track record per tag (#143); trying a rule on accepted documents before saving it (#144). Until #142, tags come from the single metadata request, and subject terms reach the model only as part of the tag's entry.
+Not built yet: a track record per tag (#143); trying a rule on accepted documents before saving it (#144).
 
 ### Costs
 
@@ -623,7 +666,7 @@ GitHub Actions runs all tests except the paid live one on pull requests and push
 - **PDF intake:** synthetic generated PDFs cover a multi-file batch, one result per file, private SHA-256 original preservation, independent exact duplicates, bad-sibling isolation, I6 source/page identity, embedded-text reuse and OCR fallback. Multipart tests check the per-file response and antiforgery. Poppler and OCR tool tests skip clearly when those tools are unavailable.
 - **Review queue:** the next review follows the queue order and wraps around, so a skipped review comes back; *Skip* saves an incomplete draft and leaves the job in review; *Accept & next* accepts only the job on screen and continues after its place; a validation problem, a stale revision and a failed save each block both actions and keep the edits; the read-ahead review is not accepted and is refreshed after edits or an accept elsewhere.
 - **UI:** the review page renders the saved draft for editing with *Accept*, without asking Paperless, and shows its place in the queue, the shortcuts, *Skip* and the recovery count; a done job offers the next review (prerendered HTML). The archive page renders independently of job folders, links values to available source pages, and serves every original/preview through the document access check. bUnit tests cover the queue bar: the shortcuts, ignoring them while a save runs, *Skip* without another review and the keyboard module's registration.
-- **Tags:** rule tests cover the three modes, yearly definitions and the request entry of a tag with subjects; database tests cover saving, the stale-form and in-use refusals, the first import and the migration that copied the stored rules; component tests drive *Settings → Tags*. OmNom parity runs with OmNom's manual list as tag definitions.
+- **Tags:** rule tests cover the three modes, yearly definitions and the request entry of a tag with subjects; database tests cover saving, the stale-form and in-use refusals, the first import and the migration that copied the stored rules; component tests drive *Settings → Tags*. OmNom parity runs with OmNom's manual list as tag definitions and the deliberate empty `tags` object in the metadata request. Mocked chat and database tests cover one verdict per candidate, format retries, OCR boundaries, inaccessible precedents, signal combination, daily-limit failure and re-running tags from stored OCR.
 - **Correction reuse:** synthetic database tests verify that accepted D8 examples and explicit rules cannot escape the archive access predicate. Mocked metadata requests contain relevant support without changing the provider reply, and a held-out evaluator fixture reports repeated mistakes without network calls. OmNom parity still runs over the unchanged no-support path.
 
 ### Development Paperless

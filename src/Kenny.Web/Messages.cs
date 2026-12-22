@@ -115,6 +115,8 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
 
     public string For(ReviewReason reason) => Get(reason);
 
+    public string For(TagSignal signal) => Get(signal);
+
     /// <summary>The label of a checked value. Field and tag names are the archive's German names.</summary>
     public string For(ReviewTarget target)
     {

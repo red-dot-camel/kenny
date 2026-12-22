@@ -1,6 +1,7 @@
 using Bunit;
 using Kenny.Core.Jobs;
 using Kenny.Core.Rules;
+using Kenny.Core.Tags;
 using Kenny.Web.Components.Review;
 using Microsoft.AspNetCore.Components;
 
@@ -95,5 +96,27 @@ public sealed class MetadataFieldsTests : BunitContext
         editor.Find("#title").Change("Edited");
         Assert.Equal("Edited", draft.Title);
         Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void Filled_and_suggested_tags_show_their_independent_signals()
+    {
+        var draft = new ReviewDraft { Title = "Synthetic", Tags = ["Family"] };
+        var target = ReviewTarget.Tag("Family");
+        var filled = new ValueCheck(
+            target, "Family", "Erika Muster", EvidenceGrade.Verbatim, target, ValueGrade.Review, null,
+            "Erika is the recipient.", [TagSignal.Model, TagSignal.Text]);
+        var suggested = filled with { Grade = ValueGrade.HeldBack, Reason = ReviewReason.OneTagSignal, Signals = [TagSignal.Text] };
+        IEnumerable<ValueCheck> Checks(string name) => name == "Family" ? [filled] : [];
+        IEnumerable<ValueCheck> HeldBack(TargetKind kind, string? name) =>
+            kind == TargetKind.Tag ? [suggested] : [];
+
+        var editor = Render<MetadataFields>(p => p.Add(c => c.Draft, draft)
+            .Add(c => c.TagChecks, Checks)
+            .Add(c => c.HeldBackFor, HeldBack));
+
+        Assert.Contains("Signals: tagging rule, text match.", editor.Markup, StringComparison.Ordinal);
+        Assert.Contains("Signals: text match.", editor.Markup, StringComparison.Ordinal);
+        Assert.Contains("Erika is the recipient.", editor.Markup, StringComparison.Ordinal);
     }
 }

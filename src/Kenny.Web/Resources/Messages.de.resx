@@ -810,4 +810,9 @@
   <data name="TagProblem.InUse" xml:space="preserve"><value>Dokumente tragen dieses Tag noch, deshalb bleibt es.</value></data>
   <data name="ReviewSuggestion.Suggested" xml:space="preserve"><value>Vorschlag:</value></data>
   <data name="ReviewReason.SuggestOnly" xml:space="preserve"><value>Dieses Tag wird vorgeschlagen, nicht eingetragen.</value></data>
+  <data name="ReviewReason.OneTagSignal" xml:space="preserve"><value>Nur ein unabhängiges Signal spricht für dieses Tag.</value></data>
+  <data name="TagSignal.Model" xml:space="preserve"><value>Tag-Regel</value></data>
+  <data name="TagSignal.Text" xml:space="preserve"><value>OCR-Treffer</value></data>
+  <data name="TagSignal.Precedent" xml:space="preserve"><value>ähnliches akzeptiertes Dokument</value></data>
+  <data name="TagSignals.Summary" xml:space="preserve"><value>Signale: {0}.</value></data>
 </root>
