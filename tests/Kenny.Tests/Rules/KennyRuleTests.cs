@@ -183,7 +183,7 @@ public sealed class KennyRuleTests
     {
         var context = ArchiveContext.Load(Path.Combine(AppContext.BaseDirectory, "examples", "context.example.json"));
         var catalog = new TagCatalog(ContextTags.For(context));
-        TagDecision Decision(string name) => new(
+        static TagDecision Decision(string name) => new(
             name, name, EvidenceGrade.Verbatim, ValueGrade.Review, null, "Fahrzeug", "", [TagSignal.Model, TagSignal.Text], TaggingVerdictKind.Yes);
 
         var result = Reviewer.Review(Reply(), "Fahrzeug", context, catalog, [Decision("Familienauto"), Decision("Wohnmobil")]);
