@@ -6,4 +6,5 @@ public enum PaperlessImportCheckpointState
     Pending,
     Filed,
     Failed,
+    PermanentlyDeleted,
 }

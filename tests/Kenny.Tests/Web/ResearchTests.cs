@@ -3,12 +3,15 @@ using System.Text.Json;
 using Bunit;
 using Kenny.Core.Access;
 using Kenny.Core.Archive;
+using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Research;
 using Kenny.FakeScanner;
+using Kenny.Web;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -156,6 +159,7 @@ public sealed class ResearchTests
         using var context = new BunitContext();
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(workspace);
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
@@ -216,6 +220,167 @@ public sealed class ResearchTests
     }
 
     [Fact]
+    public async Task Delete_moves_only_own_documents_to_the_trash_and_the_trash_page_restores_them()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var own = new Document { OwnerId = 42, Source = "synthetic-web", SourceItemId = "own", Title = "Synthetic own document" };
+        var shared = new Document
+        {
+            OwnerId = 43,
+            Source = "synthetic-web",
+            SourceItemId = "shared",
+            Title = "Synthetic household document",
+            HouseholdVisible = true,
+        };
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.AddRange(
+                new Account
+                {
+                    Id = 42,
+                    Username = TestUser.Username,
+                    NormalizedUsername = "TESTER",
+                    DisplayName = "Test User",
+                    IsAdmin = true,
+                    SecurityStamp = "test",
+                },
+                new Account
+                {
+                    Id = 43,
+                    Username = "other",
+                    NormalizedUsername = "OTHER",
+                    DisplayName = "Other",
+                    SecurityStamp = "other",
+                });
+            db.Documents.AddRange(own, shared);
+            await db.SaveChangesAsync(Ct);
+        }
+        var workspace = app.Services.GetRequiredService<ResearchWorkspaceService>();
+        await workspace.SaveAsync(new() { SelectedIds = [own.Id, shared.Id] }, caller, Ct);
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(workspace);
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
+        context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
+        context.Services.AddOptions<KennyOptions>();
+        context.Services.AddSingleton<DateDisplay>();
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.Contains("2 selected", page.Markup, StringComparison.Ordinal));
+
+        await page.FindAll("button").Single(b => b.TextContent == "Delete…").ClickAsync();
+        var dialog = page.Find("[data-delete-modal]");
+        Assert.Contains("Selected documents: 2", dialog.TextContent, StringComparison.Ordinal);
+        Assert.Contains("They go to the trash", dialog.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Only the owner can move a document to the trash", dialog.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("permanent", dialog.TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.True(page.Find("[data-move-to-trash]").HasAttribute("disabled"));
+        await page.Find("[data-delete-cancel]").ClickAsync();
+        Assert.Empty(page.FindAll("[data-delete-modal]"));
+
+        await page.Find("input[aria-label='Select Synthetic household document']").ChangeAsync(false);
+        await page.FindAll("button").Single(b => b.TextContent == "Delete…").ClickAsync();
+        Assert.Contains("Selected documents: 1", page.Find("[data-delete-modal]").TextContent, StringComparison.Ordinal);
+        await page.Find("[data-move-to-trash]").ClickAsync();
+
+        page.WaitForAssertion(() => Assert.Contains("The selected documents were moved to the trash.", page.Markup,
+            StringComparison.Ordinal));
+        Assert.Empty(page.FindAll("[data-delete-modal]"));
+        Assert.DoesNotContain("Synthetic own document", page.Markup, StringComparison.Ordinal);
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            Assert.NotNull((await db.Documents.SingleAsync(d => d.Id == own.Id, Ct)).TrashedAt);
+            Assert.Null((await db.Documents.SingleAsync(d => d.Id == shared.Id, Ct)).TrashedAt);
+        }
+
+        var trash = context.Render<TrashPage>(p => p.AddCascadingValue(authentication));
+        trash.WaitForAssertion(() => Assert.Contains("Synthetic own document", trash.Markup, StringComparison.Ordinal));
+        Assert.Contains("An administrator can remove the trash permanently", trash.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Synthetic household document", trash.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(trash.FindAll("button"), b => b.TextContent.Contains("permanent", StringComparison.OrdinalIgnoreCase));
+        await trash.Find("input[aria-label='Select Synthetic own document']").ChangeAsync(true);
+        await trash.FindAll("button").Single(b => b.TextContent == "Restore").ClickAsync();
+
+        trash.WaitForAssertion(() => Assert.Contains("The trash is empty.", trash.Markup, StringComparison.Ordinal));
+        Assert.Contains("The selected documents were restored.", trash.Find("p[role='status']").TextContent, StringComparison.Ordinal);
+        await using var after = await databases.CreateDbContextAsync(Ct);
+        Assert.Null((await after.Documents.SingleAsync(d => d.Id == own.Id, Ct)).TrashedAt);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refused_trash_action_shows_the_reason_and_refreshes_the_revision_for_a_retry(bool restore)
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var document = new Document
+        {
+            OwnerId = caller.Id,
+            Source = "synthetic-web",
+            SourceItemId = "stale-revision",
+            Title = "Synthetic document",
+            TrashedAt = restore ? DateTimeOffset.UtcNow : null,
+        };
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = caller.Id,
+                Username = TestUser.Username,
+                NormalizedUsername = "TESTER",
+                DisplayName = "Test User",
+                IsAdmin = true,
+                SecurityStamp = "test",
+            });
+            db.Documents.Add(document);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var workspace = app.Services.GetRequiredService<ResearchWorkspaceService>();
+        if (!restore)
+            await workspace.SaveAsync(new() { SelectedIds = [document.Id] }, caller, Ct);
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(workspace);
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
+        context.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+        context.Services.AddOptions<KennyOptions>();
+        context.Services.AddSingleton<DateDisplay>();
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        IRenderedComponent<IComponent> page =
+            restore ? context.Render<TrashPage>(p => p.AddCascadingValue(authentication))
+                : context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.Contains("Synthetic document", page.Markup, StringComparison.Ordinal));
+        if (restore)
+            await page.Find("input[aria-label='Select Synthetic document']").ChangeAsync(true);
+        else
+            await page.FindAll("button").Single(b => b.TextContent == "Delete…").ClickAsync();
+
+        await using var update = await databases.CreateDbContextAsync(Ct);
+        await update.Documents.Where(d => d.Id == document.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(d => d.Revision, d => d.Revision + 1), Ct);
+        await ConfirmAsync();
+
+        Assert.Empty(page.FindAll("[data-delete-modal]"));
+        Assert.Contains("The selection changed", page.Find("p[role='alert']").TextContent, StringComparison.Ordinal);
+        Assert.Equal(restore, await update.Documents.AnyAsync(d => d.Id == document.Id && d.TrashedAt != null, Ct));
+
+        if (!restore)
+            await page.FindAll("button").Single(b => b.TextContent == "Delete…").ClickAsync();
+        await ConfirmAsync();
+        Assert.Equal(!restore, await update.Documents.AnyAsync(d => d.Id == document.Id && d.TrashedAt != null, Ct));
+        Assert.Empty(page.FindAll("p[role='alert']"));
+
+        Task ConfirmAsync() => restore
+            ? page.FindAll("button").Single(b => b.TextContent == "Restore").ClickAsync()
+            : page.Find("[data-move-to-trash]").ClickAsync();
+    }
+
+    [Fact]
     public async Task Changing_filters_immediately_updates_results_and_preserves_pending_text_and_selection()
     {
         await using var app = new KennyWebFactory(Settings);
@@ -265,6 +430,7 @@ public sealed class ResearchTests
         using var context = new BunitContext();
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(workspace);
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));

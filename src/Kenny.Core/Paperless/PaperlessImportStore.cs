@@ -103,8 +103,33 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
         checkpoint.Problem = null;
         var otherPending = await db.Set<PaperlessImportCheckpoint>().AnyAsync(c => c.JobId == jobId
             && (c.SourceItemId != itemId || c.SourcePart != part)
-            && c.State != PaperlessImportCheckpointState.Filed, cancellationToken);
+            && c.State != PaperlessImportCheckpointState.Filed
+            && c.State != PaperlessImportCheckpointState.PermanentlyDeleted,
+            cancellationToken);
         if (!otherPending)
+        {
+            var job = await db.PaperlessImportJobs.SingleAsync(j => j.Id == jobId, cancellationToken);
+            job.State = PaperlessImportJobState.Completed;
+            job.Updated = time.GetUtcNow();
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task PermanentlyDeletedAsync(
+        Guid jobId, string itemId, int part, CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        var checkpoint = await db.Set<PaperlessImportCheckpoint>()
+            .SingleAsync(c => c.JobId == jobId && c.SourceItemId == itemId && c.SourcePart == part, cancellationToken);
+        checkpoint.State = PaperlessImportCheckpointState.PermanentlyDeleted;
+        checkpoint.DocumentId = null;
+        checkpoint.Completed = time.GetUtcNow();
+        checkpoint.Problem = null;
+        if (!await db.Set<PaperlessImportCheckpoint>().AnyAsync(c => c.JobId == jobId
+            && (c.SourceItemId != itemId || c.SourcePart != part)
+            && c.State != PaperlessImportCheckpointState.Filed
+            && c.State != PaperlessImportCheckpointState.PermanentlyDeleted,
+            cancellationToken))
         {
             var job = await db.PaperlessImportJobs.SingleAsync(j => j.Id == jobId, cancellationToken);
             job.State = PaperlessImportJobState.Completed;
@@ -179,7 +204,8 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
         var blocking = job.Issues.Any(IsBlocking);
         var reconciled = job.State == PaperlessImportJobState.Completed && !blocking
             && documents.Count == job.ExpectedDocuments
-            && job.Checkpoints.All(c => c.State == PaperlessImportCheckpointState.Filed);
+            && job.Checkpoints.All(c => c.State is PaperlessImportCheckpointState.Filed
+                or PaperlessImportCheckpointState.PermanentlyDeleted);
         return new(
             job.Id,
             job.State,
@@ -188,6 +214,7 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
             documents.Count,
             job.Checkpoints.Count(c => c.State == PaperlessImportCheckpointState.Failed),
             job.Checkpoints.Count(c => c.State == PaperlessImportCheckpointState.Pending),
+            job.Checkpoints.Count(c => c.State == PaperlessImportCheckpointState.PermanentlyDeleted),
             job.ExpectedOriginalReferences,
             reconciled ? documents.Sum(d => d.Assets.Count(a => a.Kind == Documents.DocumentAssetKind.Original)) : 0,
             job.ExpectedDistinctOriginals,
@@ -210,7 +237,8 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
     {
         var job = await db.PaperlessImportJobs.Include(j => j.Checkpoints)
             .SingleAsync(j => j.Id == jobId, cancellationToken);
-        if (job.Checkpoints.All(c => c.State == PaperlessImportCheckpointState.Filed))
+        if (job.Checkpoints.All(c => c.State is PaperlessImportCheckpointState.Filed
+            or PaperlessImportCheckpointState.PermanentlyDeleted))
         {
             job.State = PaperlessImportJobState.Completed;
             job.Updated = now;

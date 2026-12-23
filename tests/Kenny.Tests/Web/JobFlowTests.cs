@@ -6,6 +6,8 @@ using ImageMagick;
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
+using Kenny.Core.Data;
+using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Tags;
 using Kenny.Tests.Escl;
@@ -17,6 +19,7 @@ using Kenny.Web.Components.Pages;
 using Kenny.Web.Components.Review;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -144,6 +147,7 @@ public sealed partial class JobFlowTests
         context.Services.AddSingleton(app.Services.GetRequiredService<JobRunner>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobFolders>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentReader>());
         context.Services.AddSingleton(app.Services.GetRequiredService<ReviewDrafts>());
         context.Services.AddSingleton(app.Services.GetRequiredService<ReviewNavigator>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobProcessor>());
@@ -154,8 +158,10 @@ public sealed partial class JobFlowTests
         return context.Render<JobPage>(p => p.Add(c => c.Id, id).AddCascadingValue(authentication));
     }
 
-    [Fact]
-    public async Task Done_job_shows_its_filed_archive_document_identifier()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Done_job_shows_the_archive_identifier_only_when_visible(bool trash)
     {
         await using var scanner = new FakeScannerFactory();
         await using var app = new KennyWebFactory(Settings, scanner);
@@ -176,11 +182,56 @@ public sealed partial class JobFlowTests
             Updated = DateTimeOffset.UtcNow,
         }, Ct);
 
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 42,
+                Username = TestUser.Username,
+                NormalizedUsername = "TESTER",
+                DisplayName = "Test User",
+                IsAdmin = true,
+                SecurityStamp = "test",
+            });
+            db.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            db.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = 42,
+                Source = "scan",
+                SourceItemId = id,
+                Title = "Synthetic filed scan",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
         var html = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
 
         Assert.Contains("Archive document", html, StringComparison.Ordinal);
         Assert.Contains(documentId.ToString(), html, StringComparison.Ordinal);
         Assert.DoesNotContain($"/documents/{documentId}", html, StringComparison.Ordinal);
+
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            var document = db.Documents.Where(d => d.Id == documentId);
+            if (trash)
+                await document.ExecuteUpdateAsync(set => set.SetProperty(d => d.TrashedAt, DateTimeOffset.UtcNow), Ct);
+            else
+                await document.ExecuteUpdateAsync(set => set.SetProperty(d => d.OwnerId, 43), Ct);
+        }
+        var unavailable = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
+
+        Assert.Contains("The archived document is not available to you.", unavailable, StringComparison.Ordinal);
+        Assert.DoesNotContain(documentId.ToString(), unavailable, StringComparison.Ordinal);
+        Assert.DoesNotContain("Synthetic filed scan", unavailable, StringComparison.Ordinal);
     }
 
     [Fact]

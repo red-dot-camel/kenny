@@ -119,6 +119,13 @@ public sealed class PaperlessImporter(
         }
         var entry = plan.Documents.Single(e =>
             e.Source.ItemId == checkpoint.SourceItemId && e.Source.Part == checkpoint.SourcePart);
+        if ((await writer.LookupAsync(entry.Source, cancellationToken).ConfigureAwait(false)).State
+            == DocumentSourceState.PermanentlyDeleted)
+        {
+            await _store.PermanentlyDeletedAsync(
+                jobId, checkpoint.SourceItemId, checkpoint.SourcePart, cancellationToken).ConfigureAwait(false);
+            return (true, vocabulary);
+        }
         var problem = "execution-failed";
         try
         {
@@ -148,6 +155,12 @@ public sealed class PaperlessImporter(
         catch (OperationCanceledException)
         {
             throw;
+        }
+        catch (DocumentSourcePermanentlyDeletedException)
+        {
+            await _store.PermanentlyDeletedAsync(
+                jobId, checkpoint.SourceItemId, checkpoint.SourcePart, cancellationToken).ConfigureAwait(false);
+            return (true, vocabulary);
         }
         catch (Exception)
         {

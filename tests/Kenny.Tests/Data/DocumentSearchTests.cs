@@ -1,8 +1,10 @@
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
+using Kenny.Core.Archive;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
+using Kenny.Core.Research;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -291,6 +293,43 @@ public sealed class DocumentSearchTests
         var semantic = hybrid.Single(hit => hit.DocumentId == answer.Id);
         AssertPassage(semantic, page);
         Assert.False(Assert.IsType<DocumentSearchHit.Passage>(semantic.Match).Spans.Single().Highlighted);
+    }
+
+    [Fact]
+    public async Task Semantic_search_hides_a_trashed_document_until_it_is_restored()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var storage = new TempFolder();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var caller = Session(owner);
+        var document = NewDocument(owner, "Synthetic energy evidence", "trash-semantic");
+        AddPage(document, "Photovoltaic modules were recorded on the south elevation.");
+        var other = NewDocument(owner, "Synthetic energy evidence", "other-semantic");
+        AddPage(other, "Photovoltaic panels were recorded on the north elevation.");
+        db.Documents.AddRange(document, other);
+        await db.SaveChangesAsync(Ct);
+        var options = new Monitor();
+        var generator = new SyntheticEmbeddingGenerator();
+        var tasks = new AiTaskEmbeddings(generator, new Spending(database, options, TimeProvider.System), options);
+        var index = new DocumentEmbeddingIndex(database, tasks, TimeProvider.System);
+        Assert.Equal(2, await index.IndexAsync(document.Id, caller, Ct));
+        Assert.Equal(2, await index.IndexAsync(other.Id, caller, Ct));
+        var search = new DocumentSearch(database, tasks);
+        var request = new DocumentSearchRequest { Text = "rooftop module" };
+        Assert.Empty(await new DocumentSearch(database).SearchAsync(request, caller, Ct));
+        Assert.Equal(2, (await search.SearchAsync(request, caller, Ct)).Count);
+
+        var workspace = new ResearchWorkspaceService(database, search,
+            new ArchiveBlobStore(Path.Combine(storage.Path, "archive")), TimeProvider.System);
+        await workspace.SaveAsync(new() { SelectedIds = [document.Id] }, caller, Ct);
+        var deletion = new DocumentDeletionService(database, TimeProvider.System);
+        DocumentMutationSelection[] expected = [new(document.Id, document.Revision)];
+        Assert.Equal(DocumentDeletionStatus.Succeeded, (await deletion.MoveSelectionToTrashAsync(expected, caller, Ct)).Status);
+
+        Assert.Equal(other.Id, Assert.Single(await search.SearchAsync(request, caller, Ct)).DocumentId);
+        Assert.Equal(DocumentDeletionStatus.Succeeded, (await deletion.RestoreAsync(expected, caller, Ct)).Status);
+        Assert.Contains(await search.SearchAsync(request, caller, Ct), hit => hit.DocumentId == document.Id);
     }
 
     [Fact]

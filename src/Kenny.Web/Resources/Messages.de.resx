@@ -178,6 +178,7 @@
   <data name="Navigation.Home" xml:space="preserve"><value>Startseite</value></data>
   <data name="Navigation.Inbox" xml:space="preserve"><value>Posteingang</value></data>
   <data name="Navigation.Research" xml:space="preserve"><value>Recherche</value></data>
+  <data name="Navigation.Trash" xml:space="preserve"><value>Papierkorb</value></data>
   <data name="Navigation.History" xml:space="preserve"><value>Verlauf</value></data>
   <data name="Navigation.MyAccount" xml:space="preserve"><value>Mein Konto</value></data>
   <data name="Navigation.Settings" xml:space="preserve"><value>Einstellungen</value></data>
@@ -417,6 +418,8 @@
   <data name="Metadata.RemoveNamed" xml:space="preserve"><value>{0} entfernen</value></data>
   <data name="Metadata.AddTag" xml:space="preserve"><value>Tag hinzufügen…</value></data>
   <data name="Metadata.DocumentType" xml:space="preserve"><value>Dokumenttyp</value></data>
+  <data name="Metadata.OtherType" xml:space="preserve"><value>Anderer Typ…</value></data>
+  <data name="Metadata.OtherTypeName" xml:space="preserve"><value>Name des anderen Typs</value></data>
   <data name="Metadata.AddField" xml:space="preserve"><value>Feld hinzufügen</value></data>
   <data name="Metadata.SearchFields" xml:space="preserve"><value>Felder durchsuchen</value></data>
   <data name="Metadata.SearchPlaceholder" xml:space="preserve"><value>Metadatenfelder durchsuchen</value></data>
@@ -472,6 +475,7 @@
   <data name="Job.AcceptedOn" xml:space="preserve"><value>Angenommen am {0}.</value></data>
   <data name="Job.AcceptedByOn" xml:space="preserve"><value>Angenommen von {0} am {1}.</value></data>
   <data name="Job.ArchiveStored" xml:space="preserve"><value>Das unabhängige Archivdokument ist mit Originalen, Ableitungen, geprüften Werten und Belegen gespeichert.</value></data>
+  <data name="Job.ArchiveUnavailable" xml:space="preserve"><value>Das archivierte Dokument ist für dich nicht verfügbar. Es könnte nur für ein anderes Konto sichtbar sein, im Papierkorb liegen oder endgültig entfernt worden sein.</value></data>
   <data name="Job.FetchNext" xml:space="preserve"><value>Nächstes Papier holen</value></data>
   <data name="Job.ArchiveDocument" xml:space="preserve"><value>Archivdokument</value></data>
   <data name="Job.Discarded" xml:space="preserve"><value>Dieser Auftrag wurde verworfen.</value></data>
@@ -651,7 +655,7 @@
   <data name="Research.InvalidDateRange" xml:space="preserve"><value>Das Anfangsdatum darf nicht nach dem Enddatum liegen.</value></data>
   <data name="Research.FindTag" xml:space="preserve"><value>Tag finden</value></data>
   <data name="Research.MatchEveryTag" xml:space="preserve"><value>Dokumente müssen jedem ausgewählten Tag entsprechen.</value></data>
-  <data name="Research.ClearSelection" xml:space="preserve"><value>Auswahl löschen</value></data>
+  <data name="Research.ClearSelection" xml:space="preserve"><value>Auswahl aufheben</value></data>
   <data name="Research.Reset" xml:space="preserve"><value>Zurücksetzen</value></data>
   <data name="Research.ActiveFilters" xml:space="preserve"><value>Aktive Filter</value></data>
   <data name="Research.RemoveSearchFilter" xml:space="preserve"><value>Suchtextfilter entfernen</value></data>
@@ -701,6 +705,24 @@
   <data name="Research.Group.Month" xml:space="preserve"><value>Monat</value></data>
   <data name="Research.Group.NoType" xml:space="preserve"><value>Kein Dokumenttyp</value></data>
   <data name="Research.Group.All" xml:space="preserve"><value>Alle Ergebnisse</value></data>
+  <data name="Deletion.Open" xml:space="preserve"><value>Löschen…</value></data>
+  <data name="Deletion.Title" xml:space="preserve"><value>Ausgewählte Dokumente löschen</value></data>
+  <data name="Deletion.SelectedCount" xml:space="preserve"><value>Ausgewählte Dokumente: {0}</value></data>
+  <data name="Deletion.TrashHint" xml:space="preserve"><value>Sie kommen in den Papierkorb und verschwinden aus Suche, Recherche und Frag Kenny. Du kannst sie dort jederzeit wiederherstellen, bis eine Administratorin oder ein Administrator den Papierkorb leert.</value></data>
+  <data name="Deletion.MoveToTrash" xml:space="preserve"><value>In den Papierkorb</value></data>
+  <data name="Deletion.OwnerOnly" xml:space="preserve"><value>Nur die Eigentümerin oder der Eigentümer kann ein Dokument in den Papierkorb verschieben oder wiederherstellen, und die Auswahl enthält ein Dokument einer anderen Person. Nichts wurde geändert.</value></data>
+  <data name="Deletion.SelectionChanged" xml:space="preserve"><value>Die Auswahl hat sich geändert oder auf ein Dokument kann nicht mehr zugegriffen werden. Auswahl prüfen und erneut versuchen. Nichts wurde geändert.</value></data>
+  <data name="Deletion.NotTrashed" xml:space="preserve"><value>Ein ausgewähltes Dokument ist nicht mehr im Papierkorb. Nichts wurde geändert.</value></data>
+  <data name="Deletion.Unavailable" xml:space="preserve"><value>Die Dokumente konnten nicht verschoben werden. Nichts wurde geändert.</value></data>
+  <data name="Deletion.Succeeded" xml:space="preserve"><value>Die ausgewählten Dokumente wurden in den Papierkorb verschoben.</value></data>
+  <data name="Trash.Title" xml:space="preserve"><value>Papierkorb</value></data>
+  <data name="Trash.Hint" xml:space="preserve"><value>Deine eigenen Dokumente im Papierkorb. Wiederherstellen holt sie ins Archiv zurück. Eine Administratorin oder ein Administrator kann den Papierkorb in den Einstellungen endgültig leeren.</value></data>
+  <data name="Trash.Unavailable" xml:space="preserve"><value>Der Papierkorb ist für das angemeldete Konto nicht verfügbar.</value></data>
+  <data name="Trash.Empty" xml:space="preserve"><value>Der Papierkorb ist leer.</value></data>
+  <data name="Trash.SelectAll" xml:space="preserve"><value>Alle auswählen</value></data>
+  <data name="Trash.Restore" xml:space="preserve"><value>Wiederherstellen</value></data>
+  <data name="Trash.TrashedAt" xml:space="preserve"><value>in den Papierkorb verschoben {0}</value></data>
+  <data name="Trash.Succeeded" xml:space="preserve"><value>Die ausgewählten Dokumente wurden wiederhergestellt.</value></data>
   <data name="Maintenance.Title" xml:space="preserve"><value>Wartung</value></data>
   <data name="Maintenance.Heading" xml:space="preserve"><value>Archivwartung</value></data>
   <data name="Maintenance.Intro" xml:space="preserve"><value>Eine gewichtete Momentaufnahme prüfen, Vorschläge einzeln entscheiden und später fortfahren, ohne Entscheidungen zu wiederholen.</value></data>
@@ -867,4 +889,20 @@
   <data name="Tags.TrialDone" xml:space="preserve"><value>{0} Dokumente mit {1} Anfragen für {2} geprüft.</value></data>
   <data name="Tags.TrialHasTag" xml:space="preserve"><value>trägt das Tag</value></data>
   <data name="Tags.TrialNoTag" xml:space="preserve"><value>trägt das Tag nicht</value></data>
+  <data name="GarbageCollection.Title" xml:space="preserve"><value>Papierkorb leeren</value></data>
+  <data name="GarbageCollection.Intro" xml:space="preserve"><value>Entfernt alle Dokumente in den Papierkörben aller Konten endgültig, mit ihren Dateien und den angenommenen Scan-Aufträgen, die nur zu diesen Dokumenten gehören. Das lässt sich nicht rückgängig machen.</value></data>
+  <data name="GarbageCollection.Hint" xml:space="preserve"><value>Kenny sperrt sich dafür: Warte, bis laufende Arbeit fertig ist, und beende andere Kenny-Prozesse an dieser Datenbank. Nicht zwischen der nächtlichen Datenbanksicherung und der Dateisicherung ausführen. Ausgaben, Korrekturregeln und Vokabular bleiben erhalten.</value></data>
+  <data name="GarbageCollection.Unavailable" xml:space="preserve"><value>Das Leeren des Papierkorbs ist nur für Administratoren verfügbar.</value></data>
+  <data name="GarbageCollection.Documents" xml:space="preserve"><value>Dokumente im Papierkorb: {0}</value></data>
+  <data name="GarbageCollection.Jobs" xml:space="preserve"><value>Zugehörige Scan-Aufträge: {0}</value></data>
+  <data name="GarbageCollection.Leftovers" xml:space="preserve"><value>Reste eines unterbrochenen Laufs: {0}</value></data>
+  <data name="GarbageCollection.Nothing" xml:space="preserve"><value>Es gibt nichts zu entfernen.</value></data>
+  <data name="GarbageCollection.Confirmation" xml:space="preserve"><value>Zur Bestätigung {0} eingeben</value></data>
+  <data name="GarbageCollection.Run" xml:space="preserve"><value>Endgültig entfernen</value></data>
+  <data name="GarbageCollection.Completed" xml:space="preserve"><value>Endgültig entfernt. Dokumente: {0}, Scan-Aufträge: {1}, Dateien: {2}.</value></data>
+  <data name="GarbageCollection.CompletedWithLeftovers" xml:space="preserve"><value>Endgültig entfernt. Dokumente: {0}, Scan-Aufträge: {1}. Dateien oder Ordner, die sich nicht löschen ließen: {2}. Prüfe die Serverprotokolle und starte das Leeren erneut.</value></data>
+  <data name="GarbageCollection.Busy" xml:space="preserve"><value>Es läuft noch Arbeit oder ein anderer Kenny-Prozess ist verbunden. Nichts wurde geändert. Versuche es danach erneut.</value></data>
+  <data name="GarbageCollection.Refused" xml:space="preserve"><value>Das Leeren wurde abgelehnt. Prüfe deine Administratorrechte und die Bestätigung. Nichts wurde geändert.</value></data>
+  <data name="GarbageCollection.Changed" xml:space="preserve"><value>Der Papierkorb hat sich seit der Anzeige geändert. Nichts wurde geändert. Prüfe die neuen Zahlen und versuche es erneut.</value></data>
+  <data name="GarbageCollection.Failed" xml:space="preserve"><value>Das Leeren ist fehlgeschlagen. Prüfe die Serverprotokolle und starte es erneut; ein unterbrochener Lauf wird zuerst abgeschlossen.</value></data>
 </root>

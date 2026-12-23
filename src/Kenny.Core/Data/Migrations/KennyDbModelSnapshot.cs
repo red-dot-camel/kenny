@@ -337,6 +337,41 @@ namespace Kenny.Core.Data.Migrations
                     b.ToTable("costs", (string)null);
                 });
 
+            modelBuilder.Entity("Kenny.Core.Archive.PendingRemoval", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("Recorded")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pending_removals");
+
+                    b.HasIndex("Kind", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pending_removals_kind_key");
+
+                    b.ToTable("pending_removals", (string)null);
+                });
+
             modelBuilder.Entity("Kenny.Core.Documents.Correspondent", b =>
                 {
                     b.Property<int>("Id")
@@ -360,6 +395,43 @@ namespace Kenny.Core.Data.Migrations
                         .HasDatabaseName("ix_correspondents_name");
 
                     b.ToTable("correspondents", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.DeletedDocumentSource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceItemId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("source_item_id");
+
+                    b.Property<int>("SourcePart")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_part");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_source_tombstones");
+
+                    b.HasIndex("Source", "SourceItemId", "SourcePart")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_source_tombstones_source_source_item_id_source_part");
+
+                    b.ToTable("document_source_tombstones", (string)null);
                 });
 
             modelBuilder.Entity("Kenny.Core.Documents.Document", b =>
@@ -435,6 +507,10 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("title");
 
+                    b.Property<DateTimeOffset?>("TrashedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("trashed_at");
+
                     b.Property<int?>("TypeId")
                         .HasColumnType("integer")
                         .HasColumnName("type_id");
@@ -468,6 +544,9 @@ namespace Kenny.Core.Data.Migrations
 
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_documents_owner_id");
+
+                    b.HasIndex("TrashedAt")
+                        .HasDatabaseName("ix_documents_trashed_at");
 
                     b.HasIndex("TypeId")
                         .HasDatabaseName("ix_documents_type_id");

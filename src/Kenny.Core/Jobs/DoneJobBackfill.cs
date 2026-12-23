@@ -35,8 +35,11 @@ public sealed class DoneJobBackfill(
     async Task<DoneJobBackfillReport.Entry> BackfillAsync(Job job, CancellationToken cancellationToken)
     {
         var source = new DocumentDetails.SourceLink("scan", job.Id, 1);
-        if (await FindDocumentAsync(source, cancellationToken).ConfigureAwait(false) is { } existing)
-            return Entry(job.Id, DoneJobBackfillReport.FilingOutcome.AlreadyFiled, existing, []);
+        var lookup = await writer.LookupAsync(source, cancellationToken).ConfigureAwait(false);
+        if (lookup.State == DocumentSourceState.Filed)
+            return Entry(job.Id, DoneJobBackfillReport.FilingOutcome.AlreadyFiled, lookup.DocumentId, []);
+        if (lookup.State == DocumentSourceState.PermanentlyDeleted)
+            return Entry(job.Id, DoneJobBackfillReport.FilingOutcome.PermanentlyDeleted, null, []);
 
         var issues = new List<DoneJobBackfillReport.Issue>();
         var draft = await ReadDraftAsync(job.Id, issues, cancellationToken).ConfigureAwait(false);
@@ -106,14 +109,6 @@ public sealed class DoneJobBackfill(
             foreach (var stream in streams)
                 await stream.DisposeAsync().ConfigureAwait(false);
         }
-    }
-
-    async Task<Guid?> FindDocumentAsync(DocumentDetails.SourceLink source, CancellationToken cancellationToken)
-    {
-        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return await db.Documents.Where(document => document.Source == source.Namespace
-                && document.SourceItemId == source.ItemId && document.SourcePart == source.Part)
-            .Select(document => (Guid?)document.Id).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
     }
 
     async Task<int?> FindOwnerAsync(string username, CancellationToken cancellationToken)

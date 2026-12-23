@@ -245,12 +245,12 @@ public sealed partial class DevelopmentReset(
             || Overlaps(jobs, export) || Overlaps(archive, export)
             || protectedFiles.Any(path => Contains(jobs, path) || Contains(archive, path)))
             throw new InvalidOperationException("Document storage paths are unsafe for a development reset.");
-        CheckAncestors(jobs);
-        CheckAncestors(archive);
-        CheckAncestors(keys);
-        CheckAncestors(export);
+        StoragePathSafety.CheckAncestors(jobs);
+        StoragePathSafety.CheckAncestors(archive);
+        StoragePathSafety.CheckAncestors(keys);
+        StoragePathSafety.CheckAncestors(export);
         foreach (var path in protectedFiles)
-            CheckAncestors(path);
+            StoragePathSafety.CheckAncestors(path);
         return (jobs, archive);
     }
 
@@ -264,17 +264,6 @@ public sealed partial class DevelopmentReset(
 
     static bool Overlaps(string first, string second) => Contains(first, second) || Contains(second, first);
 
-    static void CheckAncestors(string path)
-    {
-        for (var current = path; current is not null; current = Path.GetDirectoryName(current))
-        {
-            if (new FileInfo(current).LinkTarget is not null
-                || (Directory.Exists(current) || File.Exists(current))
-                && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Document storage cannot contain symbolic links.");
-        }
-    }
-
     static List<string> JobFoldersToDelete(string root)
     {
         if (!Directory.Exists(root))
@@ -284,24 +273,10 @@ public sealed partial class DevelopmentReset(
         {
             if (!JobFolders.IsValidId(Path.GetFileName(entry)) || !Directory.Exists(entry))
                 throw new IOException("Unexpected entry in the jobs folder.");
-            CheckTree(entry);
+            StoragePathSafety.CheckDirectoryTree(entry);
             folders.Add(entry);
         }
         return folders;
-    }
-
-    static void CheckTree(string folder)
-    {
-        if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("Job storage cannot contain symbolic links.");
-        foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
-        {
-            var attributes = File.GetAttributes(entry);
-            if ((attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Job storage cannot contain symbolic links.");
-            if ((attributes & FileAttributes.Directory) != 0)
-                CheckTree(entry);
-        }
     }
 
     static List<string> BlobFilesToDelete(string root)

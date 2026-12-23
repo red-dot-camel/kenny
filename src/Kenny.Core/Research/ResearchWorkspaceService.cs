@@ -145,7 +145,15 @@ public sealed class ResearchWorkspaceService(
                 .Select(t => new DocumentDetails.Label(t.Id, t.Name)).ToListAsync(cancellationToken).ConfigureAwait(false),
             await db.Set<DocumentTag>().AsNoTracking().OrderBy(t => t.Name)
                 .Select(t => new DocumentDetails.Label(t.Id, t.Name)).ToListAsync(cancellationToken).ConfigureAwait(false));
-        return new(normalized, options, Group(previews, normalized.GroupBy), previews.Length);
+        var selected = normalized.SelectedIds.Count == 0
+            ? []
+            : await DocumentReader.VisibleTo(db, caller).AsNoTracking()
+                .Where(d => normalized.SelectedIds.Contains(d.Id))
+                .Select(d => new ResearchSelectedDocument(d.Id, d.Title, d.Revision, d.OwnerId == caller.Id))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var selectedById = selected.ToDictionary(document => document.Id);
+        var orderedSelection = normalized.SelectedIds.Where(selectedById.ContainsKey).Select(id => selectedById[id]).ToArray();
+        return new(normalized, options, Group(previews, normalized.GroupBy), previews.Length, orderedSelection);
     }
 
     async Task<ResearchWorkspaceState> NormalizeSelectionAsync(
@@ -187,7 +195,7 @@ public sealed class ResearchWorkspaceService(
 
     async Task SaveStateAsync(ResearchWorkspaceState state, int accountId, CancellationToken cancellationToken)
     {
-        var json = JsonSerializer.Serialize(state, Json);
+        var json = WriteState(state);
         var changed = time.GetUtcNow();
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -198,7 +206,9 @@ public sealed class ResearchWorkspaceService(
             """, cancellationToken).ConfigureAwait(false);
     }
 
-    static ResearchWorkspaceState ReadState(string json)
+    internal static string WriteState(ResearchWorkspaceState state) => JsonSerializer.Serialize(state, Json);
+
+    internal static ResearchWorkspaceState ReadState(string json)
     {
         var state = JsonSerializer.Deserialize<ResearchWorkspaceState>(json, Json)
             ?? throw new InvalidDataException("The research workspace state is invalid.");

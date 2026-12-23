@@ -2,7 +2,10 @@ using Npgsql;
 
 namespace Kenny.Core.Data;
 
-/// <summary>Coordinates a development reset with other Kenny processes using the same database.</summary>
+/// <summary>
+/// Coordinates exclusive maintenance (a development reset or a garbage collection) with other Kenny processes using
+/// the same database.
+/// </summary>
 public sealed class DatabaseLease : IAsyncDisposable
 {
     const long LockId = 0x4b454e4e59525354;
@@ -20,7 +23,7 @@ public sealed class DatabaseLease : IAsyncDisposable
             await using var command = new NpgsqlCommand("SELECT pg_try_advisory_lock_shared(@id)", connection);
             command.Parameters.AddWithValue("id", LockId);
             if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
-                throw new InvalidOperationException("The database is being reset by another Kenny process.");
+                throw new InvalidOperationException("The database is under exclusive maintenance by another Kenny process.");
             return new DatabaseLease(connection);
         }
         catch
@@ -42,7 +45,7 @@ public sealed class DatabaseLease : IAsyncDisposable
         await using var command = new NpgsqlCommand("SELECT pg_advisory_unlock(@id)", _connection);
         command.Parameters.AddWithValue("id", LockId);
         if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
-            throw new InvalidOperationException("The database reset lock was lost.");
+            throw new InvalidOperationException("The exclusive maintenance lock was lost.");
     }
 
     public ValueTask DisposeAsync() => _connection.DisposeAsync();
