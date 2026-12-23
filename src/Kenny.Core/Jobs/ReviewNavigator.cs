@@ -91,6 +91,9 @@ public sealed partial class ReviewNavigator(
         var stored = await drafts.GetAsync(job.Id, cancellationToken).ConfigureAwait(false);
         if (stored is null)
             return null;
+        // A tagging run may have ended since the preload.
+        if (job.Updated != snapshot.Job.Updated)
+            snapshot = snapshot with { Proposal = await processor.ProposalAsync(job.Id, cancellationToken).ConfigureAwait(false) };
         return stored.Revision == snapshot.Draft.Revision
             ? snapshot with { Job = job }
             : snapshot with { Job = job, Draft = stored, DraftStatus = DraftSaveStatus.Saved };

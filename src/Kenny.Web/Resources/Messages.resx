@@ -459,6 +459,11 @@
   <data name="Job.AcceptNextTitle" xml:space="preserve"><value>Save, accept and open the next review (Ctrl+Enter)</value></data>
   <data name="Job.AnalyseAgainConfirm" xml:space="preserve"><value>Ask Mistral again? This is paid and replaces your changes.</value></data>
   <data name="Job.AnalyseAgain" xml:space="preserve"><value>Analyse again</value></data>
+  <data name="Job.TagsRunning" xml:space="preserve"><value>Kenny is checking the tags…</value></data>
+  <data name="Job.TagsFailed" xml:space="preserve"><value>Tags could not be checked.</value></data>
+  <data name="Job.TagsNotChecked" xml:space="preserve"><value>Tags have not been checked yet.</value></data>
+  <data name="Job.TagsNone" xml:space="preserve"><value>No tag rule applies.</value></data>
+  <data name="Job.SuggestTags" xml:space="preserve"><value>Suggest tags again</value></data>
   <data name="Job.DiscardScanConfirm" xml:space="preserve"><value>Discard this job and its scan?</value></data>
   <data name="Job.DoneHeading" xml:space="preserve"><value>Fetched and filed. Good boy!</value></data>
   <data name="Job.Accepted" xml:space="preserve"><value>Accepted.</value></data>

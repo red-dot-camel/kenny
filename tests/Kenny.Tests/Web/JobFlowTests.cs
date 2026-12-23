@@ -3,9 +3,13 @@ using System.Text.RegularExpressions;
 using Bunit;
 using ImageMagick;
 using Kenny.Core.Access;
+using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Jobs;
+using Kenny.Core.Tags;
 using Kenny.Tests.Escl;
+using Kenny.Tests.Jobs;
+using Kenny.Tests.Ocr;
 using Kenny.Web;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages;
@@ -70,6 +74,67 @@ public sealed partial class JobFlowTests
         Assert.Equal(JobState.Review, (await app.Services.GetRequiredService<JobStore>().GetAsync(id, Ct))?.State);
     }
 
+    [Fact]
+    public async Task A_failed_tagging_is_shown_and_repeating_it_fills_the_draft_but_never_restores_a_removed_tag()
+    {
+        using var mistral = new MistralMock();
+        using var key = new TempFolder();
+        var keyFile = Path.Combine(key.Path, "mistral_key");
+        await File.WriteAllTextAsync(keyFile, "test-key", Ct);
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(Settings)
+        {
+            ["Kenny:Mistral:Url"] = mistral.Url,
+            ["Kenny:Mistral:KeyFile"] = keyFile,
+        });
+        // Without an account the job's owner has no tags to be offered.
+        await app.Services.GetRequiredService<AccountService>()
+            .CreateAsync(TestUser.Username, null, "Synthetic account passphrase", false, null, Ct);
+        await app.Services.GetRequiredService<TagStore>().SaveAsync(new TagDraft(null, null,
+            new TagDefinition("Familie Muster") { Subjects = [new TagSubject("Erika Muster", [])] }), Ct);
+        var id = await SeedJobAsync(app, JobState.Review);
+        var folders = app.Services.GetRequiredService<JobFolders>();
+        await folders.WriteTextAsync(id, JobFolders.AiReply, MistralMock.ValidReply, Ct);
+        await folders.WriteTextAsync(id, JobFolders.TesseractText, "Rechnung an Erika Muster", Ct);
+        var store = app.Services.GetRequiredService<JobStore>();
+        await store.UpdateAsync(id, job => job.TagProblem = AnalysisProblem.DailyLimit, Ct);
+        var answer = MistralMock.ChatAnswer(
+            """{"tags":[{"name":"Familie Muster","tag":"Familie Muster","urteil":"ja","grund":"Empfängerin.","beleg":"Erika Muster"}]}""");
+        mistral.Chat((200, answer), (200, answer));
+        var drafts = app.Services.GetRequiredService<ReviewDrafts>();
+        var runner = app.Services.GetRequiredService<JobRunner>();
+        using var context = new BunitContext();
+        var page = RenderReviewPage(context, app, id);
+        var wait = TimeSpan.FromSeconds(20);
+        page.WaitForAssertion(() => Assert.Contains("Tags could not be checked.", page.Find("[data-tag-status]").TextContent, StringComparison.Ordinal), wait);
+
+        page.Find("#suggest-tags").Click();
+        page.WaitForAssertion(() =>
+        {
+            Assert.Contains("Remove Familie Muster", page.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("could not be checked", page.Find("[data-tag-status]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("✓ Saved", page.Markup, StringComparison.Ordinal);
+        }, wait);
+        Assert.Contains("Familie Muster", (await drafts.GetAsync(id, Ct))!.Tags);
+
+        page.Find("button[aria-label='Remove Familie Muster']").Click();
+        page.WaitForAssertion(() =>
+        {
+            Assert.DoesNotContain("Remove Familie Muster", page.Markup, StringComparison.Ordinal);
+            Assert.Contains("✓ Saved", page.Markup, StringComparison.Ordinal);
+        }, wait);
+        page.Find("#suggest-tags").Click();
+        page.WaitForAssertion(() =>
+        {
+            Assert.Equal(2, mistral.ChatRequests.Count);
+            Assert.False(runner.IsTagging(id));
+            Assert.NotNull(page.Find("#suggest-tags"));
+        }, wait);
+
+        var draft = await drafts.GetAsync(id, Ct);
+        Assert.DoesNotContain("Familie Muster", draft!.Tags);
+        Assert.Equal(["Familie Muster"], draft.RejectedTags);
+    }
+
     static IRenderedComponent<JobPage> RenderReviewPage(BunitContext context, KennyWebFactory app, string id)
     {
         context.Services.AddKennyLocalization();
@@ -80,6 +145,7 @@ public sealed partial class JobFlowTests
         context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
         context.Services.AddSingleton(app.Services.GetRequiredService<ReviewDrafts>());
         context.Services.AddSingleton(app.Services.GetRequiredService<ReviewNavigator>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobProcessor>());
         context.Services.AddSingleton(app.Services.GetRequiredService<IOptions<KennyOptions>>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
         var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");

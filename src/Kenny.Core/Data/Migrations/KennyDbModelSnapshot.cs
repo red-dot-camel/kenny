@@ -1211,6 +1211,10 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("step");
 
+                    b.Property<string>("TagProblem")
+                        .HasColumnType("text")
+                        .HasColumnName("tag_problem");
+
                     b.Property<int>("TesseractCharacters")
                         .HasColumnType("integer")
                         .HasColumnName("tesseract_characters");

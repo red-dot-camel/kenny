@@ -126,7 +126,7 @@ public sealed class TagAnalyzerTests : IDisposable
     }
 
     [Fact]
-    public async Task Failed_retag_removes_old_reply_and_leaves_no_tag_proposals()
+    public async Task Failed_retag_keeps_the_previous_reply_and_notes_why_on_the_job()
     {
         await using var kenny = await HarnessAsync(0m);
         var id = await kenny.SeedReviewAsync(new Kenny.Core.Jobs.ReviewDraft(), Ocr);
@@ -137,8 +137,9 @@ public sealed class TagAnalyzerTests : IDisposable
         var proposal = await kenny.Processor.ProposalAsync(id, Ct);
 
         Assert.Equal(AnalysisProblem.DailyLimit, result.Problem);
-        Assert.False(kenny.Folders.Exists(id, JobFolders.AiTagReply));
-        Assert.Empty(proposal!.Review!.Proposed.Tags);
+        Assert.True(kenny.Folders.Exists(id, JobFolders.AiTagReply));
+        Assert.True(proposal!.TagsChecked);
+        Assert.Equal(AnalysisProblem.DailyLimit, (await kenny.Store.GetAsync(id, Ct))!.TagProblem);
     }
 
     async Task<JobHarness> HarnessAsync(decimal limit = 5m)

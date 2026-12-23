@@ -142,8 +142,10 @@ public sealed partial class ReviewDrafts(
             Correspondent = correspondent,
             DocumentType = proposed?.DocumentType ?? "",
             Summary = reply?.Summary.Trim() ?? "",
+            OfferedTags = [],
         };
         draft.Tags.AddRange(proposed?.Tags.Distinct(StringComparer.Ordinal) ?? []);
+        draft.Offer(proposal?.Review);
         var values = proposed?.Fields.ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal) ?? [];
         foreach (var field in context?.CustomFields ?? [])
             draft.Fields.Add(new DraftField { Name = field.Name, Value = values.GetValueOrDefault(field.Name) ?? "" });

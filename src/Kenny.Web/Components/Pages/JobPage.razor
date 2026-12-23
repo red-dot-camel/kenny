@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject JobStore Store
 @inject JobRunner Runner
+@inject JobProcessor Processor
 @inject JobFolders Folders
 @inject JobEvents Events
 @inject ReviewDrafts Drafts
@@ -219,7 +220,35 @@ else
             </div>
             <MetadataFields @ref="_metadataFields" Draft="draft" ErrorsByField="FieldErrors" Correspondents="[]"
                             DocumentTypes="DocumentTypes.All" TagVocabulary="TagVocabulary" FieldHint="FieldHint"
-                            HeldBackFor="HeldBackFor" TagChecks="TagChecks" Changed="SaveDraftAsync" UseSuggestion="TakeOverAsync" />
+                            HeldBackFor="HeldBackFor" TagChecks="TagChecks" Changed="SaveDraftAsync" UseSuggestion="TakeOverAsync">
+                <TagStatus>
+                    @if (_proposal is not null)
+                    {
+                        <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-500" data-tag-status aria-live="polite">
+                            @if (Runner.IsTagging(Id))
+                            {
+                                <span class="spinner"></span> @Text["Job.TagsRunning"]
+                            }
+                            else
+                            {
+                                @if (_job.TagProblem is { } tagProblem)
+                                {
+                                    <span class="text-brick-700">@Text["Job.TagsFailed"] @Text.For(tagProblem)</span>
+                                }
+                                else if (!_proposal.TagsChecked)
+                                {
+                                    <span>@Text["Job.TagsNotChecked"]</span>
+                                }
+                                else if (_proposal.Review?.Checks.Any(c => c.Target.Kind == TargetKind.Tag) != true)
+                                {
+                                    <span>@Text["Job.TagsNone"]</span>
+                                }
+                                <button type="button" id="suggest-tags" class="btn btn-small" disabled="@_advancing" @onclick="SuggestTagsAsync">@Text["Job.SuggestTags"]</button>
+                            }
+                        </div>
+                    }
+                </TagStatus>
+            </MetadataFields>
             @if (_draftProblems.Count > 0)
             {
                 <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
@@ -424,6 +453,7 @@ else
                 Apply(adopted);
         }
         await ReloadAsync();
+        await TakeInTagsAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -637,6 +667,7 @@ else
             case TargetKind.Tag:
                 if (!_draft.Tags.Contains(check.Value))
                     _draft.Tags.Add(check.Value);
+                _draft.RejectedTags.Remove(check.Value);
                 break;
             default:
                 var field = _draft.Fields.FirstOrDefault(f => f.Name == check.Target.Name);
@@ -713,6 +744,25 @@ else
         Navigation.NavigateTo($"jobs/{next}");
     }
 
+    async Task SuggestTagsAsync() => Show(await Runner.SuggestTagsAgainAsync(Id, CancellationToken.None));
+
+    // A tagging run can end while the review is open: what it proposes joins the draft as it stands on screen.
+    async Task RefreshProposalAsync()
+    {
+        if (_draft is null || _job is not { State: JobState.Review })
+            return;
+        _proposal = await Processor.ProposalAsync(Id, CancellationToken.None);
+        await TakeInTagsAsync();
+    }
+
+    async Task TakeInTagsAsync()
+    {
+        if (_advancing || _job is not { State: JobState.Review } || _saveState != DraftSaveState.Saved)
+            return;
+        if (_draft?.Offer(_proposal?.Review) == true)
+            await SaveDraftAsync();
+    }
+
     async Task AnalyseAgainAsync()
     {
         _confirmAnalyse = false;
@@ -733,6 +783,7 @@ else
             if (jobId != Id)
                 return;
             await ReloadAsync();
+            await RefreshProposalAsync();
             StateHasChanged();
         });
     }
