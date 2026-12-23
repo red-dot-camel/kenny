@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Kenny.Core.Configuration;
+using Kenny.Core.Data;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Core.Jobs;
@@ -173,6 +174,26 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
         var folder = PathOf(jobId);
         if (Directory.Exists(folder))
             Directory.Delete(folder, recursive: true);
+    }
+
+    /// <summary>
+    /// Deletes a job folder for the garbage collection. It refuses a folder that is, or contains, a symbolic link,
+    /// so a link never leads the deletion outside the jobs folder. A missing folder counts as deleted.
+    /// </summary>
+    internal void DeleteChecked(string jobId)
+    {
+        var folder = PathOf(jobId);
+        StoragePathSafety.CheckAncestors(folder);
+        try
+        {
+            StoragePathSafety.CheckDirectoryTree(folder);
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException
+            && !Directory.Exists(folder))
+        {
+            return;
+        }
     }
 
     /// <summary>Removes leftovers of writes that a crash interrupted.</summary>

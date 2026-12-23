@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Threading.Channels;
+using Kenny.Core.Data;
 
 namespace Kenny.Core.Archive;
 
@@ -36,6 +37,37 @@ public sealed class ArchiveBlobStore(string root)
         OpenAsync(Derivatives, sha256, cancellationToken);
 
     internal string ThumbnailFolder() => UseFolder(Thumbnails, create: true);
+
+    /// <summary>
+    /// Deletes one original. Only the garbage collection calls this, under the exclusive lock and after it checked
+    /// that nothing refers to the digest. A missing file counts as deleted.
+    /// </summary>
+    internal void DeleteOriginal(string sha256) => Delete(Originals, sha256);
+
+    /// <summary>Deletes one derivative and its cached thumbnail, under the same conditions as <see cref="DeleteOriginal"/>.</summary>
+    internal void DeleteDerivative(string sha256)
+    {
+        Delete(Thumbnails, sha256);
+        Delete(Derivatives, sha256);
+    }
+
+    void Delete(string kind, string sha256)
+    {
+        if (sha256.Length != SHA256.HashSizeInBytes * 2 || !sha256.All(char.IsAsciiHexDigitLower))
+            throw new InvalidDataException("A recorded blob digest must be a lowercase SHA-256.");
+        StoragePathSafety.CheckAncestors(_root);
+        string path;
+        try
+        {
+            path = Path.Combine(UseFolder(kind, create: false), sha256);
+            CheckBlob(File.GetAttributes(path));
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return;
+        }
+        File.Delete(path);
+    }
 
     internal void NotifyPreviewFiled(Guid assetId, string digest)
     {

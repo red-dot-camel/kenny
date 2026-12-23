@@ -168,6 +168,41 @@ public sealed class DoneJobBackfillTests
         Assert.True(Directory.Exists(Path.Combine(jobsFolder, job.Id)));
     }
 
+    [Fact]
+    public async Task A_permanently_removed_scan_is_reported_and_not_filed_again()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var root = new TempFolder();
+        var jobsFolder = Path.Combine(root.Path, "jobs");
+        var archiveFolder = Path.Combine(root.Path, "archive");
+        var options = Settings(jobsFolder);
+        var folders = new JobFolders(Options.Create(options));
+        var (_, job) = await SeedJobAsync(database, folders, complete: true);
+        await using (var db = database.CreateDbContext())
+        {
+            db.DeletedDocumentSources.Add(new DeletedDocumentSource
+            {
+                Source = "scan",
+                SourceItemId = job.Id,
+                SourcePart = 1,
+                DeletedAt = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        var backfill = CreateBackfill(database, folders, archiveFolder, options, TimeProvider.System);
+
+        var report = await backfill.BackfillAsync(Ct);
+
+        var entry = Assert.Single(report.Entries);
+        Assert.Equal(DoneJobBackfillReport.FilingOutcome.PermanentlyDeleted, entry.Outcome);
+        Assert.Null(entry.DocumentId);
+        Assert.Equal(1, report.PermanentlyDeleted);
+        Assert.Equal(0, report.Filed);
+        Assert.Equal(0, await CountDocumentsAsync(database));
+        Assert.False(Directory.Exists(Path.Combine(archiveFolder, "originals")) &&
+            Directory.EnumerateFiles(Path.Combine(archiveFolder, "originals")).Any());
+    }
+
     static DoneJobBackfill CreateBackfill(IDbContextFactory<KennyDb> database, JobFolders folders, string archive,
         KennyOptions options, TimeProvider time)
     {

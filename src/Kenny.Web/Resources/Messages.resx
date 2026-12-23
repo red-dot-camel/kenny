@@ -178,6 +178,7 @@
   <data name="Navigation.Home" xml:space="preserve"><value>Home</value></data>
   <data name="Navigation.Inbox" xml:space="preserve"><value>Inbox</value></data>
   <data name="Navigation.Research" xml:space="preserve"><value>Research</value></data>
+  <data name="Navigation.Trash" xml:space="preserve"><value>Trash</value></data>
   <data name="Navigation.History" xml:space="preserve"><value>History</value></data>
   <data name="Navigation.MyAccount" xml:space="preserve"><value>My account</value></data>
   <data name="Navigation.Settings" xml:space="preserve"><value>Settings</value></data>
@@ -474,6 +475,7 @@
   <data name="Job.AcceptedOn" xml:space="preserve"><value>Accepted on {0}.</value></data>
   <data name="Job.AcceptedByOn" xml:space="preserve"><value>Accepted by {0} on {1}.</value></data>
   <data name="Job.ArchiveStored" xml:space="preserve"><value>The independent archive document is stored with its originals, derivatives, reviewed values and evidence.</value></data>
+  <data name="Job.ArchiveUnavailable" xml:space="preserve"><value>The archived document is not available to you. It may be private to another account, in the trash, or permanently removed.</value></data>
   <data name="Job.FetchNext" xml:space="preserve"><value>Fetch the next paper</value></data>
   <data name="Job.ArchiveDocument" xml:space="preserve"><value>Archive document</value></data>
   <data name="Job.Discarded" xml:space="preserve"><value>This job was discarded.</value></data>
@@ -703,6 +705,24 @@
   <data name="Research.Group.Month" xml:space="preserve"><value>Month</value></data>
   <data name="Research.Group.NoType" xml:space="preserve"><value>No document type</value></data>
   <data name="Research.Group.All" xml:space="preserve"><value>All results</value></data>
+  <data name="Deletion.Open" xml:space="preserve"><value>Delete…</value></data>
+  <data name="Deletion.Title" xml:space="preserve"><value>Delete selected documents</value></data>
+  <data name="Deletion.SelectedCount" xml:space="preserve"><value>Selected documents: {0}</value></data>
+  <data name="Deletion.TrashHint" xml:space="preserve"><value>They go to the trash and disappear from search, research and Ask Kenny. You can restore them from the trash at any time until an administrator empties it.</value></data>
+  <data name="Deletion.MoveToTrash" xml:space="preserve"><value>Move to trash</value></data>
+  <data name="Deletion.OwnerOnly" xml:space="preserve"><value>Only the owner can move a document to the trash or restore it, and the selection contains a document of someone else. Nothing was changed.</value></data>
+  <data name="Deletion.SelectionChanged" xml:space="preserve"><value>The selection changed or a document can no longer be accessed. Check the selection and try again. Nothing was changed.</value></data>
+  <data name="Deletion.NotTrashed" xml:space="preserve"><value>A selected document is no longer in the trash. Nothing was changed.</value></data>
+  <data name="Deletion.Unavailable" xml:space="preserve"><value>The documents could not be moved. Nothing was changed.</value></data>
+  <data name="Deletion.Succeeded" xml:space="preserve"><value>The selected documents were moved to the trash.</value></data>
+  <data name="Trash.Title" xml:space="preserve"><value>Trash</value></data>
+  <data name="Trash.Hint" xml:space="preserve"><value>Your own documents in the trash. Restore them to bring them back to the archive. An administrator can remove the trash permanently in the settings.</value></data>
+  <data name="Trash.Unavailable" xml:space="preserve"><value>The trash is not available to the signed-in account.</value></data>
+  <data name="Trash.Empty" xml:space="preserve"><value>The trash is empty.</value></data>
+  <data name="Trash.SelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="Trash.Restore" xml:space="preserve"><value>Restore</value></data>
+  <data name="Trash.TrashedAt" xml:space="preserve"><value>moved to trash {0}</value></data>
+  <data name="Trash.Succeeded" xml:space="preserve"><value>The selected documents were restored.</value></data>
   <data name="Maintenance.Title" xml:space="preserve"><value>Maintenance</value></data>
   <data name="Maintenance.Heading" xml:space="preserve"><value>Archive maintenance</value></data>
   <data name="Maintenance.Intro" xml:space="preserve"><value>Preview a ranked snapshot, decide one suggestion at a time, and return later without repeating decisions.</value></data>
@@ -869,4 +889,20 @@
   <data name="Tags.TrialDone" xml:space="preserve"><value>Checked {0} documents with {1} requests for {2}.</value></data>
   <data name="Tags.TrialHasTag" xml:space="preserve"><value>has the tag</value></data>
   <data name="Tags.TrialNoTag" xml:space="preserve"><value>does not have the tag</value></data>
+  <data name="GarbageCollection.Title" xml:space="preserve"><value>Garbage collection</value></data>
+  <data name="GarbageCollection.Intro" xml:space="preserve"><value>Permanently remove every document in the trash of all accounts, with its files, and the accepted scan jobs that belong only to those documents. This cannot be undone.</value></data>
+  <data name="GarbageCollection.Hint" xml:space="preserve"><value>Kenny locks itself while it runs: wait for active work to finish and stop any other Kenny process using this database. Do not run it between the nightly database dump and the file backup. Spending, correction rules and vocabulary are kept.</value></data>
+  <data name="GarbageCollection.Unavailable" xml:space="preserve"><value>The garbage collection is available to administrators only.</value></data>
+  <data name="GarbageCollection.Documents" xml:space="preserve"><value>Documents in the trash: {0}</value></data>
+  <data name="GarbageCollection.Jobs" xml:space="preserve"><value>Scan jobs that go with them: {0}</value></data>
+  <data name="GarbageCollection.Leftovers" xml:space="preserve"><value>Leftovers of an interrupted run: {0}</value></data>
+  <data name="GarbageCollection.Nothing" xml:space="preserve"><value>There is nothing to remove.</value></data>
+  <data name="GarbageCollection.Confirmation" xml:space="preserve"><value>Type {0} to confirm</value></data>
+  <data name="GarbageCollection.Run" xml:space="preserve"><value>Remove permanently</value></data>
+  <data name="GarbageCollection.Completed" xml:space="preserve"><value>Removed permanently. Documents: {0}, scan jobs: {1}, files: {2}.</value></data>
+  <data name="GarbageCollection.CompletedWithLeftovers" xml:space="preserve"><value>Removed permanently. Documents: {0}, scan jobs: {1}. Files or folders that could not be deleted: {2}. Check the server logs and run the garbage collection again.</value></data>
+  <data name="GarbageCollection.Busy" xml:space="preserve"><value>Work is still running or another Kenny process is connected. Nothing was changed. Try again when it is done.</value></data>
+  <data name="GarbageCollection.Refused" xml:space="preserve"><value>The garbage collection was refused. Check your administrator access and the confirmation. Nothing was changed.</value></data>
+  <data name="GarbageCollection.Changed" xml:space="preserve"><value>The trash changed since these counts were shown. Nothing was changed. Check the new counts and try again.</value></data>
+  <data name="GarbageCollection.Failed" xml:space="preserve"><value>The garbage collection failed. Check the server logs and run it again; it finishes an interrupted run first.</value></data>
 </root>

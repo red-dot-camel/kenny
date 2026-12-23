@@ -172,6 +172,15 @@ else
                         <p class="muted mt-3 text-sm">@Text["Maintenance.ConfirmHint"]</p>
                     </div>
                 }
+                else if (_previewUnavailable && _session.State == MaintenanceSessionState.Active
+                    && Current is { State: MaintenanceSessionItemState.Pending } unavailable)
+                {
+                    <div class="card">
+                        <h2 id="decision">@SuggestionName(unavailable.Kind)</h2>
+                        <p class="alert alert-problem mt-3" role="alert">@Text["Maintenance.PreviewUnavailable"]</p>
+                        <button class="btn mt-5" disabled="@_busy" @onclick="SkipAsync">@Text["Maintenance.Skip"]</button>
+                    </div>
+                }
                 else if (Current is { State: MaintenanceSessionItemState.Failed } currentFailed)
                 {
                     <div class="card">
@@ -197,6 +206,7 @@ else
     Guid? _selectedId;
     bool _loaded;
     bool _busy;
+    bool _previewUnavailable;
     bool _stopAfter;
     bool _problem;
     string? _message;
@@ -264,6 +274,7 @@ else
     async Task LoadCurrentAsync()
     {
         _previews = null;
+        _previewUnavailable = false;
         _drafts.Clear();
         _errors.Clear();
         _selectedId = null;
@@ -273,8 +284,7 @@ else
         _previews = await Sessions.PreviewAsync(_session.Id, current.Id, await CallerAsync(), CancellationToken.None);
         if (_previews is null)
         {
-            _problem = true;
-            _message = Text["Maintenance.PreviewUnavailable"];
+            _previewUnavailable = true;
             return;
         }
         foreach (var preview in _previews)

@@ -11,12 +11,24 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
     /// <summary>Returns the first committed document for a source key without opening any filing inputs.</summary>
     public async Task<Guid?> FindAsync(DocumentDetails.SourceLink source, CancellationToken cancellationToken)
     {
+        var lookup = await LookupAsync(source, cancellationToken).ConfigureAwait(false);
+        return lookup.State == DocumentSourceState.Filed ? lookup.DocumentId : null;
+    }
+
+    /// <summary>Returns whether a source is missing, filed or permanently removed by a garbage collection.</summary>
+    public async Task<DocumentSourceLookup> LookupAsync(
+        DocumentDetails.SourceLink source, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(source);
         if (string.IsNullOrWhiteSpace(source.Namespace) || source.Namespace.Length > 128
             || string.IsNullOrWhiteSpace(source.ItemId) || source.ItemId.Length > 256 || source.Part < 1)
             throw new ArgumentException("Expected a valid source namespace, item ID and positive part.", nameof(source));
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
-        return await FindIdAsync(db, source, cancellationToken);
+        if (await FindIdAsync(db, source, cancellationToken).ConfigureAwait(false) is { } id)
+            return new(DocumentSourceState.Filed, id);
+        return await IsDeletedAsync(db, source, cancellationToken).ConfigureAwait(false)
+            ? new(DocumentSourceState.PermanentlyDeleted, null)
+            : new(DocumentSourceState.Missing, null);
     }
 
     /// <summary>
@@ -31,8 +43,11 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
             || string.IsNullOrWhiteSpace(source.ItemId) || source.ItemId.Length > 256 || source.Part < 1)
             throw new ArgumentException("Expected a valid source namespace, item ID and positive part.", nameof(filing));
 
-        if (await FindAsync(source, cancellationToken) is { } existing)
-            return existing;
+        var lookup = await LookupAsync(source, cancellationToken).ConfigureAwait(false);
+        if (lookup.State == DocumentSourceState.Filed)
+            return lookup.DocumentId!.Value; // Filed always carries the document ID.
+        if (lookup.State == DocumentSourceState.PermanentlyDeleted)
+            throw new DocumentSourcePermanentlyDeletedException();
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
 
         if (!filing.Assets.Any(asset => asset.Kind == DocumentAssetKind.Original))
@@ -103,6 +118,8 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
         {
             // Every referenced blob is already published. A rollback must not delete shared blobs.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            if (await IsDeletedAsync(db, source, cancellationToken).ConfigureAwait(false))
+                throw new DocumentSourcePermanentlyDeletedException();
             await AddVocabularyAsync(db, document, filing, cancellationToken);
             db.Documents.Add(document);
             await db.SaveChangesAsync(cancellationToken);
@@ -127,6 +144,11 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
     static Task<Guid?> FindIdAsync(KennyDb db, DocumentDetails.SourceLink source, CancellationToken cancellationToken) =>
         db.Documents.Where(d => d.Source == source.Namespace && d.SourceItemId == source.ItemId && d.SourcePart == source.Part)
             .Select(d => (Guid?)d.Id).SingleOrDefaultAsync(cancellationToken);
+
+    internal static Task<bool> IsDeletedAsync(
+        KennyDb db, DocumentDetails.SourceLink source, CancellationToken cancellationToken) =>
+        db.DeletedDocumentSources.AnyAsync(t => t.Source == source.Namespace
+            && t.SourceItemId == source.ItemId && t.SourcePart == source.Part, cancellationToken);
 
     static async Task AddVocabularyAsync(KennyDb db, Document document, DocumentFiling filing, CancellationToken cancellationToken)
     {

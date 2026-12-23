@@ -5,4 +5,5 @@ public sealed record ResearchWorkspaceSnapshot(
     ResearchWorkspaceState State,
     ResearchFilterOptions Options,
     IReadOnlyList<ResearchGroup> Groups,
-    int ResultCount);
+    int ResultCount,
+    IReadOnlyList<ResearchSelectedDocument> SelectedDocuments);

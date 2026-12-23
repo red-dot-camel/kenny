@@ -6,6 +6,7 @@ public sealed record DoneJobBackfillReport(IReadOnlyList<DoneJobBackfillReport.E
     public int DoneJobs => Entries.Count;
     public int Filed => Entries.Count(entry => entry.Outcome == FilingOutcome.Filed);
     public int AlreadyFiled => Entries.Count(entry => entry.Outcome == FilingOutcome.AlreadyFiled);
+    public int PermanentlyDeleted => Entries.Count(entry => entry.Outcome == FilingOutcome.PermanentlyDeleted);
     public int Skipped => Entries.Count(entry => entry.Outcome == FilingOutcome.Skipped);
     public int Issues => Entries.Sum(entry => entry.Issues.Count);
 
@@ -19,6 +20,7 @@ public sealed record DoneJobBackfillReport(IReadOnlyList<DoneJobBackfillReport.E
     {
         Filed,
         AlreadyFiled,
+        PermanentlyDeleted,
         Skipped,
     }
 

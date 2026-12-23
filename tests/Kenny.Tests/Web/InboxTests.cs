@@ -33,9 +33,10 @@ public sealed class InboxTests
         var emptyInbox = Assert.Single(emptyNav.QuerySelectorAll("a[href='inbox']"));
         Assert.Equal("Inbox", emptyInbox.TextContent.Trim());
         Assert.Empty(emptyInbox.QuerySelectorAll("span"));
-        Assert.Equal(4, emptyNav.QuerySelectorAll("a").Length);
+        Assert.Equal(5, emptyNav.QuerySelectorAll("a").Length);
         Assert.Single(emptyNav.QuerySelectorAll("a[href='']"));
         Assert.Single(emptyNav.QuerySelectorAll("a[href='research']"));
+        Assert.Single(emptyNav.QuerySelectorAll("a[href='trash']"));
         Assert.Single(emptyNav.QuerySelectorAll("a[href='inbox/history']"));
         Assert.Equal("page", emptyInbox.GetAttribute("aria-current"));
         Assert.Empty(emptyNav.QuerySelectorAll("a[href='continue']"));

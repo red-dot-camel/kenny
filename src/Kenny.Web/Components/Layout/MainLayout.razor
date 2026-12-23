@@ -18,6 +18,7 @@
                         <InboxBadge />
                     </a>
                     <a href="research" aria-current="@(IsActive("research") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("research") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">@Text["Navigation.Research"]</a>
+                    <a href="trash" aria-current="@(IsActive("trash") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("trash") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">@Text["Navigation.Trash"]</a>
                     <a href="inbox/history" aria-current="@(IsActive("history") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("history") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">
                         @Text["Navigation.History"]
                     </a>
@@ -69,6 +70,7 @@
             "inbox" => (path.Equals("inbox", StringComparison.OrdinalIgnoreCase) || path.StartsWith("inbox/", StringComparison.OrdinalIgnoreCase))
                 && !path.Equals("inbox/history", StringComparison.OrdinalIgnoreCase),
             "research" => path.Equals("research", StringComparison.OrdinalIgnoreCase) || path.StartsWith("research/", StringComparison.OrdinalIgnoreCase),
+            "trash" => path.Equals("trash", StringComparison.OrdinalIgnoreCase),
             "history" => path.Equals("inbox/history", StringComparison.OrdinalIgnoreCase),
             _ => false,
         };

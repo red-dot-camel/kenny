@@ -1,4 +1,5 @@
 using Kenny.Core.Access;
+using Kenny.Core.Archive;
 using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Tags;
@@ -28,6 +29,7 @@ internal static class DocumentModel
             document.HasIndex(d => new { d.Source, d.SourceItemId, d.SourcePart }).HasDatabaseName(SourceKeyIndex).IsUnique();
             document.HasMany(d => d.Corrections).WithOne().HasForeignKey(c => c.DocumentId).OnDelete(DeleteBehavior.Cascade);
             document.HasMany(d => d.Embeddings).WithOne().HasForeignKey(e => e.DocumentId).OnDelete(DeleteBehavior.Cascade);
+            document.HasIndex(d => d.TrashedAt);
             document.HasMany(d => d.Tags).WithMany().UsingEntity("document_tag_links",
                 right => right.HasOne(typeof(DocumentTag)).WithMany().HasForeignKey("tag_id"),
                 left => left.HasOne(typeof(Document)).WithMany().HasForeignKey("document_id"));
@@ -146,6 +148,20 @@ internal static class DocumentModel
                 "kind IN ('Text', 'Date', 'WholeNumber', 'Number', 'Boolean', 'Money')"));
             field.Property(f => f.Name).HasMaxLength(128);
             field.HasIndex(f => f.Name).IsUnique();
+        });
+        model.Entity<DeletedDocumentSource>(source =>
+        {
+            source.ToTable("document_source_tombstones");
+            source.Property(s => s.Source).HasMaxLength(128);
+            source.Property(s => s.SourceItemId).HasMaxLength(256);
+            source.HasIndex(s => new { s.Source, s.SourceItemId, s.SourcePart }).IsUnique();
+        });
+        model.Entity<PendingRemoval>(removal =>
+        {
+            removal.ToTable("pending_removals");
+            removal.Property(r => r.Kind).HasMaxLength(32);
+            removal.Property(r => r.Key).HasMaxLength(64);
+            removal.HasIndex(r => new { r.Kind, r.Key }).IsUnique();
         });
         model.Entity<DocumentFieldValue>(field =>
         {

@@ -6,6 +6,7 @@
 @inject JobProcessor Processor
 @inject JobFolders Folders
 @inject JobEvents Events
+@inject DocumentReader Documents
 @inject ReviewDrafts Drafts
 @inject ReviewNavigator Queue
 @inject IOptionsMonitor<KennyOptions> Options
@@ -319,7 +320,7 @@ else
             <h2 class="text-2xl">@Text["Job.DoneHeading"]</h2>
             <p class="max-w-xl text-ink-700">
                 @AcceptedDescription()
-                @Text["Job.ArchiveStored"]
+                @Text[_archiveMissing ? "Job.ArchiveUnavailable" : "Job.ArchiveStored"]
             </p>
             <div class="mt-2 flex flex-wrap justify-center gap-3">
                 @if (_queue?.NextId is { } nextReview)
@@ -328,7 +329,7 @@ else
                 }
                 <a href="" class="btn @(_queue?.NextId is null ? "btn-primary" : "") no-underline hover:no-underline">@Text["Job.FetchNext"]</a>
             </div>
-            @if (_job.DocumentId is { } documentId)
+            @if (!_archiveMissing && _job.DocumentId is { } documentId)
             {
                 <p class="text-sm text-ink-700">@Text["Job.ArchiveDocument"] <code>@documentId</code></p>
             }
@@ -384,6 +385,8 @@ else
 
     Job? _job;
     bool _loaded;
+    // The job names a document that is in the trash, removed, or not visible to this account.
+    bool _archiveMissing;
     bool _confirmCancel;
     bool _captureCommand;
     IReadOnlyList<CapturedPage> _capturedPages = [];
@@ -530,6 +533,13 @@ else
                 _draft = null;
             }
             _job = JobFolders.IsValidId(Id) ? await Store.GetAsync(Id, CancellationToken.None) : null;
+            _archiveMissing = false;
+            if (_job?.DocumentId is { } documentId)
+            {
+                var state = Authentication is null ? null : await Authentication;
+                var caller = state is null ? null : KennyClaims.SignedIn(state.User);
+                _archiveMissing = await Documents.GetAsync(documentId, caller, CancellationToken.None) is null;
+            }
             _capturedPages = _job is { Pages: > 0, State: JobState.Scanning or JobState.Processing or JobState.Failed }
                 ? [.. Folders.CapturedPages(Id).Take(_job.Pages)] : [];
             _loaded = true;

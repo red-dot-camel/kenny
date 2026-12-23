@@ -1,6 +1,9 @@
 namespace Kenny.Core.Paperless;
 
-/// <summary>A detached import progress and reconciliation snapshot.</summary>
+/// <summary>
+/// A detached import progress and reconciliation snapshot. <see cref="PermanentlyDeletedDocuments"/> counts source keys
+/// whose documents the garbage collection removed; they are never refiled, so such an import no longer reconciles.
+/// </summary>
 public sealed record PaperlessImportResult(
     Guid JobId,
     PaperlessImportJobState State,
@@ -9,6 +12,7 @@ public sealed record PaperlessImportResult(
     int FiledDocuments,
     int FailedDocuments,
     int PendingDocuments,
+    int PermanentlyDeletedDocuments,
     int ExpectedOriginalReferences,
     int VerifiedOriginalReferences,
     int ExpectedDistinctOriginals,
