@@ -185,6 +185,12 @@ python3 -m unittest discover -s tests -p test_dev_database.py
 
 To report a bug or a wish, choose **Issue Scribe** in the agent drop-down of the chat (Copilot CLI: `/agent`) and **Copilot Fusion** (High) in the model picker, then describe it and attach screenshots if useful. The agent drafts the issue and creates it on GitHub only after you confirm; it does not fix anything. It needs a signed-in `gh`. An agent file cannot select Copilot Fusion itself, so choose it each time it is not already selected. The agent's rules are in [issue-scribe.agent.md](../.github/agents/issue-scribe.agent.md).
 
+### Working on issues with Issue Fixer
+
+Choose **Issue Fixer** in the agent drop-down of the chat. It suggests an order for the open issues, lets you choose, plans them and asks for your approval. Each issue is then fixed in its own worktree and branch, one after the other unless the plan shows that two are independent. It asks again before it publishes each finished issue to `dev`.
+
+It plans, reviews and integrates on the strong model set in its file, so leave the model picker alone; the fix sessions it starts run on Copilot Fusion. That needs the Agents window or chat in VS Code with the Copilot harness, because only its nested sessions can run on Fusion; subagents cannot. It needs a signed-in `gh`. The agent's rules are in [issue-fixer.agent.md](../.github/agents/issue-fixer.agent.md).
+
 ## Development settings
 
 In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only), both OCR engines (`Ocr:Engine` `Compare`), the development database on `localhost:5433` and the development Paperless (`https://dev.paperless.home.arpa`, user `kenny`). Job folders, private content-addressed archive blobs and the sign-in keys go to `src/Kenny.Web/data/` (ignored by Git); jobs, costs, accounts and the settings changed in the UI are in the development database. To start afresh, delete that folder and reset the database (`down -v`). Use only synthetic PDFs in development and tests.
