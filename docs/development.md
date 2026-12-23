@@ -181,6 +181,10 @@ The database tasks call `bash tools/dev-database.sh start|stop`. With the dev co
 python3 -m unittest discover -s tests -p test_dev_database.py
 ```
 
+### Filing issues with Fix-it
+
+To report a bug or a wish, choose **Fix-it** in the agent drop-down of the chat (Copilot CLI: `/agent`) and **Copilot Fusion** (High) in the model picker, then describe it and attach screenshots if useful. The agent drafts the issue and creates it on GitHub only after you confirm; it does not fix anything. It needs a signed-in `gh`. An agent file cannot select Copilot Fusion itself, so choose it each time it is not already selected. The agent's rules are in [fix-it.agent.md](../.github/agents/fix-it.agent.md).
+
 ## Development settings
 
 In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only), both OCR engines (`Ocr:Engine` `Compare`), the development database on `localhost:5433` and the development Paperless (`https://dev.paperless.home.arpa`, user `kenny`). Job folders, private content-addressed archive blobs and the sign-in keys go to `src/Kenny.Web/data/` (ignored by Git); jobs, costs, accounts and the settings changed in the UI are in the development database. To start afresh, delete that folder and reset the database (`down -v`). Use only synthetic PDFs in development and tests.
