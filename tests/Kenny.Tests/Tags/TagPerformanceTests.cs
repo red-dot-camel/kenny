@@ -20,6 +20,7 @@ public sealed class TagPerformanceTests
             options => options.Context.File = JobHarness.ParityContext);
         await kenny.PrepareAsync();
         await kenny.GetRequired<ArchiveContextStore>().InitializeAsync(Ct);
+        await kenny.GetRequired<TagStore>().ImportContextRulesAsync(Ct);
         var caller = await kenny.TestUserAsync();
         var store = kenny.GetRequired<TagStore>();
         var tag = Assert.Single(await store.ListAsync(Ct), record => record.Definition.Name == "Versicherung");

@@ -5,6 +5,7 @@ using Kenny.Core.Data;
 using Kenny.Core.Jobs;
 using Kenny.Core.Paperless;
 using Kenny.Core.Settings;
+using Kenny.Core.Tags;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Hosting;
@@ -34,7 +35,7 @@ public sealed partial class DevelopmentReset(
     const string Key = "development-document-reset";
     const string Confirmation = "DELETE DOCUMENTS";
 
-    sealed record Request(string State, string? Jobs, string? Archive, int Version = 0);
+    sealed record Request(string State, string? Jobs, string? Archive, int Version = 0, string? Language = null);
 
     /// <summary>Resets application data without stopping the server.</summary>
     public Task<ResetResult> ResetAsync(SignedInUser? caller, string confirmation, CancellationToken cancellationToken) =>
@@ -53,7 +54,7 @@ public sealed partial class DevelopmentReset(
         var lease = leaseAccessor.Current;
         try
         {
-            if (await accounts.CurrentAsync(caller.Id, caller.SecurityStamp, cancellationToken).ConfigureAwait(false) is not { IsAdmin: true })
+            if (await accounts.CurrentAsync(caller.Id, caller.SecurityStamp, cancellationToken).ConfigureAwait(false) is not { IsAdmin: true } admin)
                 return ResetResult.Refused;
             if (!await lease.TryResetLockAsync(cancellationToken).ConfigureAwait(false))
                 return ResetResult.Busy;
@@ -74,11 +75,12 @@ public sealed partial class DevelopmentReset(
                     row = new SettingRow { Key = Key, Json = "", ChangedBy = caller.Username, Changed = time.GetUtcNow() };
                     db.Settings.Add(row);
                 }
-                row.Json = JsonSerializer.Serialize(new Request("pending", jobs, archive, Version: 1));
+                var request = new Request("pending", jobs, archive, Version: 1, admin.Language);
+                row.Json = JsonSerializer.Serialize(request);
                 row.ChangedBy = caller.Username;
                 row.Changed = time.GetUtcNow();
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                await CompleteAsync(db, row, new Request("pending", jobs, archive, Version: 1), cancellationToken).ConfigureAwait(false);
+                await CompleteAsync(db, row, request, cancellationToken).ConfigureAwait(false);
                 await RefreshAfterResetAsync().ConfigureAwait(false);
                 notifications.NotifyCompleted(initiatingCircuit);
             }
@@ -166,6 +168,9 @@ public sealed partial class DevelopmentReset(
             await db.Database.ExecuteSqlRawAsync("""
                 UPDATE accounts SET last_sign_in = NULL, last_scanner = NULL, last_preset = NULL;
                 """, cancellationToken).ConfigureAwait(false);
+            db.ChangeTracker.Clear();
+            await DefaultTags.SeedAsync(db, request.Language, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }

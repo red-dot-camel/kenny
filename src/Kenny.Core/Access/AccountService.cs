@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Kenny.Core.Data;
+using Kenny.Core.Tags;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -58,7 +59,15 @@ public sealed partial class AccountService(
     }
 
     /// <summary>Creates an account. <paramref name="displayName"/> defaults to the username.</summary>
-    public async Task<AccountResult> CreateAsync(string username, string? displayName, string password, bool isAdmin, int? actorId, CancellationToken cancellationToken)
+    public Task<AccountResult> CreateAsync(string username, string? displayName, string password, bool isAdmin, int? actorId, CancellationToken cancellationToken) =>
+        CreateAsync(username, displayName, password, isAdmin, actorId, UiLanguage.English, cancellationToken);
+
+    /// <summary>
+    /// Creates an account with its language. The first administrator of a new archive also gives it the default tags in
+    /// that language.
+    /// </summary>
+    public async Task<AccountResult> CreateAsync(
+        string username, string? displayName, string password, bool isAdmin, int? actorId, string language, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(username);
         ArgumentNullException.ThrowIfNull(password);
@@ -70,6 +79,8 @@ public sealed partial class AccountService(
             return AccountResult.Fail(AccountProblem.DisplayNameInvalid);
         if (CheckPassword(password, username) is { } weak)
             return AccountResult.Fail(weak);
+        if (!UiLanguage.IsSupported(language))
+            return AccountResult.Fail(AccountProblem.LanguageInvalid);
 
         await using var db = await database.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await RefuseActorAsync(db, actorId, cancellationToken).ConfigureAwait(false) is { } refused)
@@ -85,12 +96,15 @@ public sealed partial class AccountService(
             NormalizedUsername = normalized,
             DisplayName = displayName,
             IsAdmin = isAdmin,
+            Language = language,
             SecurityStamp = NewStamp(),
             Created = now,
             Changed = now,
         };
         account.PasswordHash = _hasher.HashPassword(account, password);
         db.Accounts.Add(account);
+        if (isAdmin && !await db.Accounts.AnyAsync(a => a.IsAdmin, cancellationToken).ConfigureAwait(false))
+            await DefaultTags.SeedAsync(db, language, now, cancellationToken).ConfigureAwait(false);
         try
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

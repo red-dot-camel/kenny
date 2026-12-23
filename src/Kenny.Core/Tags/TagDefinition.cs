@@ -15,9 +15,9 @@ public sealed record TagDefinition(string Name)
     /// Tags that record what the owner has done with a document. No text shows that, so they are always manual
     /// (decision 28).
     /// </summary>
-    public static readonly IReadOnlyList<string> StatusTags = ["Bezahlt", "ToDo"];
+    public static readonly IReadOnlyList<string> StatusTags = ["Bezahlt", "ToDo", "Paid", "To do"];
 
-    // A first import is cautious with the tax tags OmNom never proposed: they start as suggestions.
+    // An import is cautious with the tax tags OmNom never proposed: they start as suggestions.
     static readonly string[] ImportedAsSuggestion = ["Steuerrelevant", "Steuer " + YearPlaceholder];
 
     /// <summary>When the tag applies, in the user's words.</summary>
@@ -46,7 +46,7 @@ public sealed record TagDefinition(string Name)
             && Text.FullMatch(tag, string.Join(@"(?:19|20)\d\d", Name.Split(YearPlaceholder).Select(Text.Escape))).Success;
     }
 
-    /// <summary>The definition a rule from OmNom's <c>tagregeln</c> becomes when a context file is first imported.</summary>
+    /// <summary>The definition a rule from OmNom's <c>tagregeln</c> becomes when the user imports it.</summary>
     public static TagDefinition Imported(string name, string rule)
     {
         ArgumentNullException.ThrowIfNull(name);

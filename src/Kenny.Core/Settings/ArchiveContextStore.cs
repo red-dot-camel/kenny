@@ -11,8 +11,8 @@ namespace Kenny.Core.Settings;
 
 /// <summary>
 /// Imports the OmNom archive context once, stores it in PostgreSQL and keeps the fixed document types and the custom
-/// fields of the D2 vocabulary in step with it. Tags are Kenny's own (docs/design.md, "Tags"): the import seeds them
-/// from <c>tagregeln</c>, and no later change of the context adds or removes one.
+/// fields of the D2 vocabulary in step with it. Tags are Kenny's own (docs/design.md, "Tags"): no change
+/// of the context adds or removes one.
 /// Every later change is exported atomically to the configured <c>context.json</c> path.
 /// </summary>
 public sealed partial class ArchiveContextStore(
@@ -218,18 +218,12 @@ public sealed partial class ArchiveContextStore(
         if (!await SyncVocabularyAsync(db, context, cancellationToken).ConfigureAwait(false))
             throw new InvalidOperationException("The archive context cannot remove vocabulary that an archive document still uses.");
 
-        // Tags that are already there keep their definition; a name that cannot be a tag is left out.
-        var existingTags = await db.Set<DocumentTag>().Select(t => t.Name).ToHashSetAsync(StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
-        db.Set<DocumentTag>().AddRange(context.TagRules
-            .Where(rule => !string.IsNullOrWhiteSpace(rule.Key) && rule.Key.Length <= TagStore.MaxNameLength && !existingTags.Contains(rule.Key))
-            .Select(rule => TagDefinition.Imported(rule.Key, rule.Value?.ToString() ?? ""))
-            .Select(definition => new DocumentTag
-            {
-                Name = definition.Name,
-                Rule = definition.Rule,
-                Mode = definition.Mode,
-                DefinitionChanged = changed,
-            }));
+        // A new archive gets its tags with its first administrator, whose language decides. This covers the case that the
+        // administrator is there first.
+        var administrator = await db.Accounts.AsNoTracking().Where(account => account.IsAdmin).OrderBy(account => account.Id)
+            .Select(account => account.Language).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (administrator is not null)
+            await DefaultTags.SeedAsync(db, administrator, changed, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
