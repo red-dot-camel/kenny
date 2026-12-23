@@ -13,7 +13,11 @@ function markInput(event) {
     const field = event.target;
     if (!field.closest('[data-archive-editor]'))
         return;
-    if (['title', 'date', 'correspondent', 'tag', 'summary', 'type'].includes(field.id) ||
+    // Opening "Other type…" or choosing the draft's own type again changes nothing, and raises no Changed that would reset the flag.
+    if (field.id === 'type' && (field.selectedOptions?.[0]?.hasAttribute('data-other-type') ||
+        field.value === field.dataset.current))
+        return;
+    if (['title', 'date', 'correspondent', 'tag', 'summary', 'type', 'type-other'].includes(field.id) ||
         /^field-\d+$/.test(field.id))
         setDirty(true);
 }
@@ -22,8 +26,9 @@ function markRemoval(event) {
     const button = event.target.closest('[data-archive-editor] [data-removes-value]');
     if (!button)
         return;
-    if (button.dataset.removesValue === 'tag' ||
-        button.parentElement.parentElement.querySelector('input')?.value.trim())
+    const field = button.parentElement.parentElement.querySelector('input, select');
+    const value = field instanceof HTMLSelectElement ? field.dataset.current : field?.value;
+    if (button.dataset.removesValue === 'tag' || value?.trim())
         setDirty(true);
 }
 

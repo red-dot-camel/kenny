@@ -417,6 +417,8 @@
   <data name="Metadata.RemoveNamed" xml:space="preserve"><value>Remove {0}</value></data>
   <data name="Metadata.AddTag" xml:space="preserve"><value>Add tag…</value></data>
   <data name="Metadata.DocumentType" xml:space="preserve"><value>Document type</value></data>
+  <data name="Metadata.OtherType" xml:space="preserve"><value>Other type…</value></data>
+  <data name="Metadata.OtherTypeName" xml:space="preserve"><value>Name of the other type</value></data>
   <data name="Metadata.AddField" xml:space="preserve"><value>Add field</value></data>
   <data name="Metadata.SearchFields" xml:space="preserve"><value>Search fields</value></data>
   <data name="Metadata.SearchPlaceholder" xml:space="preserve"><value>Search metadata fields</value></data>
