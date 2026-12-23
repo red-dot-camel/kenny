@@ -58,7 +58,7 @@ public sealed class TaggingSignalTests
     }
 
     [Fact]
-    public async Task Two_signals_prefill_but_one_signal_or_suggest_mode_is_offered()
+    public async Task Two_signals_prefill_unless_the_model_said_no_and_one_signal_or_suggest_mode_is_offered()
     {
         await using var kenny = new JobHarness(null, options => options.Context.File = JobHarness.ParityContext);
         await kenny.PrepareAsync();
@@ -79,6 +79,7 @@ public sealed class TaggingSignalTests
             var family = new DocumentTag { Name = "Family", Rule = "Documents concerning Erika Muster." };
             var household = new DocumentTag { Name = "Household", Rule = "Documents for this household." };
             var hidden = new DocumentTag { Name = "Hidden" };
+            var unsure = new DocumentTag { Name = "Unsure", Rule = "Invoices." };
             var otherOwner = new Kenny.Core.Access.Account
             {
                 Username = "other",
@@ -89,7 +90,7 @@ public sealed class TaggingSignalTests
                 Created = TimeProvider.System.GetUtcNow(),
                 Changed = TimeProvider.System.GetUtcNow(),
             };
-            db.AddRange(correspondent, family, household, hidden, otherOwner);
+            db.AddRange(correspondent, family, household, hidden, unsure, otherOwner);
             await db.SaveChangesAsync(Ct);
             var precedent = new Document
             {
@@ -103,6 +104,7 @@ public sealed class TaggingSignalTests
             };
             precedent.Tags.Add(family);
             precedent.Tags.Add(household);
+            precedent.Tags.Add(unsure);
             var privatePrecedent = new Document
             {
                 OwnerId = otherOwner.Id,
@@ -137,6 +139,7 @@ public sealed class TaggingSignalTests
             },
             new TagDefinition("Hidden") { Rule = "Documents used only by another owner." },
             new TagDefinition("Manual") { Mode = TagMode.Manual },
+            new TagDefinition("Unsure") { Rule = "Invoices.", Subjects = [new TagSubject("Rechnung", [])] },
         ]);
         var proposal = new ModelReply(
             "Synthetic invoice", "2026-03-01", "01.03.2026", "Musterfirma", "Musterfirma", "Rechnung", "Rechnung",
@@ -145,8 +148,9 @@ public sealed class TaggingSignalTests
         [
             new("Family", "Family", TaggingVerdictKind.Yes, "Erika is the recipient.", "Erika Muster"),
             new("Tax", "Tax", TaggingVerdictKind.Yes, "A tax document.", "Rechnung"),
-            new("Household", "Household", TaggingVerdictKind.No, "The model is unsure.", ""),
-            new("Single", "Single", TaggingVerdictKind.No, "The model is unsure.", ""),
+            new("Household", "Household", TaggingVerdictKind.No, "Not for this household.", ""),
+            new("Unsure", "Unsure", TaggingVerdictKind.Unsure, "Hard to say.", ""),
+            new("Single", "Single", TaggingVerdictKind.Unsure, "Hard to say.", ""),
             new("Hidden", "Hidden", TaggingVerdictKind.No, "No evidence.", ""),
         ]);
 
@@ -156,7 +160,9 @@ public sealed class TaggingSignalTests
             kenny.GetRequired<ArchiveContextProvider>().Get()!, catalog, decisions);
 
         Assert.Equal([TagSignal.Model, TagSignal.Text, TagSignal.Precedent], decisions.Single(d => d.Name == "Family").Signals);
-        Assert.Equal(["Family", "Household"], review.Proposed.Tags);
+        Assert.Equal(["Family", "Unsure"], review.Proposed.Tags);
+        var rejected = review.Checks.Single(check => check.Value == "Household");
+        Assert.Equal((ValueGrade.HeldBack, ReviewReason.ModelDisagrees, TaggingVerdictKind.No), (rejected.Grade, rejected.Reason, rejected.Verdict));
         Assert.Equal(ReviewReason.SuggestOnly, review.Checks.Single(check => check.Value == "Tax").Reason);
         Assert.Equal(ReviewReason.OneTagSignal, review.Checks.Single(check => check.Value == "Single").Reason);
         Assert.Equal([TagSignal.Text, TagSignal.Precedent], decisions.Single(d => d.Name == "Household").Signals);

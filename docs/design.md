@@ -452,8 +452,10 @@ Three signals are combined independently:
    inaccessible and disabled accounts contribute no precedent. Page text never leaves PostgreSQL for this decision.
 
 Two positive signals fill the tag into the review draft. One positive signal, or any tag in suggest mode, is held back and
-offered with *Use*. Manual tags never become decisions. Filled and held-back tags show the signal names, and the model's
-short reason. A tag in one category does not inherit a model's confidence: the signal count, not a self-reported confidence,
+offered with *Use*. An explicit `nein` from the model holds a tag back however many other signals speak for it
+(`ModelDisagrees`; owner decision, 2026-12-23); `unsicher` does not. A `ja` alone never fills in, also for the default topic
+tags (same date). Manual tags never become decisions. Filled and held-back tags show the signal names, and the model's short
+reason marked as the model's: for, against or unsure. A tag in one category does not inherit a model's confidence: the signal count, not a self-reported confidence,
 controls the grade. The OmNom vehicle, type and inheritance checks still run over the concrete result.
 
 The result is derived again when a review opens, using the same persisted provider reply and current tag definition. A
@@ -513,7 +515,7 @@ Decision 28. A tag is a row in `document_tags` with what the user told Kenny abo
 - **Yearly tags.** `JJJJ` in a name stands for a year from 1900 to 2099: the definition `Steuer JJJJ` governs `Steuer 2025`. A year with a definition of its own follows that instead. A yearly definition is not offered for assignment.
 - **Status tags.** `Bezahlt` and `ToDo`, in English `Paid` and `To do`, record what the owner did with a document, which no text shows, so they are always manual, whatever is stored.
 - **Request.** The metadata reply's `tags` array is always empty (decision 28). The definitions are sent only to the separate [tagging task](#tagging-task).
-- **Checks.** The tagging task checks the model quotation; the combined proposal additionally passes the OmNom tag checks. One positive signal gets `OneTagSignal`; a *Suggest* definition gets `SuggestOnly`. Both are shown as *Suggested* with their independent signals. A manual tag is excluded from the task and is not shown.
+- **Checks.** The tagging task checks the model quotation; the combined proposal additionally passes the OmNom tag checks. One positive signal gets `OneTagSignal`; a model `nein` gets `ModelDisagrees`; a *Suggest* definition gets `SuggestOnly`. Both are shown as *Suggested* with their independent signals. A manual tag is excluded from the task and is not shown.
 - **Default tags.** A new or wiped archive starts with general household tags (`src/Kenny.Core/Tags/Defaults/household-tags.json`; owner decision, 2026-12-23): topics such as health, insurance, home or school, each with a rule and an exclusion that separates it from its neighbours. A document can belong to several topics. The file holds the same set in English and German. Tags are shared by the household, so an archive gets one language: that of the administrator who wipes it, or of the first administrator of a new one. The tax tag starts as a suggestion, the paid and to-do tags are manual, all others fill in. The defaults are ordinary tags afterwards: they can be changed and removed, and neither an update nor a language change touches the tags of an existing archive. They name no document type, because the document type is a field of its own.
 - **Import.** `tagregeln` is read on two occasions only. The migration that introduced the definitions copied the rules of the stored context, and *Settings → Tags* imports them on request: it adds a tag for each rule that has none and never changes an existing tag. Both make status tags manual and start `Steuer JJJJ` and `Steuerrelevant` as suggestions; every other rule fills in. No change to the archive context adds, changes or removes a tag. The key stays unchanged in the stored and exported JSON, because OmNom cannot start without it.
 - **Limits.** A unique name of up to 128 characters; rule and exclusion up to 2,000 characters each; up to 40 subjects per tag with 40 terms each; subject names and terms up to 128 characters, and subject names unique within the tag. Whitespace is collapsed, and empty subjects and terms are dropped.

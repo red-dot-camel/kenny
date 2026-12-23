@@ -1,4 +1,5 @@
 using Bunit;
+using Kenny.Core.Ai;
 using Kenny.Core.Jobs;
 using Kenny.Core.Rules;
 using Kenny.Core.Tags;
@@ -105,8 +106,15 @@ public sealed class MetadataFieldsTests : BunitContext
         var target = ReviewTarget.Tag("Family");
         var filled = new ValueCheck(
             target, "Family", "Erika Muster", EvidenceGrade.Verbatim, target, ValueGrade.Review, null,
-            "Erika is the recipient.", [TagSignal.Model, TagSignal.Text]);
-        var suggested = filled with { Grade = ValueGrade.HeldBack, Reason = ReviewReason.OneTagSignal, Signals = [TagSignal.Text] };
+            "Erika is the recipient.", [TagSignal.Model, TagSignal.Text], TaggingVerdictKind.Yes);
+        var suggested = filled with
+        {
+            Grade = ValueGrade.HeldBack,
+            Reason = ReviewReason.ModelDisagrees,
+            Signals = [TagSignal.Text],
+            Detail = "Another person is meant.",
+            Verdict = TaggingVerdictKind.No
+        };
         IEnumerable<ValueCheck> Checks(string name) => name == "Family" ? [filled] : [];
         IEnumerable<ValueCheck> HeldBack(TargetKind kind, string? name) =>
             kind == TargetKind.Tag ? [suggested] : [];
@@ -117,6 +125,7 @@ public sealed class MetadataFieldsTests : BunitContext
 
         Assert.Contains("Signals: tagging rule, text match.", editor.Markup, StringComparison.Ordinal);
         Assert.Contains("Signals: text match.", editor.Markup, StringComparison.Ordinal);
-        Assert.Contains("Erika is the recipient.", editor.Markup, StringComparison.Ordinal);
+        Assert.Contains("AI: Erika is the recipient.", editor.Markup, StringComparison.Ordinal);
+        Assert.Contains("AI says no: Another person is meant.", editor.Markup, StringComparison.Ordinal);
     }
 }

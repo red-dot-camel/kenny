@@ -71,7 +71,7 @@
                         @check.Value: @Text.Format("TagSignals.Summary", string.Join(", ", signals.Select(Text.For)))
                         @if (!string.IsNullOrWhiteSpace(check.Detail))
                         {
-                            <span class="block">@check.Detail</span>
+                            <span class="block">@Text.ModelReason(check)</span>
                         }
                     </div>
                 }

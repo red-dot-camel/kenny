@@ -814,10 +814,14 @@
   <data name="ReviewSuggestion.Suggested" xml:space="preserve"><value>Suggested:</value></data>
   <data name="ReviewReason.SuggestOnly" xml:space="preserve"><value>This tag is set to be suggested, not filled in.</value></data>
   <data name="ReviewReason.OneTagSignal" xml:space="preserve"><value>Only one independent tagging signal spoke for this tag.</value></data>
+  <data name="ReviewReason.ModelDisagrees" xml:space="preserve"><value>The AI says no, although other signals speak for this tag.</value></data>
   <data name="TagSignal.Model" xml:space="preserve"><value>tagging rule</value></data>
   <data name="TagSignal.Text" xml:space="preserve"><value>text match</value></data>
   <data name="TagSignal.Precedent" xml:space="preserve"><value>similar accepted document</value></data>
   <data name="TagSignals.Summary" xml:space="preserve"><value>Signals: {0}.</value></data>
+  <data name="TagSignals.ModelYes" xml:space="preserve"><value>AI: {0}</value></data>
+  <data name="TagSignals.ModelNo" xml:space="preserve"><value>AI says no: {0}</value></data>
+  <data name="TagSignals.ModelUnsure" xml:space="preserve"><value>AI is unsure: {0}</value></data>
   <data name="Tags.Demoted" xml:space="preserve"><value>Demoted to suggest</value></data>
   <data name="Tags.TrackRecord" xml:space="preserve"><value>Review record</value></data>
   <data name="Tags.TrackWindow" xml:space="preserve"><value>The latest 100 visible accepted reviews. A rule, subject, reach or name change starts a new record.</value></data>

@@ -1,3 +1,4 @@
+using Kenny.Core.Ai;
 using Kenny.Core.Rules;
 
 namespace Kenny.Core.Tags;
@@ -14,4 +15,5 @@ public sealed record TagDecision(
     ReviewReason? Reason,
     string Quote,
     string Detail,
-    IReadOnlyList<TagSignal> Signals);
+    IReadOnlyList<TagSignal> Signals,
+    TaggingVerdictKind Verdict);

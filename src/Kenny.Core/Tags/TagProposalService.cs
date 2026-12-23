@@ -5,7 +5,7 @@ namespace Kenny.Core.Tags;
 
 /// <summary>
 /// Combines the model verdict, deterministic OCR match and visible precedents. Two positive signals fill in a tag;
-/// one only offers it to the reviewer. A tag in suggest mode is always offered, and manual tags never become proposals.
+/// one only offers it to the reviewer, and so does any number of them against the model's explicit no. A tag in suggest mode is always offered, and manual tags never become proposals.
 /// </summary>
 public sealed class TagProposalService(TagPrecedentService precedents)
 {
@@ -46,18 +46,19 @@ public sealed class TagProposalService(TagPrecedentService precedents)
                 continue;
             var quote = verdict.Kind == TaggingVerdictKind.Yes && verdict.Quote.Length > 0
                 ? verdict.Quote : textMatch?.Passage ?? "";
-            var review = signals.Count < 2 || definition.Mode == TagMode.Suggest;
             ReviewReason? reason = definition.Mode == TagMode.Suggest ? ReviewReason.SuggestOnly
-                : review ? ReviewReason.OneTagSignal : null;
+                : verdict.Kind == TaggingVerdictKind.No ? ReviewReason.ModelDisagrees
+                : signals.Count < 2 ? ReviewReason.OneTagSignal : null;
             decisions.Add(new TagDecision(
                 definition.Name,
                 concrete,
                 Evidence.Grade(quote, ocrText),
-                review ? ValueGrade.HeldBack : ValueGrade.Review,
+                reason is null ? ValueGrade.Review : ValueGrade.HeldBack,
                 reason,
                 quote,
                 verdict.Reason,
-                signals));
+                signals,
+                verdict.Kind));
         }
         return decisions;
     }
