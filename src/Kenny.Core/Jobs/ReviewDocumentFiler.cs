@@ -46,7 +46,11 @@ public sealed class ReviewDocumentFiler(
         var embedded = await processor.OcrPagesAsync(job.Id, PageTextEngine.Embedded, cancellationToken).ConfigureAwait(false) ?? [];
         var vocabulary = await ResolveVocabularyAsync(job, draft, cancellationToken).ConfigureAwait(false);
         var proposal = await processor.ProposalAsync(job.Id, cancellationToken).ConfigureAwait(false);
-        var evidence = proposal?.Review?.Checks.Select(check => new DocumentFiling.Evidence(
+        // A tag the reviewer never saw, from a run that ended later, says nothing about its rule.
+        var offered = draft.OfferedTags?.Concat(draft.Tags).ToHashSet(StringComparer.Ordinal);
+        var evidence = proposal?.Review?.Checks
+            .Where(check => check.Target.Kind != TargetKind.Tag || offered is null || offered.Contains(check.Value))
+            .Select(check => new DocumentFiling.Evidence(
             check.Target.Kind, check.Target.Name, check.Value, check.Quote, check.Evidence, check.Grade, check.Reason)).ToList()
             ?? [];
 

@@ -1,60 +1,63 @@
-@page "/dev-support"
+@page "/settings/dev-support"
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = KennyClaims.AdminRole)]
-@inject IWebHostEnvironment Environment
+@inherits ComponentBase
 @inject DevPaperlessImport Import
 @inject DevelopmentReset Reset
+@inject OperationGate Gate
+@inject ResetCircuit ResetCircuit
 
-@if (Environment.IsDevelopment())
-{
-    <PageTitle>@Text["DevSupport.Title"] – Kenny</PageTitle>
+<PageTitle>@Text["Navigation.Settings"] – Kenny</PageTitle>
 
-    <h1>@Text["DevSupport.Title"]</h1>
-    <section class="card mt-6 max-w-3xl">
-        <h2>@Text["DevSupport.ImportHeading"]</h2>
-        <p class="mt-4">@Text["DevSupport.ImportIntro"]</p>
-        <p class="muted mt-2">@Text["DevSupport.ImportHint"]</p>
-        <div class="mt-4 flex flex-wrap gap-2">
-            <button type="button" class="btn btn-primary" @onclick="StartAsync"
-                    disabled="@(_busy || _status.State == DevPaperlessImportState.Running)">@Text["DevSupport.ImportDocuments"]</button>
-            <button type="button" class="btn" @onclick="RefreshAsync" disabled="@_busy">@Text["DevSupport.Refresh"]</button>
-        </div>
-        <p class="mt-4" role="status">@StatusText</p>
-        @if (_status.Result is { } result)
-        {
-            <p class="mt-2">@Text.Format("DevSupport.ImportCounts", result.FiledDocuments, result.ExpectedDocuments, result.FailedDocuments, result.PendingDocuments)</p>
-        }
-        @if (_status.Issues.Count > 0)
-        {
-            <details class="mt-4">
-                <summary>@Text.Format("DevSupport.Issues", _status.Issues.Count)</summary>
-                <ul class="mt-2 text-sm">
-                    @foreach (var issue in _status.Issues.Take(50))
-                    {
-                        <li>@issue.Kind · @issue.Source @issue.Id · @issue.Field · @issue.Reason</li>
-                    }
-                </ul>
-            </details>
-        }
-    </section>
-    <section class="card mt-6 max-w-3xl">
-        <h2>@Text["DevSupport.ResetHeading"]</h2>
-        <p class="mt-4">@Text["DevSupport.ResetIntro"]</p>
-        <p class="mt-2">@Text["DevSupport.ResetHint"]</p>
-        <label class="mt-4 block" for="reset-confirmation">@Text["DevSupport.Confirmation"]</label>
-        <input id="reset-confirmation" class="input mt-2" @bind="_confirmation" />
-        <button type="button" class="btn mt-4" @onclick="ResetAsync"
-                disabled="@(_busy || _confirmation != "DELETE DOCUMENTS")">@Text["DevSupport.Delete"]</button>
-        @if (_resetError)
-        {
-            <p class="alert mt-4" role="alert">@Text["DevSupport.ResetFailed"]</p>
-        }
-    </section>
-}
-else
-{
-    <NotFound />
-}
+<h1>@Text["Navigation.Settings"]</h1>
+<p class="muted mt-1">@Text["DevSupport.Title"]</p>
+
+<div class="settings-layout">
+    <SettingsNav />
+
+    <div class="grid max-w-3xl gap-6">
+        <section class="card max-w-3xl">
+            <h2>@Text["DevSupport.ImportHeading"]</h2>
+            <p class="mt-4">@Text["DevSupport.ImportIntro"]</p>
+            <p class="muted mt-2">@Text["DevSupport.ImportHint"]</p>
+            <div class="mt-4 flex flex-wrap gap-2">
+                <button type="button" class="btn btn-primary" @onclick="StartAsync"
+                        disabled="@(_busy || _status.State == DevPaperlessImportState.Running)">@Text["DevSupport.ImportDocuments"]</button>
+                <button type="button" class="btn" @onclick="RefreshAsync" disabled="@_busy">@Text["DevSupport.Refresh"]</button>
+            </div>
+            <p class="mt-4" role="status">@StatusText</p>
+            @if (_status.Result is { } result)
+            {
+                <p class="mt-2">@Text.Format("DevSupport.ImportCounts", result.FiledDocuments, result.ExpectedDocuments, result.FailedDocuments, result.PendingDocuments)</p>
+            }
+            @if (_status.Issues.Count > 0)
+            {
+                <details class="mt-4">
+                    <summary>@Text.Format("DevSupport.Issues", _status.Issues.Count)</summary>
+                    <ul class="mt-2 text-sm">
+                        @foreach (var issue in _status.Issues.Take(50))
+                        {
+                            <li>@issue.Kind · @issue.Source @issue.Id · @issue.Field · @issue.Reason</li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+        <section class="card max-w-3xl">
+            <h2>@Text["DevSupport.ResetHeading"]</h2>
+            <p class="mt-4">@Text["DevSupport.ResetIntro"]</p>
+            <p class="mt-2">@Text["DevSupport.ResetHint"]</p>
+            <label class="mt-4 block" for="reset-confirmation">@Text["DevSupport.Confirmation"]</label>
+            <input id="reset-confirmation" class="input mt-2" @bind="_confirmation" />
+            <button type="button" class="btn mt-4" @onclick="ResetAsync"
+                    disabled="@(_busy || _confirmation != "DELETE DOCUMENTS")">@Text["DevSupport.Delete"]</button>
+            @if (_resetResult is { } resetResult)
+            {
+                <p class="alert mt-4" role="status">@ResetStatus(resetResult)</p>
+            }
+        </section>
+    </div>
+</div>
 
 @code {
     [CascadingParameter]
@@ -62,7 +65,7 @@ else
 
     DevPaperlessImportStatus _status = new(DevPaperlessImportState.Idle);
     bool _busy;
-    bool _resetError;
+    ResetResult? _resetResult;
     string _confirmation = "";
 
     string StatusText => _status.State switch
@@ -80,10 +83,17 @@ else
         _ => Text["DevSupport.Status.Unavailable"],
     };
 
+    string ResetStatus(ResetResult result) => result switch
+    {
+        ResetResult.Completed => Text["DevSupport.ResetComplete"],
+        ResetResult.Busy => Text["DevSupport.ResetBusy"],
+        ResetResult.Refused => Text["DevSupport.ResetRefused"],
+        _ => Text["DevSupport.ResetFailed"],
+    };
+
     protected override async Task OnInitializedAsync()
     {
-        if (Environment.IsDevelopment())
-            await RefreshAsync();
+        await RefreshAsync();
     }
 
     async Task<SignedInUser?> UserAsync()
@@ -94,6 +104,8 @@ else
 
     async Task StartAsync()
     {
+        if (_busy || ResetCircuit.IsStale)
+            return;
         _busy = true;
         try
         {
@@ -108,6 +120,9 @@ else
 
     async Task RefreshAsync()
     {
+        using var operation = await Gate.EnterAsync(CancellationToken.None);
+        if (ResetCircuit.IsStale)
+            return;
         _busy = true;
         try
         {
@@ -121,10 +136,18 @@ else
 
     async Task ResetAsync()
     {
+        if (_busy || ResetCircuit.IsStale)
+            return;
         _busy = true;
+        _resetResult = null;
         try
         {
-            _resetError = !await Reset.ScheduleAsync(await UserAsync(), _confirmation, CancellationToken.None);
+            _resetResult = await Reset.ResetAsync(await UserAsync(), _confirmation, ResetCircuit.Id, CancellationToken.None);
+            if (_resetResult == ResetResult.Completed)
+            {
+                _status = new(DevPaperlessImportState.Idle);
+                _confirmation = "";
+            }
         }
         finally
         {

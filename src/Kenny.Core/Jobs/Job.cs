@@ -60,6 +60,9 @@ public sealed class Job
     /// <summary>Why there is no metadata proposal; null when there is one or the step has not run.</summary>
     public Ai.AnalysisProblem? AnalysisProblem { get; set; }
 
+    /// <summary>Why the last tagging run failed, or null when it succeeded or none ran.</summary>
+    public Ai.AnalysisProblem? TagProblem { get; set; }
+
     /// <summary><see cref="Ai.MetadataPrompt.Version"/> of the prompt the proposal came from.</summary>
     public int? PromptVersion { get; set; }
 

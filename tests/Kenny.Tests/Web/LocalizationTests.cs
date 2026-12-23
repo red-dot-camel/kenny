@@ -63,6 +63,22 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public async Task A_non_admin_can_open_scanner_settings_in_German()
+    {
+        await using var app = new KennyWebFactory(Settings, signedIn: false);
+        var accounts = app.Services.GetRequiredService<AccountService>();
+        var account = await accounts.CreateAsync("erika", "Erika", "lange-passphrase-1", isAdmin: false, actorId: null, Ct);
+        await accounts.SetLanguageAsync(account.Account!.Id, UiLanguage.German, Ct);
+        using var client = app.CreateClient();
+        using var signIn = await SignInAsync(client, "erika", "lange-passphrase-1");
+
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync(new Uri("/settings/scanners", UriKind.Relative), Ct));
+
+        Assert.Contains("IP-Adresse", page, StringComparison.Ordinal);
+        Assert.Contains("Scanner prüfen", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Existing_session_observes_a_language_change_without_a_new_sign_in()
     {
         await using var app = new KennyWebFactory(Settings, signedIn: false);
@@ -78,17 +94,40 @@ public sealed class LocalizationTests
         Assert.Contains("Wie kann Kenny helfen?", home, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Anonymous_requests_stay_English_even_with_a_German_accept_language_header()
+    [Theory]
+    [InlineData("de", "de", "Melde dich mit deinem Kenny-Konto an.")]
+    [InlineData("de-AT,en;q=0.5", "de", "Melde dich mit deinem Kenny-Konto an.")]
+    [InlineData("en-GB,de;q=0.5", "en", "Sign in with your Kenny account.")]
+    [InlineData("fr-FR,fr;q=0.9", "en", "Sign in with your Kenny account.")]
+    [InlineData(null, "en", "Sign in with your Kenny account.")]
+    public async Task Sign_in_page_follows_the_browser_language_and_falls_back_to_English(string? acceptLanguage, string language, string intro)
     {
         await using var app = new KennyWebFactory(Settings, signedIn: false);
         using var client = app.CreateClient();
-        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("de-DE,de;q=0.9");
+        if (acceptLanguage is not null)
+            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(acceptLanguage);
 
         var page = await client.GetStringAsync(new Uri("/sign-in", UriKind.Relative), Ct);
 
-        Assert.Contains("<html lang=\"en\">", page, StringComparison.Ordinal);
-        Assert.Contains("Sign in with your Kenny account.", page, StringComparison.Ordinal);
+        Assert.Contains($"<html lang=\"{language}\">", page, StringComparison.Ordinal);
+        Assert.Contains(intro, page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Account_language_wins_over_the_browser_language()
+    {
+        await using var app = new KennyWebFactory(Settings, signedIn: false);
+        var accounts = app.Services.GetRequiredService<AccountService>();
+        var account = await accounts.CreateAsync("erika", "Erika", "lange-passphrase-1", isAdmin: false, actorId: null, Ct);
+        await accounts.SetLanguageAsync(account.Account!.Id, UiLanguage.English, Ct);
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("de-DE,de;q=0.9");
+
+        using var signIn = await SignInAsync(client, "erika", "lange-passphrase-1");
+        var home = await signIn.Content.ReadAsStringAsync(Ct);
+
+        Assert.Contains("<html lang=\"en\">", home, StringComparison.Ordinal);
+        Assert.Contains("Sign out", home, StringComparison.Ordinal);
     }
 
     [Fact]

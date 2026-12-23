@@ -1,15 +1,16 @@
 using System.Text.Json;
 using Kenny.Core.Access;
 using Kenny.Core.Configuration;
+using Kenny.Core.Maintenance;
+using Kenny.Core.Settings;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Core.Paperless;
 
-/// <summary>Runs a verified development-only import independently of the browser circuit.</summary>
+/// <summary>Runs a verified import of the development Paperless archive independently of the browser circuit.</summary>
 public sealed partial class DevPaperlessImport(
-    IHostEnvironment environment,
     IHostApplicationLifetime lifetime,
     IOptions<KennyOptions> configured,
     IOptionsMonitor<KennyOptions> current,
@@ -17,6 +18,8 @@ public sealed partial class DevPaperlessImport(
     AccountService accounts,
     PaperlessClient paperless,
     PaperlessImporter importer,
+    OperationGate operationGate,
+    ArchiveContextStore archiveContext,
     ILogger<DevPaperlessImport> logger) : IHostedService
 {
     const string SourceNamespace = "paperless:development";
@@ -31,33 +34,61 @@ public sealed partial class DevPaperlessImport(
     /// <summary>Starts or resumes the import for a current administrator.</summary>
     public async Task<DevPaperlessImportState> StartAsync(SignedInUser? caller, CancellationToken cancellationToken)
     {
-        if (caller is null || !await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
-            return DevPaperlessImportState.Unauthorized;
-        if (!environment.IsDevelopment() || !IsDevelopmentTarget(configured.Value.Paperless)
-            || !IsDevelopmentTarget(current.CurrentValue.Paperless))
-            return DevPaperlessImportState.InvalidTarget;
-
-        lock (_lock)
+        var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
+        var transferred = false;
+        try
         {
-            if (lifetime.ApplicationStopping.IsCancellationRequested)
+            if (caller is null || !await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
+                return DevPaperlessImportState.Unauthorized;
+            if (!IsDevelopmentTarget(configured.Value.Paperless)
+                || !IsDevelopmentTarget(current.CurrentValue.Paperless))
+                return DevPaperlessImportState.InvalidTarget;
+
+            lock (_lock)
             {
-                _state = DevPaperlessImportState.Failed;
-                _failure = DevPaperlessImportFailure.Interrupted;
+                if (lifetime.ApplicationStopping.IsCancellationRequested)
+                {
+                    _state = DevPaperlessImportState.Failed;
+                    _failure = DevPaperlessImportFailure.Interrupted;
+                    return _state;
+                }
+                if (_state == DevPaperlessImportState.Running)
+                    return _state;
+                _state = DevPaperlessImportState.Running;
+                _coverageProblem = null;
+                _failure = null;
+                _issues = [];
+                _jobId = null;
+                _work = Task.Run(async () =>
+                {
+                    using (operation)
+                        await RunAsync(caller.Id, lifetime.ApplicationStopping).ConfigureAwait(false);
+                }, CancellationToken.None);
+                transferred = true;
                 return _state;
             }
-            if (_state == DevPaperlessImportState.Running)
-                return _state;
-            _state = DevPaperlessImportState.Running;
-            _coverageProblem = null;
-            _failure = null;
-            _issues = [];
-            _jobId = null;
-            _work = Task.Run(() => RunAsync(caller.Id, lifetime.ApplicationStopping), CancellationToken.None);
-            return _state;
+        }
+        finally
+        {
+            if (!transferred)
+                operation.Dispose();
         }
     }
 
     Task IHostedService.StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>Forgets the previous import status after an exclusive reset.</summary>
+    public void ForgetStatus()
+    {
+        lock (_lock)
+        {
+            _state = DevPaperlessImportState.Idle;
+            _coverageProblem = null;
+            _failure = null;
+            _issues = [];
+            _jobId = null;
+        }
+    }
 
     async Task IHostedService.StopAsync(CancellationToken cancellationToken)
     {
@@ -71,7 +102,7 @@ public sealed partial class DevPaperlessImport(
     /// <summary>Reads a progress snapshot without returning private source values.</summary>
     public async Task<DevPaperlessImportStatus> GetAsync(SignedInUser? caller, CancellationToken cancellationToken)
     {
-        if (!environment.IsDevelopment() || !await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
+        if (!await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
             return new(DevPaperlessImportState.Unauthorized);
         DevPaperlessImportState state;
         PaperlessProblem? problem;
@@ -95,6 +126,7 @@ public sealed partial class DevPaperlessImport(
         var readingExport = true;
         try
         {
+            await archiveContext.InitializeAfterResetAsync(cancellationToken).ConfigureAwait(false);
             var folder = HomePath.Expand(settings.Value.PaperlessExportFolder);
             if (!Path.IsPathFullyQualified(folder))
                 throw new InvalidDataException("The export folder must be an absolute path.");

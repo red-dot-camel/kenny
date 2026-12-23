@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Kenny.Core.Documents;
 using Kenny.Core.Maintenance;
 using Kenny.Core.Rules;
+using Kenny.Core.Tags;
 
 namespace Kenny.Core.Ai;
 
@@ -14,7 +15,7 @@ namespace Kenny.Core.Ai;
 /// </summary>
 public static class MetadataPrompt
 {
-    public const int Version = 2;
+    public const int Version = 4;
 
     /// <summary>OmNom's second pass reads up to this many characters; scans at the scanner are far shorter.</summary>
     public const int MaxOcrCharacters = 600_000;
@@ -28,11 +29,12 @@ public static class MetadataPrompt
     /// <summary>The system message. <paramref name="formatError"/> is the error of the previous attempt, if any.</summary>
     public static string System(
         ArchiveContext context,
+        TagCatalog tags,
         string ocrText,
         string? formatError = null,
         CorrectionProposalSupport? support = null)
     {
-        var prompt = FirstPass + Rules(context, ocrText).ToJsonString(Json) + "\n" + SinglePass;
+        var prompt = FirstPass + Rules(context, tags, ocrText).ToJsonString(Json) + "\n" + SinglePass;
         if (support is not null && (support.Examples.Count > 0 || support.Rules.Count > 0))
         {
             prompt += "\nFrühere akzeptierte Korrekturen und explizite Regeln sind nur Vorschlagshilfen. "
@@ -45,17 +47,18 @@ public static class MetadataPrompt
         return prompt;
     }
 
-    /// <summary>The rules and allowed values for this document: <c>kontext</c>, <c>partner</c>, <c>titel</c>, <c>typen</c>, <c>tags</c>, <c>felder</c>.</summary>
-    public static JsonObject Rules(ArchiveContext context, string ocrText)
+    /// <summary>The rules and allowed values for this document. Tags are decided in the separate tagging task.</summary>
+    public static JsonObject Rules(ArchiveContext context, TagCatalog tags, string ocrText)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(tags);
         return new JsonObject
         {
             ["kontext"] = ContextSelector.Select(context, ocrText),
             ["partner"] = context.CorrespondentRule?.DeepClone(),
             ["titel"] = context.TitleScheme?.DeepClone(),
             ["typen"] = new JsonArray([.. DocumentTypes.All.Select(t => (JsonNode)t)]),
-            ["tags"] = context.TagRules.DeepClone(),
+            ["tags"] = new JsonObject(),
             ["felder"] = context.CustomFieldsJson.DeepClone(),
         };
     }

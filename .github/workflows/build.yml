@@ -37,6 +37,11 @@ jobs:
             ghostscript ocrmypdf poppler-utils tesseract-ocr-deu tesseract-ocr-eng
       - name: Verify Docker is available # without it the database tests would skip
         run: docker info
+      - name: Test release promotion without external services
+        run: |
+          python3 -m venv "$RUNNER_TEMP/promotion-tools"
+          "$RUNNER_TEMP/promotion-tools/bin/pip" install --disable-pip-version-check -r tools/release-promotion-requirements.txt
+          "$RUNNER_TEMP/promotion-tools/bin/python" -m unittest discover -s tests -p test_release_promotion.py
       - run: dotnet build
       - run: dotnet test --no-build
 
@@ -72,6 +77,8 @@ jobs:
           outputs: type=oci,dest=${{ runner.temp }}/kenny.tar,compression=gzip
           provenance: false
           sbom: false
+          build-args: |
+            SOURCE_REVISION=${{ github.sha }}
           labels: |
             org.opencontainers.image.version=${{ env.VERSION }}
             org.opencontainers.image.revision=${{ github.sha }}

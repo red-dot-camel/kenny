@@ -1,14 +1,24 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text.Encodings.Web;
+using Bunit;
+using Bunit.TestDoubles;
 using Kenny.Core.Access;
+using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Maintenance;
+using Kenny.Core.Paperless;
 using Kenny.Tests.Data;
 using Kenny.Tests.Escl;
+using Kenny.Web;
 using Kenny.Web.Access;
+using Kenny.Web.Components;
+using Kenny.Web.Components.Pages;
+using Kenny.Web.Components.Pages.Settings;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -20,10 +30,12 @@ namespace Kenny.Tests.Web;
 
 public sealed class DevSupportTests
 {
-    static CancellationToken Ct => TestContext.Current.CancellationToken;
+    static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task Development_support_is_hidden_from_navigation_and_available_to_admins_only_in_development()
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task Development_support_is_available_in_settings_to_admins_in_every_environment(string environment)
     {
         await using var scanner = new FakeScannerFactory(new Dictionary<string, string?>());
         var settings = new Dictionary<string, string?>
@@ -31,27 +43,28 @@ public sealed class DevSupportTests
             ["Kenny:Scanners:0:Name"] = "Test scanner",
             ["Kenny:Scanners:0:Url"] = "http://fake-scanner",
         };
-        await using var app = new KennyWebFactory(settings, scanner, environment: "Development");
+        await using var app = new KennyWebFactory(settings, scanner, environment: environment);
         using var client = app.CreateClient();
 
-        var page = await client.GetStringAsync(new Uri("/dev-support", UriKind.Relative), Ct);
+        var page = await client.GetStringAsync(new Uri("/settings/dev-support", UriKind.Relative), Ct);
+        var settingsPage = await client.GetStringAsync(new Uri("/settings", UriKind.Relative), Ct);
         var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
 
-        Assert.Contains("Development support", page, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"muted mt-1\">Development</p>", page, StringComparison.Ordinal);
         Assert.Contains("Import documents", page, StringComparison.Ordinal);
-        Assert.Contains("Delete documents and stop Kenny", page, StringComparison.Ordinal);
+        Assert.Contains("Delete all data except accounts", page, StringComparison.Ordinal);
+        Assert.Contains("href=\"settings/dev-support\"", settingsPage, StringComparison.Ordinal);
         Assert.DoesNotContain("Kenny sniffed everywhere", page, StringComparison.Ordinal);
-        Assert.DoesNotMatch(@"\belse\s*\{", page);
         Assert.DoesNotContain("dev-support", home, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Development_support_requires_authentication()
     {
-        await using var app = new KennyWebFactory(new Dictionary<string, string?>(), signedIn: false, environment: "Development");
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(), signedIn: false, environment: "Production");
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        using var response = await client.GetAsync(new Uri("/dev-support", UriKind.Relative), Ct);
+        using var response = await client.GetAsync(new Uri("/settings/dev-support", UriKind.Relative), Ct);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.StartsWith("/sign-in", response.Headers.Location?.PathAndQuery, StringComparison.Ordinal);
@@ -60,30 +73,22 @@ public sealed class DevSupportTests
     [Fact]
     public async Task Development_support_refuses_non_admins()
     {
-        await using var app = new KennyWebFactory(new Dictionary<string, string?>(), environment: "Development");
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(), environment: "Production");
         await using var nonAdmin = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.AddAuthentication(options => options.DefaultScheme = "NonAdmin")
                 .AddScheme<AuthenticationSchemeOptions, NonAdminUser>("NonAdmin", _ => { })));
         using var client = nonAdmin.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        using var response = await client.GetAsync(new Uri("/dev-support", UriKind.Relative), Ct);
+        using var response = await client.GetAsync(new Uri("/settings/dev-support", UriKind.Relative), Ct);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        using var settings = await client.GetAsync(new Uri("/settings", UriKind.Relative), Ct);
+        var settingsPage = await settings.Content.ReadAsStringAsync(Ct);
+        Assert.DoesNotContain("settings/dev-support", settingsPage, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Development_support_is_not_available_outside_development()
-    {
-        await using var app = new KennyWebFactory(new Dictionary<string, string?>());
-        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-
-        using var response = await client.GetAsync(new Uri("/dev-support", UriKind.Relative), Ct);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task Requested_reset_completes_on_restart_before_the_web_server_runs()
+    public async Task Production_reset_keeps_the_web_server_running_and_removes_documents()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
         using var folder = new TempFolder();
@@ -91,42 +96,96 @@ public sealed class DevSupportTests
         settings["Kenny:Jobs:Folder"] = Path.Combine(folder.Path, "jobs");
         settings["Kenny:Archive:Folder"] = Path.Combine(folder.Path, "archive");
         settings["Kenny:SignIn:KeyFolder"] = Path.Combine(folder.Path, "keys");
-        int adminId;
-        await using (var app = new KennyWebFactory(settings, environment: "Development"))
-        {
-            var admin = (await app.Services.GetRequiredService<AccountService>()
-                .CreateAsync("admin", null, "synthetic-password-1", true, null, Ct)).Account;
-            Assert.NotNull(admin);
-            adminId = admin.Id;
-            var writer = app.Services.GetRequiredService<DocumentWriter>();
-            using var original = new MemoryStream("synthetic original"u8.ToArray());
-            await writer.FileAsync(new DocumentFiling(new("test", "1", 1), admin.Id, "Synthetic",
-                [new(1, 1, [])],
-                [new(DocumentAssetKind.Original, "application/pdf", original, [new(1, 1)])]), Ct);
-            Assert.True(await app.Services.GetRequiredService<DevelopmentReset>().ScheduleAsync(admin, "DELETE DOCUMENTS", Ct));
-        }
+        await using var app = new KennyWebFactory(settings, environment: "Production");
+        using var client = app.CreateClient();
+        var admin = (await app.Services.GetRequiredService<AccountService>()
+            .CreateAsync("admin", null, "synthetic-password-1", true, null, Ct)).Account;
+        Assert.NotNull(admin);
+        var writer = app.Services.GetRequiredService<DocumentWriter>();
+        using var original = new MemoryStream("synthetic original"u8.ToArray());
+        await writer.FileAsync(new DocumentFiling(new("test", "1", 1), admin.Id, "Synthetic",
+            [new(1, 1, [])],
+            [new(DocumentAssetKind.Original, "application/pdf", original, [new(1, 1)])]), Ct);
 
-        // The factory can finish disposing before the host's entry point releases its database lease.
-        await using (var probe = await DatabaseLease.AcquireAsync(database.Connection, Ct))
-        {
-            var elapsed = Stopwatch.StartNew();
-            while (!await probe.TryResetLockAsync(Ct))
-            {
-                Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(10), "The first host did not release its database lease.");
-                await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
-            }
-            await probe.ReleaseResetLockAsync(Ct);
-        }
+        Assert.Equal(ResetResult.Completed, await app.Services.GetRequiredService<DevelopmentReset>()
+            .ResetAsync(admin, "DELETE DOCUMENTS", Ct));
+        using var response = await client.GetAsync(new Uri("/settings/dev-support", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var db = database.CreateDbContext();
+        Assert.Empty(await db.Documents.ToListAsync(Ct));
+        Assert.True(await db.Accounts.AnyAsync(account => account.Id == admin.Id, Ct));
+        Assert.Empty(Directory.GetFiles(Path.Combine(folder.Path, "archive", "originals")));
+    }
 
-        await using (var restarted = new KennyWebFactory(settings, environment: "Development"))
+    [Fact]
+    public async Task Confirming_a_reset_shows_success_and_keeps_the_server_running()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(), environment: "Production");
+        using var client = app.CreateClient();
+        var admin = (await app.Services.GetRequiredService<AccountService>()
+            .CreateAsync("admin", null, "synthetic-password-1", true, null, Ct)).Account;
+        Assert.NotNull(admin);
+        using var context = new BunitContext();
+        context.AddAuthorization().SetAuthorized("admin");
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(app.Services.GetRequiredService<OperationGate>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<ResetNotifications>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DevPaperlessImport>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DevelopmentReset>());
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
+        var page = context.Render<DevSupportPage>(parameters => parameters.AddCascadingValue(authentication));
+        using var other = new BunitContext();
+        other.AddAuthorization().SetAuthorized("reader");
+        other.Services.AddKennyLocalization();
+        other.Services.AddSingleton(app.Services.GetRequiredService<OperationGate>());
+        other.Services.AddSingleton(app.Services.GetRequiredService<ResetNotifications>());
+        other.Services.AddOptions<KennyOptions>();
+        other.Services.AddSingleton(TimeProvider.System);
+        other.Services.AddSingleton<DateDisplay>();
+        other.Services.AddSingleton(BuildInformation.Current);
+        var otherPage = other.Render<AboutPage>();
+        page.Find("#reset-confirmation").Change("DELETE DOCUMENTS");
+
+        await page.FindAll("button").Single(button => button.TextContent.Contains("Delete all data", StringComparison.Ordinal))
+            .ClickAsync();
+
+        page.WaitForAssertion(() => Assert.Contains("Data wiped. Accounts were kept.", page.Markup, StringComparison.Ordinal));
+        Assert.False(context.Services.GetRequiredService<ResetCircuit>().IsStale);
+        otherPage.WaitForAssertion(() => Assert.True(other.Services.GetRequiredService<ResetCircuit>().IsStale));
+        var navigation = (BunitNavigationManager)other.Services.GetRequiredService<NavigationManager>();
+        otherPage.WaitForAssertion(() => Assert.True(Assert.Single(navigation.History).Options.ForceLoad));
+        using var response = await client.GetAsync(new Uri("/settings/dev-support", UriKind.Relative), Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Events_queued_during_a_reset_cannot_apply_stale_component_state()
+    {
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        var page = context.Render<ResetCounter>();
+        var gate = context.Services.GetRequiredService<OperationGate>();
+        using var maintenance = gate.TryBeginMaintenance();
+        Assert.NotNull(maintenance);
+        var click = page.Find("button").ClickAsync();
+        Assert.False(click.IsCompleted);
+
+        context.Services.GetRequiredService<ResetNotifications>().NotifyCompleted(null);
+        maintenance.Dispose();
+        await click;
+
+        Assert.Equal(0, page.Instance.Count);
+    }
+
+    public sealed class ResetCounter : OperationComponentBase
+    {
+        public int Count { get; private set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
-            using var client = restarted.CreateClient();
-            using var response = await client.GetAsync(new Uri("/dev-support", UriKind.Relative), Ct);
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            await using var db = database.CreateDbContext();
-            Assert.Empty(await db.Documents.ToListAsync(Ct));
-            Assert.True(await db.Accounts.AnyAsync(account => account.Id == adminId, Ct));
-            Assert.Empty(Directory.GetFiles(Path.Combine(folder.Path, "archive", "originals")));
+            builder.OpenElement(0, "button");
+            builder.AddAttribute(1, "onclick", EventCallback.Factory.Create(this, () => Count++));
+            builder.CloseElement();
         }
     }
 

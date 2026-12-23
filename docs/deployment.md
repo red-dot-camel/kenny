@@ -6,9 +6,11 @@ behind the DSM reverse proxy. Delivery (decision 27 in [design.md](design.md)): 
 the private repository `red-dot-camel/omnom-infrastructure` every five minutes and deploys the image digest that is
 committed there. GitHub never connects to the NAS.
 
-**Verified** on a workstation (linux/amd64), also against Docker Engine 24.0.2 with Compose 2.20.1 and 5.8.1. The owner reports
-Doco-CD v0.143.0 running on the NAS with Engine 24.0.2 (API 1.43), with a first GitOps deployment (2026-12-22).
-**Not verified:** Kenny itself on the NAS (its 4.4 kernel, shared-folder ACLs, the DSM proxy) and a pull from GHCR.
+**Verified:** workstation image tests on linux/amd64, Docker Engine 24.0.2 with Compose 2.20.1 and 5.8.1.
+The owner confirmed Kenny v0.1.0 deployed on OmNomServer through Doco-CD on 2026-12-22: private GHCR pulls,
+persistent PostgreSQL storage, EF Core migrations, both health endpoints, DNS, TLS and the reverse proxy work.
+Doco-CD v0.143.0 embeds Compose 5.8.1 and runs against Engine 24.0.2 (API 1.43) on the NAS.
+This does not verify a NAS restore rehearsal or the Paperless migration cutover.
 
 ## The image
 
@@ -54,11 +56,12 @@ tools/image-test/run.sh /tmp/kenny.tar local "$(git rev-parse HEAD)"
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | [ci.yml](../.github/workflows/ci.yml) | Pull requests, pushes to `main`; not for Markdown-only changes | Calls `build.yml`; publishes nothing |
-| [publish.yml](../.github/workflows/publish.yml) | A published GitHub release | Checks tag and commit, calls `build.yml`, publishes the image it tested |
+| [publish.yml](../.github/workflows/publish.yml) | A published GitHub release | Checks tag and commit, calls `build.yml`, publishes the tested image, then proposes stable releases in an infrastructure PR |
 | [build.yml](../.github/workflows/build.yml) | Called by the two above | Solution build, all tests except the paid live one, image build and image test |
 
-- Only GitHub-hosted runners and the built-in `GITHUB_TOKEN`; no stored secrets. Everything has `contents: read`; only
-  the publishing job has `packages: write`.
+- Only GitHub-hosted runners. The built-in `GITHUB_TOKEN` reads Kenny; only the publishing job has `packages: write`.
+  The separate promotion job has `packages: read` for immutable image metadata and uses a short-lived,
+  infrastructure-only GitHub App token to write its dedicated branch and PR; see [setup](#production-promotion-setup).
 - Actions are pinned to full commit SHAs, with the version in a comment. To update one, take the SHA of the new release
   tag from the action's own repository: `gh api repos/actions/checkout/commits/<tag> --jq .sha`.
 - CI reuses the layer cache that `main` writes. Release images are built without a cache, with current packages.
@@ -77,16 +80,23 @@ Kenny publishes only when the owner publishes a GitHub release. Its tag is a sem
    gh run watch "$(gh run list --workflow publish.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
    ```
 
-3. Copy the `KENNY_IMAGE=ghcr.io/red-dot-camel/kenny:0.1.0@sha256:…` line from the summary of the run.
-4. [Check that the package is private](#checking-that-the-package-is-private).
-5. To deploy, commit that line to the infrastructure repository after approving it. Nothing else deploys it.
+3. Check the image digest and the production promotion PR linked in the run summary.
+   The job runs only after publication and private-package verification succeed.
+4. Review the infrastructure PR, [back up](#backup-and-restore), then approve and merge it yourself when ready.
+   Doco-CD deploys only after the infrastructure default branch changes. Kenny's workflow never merges the PR
+   and never connects to OmNomServer.
+
+Pre-releases still build and publish as before, but never receive an automatic production promotion PR.
+Both GitHub's pre-release flag and a semantic-version suffix exclude them.
 
 The image is tagged with the version (`0.1.0`) and the commit (`sha-<full SHA>`); there is no `latest`. A version is
 never overwritten: a second image under the same version is refused, so fix a bad release with a new version. The commit
 tag moves if the same commit is released again. Only the digest is immutable; deploy by digest.
 
 If publishing itself fails, use *Re-run failed jobs* within a day: it publishes the image that was tested. Later, or
-with *Re-run all jobs*, the image is built again and gets a new digest.
+with *Re-run all jobs*, the image is built again and gets a new digest, which cannot replace an existing version.
+If only promotion fails, use *Re-run failed jobs*: it reuses the successful publishing job's exact digest without
+rebuilding or resolving a mutable image tag.
 
 **Docker Engine 24.0.2:** the image is built once, tested on Engine 24.0.2 and copied to GHCR byte for byte. The digest
 in the summary is therefore the one the old engine pulled and ran. To check the published manifest again:
@@ -117,6 +127,72 @@ gh api user/packages/container/kenny --jq .visibility    # private
 The NAS needs its own credential to pull a private image: a classic personal access token with only `read:packages`,
 kept with Doco-CD's configuration on the NAS and never in Git or GitHub Actions.
 
+### Production promotion setup
+
+The promotion job runs [tools/promote-release.py](../tools/promote-release.py). It changes only the single shared
+Kenny image scalar in `red-dot-camel/omnom-infrastructure`'s `kenny/compose.yml`, including both the app and migrator
+through their existing YAML anchor. It does not serialize the YAML: comments, anchors, database pins, secret
+references, application settings, quoting and line endings outside that scalar stay byte-for-byte unchanged.
+An ambiguous, unpinned or unshared image fails closed. Python's pinned PyYAML dependency provides the scalar's
+source positions; Docker Compose validates the resulting configuration before any push, using
+`config --no-env-resolution --quiet`. This checks the model without reading NAS secret or service env files,
+pulling images, running containers or printing resolved private configuration.
+
+1. Register a dedicated GitHub App owned by `red-dot-camel`. Disable webhooks; no callback, webhook secret,
+   organization permissions or account permissions are needed.
+2. Grant only these **repository permissions**:
+
+   | Permission | Access | Reason |
+   | --- | --- | --- |
+   | Contents | Read and write | Read Compose and update the reserved promotion branch |
+   | Pull requests | Read and write | Find, create and update the review-only PR |
+   | Metadata | Read (implicit) | Find the infrastructure default branch |
+
+   Install the App on **only** `red-dot-camel/omnom-infrastructure` using *Only select repositories*.
+   Do not grant Actions, Workflows, Administration, Secrets or Packages permissions. GitHub App contents
+   permissions cannot be limited to a path; the script, reserved branch and owner review enforce the narrower edit.
+3. Generate an App private key. In **Kenny's** repository settings, under *Secrets and variables → Actions*,
+   create these repository secrets (never put the private key in infrastructure Git or logs):
+
+   | Secret | Value |
+   | --- | --- |
+   | `KENNY_PROMOTION_APP_CLIENT_ID` | The App's client ID, not its installation ID |
+   | `KENNY_PROMOTION_APP_PRIVATE_KEY` | The complete PEM private key |
+
+   Use the GitHub settings UI, or `gh secret set KENNY_PROMOTION_APP_PRIVATE_KEY < /secure/path/app.pem`.
+   Rotate and revoke keys through the App settings when needed. The token action requests only the two write
+   permissions above for the one repository and revokes its short-lived installation token when the job ends.
+   Neither a broad PAT nor the NAS's private-GHCR credential belongs in this workflow.
+4. Reserve `promote/kenny-production` in the infrastructure repository for this automation. The PR targets that
+   repository's default branch. Allow the App to push only to its reserved branch where repository rules permit;
+   never give it a bypass for the production/default branch. Keep auto-merge disabled for these PRs and require
+   owner review of the current head before merging, especially when a newer release updates an open PR.
+5. After this workflow is merged into a release commit, an owner-approved stable release exercises the integration.
+   Check its summary and infrastructure PR: one changed file, one changed image scalar, release version, source
+   commit, exact published digest and release URL. Do not merge until the production backup and review are complete.
+   Missing setup fails only the promotion job; the published image remains available. No live release, deployment
+   or installation-token request is needed for the synthetic local regression tests:
+
+   ```bash
+   python3 -m venv /tmp/kenny-promotion-tools
+   /tmp/kenny-promotion-tools/bin/pip install -r tools/release-promotion-requirements.txt
+   /tmp/kenny-promotion-tools/bin/python -m unittest discover -s tests -p test_release_promotion.py
+   ```
+
+**Retry and ordering safeguards:** publishing and promotion share the existing serialized release workflow.
+The reserved branch and at most one open PR are reused, so retries do not duplicate PRs. If a push succeeds but
+PR creation fails, retry resumes from that branch. When infrastructure configuration changes, retry starts from
+the latest default branch and reapplies only the image scalar; a lease refuses concurrent promotion-branch changes,
+and a changed default branch detected before push requires another retry.
+
+Production's current immutable image and the existing promotion branch are inspected through authenticated GHCR
+access for their version labels, including the original digest-only v0.1.0 pin. A lower semantic version is skipped
+(numeric ordering, so `0.10.0` follows `0.9.0`); equal versions with different digests fail. An already-deployed
+digest is a no-op, and a PR closed without merging is not reopened for that release on retry. A newer release
+updates the same open PR, rather than leaving an older competing PR. The workflow never changes the deployment
+branch or intentionally rolls back production. An owner editing pins, reopening old PRs or merging outdated heads
+manually is outside these safeguards; always review the current production pin and PR head before approval.
+
 ## Services
 
 | Service | Role |
@@ -144,12 +220,14 @@ Deployment settings are environment variables for Compose: copy [deploy/.env.exa
 | `KENNY_ALLOWED_HOSTS` | `*` | Host names Kenny answers to, `;`-separated. Include `localhost` for the health check |
 | `TZ` | `Europe/Berlin` | Local time: displayed times and the daily Mistral limit |
 | `KENNY_LOG_LEVEL` | `Information` | `Kenny__Logging__Level` |
-| `KENNY_SCANNER_NAME` / `KENNY_SCANNER_URL` | the HP at `192.168.178.152` | The eSCL scanner |
+| `KENNY_SCANNER_NAME` / `KENNY_SCANNER_URL` | the HP at `192.168.178.152` | Initial eSCL scanner; the saved scanner list takes precedence |
 | `KENNY_UID` / `KENNY_GID` | `1654` | User of `kenny` and `migrate`; must own `data/`, `context/` and the secret files |
 | `KENNY_MEMORY_LIMIT` / `KENNY_POSTGRES_MEMORY_LIMIT` | `2g` / `1g` | Memory limits |
 
 All other app settings are in [design.md](design.md#configuration) and can be added to the `environment` of the
 `kenny` service; values saved on the settings pages override them. No CPU limit is set.
+After signing in, use *Settings → Scanners* to add a reachable scanner by IP address without editing Compose;
+see [scanner settings](design.md#scanners-and-capabilities).
 
 ## Storage and secrets
 
@@ -160,7 +238,7 @@ deployment instead of creating a root-owned one.
 | --- | --- | --- |
 | `data/` | Job folders, immutable archive blobs, sign-in keys (`/data`) | 1654, 700 |
 | `context/context.json` | The private archive context; the folder is writable for atomic exports (`/config`) | 1654, 700 |
-| `postgres/` | The database | set by PostgreSQL |
+| `postgres/` | The database bind directory | UID:GID 999:999, 700 |
 | `secrets/postgres_password` | Database password | 1654, 400 |
 | `secrets/mistral_key` | Mistral API key; an empty file turns the AI off | 1654, 400 |
 
@@ -181,6 +259,8 @@ mkdir -p $K/data $K/context $K/postgres $K/secrets
 chown -R 1654:1654 $K/data $K/context $K/secrets
 chmod 700 $K/data $K/context $K/secrets
 chmod 400 $K/secrets/*
+chown 999:999 $K/postgres
+chmod 700 $K/postgres
 ```
 
 To store the Mistral key without echoing it:
@@ -197,10 +277,29 @@ Then, in the folder with the Compose file and `.env`:
 
 ```bash
 docker compose up -d --wait
-docker exec -it kenny /app/kenny accounts add <username> --admin
+docker exec -it kenny dotnet /app/Kenny.Web.dll accounts add username --admin --language de
 ```
 
 Kenny needs `context.json` only for the first start, which imports it into the database.
+Replace `username` with the intended administrator account name. The command prompts for the password without
+echoing it; never put passwords in arguments. The PostgreSQL bind directory must be owned by `999:999` with mode
+`700` before deployment; this was required by the NAS installation. Do not use Kenny's UID 1654 for that directory
+or rely on a newly created root-owned bind directory being repaired by Doco-CD.
+
+### ASP.NET Core Data Protection keys
+
+Kenny persists the sign-in/antiforgery key ring in `SignIn:KeyFolder` (production `/data/keys`, under the persistent
+`data/` bind mount), with application name `kenny`. Keep that directory across container replacement and include it
+in the private recovery set. Losing it invalidates existing cookies and protected tokens; do not delete old keys
+as routine deployment cleanup. The app UID:GID `1654:1654` must own it, with directory mode `700` and no broader
+DSM ACL access. Key files and backups are secrets: restrict access to the app and trusted administrators.
+
+Persistence is **not** encryption at rest. The current file-system key repository does not configure an XML key
+encryptor; the ASP.NET Core warning about keys being persisted unencrypted is therefore expected, not evidence
+that persistence failed. Protect the NAS volume and backups with access controls and encryption at rest appropriate
+to the threat model. If application-level key encryption is required, first add and configure a supported
+Data Protection key encryptor (for example an X.509 certificate) and a separately protected, recoverable decryption
+key; mounting a certificate alone does not enable it. Test restore with those keys before relying on that setup.
 
 ## Reverse proxy and HTTPS
 
@@ -248,6 +347,7 @@ restore the backup taken before the upgrade, then deploy the older image.
 | `/readyz` | Also PostgreSQL answers and the job, archive and key folders are writable; else 503 | none |
 
 The container is `healthy` when `/readyz` answers 200. Docker does not restart an unhealthy container by itself.
+Both `/healthz` and `/readyz` were validated through the NAS deployment of v0.1.0.
 
 On `docker stop`, Kenny cancels running scans and OCR, records them and exits; .NET allows 30 seconds and Compose
 waits 40. Interrupted processing resumes at the next start; an interrupted scan keeps its pages.

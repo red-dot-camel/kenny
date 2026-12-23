@@ -50,6 +50,7 @@ public sealed class InboxTests
         var emptyTabs = await InboxTabsAsync(parser, emptyHtml);
         Assert.All(emptyTabs.QuerySelectorAll("a"), tab => Assert.Empty(tab.QuerySelectorAll("span")));
         Assert.Contains("All caught up!", emptyHtml, StringComparison.Ordinal);
+        Assert.Contains("img/kenny-sleep", emptyHtml, StringComparison.Ordinal);
 
         await AddAsync(app, JobState.Review);
         await AddAsync(app, JobState.Failed);

@@ -38,8 +38,14 @@ public enum ReviewReason
     NoTextMatch,
     /// <summary>Kein Rechnungsbeleg: an invoice field on a document that is not an invoice.</summary>
     NotAnInvoice,
-    /// <summary>Nur manuell · keine automatische Zuordnung: tax and status tags are set by hand only.</summary>
+    /// <summary>Nur manuell · keine automatische Zuordnung: the tag's mode leaves it to a person.</summary>
     ManualOnly,
+    /// <summary>kenny: the tag passed the checks, but its mode only offers it to the reviewer.</summary>
+    SuggestOnly,
+    /// <summary>Only one independent tagging signal spoke for the tag, so a person should confirm it.</summary>
+    OneTagSignal,
+    /// <summary>The model said no to a tag that other signals speak for.</summary>
+    ModelDisagrees,
     /// <summary>Erbfall nicht belegt: the inheritance tag without evidence of an inheritance.</summary>
     InheritanceNotEvidenced,
     /// <summary>Typ passt nicht: a type tag that differs from the document type.</summary>

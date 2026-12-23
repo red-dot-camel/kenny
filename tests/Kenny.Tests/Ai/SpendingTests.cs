@@ -1,6 +1,8 @@
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Tests.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Ai;
@@ -77,6 +79,35 @@ public sealed class SpendingTests : IDisposable
         _time.Now = _time.Now.AddMinutes(20);
 
         Assert.Equal(0m, (await _spending.SummaryAsync(Ct)).TodayUsd);
+    }
+
+    [Fact]
+    public async Task Spending_floor_preserves_a_reset_day_and_expires_at_local_midnight()
+    {
+        await using (var db = _database.CreateDbContext())
+        {
+            db.Accounts.Add(new Account
+            {
+                Username = "synthetic",
+                NormalizedUsername = "SYNTHETIC",
+                DisplayName = "Synthetic",
+                PasswordHash = "not-used",
+                SecurityStamp = "synthetic",
+                Created = TimeProvider.System.GetUtcNow(),
+                Changed = TimeProvider.System.GetUtcNow(),
+                DailySpendFloorDate = DateOnly.FromDateTime(_time.GetLocalNow().Date),
+                DailySpendFloorMicroUsd = 4_500_000,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(4.5m, (await _spending.SummaryAsync(Ct)).TodayUsd);
+        Assert.False(await _spending.FitsAsync(0.501m, Ct));
+
+        _time.Now = _time.Now.AddHours(1);
+
+        Assert.Equal(0m, (await _spending.SummaryAsync(Ct)).TodayUsd);
+        Assert.True(await _spending.FitsAsync(5m, Ct));
     }
 
     [Fact]

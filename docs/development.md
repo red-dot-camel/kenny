@@ -94,6 +94,10 @@ dotnet format --verify-no-changes      # must pass before a commit
 
 `dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf`, `tesseract` or Poppler skip likewise when a tool is missing.
 
+Release promotion has separate synthetic Python regression tests, also run by CI. Their pinned dependency and
+local commands are in [deployment.md](deployment.md#production-promotion-setup); they need no GitHub App credentials
+or live release, and Compose validation uses only the local CLI, not a NAS or running Docker service.
+
 For the faster daily development loop, run the reduced dev suite. It excludes the Docker-backed `Kenny.Tests.Data` namespace and the paid live Mistral test:
 
 ```bash
@@ -177,6 +181,16 @@ The database tasks call `bash tools/dev-database.sh start|stop`. With the dev co
 python3 -m unittest discover -s tests -p test_dev_database.py
 ```
 
+### Filing issues with Issue Scribe
+
+To report a bug or a wish, choose **Issue Scribe** in the agent drop-down of the chat (Copilot CLI: `/agent`) and **Copilot Fusion** (High) in the model picker, then describe it and attach screenshots if useful. The agent drafts the issue and creates it on GitHub only after you confirm; it does not fix anything. It needs a signed-in `gh`. An agent file cannot select Copilot Fusion itself, so choose it each time it is not already selected. The agent's rules are in [issue-scribe.agent.md](../.github/agents/issue-scribe.agent.md).
+
+### Working on issues with Issue Fixer
+
+Choose **Issue Fixer** in the agent drop-down of the chat. It suggests an order for the open issues, lets you choose, plans them and asks for your approval. Each issue is then fixed in its own worktree and branch, one after the other unless the plan shows that two are independent. It asks again before it publishes each finished issue to `dev`.
+
+It plans, reviews and integrates on the strong model set in its file, so leave the model picker alone; the fix sessions it starts run on Copilot Fusion. That needs the Agents window or chat in VS Code with the Copilot harness, because only its nested sessions can run on Fusion; subagents cannot. It needs a signed-in `gh`. The agent's rules are in [issue-fixer.agent.md](../.github/agents/issue-fixer.agent.md).
+
 ## Development settings
 
 In development Kenny uses `src/Kenny.Web/appsettings.Development.json`: the HP at `192.168.178.152`, prototype mode (test documents only), both OCR engines (`Ocr:Engine` `Compare`), the development database on `localhost:5433` and the development Paperless (`https://dev.paperless.home.arpa`, user `kenny`). Job folders, private content-addressed archive blobs and the sign-in keys go to `src/Kenny.Web/data/` (ignored by Git); jobs, costs, accounts and the settings changed in the UI are in the development database. To start afresh, delete that folder and reset the database (`down -v`). Use only synthetic PDFs in development and tests.
@@ -193,7 +207,7 @@ Archive originals and derivatives use `Kenny:Archive:Folder` (`data/archive` in 
 bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "Mistral API key: " k; printf "%s" "$k" > ~/.config/kenny/mistral_key; echo'
 ```
 
-Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD; decisions 16 and 20); the home page shows today's total. Live requests are allowed on test documents only. A paid end-to-end check (one synthetic page, about 0.004 USD) runs only on request:
+Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD; decisions 16 and 20); the home page shows today's total. Live requests are allowed on test documents only. Paid checks run only on request: one synthetic page end to end (about 0.004 USD), and the [default tags](design.md#tags) on synthetic household letters in English and German (about 0.45 USD). Repeat the second one after changing a default tag; `KENNY_LIVE_REPORT=<file>` writes its result per letter:
 
 ```bash
 KENNY_LIVE_MISTRAL=1 dotnet test -- --filter-class Kenny.Tests.Live.LiveMistralTests
@@ -213,14 +227,14 @@ Then point Kenny at it in `src/Kenny.Web/appsettings.Local.json`:
 { "Kenny": { "Context": { "File": "~/.config/kenny/context.json" } } }
 ```
 
-On the first start against an empty database, Kenny refuses to start when the context file is missing or lacks a key, so copy it first. After that it no longer rereads external changes. *Settings → Archive context* edits the stored JSON, synchronizes the tag and custom-field vocabulary and atomically exports the same OmNom-compatible JSON to the configured file. The parent directory must be writable; a read-only or single-file Docker bind mount is refused explicitly and no database change is committed. A workstation save changes only `~/.config/kenny/context.json`; it does not send the file back to the NAS.
+On the first start against an empty database, Kenny refuses to start when the context file is missing or lacks a key, so copy it first. After that it no longer rereads external changes. Tags do not come from the file: the archive starts with the default household tags in the language of its first administrator, and *Settings → Tags* imports the rules in `tagregeln` on request ([design.md](design.md#tags)). *Settings → Archive context* edits the stored JSON, synchronizes the custom-field vocabulary and atomically exports the same OmNom-compatible JSON to the configured file. The parent directory must be writable; a read-only or single-file Docker bind mount is refused explicitly and no database change is committed. A workstation save changes only `~/.config/kenny/context.json`; it does not send the file back to the NAS.
 
 ### Sign-in
 
 Kenny has its own accounts (decision 25). Create the first one, an admin, with the development database running (it asks for the password twice, without echo; at least 12 characters):
 
 ```bash
-dotnet run --project src/Kenny.Web -- accounts add <username> --admin --name "Your Name"
+dotnet run --project src/Kenny.Web -- accounts add <username> --admin --name "Your Name" --language de
 ```
 
 then sign in at `http://localhost:5080/sign-in`. Further accounts come from *Settings → Accounts*; everyone changes their own password under their name in the header. `accounts set-password <username>` resets a lost password and `accounts list` shows the accounts. Sessions last 30 days; the cookie keys live in `src/Kenny.Web/data/keys`.
@@ -237,11 +251,14 @@ dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:PageDelayMs=8000  
 dotnet run --project tools/Kenny.FakeScanner -- --FakeScanner:SettleMs=2000     # the HP's pause after each job
 ```
 
-To check a real scanner, add it for one run:
+To check a real scanner, add it under *Settings → Scanners*, or configure it for one run:
 
 ```bash
 dotnet watch --project src/Kenny.Web -- --Kenny:Scanners:1:Name=HP --Kenny:Scanners:1:Url=http://<scanner-ip>
 ```
+
+Once scanner settings have been saved, the database list overrides the configured list; see
+[scanner settings](design.md#scanners-and-capabilities).
 
 ## Development Paperless
 
@@ -424,7 +441,7 @@ token file:
 env Kenny__Paperless__TokenFile="$HOME/.config/kenny/paperless_import_token" dotnet watch --project src/Kenny.Web
 ```
 
-Sign in to Kenny as an administrator, open `http://localhost:5080/dev-support` directly, select **Import
+Sign in to Kenny as an administrator, open **Settings → Development**, select **Import
 documents**, and use **Refresh status**. Kenny first compares the export with the development API; a missing
 permission or mismatch stops filing. An unavailable export means the configured directory, `manifest.json` or an
 original cannot be read. The page shows mapping issues without source values.
@@ -436,11 +453,11 @@ export is rejected once this import is prepared. Import behavior and limitations
 
 #### Reset development documents
 
-On `/dev-support`, an administrator can type `DELETE DOCUMENTS` and select **Delete documents and stop Kenny**.
-Stop any other Kenny processes or external tools using the same database or storage, then restart Kenny. The reset
-finishes before the server starts; check the server log for completion. It is irreversible and does not delete external
-exports or backups. Accounts, settings and the spending ledger are retained. If the reset fails, Kenny refuses to start
-until the cause is fixed and the pending reset succeeds on a later start. See
+In **Settings → Development**, an administrator can type `DELETE DOCUMENTS` and select **Delete all data except
+accounts**. Wait for active work to finish and stop other Kenny processes or external tools using the same database or
+storage. The irreversible wipe includes production data; Kenny stays running and shows a confirmation. It does not
+delete external exports or backups. If it fails, do not add data until the cause is fixed and a retry succeeds. A pending
+reset is also retried on startup. See
 [design.md](design.md#development-document-reset) for the full scope and safeguards.
 
 ## Parity fixtures

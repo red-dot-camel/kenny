@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 namespace Kenny.Web.Components.Inbox;
 
 /// <summary>Refreshes an inbox view when persisted jobs change.</summary>
-public abstract class InboxObserver : ComponentBase, IDisposable
+public abstract class InboxObserver : OperationComponentBase, IDisposable
 {
     // Blazor supplies injected properties before component initialization.
     [Inject] JobInbox Inbox { get; set; } = null!;
@@ -24,7 +24,8 @@ public abstract class InboxObserver : ComponentBase, IDisposable
 
     async Task RefreshAsync()
     {
-        if (_disposed)
+        using var operation = await Gate.EnterAsync(CancellationToken.None);
+        if (_disposed || ResetCircuit.IsStale)
             return;
         var version = ++_version;
         var snapshot = await Inbox.GetAsync(CancellationToken.None);

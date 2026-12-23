@@ -59,6 +59,7 @@ builder.Services.AddOptions<KennyOptions>()
     .ValidateOnStart();
 
 builder.Services.AddKennyCore();
+builder.Services.AddScoped<ResetCircuit>();
 builder.Services.Configure<Kenny.Core.Paperless.DevPaperlessImportOptions>(
     builder.Configuration.GetSection(Kenny.Core.Paperless.DevPaperlessImportOptions.Section));
 // The database is found from the configuration directly: the options are built from the settings stored in it.
@@ -69,6 +70,7 @@ builder.Services.AddSingleton(provider =>
     return new DatabaseConnection(database);
 });
 builder.Services.AddSingleton<DateDisplay>();
+builder.Services.AddSingleton(BuildInformation.Current);
 builder.Services.AddSingleton<Messages>();
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.Configure<RequestLocalizationOptions>(options =>
@@ -79,7 +81,7 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
         System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.English),
         System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.German),
     ];
-    options.RequestCultureProviders = [new AccountRequestCultureProvider()];
+    options.RequestCultureProviders = [new AccountRequestCultureProvider(), new AcceptLanguageHeaderRequestCultureProvider()];
 });
 
 // Relative job and context paths (as in appsettings.Development.json) are relative to the project, not to the working
@@ -188,7 +190,8 @@ if (databaseStart != DatabaseStartResult.Ready)
 
 if (databaseLease is null)
     throw new InvalidOperationException("The database lease was not acquired.");
-if (command is null && app.Environment.IsDevelopment())
+app.Services.GetRequiredService<DatabaseLeaseAccessor>().Set(databaseLease);
+if (command is null)
 {
     try
     {
@@ -225,11 +228,13 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.Use(async (context, next) =>
 {
-    if (!app.Environment.IsDevelopment() && context.Request.Path.StartsWithSegments("/dev-support"))
+    if (context.Request.Path.StartsWithSegments("/_blazor") || context.Request.Path.StartsWithSegments("/healthz"))
     {
-        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        await next(context).ConfigureAwait(false);
         return;
     }
+    using var operation = await context.RequestServices.GetRequiredService<OperationGate>()
+        .EnterAsync(context.RequestAborted).ConfigureAwait(false);
     await next(context).ConfigureAwait(false);
 });
 app.Use(async (context, next) =>

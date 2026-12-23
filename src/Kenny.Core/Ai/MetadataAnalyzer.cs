@@ -3,6 +3,7 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Maintenance;
 using Kenny.Core.Ocr;
 using Kenny.Core.Rules;
+using Kenny.Core.Tags;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -17,6 +18,7 @@ public sealed partial class MetadataAnalyzer(
     AiTaskChat tasks,
     CorrectionReuseService corrections,
     ArchiveContextProvider contexts,
+    TagStore tagStore,
     IOptionsMonitor<KennyOptions> options,
     MistralTimings timings,
     Random random,
@@ -58,9 +60,10 @@ public sealed partial class MetadataAnalyzer(
         try
         {
             var support = await corrections.GetForJobAsync(jobId, ocrText, cancellationToken).ConfigureAwait(false);
+            var tags = await tagStore.CatalogAsync(cancellationToken).ConfigureAwait(false);
             for (var attempt = 1; attempt <= Attempts; attempt++)
             {
-                var system = MetadataPrompt.System(context, ocrText, formatError, support);
+                var system = MetadataPrompt.System(context, tags, ocrText, formatError, support);
                 var reply = await tasks.SendAsync(
                     task,
                     [
@@ -109,7 +112,7 @@ public sealed partial class MetadataAnalyzer(
                     formatError = Validate(content, out var json);
                     if (formatError is null)
                     {
-                        var checks = Provenance(Reviewer.Review(ModelReply.Parse(json!), ocrText, context), support);
+                        var checks = Provenance(Reviewer.Review(ModelReply.Parse(json!), ocrText, context, tags), support);
                         await CompleteAsync(task, AiTaskState.Succeeded, (AnalysisProblem?)null, checks, cancellationToken).ConfigureAwait(false);
                         LogAnalysed(jobId, requests, usage.PromptTokens, usage.CompletionTokens, cost);
                         return new AnalysisResult(json, null, usage, cost, requests);

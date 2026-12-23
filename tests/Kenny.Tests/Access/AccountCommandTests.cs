@@ -1,5 +1,8 @@
+using Kenny.Core.Documents;
+using Kenny.Core.Tags;
 using Kenny.Tests.Jobs;
 using Kenny.Web.Access;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kenny.Tests.Access;
 
@@ -28,6 +31,26 @@ public sealed class AccountCommandTests
         var signedIn = await harness.Accounts.VerifyAsync("erika", "lange-passphrase-1", Ct);
         Assert.True(signedIn?.IsAdmin);
         Assert.Equal("Erika Muster", signedIn?.DisplayName);
+    }
+
+    [Fact]
+    public async Task The_language_of_the_first_admin_is_that_of_the_default_tags()
+    {
+        await using var harness = new JobHarness();
+        await harness.PrepareAsync();
+        const string Password = "lange-passphrase-1\nlange-passphrase-1\n";
+
+        Assert.Equal(2, (await RunAsync(harness, Password, "add", "erika", "--admin", "--language", "fr")).Code);
+        Assert.Equal(0, (await RunAsync(harness, Password, "add", "max")).Code);
+        await using (var before = harness.Database())
+            Assert.False(await before.Set<DocumentTag>().AnyAsync(Ct));
+        Assert.Equal(0, (await RunAsync(harness, Password, "add", "erika", "--admin", "--language", "de")).Code);
+        Assert.Equal(0, (await RunAsync(harness, Password, "add", "otto", "--admin", "--language", "en")).Code);
+
+        await using var db = harness.Database();
+        Assert.Equal("de", (await db.Accounts.SingleAsync(account => account.Username == "erika", Ct)).Language);
+        Assert.Equal(DefaultTags.For("de").Select(tag => tag.Name).ToHashSet(),
+            await db.Set<DocumentTag>().Select(tag => tag.Name).ToHashSetAsync(Ct));
     }
 
     [Theory]

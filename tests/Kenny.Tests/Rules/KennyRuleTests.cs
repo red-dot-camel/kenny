@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Kenny.Core.Ai;
 using Kenny.Core.Rules;
+using Kenny.Core.Tags;
 
 namespace Kenny.Tests.Rules;
 
@@ -18,6 +19,53 @@ public sealed class KennyRuleTests
         new("Titel", null, "", correspondent, correspondentQuote, "Rechnung", "Rechnung", [.. tags.Select(t => new TagProposal(t.Name, t.Quote))],
             [], "Kurz.", "", "", []);
 
+    // Without its own catalog a test reads the context's tag rules as a first import would.
+    static ReviewResult Review(ModelReply reply, string text, ArchiveContext context, TagCatalog? tags = null) =>
+        Reviewer.Review(reply, text, context, tags ?? TagCatalog.FromContext(context));
+
+    [Fact]
+    public void A_tag_is_filled_in_suggested_or_left_to_a_person_as_its_mode_says()
+    {
+        var tags = new TagCatalog(
+        [
+            new TagDefinition("Versicherung") { Rule = "Policen und Beitragsrechnungen." },
+            new TagDefinition("Steuer JJJJ") { Rule = "Belege für die Steuererklärung.", Mode = TagMode.Suggest },
+            new TagDefinition("Bezahlt") { Mode = TagMode.Manual },
+        ]);
+        const string text = "Beitragsrechnung zur Versicherung, steuerlich absetzbar, bezahlt am 3. März";
+
+        var result = Review(
+            Reply(tags: [("Versicherung", "Versicherung"), ("Steuer 2024", "steuerlich absetzbar"), ("Bezahlt", "bezahlt am 3. März")]),
+            text, Context(), tags);
+
+        Assert.Equal(["Versicherung"], result.Proposed.Tags);
+        var tax = Assert.Single(result.Checks, c => c.Target.Name == "Steuer 2024");
+        Assert.Equal((ValueGrade.HeldBack, ReviewReason.SuggestOnly), (tax.Grade, tax.Reason));
+        var paid = Assert.Single(result.Checks, c => c.Target.Name == "Bezahlt");
+        Assert.Equal((ValueGrade.Manual, ReviewReason.ManualOnly), (paid.Grade, paid.Reason));
+    }
+
+    [Fact]
+    public void A_suggested_tag_that_fails_a_check_shows_that_check()
+    {
+        var tags = new TagCatalog([new TagDefinition("Steuerrelevant") { Rule = "Belege für die Steuererklärung.", Mode = TagMode.Suggest }]);
+
+        var result = Review(Reply(tags: [("Steuerrelevant", "steht nicht im Text")]), "Rechnung über Büromaterial", Context(), tags);
+
+        Assert.Equal(ReviewReason.NoTextMatch, Assert.Single(result.Checks, c => c.Target.Kind == TargetKind.Tag).Reason);
+    }
+
+    [Fact]
+    public void A_tag_without_a_rule_or_subjects_is_not_proposed()
+    {
+        var tags = new TagCatalog([new TagDefinition("Archiv")]);
+
+        var result = Review(Reply(tags: [("Archiv", "Archiv")]), "Für das Archiv", Context(), tags);
+
+        Assert.Empty(result.Proposed.Tags);
+        Assert.Equal(ReviewReason.OutsideRules, Assert.Single(result.Checks, c => c.Target.Kind == TargetKind.Tag).Reason);
+    }
+
     [Fact]
     public void Vehicle_keyword_selects_the_vehicle_context()
     {
@@ -34,7 +82,7 @@ public sealed class KennyRuleTests
         var context = Context(raw => raw["fahrzeugkonflikte"] = new JsonArray(new JsonArray("Wohnmobil", "Familienauto")));
         const string text = "Werkstatt: Wohnmobil und Familienauto";
 
-        var result = Reviewer.Review(Reply(tags: [("Wohnmobil", "Wohnmobil"), ("Familienauto", "Familienauto")]), text, context);
+        var result = Review(Reply(tags: [("Wohnmobil", "Wohnmobil"), ("Familienauto", "Familienauto")]), text, context);
 
         Assert.All(result.Checks.Where(c => c.Target.Kind == TargetKind.Tag), c => Assert.Equal(ReviewReason.VehicleConflict, c.Reason));
         Assert.Equal(ReviewStatus.NeedsReview, result.Status);
@@ -45,7 +93,7 @@ public sealed class KennyRuleTests
     {
         var context = Context(raw => raw["fahrzeugkonflikte"] = new JsonArray(new JsonArray("Wohnmobil", "Familienauto")));
 
-        var result = Reviewer.Review(Reply(tags: [("Wohnmobil", "Wohnmobil")]), "Wohnmobil, Kennzeichen B-XY 123", context);
+        var result = Review(Reply(tags: [("Wohnmobil", "Wohnmobil")]), "Wohnmobil, Kennzeichen B-XY 123", context);
 
         Assert.Equal(ReviewReason.VehicleConflict, Assert.Single(result.Checks, c => c.Target.Kind == TargetKind.Tag).Reason);
     }
@@ -53,7 +101,7 @@ public sealed class KennyRuleTests
     [Fact]
     public void Without_configured_conflicts_both_vehicles_are_proposed()
     {
-        var result = Reviewer.Review(Reply(tags: [("Wohnmobil", "Wohnmobil"), ("Familienauto", "Familienauto")]), "Wohnmobil und Familienauto", Context());
+        var result = Review(Reply(tags: [("Wohnmobil", "Wohnmobil"), ("Familienauto", "Familienauto")]), "Wohnmobil und Familienauto", Context());
 
         Assert.Equal(["Wohnmobil", "Familienauto"], result.Proposed.Tags);
     }
@@ -63,7 +111,7 @@ public sealed class KennyRuleTests
     {
         var context = Context(raw => raw["korrespondenten"]!["schreibweisen"] = new JsonObject { ["beispielshop.de"] = "beispielshop.de AG" });
 
-        var result = Reviewer.Review(Reply("Beispielshop.de GmbH & Co", "Beispielshop.de GmbH & Co"), "Beispielshop.de GmbH & Co, Rechnung", context);
+        var result = Review(Reply("Beispielshop.de GmbH & Co", "Beispielshop.de GmbH & Co"), "Beispielshop.de GmbH & Co, Rechnung", context);
 
         Assert.Equal("beispielshop.de AG", result.Proposed.Correspondent);
     }
@@ -128,5 +176,19 @@ public sealed class KennyRuleTests
     public void Flat_drops_accents_and_punctuation()
     {
         Assert.Equal("mullerstrasse12", Text.Flat("Müller-Straße 12"));
+    }
+
+    [Fact]
+    public void Context_vehicles_that_exclude_each_other_are_held_back_as_proposed_tags()
+    {
+        var context = ArchiveContext.Load(Path.Combine(AppContext.BaseDirectory, "examples", "context.example.json"));
+        var catalog = new TagCatalog(ContextTags.For(context));
+        static TagDecision Decision(string name) => new(
+            name, name, EvidenceGrade.Verbatim, ValueGrade.Review, null, "Fahrzeug", "", [TagSignal.Model, TagSignal.Text], TaggingVerdictKind.Yes);
+
+        var result = Reviewer.Review(Reply(), "Fahrzeug", context, catalog, [Decision("Familienauto"), Decision("Wohnmobil")]);
+
+        Assert.Empty(result.Proposed.Tags);
+        Assert.All(result.Checks.Where(c => c.Target.Kind == TargetKind.Tag), c => Assert.Equal(ReviewReason.VehicleConflict, c.Reason));
     }
 }

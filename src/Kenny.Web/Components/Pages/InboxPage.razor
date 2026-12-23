@@ -51,10 +51,8 @@ else
 
     @if (IsAll && _snapshot.Ready.Count + _snapshot.Working.Count + _snapshot.Recovery.Count == 0)
     {
-        <div class="card text-ink-700">
-            <span class="mb-3 grid size-14 place-items-center rounded-xl bg-sky-100 text-sky-900" aria-hidden="true">
-                <img src="@Assets["img/inbox.webp"]" alt="" width="256" height="174" class="h-7 w-9 object-contain" />
-            </span>
+        <div class="card flex flex-col items-center gap-3 py-8 text-center text-ink-700">
+            <img src="@Assets["img/kenny-sleep.webp"]" alt="" width="512" height="512" class="size-36" />
             <p><strong>@Text["Inbox.CaughtUp"]</strong> @Text["Inbox.NothingWaiting"]</p>
         </div>
     }

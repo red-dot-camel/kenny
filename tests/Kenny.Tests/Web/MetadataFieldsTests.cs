@@ -1,6 +1,8 @@
 using Bunit;
+using Kenny.Core.Ai;
 using Kenny.Core.Jobs;
 using Kenny.Core.Rules;
+using Kenny.Core.Tags;
 using Kenny.Web.Components.Review;
 using Microsoft.AspNetCore.Components;
 
@@ -95,5 +97,66 @@ public sealed class MetadataFieldsTests : BunitContext
         editor.Find("#title").Change("Edited");
         Assert.Equal("Edited", draft.Title);
         Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void Filled_and_suggested_tags_show_their_independent_signals()
+    {
+        var draft = new ReviewDraft { Title = "Synthetic", Tags = ["Family"] };
+        var target = ReviewTarget.Tag("Family");
+        var filled = new ValueCheck(
+            target, "Family", "Erika Muster", EvidenceGrade.Verbatim, target, ValueGrade.Review, null,
+            "Erika is the recipient.", [TagSignal.Model, TagSignal.Text], TaggingVerdictKind.Yes);
+        var suggested = filled with
+        {
+            Grade = ValueGrade.HeldBack,
+            Reason = ReviewReason.ModelDisagrees,
+            Signals = [TagSignal.Text],
+            Detail = "Another person is meant.",
+            Verdict = TaggingVerdictKind.No,
+            Value = "Garage",
+            Target = ReviewTarget.Tag("Garage"),
+        };
+        IEnumerable<ValueCheck> Checks(string name) => name == "Family" ? [filled] : [];
+        IEnumerable<ValueCheck> HeldBack(TargetKind kind, string? name) =>
+            kind == TargetKind.Tag ? [suggested] : [];
+
+        var editor = Render<MetadataFields>(p => p.Add(c => c.Draft, draft)
+            .Add(c => c.TagChecks, Checks)
+            .Add(c => c.HeldBackFor, HeldBack));
+        Assert.Empty(editor.FindAll("#tag-why"));
+
+        editor.Find("button[aria-label='Why Family?']").Click();
+        Assert.Contains("Signals: tagging rule, text match.", editor.Find("#tag-why").TextContent, StringComparison.Ordinal);
+        Assert.Contains("AI: Erika is the recipient.", editor.Find("#tag-why").TextContent, StringComparison.Ordinal);
+
+        editor.Find("button[aria-label='Why Garage?']").Click();
+        Assert.Contains("AI says no: Another person is meant.", editor.Find("#tag-why").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_suggested_tag_is_added_or_dismissed_and_then_gone()
+    {
+        var draft = new ReviewDraft { Title = "Synthetic" };
+        ValueCheck Suggestion(string name) => new(
+            ReviewTarget.Tag(name), name, "", EvidenceGrade.Verbatim, ReviewTarget.Tag(name), ValueGrade.HeldBack, ReviewReason.OneTagSignal);
+        IEnumerable<ValueCheck> HeldBack(TargetKind kind, string? name) =>
+            kind == TargetKind.Tag ? [Suggestion("Home"), Suggestion("Pets"), Suggestion("Travel"), Suggestion("Work")] : [];
+        var saved = 0;
+        var editor = Render<MetadataFields>(p => p.Add(c => c.Draft, draft)
+            .Add(c => c.HeldBackFor, HeldBack)
+            .Add(c => c.UseSuggestion, check => draft.Tags.Add(check.Value))
+            .Add(c => c.Changed, () => saved++));
+
+        await editor.Find("button[aria-label='Add suggested tag Home']").ClickAsync(new());
+        await editor.Find("button[aria-label='Dismiss suggested tag Pets']").ClickAsync(new());
+        await editor.Find("button[aria-label='Add suggested tag Travel']").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Delete" });
+
+        Assert.Equal(["Home"], draft.Tags);
+        Assert.Equal(["Pets", "Travel"], draft.RejectedTags);
+        Assert.Equal(2, saved);
+        Assert.Equal("Work", Assert.Single(editor.FindAll("[data-suggestion]")).GetAttribute("data-suggestion"));
+        Assert.Empty(editor.FindAll("#add-all-tags"));
+
     }
 }

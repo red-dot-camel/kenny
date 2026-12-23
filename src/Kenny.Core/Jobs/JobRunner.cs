@@ -1,8 +1,11 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
 using Kenny.Core.Escl;
+using Kenny.Core.Maintenance;
+using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -26,6 +29,9 @@ public sealed partial class JobRunner(
     ReviewDocumentFiler filer,
     ScanTimings timings,
     IOptionsMonitor<KennyOptions> options,
+    OperationGate operationGate,
+    ArchiveContextStore archiveContext,
+    ScannerSettingsGate scannerSettingsGate,
     TimeProvider time,
     ILogger<JobRunner> logger) : IHostedService, IDisposable
 {
@@ -33,6 +39,7 @@ public sealed partial class JobRunner(
     readonly object _lifecycle = new();
 
     readonly ConcurrentDictionary<string, RunningWork> _running = new();
+    readonly ConcurrentDictionary<string, RunningWork> _tagging = new();
     readonly SemaphoreSlim _processing = new(1, 1);
     readonly ConcurrentDictionary<string, SemaphoreSlim> _scannerLocks = new(StringComparer.OrdinalIgnoreCase);
     readonly CancellationTokenSource _stopping = new();
@@ -43,6 +50,7 @@ public sealed partial class JobRunner(
     public async Task<Job> EnqueuePdfAsync(Job job, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
+        await archiveContext.InitializeAfterResetAsync(cancellationToken).ConfigureAwait(false);
         var queued = await store.AddPdfAsync(job, cancellationToken).ConfigureAwait(false);
         StartProcessing(queued.Id);
         return queued;
@@ -52,36 +60,46 @@ public sealed partial class JobRunner(
     public async Task<JobStart> StartAsync(string user, string scannerName, string presetId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
+        await archiveContext.InitializeAfterResetAsync(cancellationToken).ConfigureAwait(false);
         LogStartingCapture(scannerName, presetId);
-        var settings = options.CurrentValue;
-        var scanner = settings.Scanners.FirstOrDefault(s => string.Equals(s.Name, scannerName, StringComparison.OrdinalIgnoreCase));
-        if (scanner is null)
+        Job job;
+        await scannerSettingsGate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            LogUnknownCaptureScanner(scannerName);
-            return new JobStart(null, JobCommandResult.UnknownScanner);
-        }
-        var preset = settings.Presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
-        if (preset is null)
-        {
-            LogUnknownCapturePreset(presetId);
-            return new JobStart(null, JobCommandResult.UnknownPreset);
-        }
+            var settings = options.CurrentValue;
+            var scanner = settings.Scanners.FirstOrDefault(s => string.Equals(s.Name, scannerName, StringComparison.OrdinalIgnoreCase));
+            if (scanner is null)
+            {
+                LogUnknownCaptureScanner(scannerName);
+                return new JobStart(null, JobCommandResult.UnknownScanner);
+            }
+            var preset = settings.Presets.FirstOrDefault(p => string.Equals(p.Id, presetId, StringComparison.OrdinalIgnoreCase));
+            if (preset is null)
+            {
+                LogUnknownCapturePreset(presetId);
+                return new JobStart(null, JobCommandResult.UnknownPreset);
+            }
 
-        var now = time.GetUtcNow();
-        var job = new Job
+            var now = time.GetUtcNow();
+            job = new Job
+            {
+                Id = JobFolders.NewId(),
+                User = user,
+                Scanner = scanner.Name,
+                Preset = preset.Id,
+                Mode = preset.Mode,
+                State = JobState.Scanning,
+                Created = now,
+                Updated = now,
+            };
+            folders.Create(job.Id);
+            await store.AddCaptureAsync(job, cancellationToken).ConfigureAwait(false);
+            LogCreated(job.Id, scanner.Name, preset.Id);
+        }
+        finally
         {
-            Id = JobFolders.NewId(),
-            User = user,
-            Scanner = scanner.Name,
-            Preset = preset.Id,
-            Mode = preset.Mode,
-            State = JobState.Scanning,
-            Created = now,
-            Updated = now,
-        };
-        folders.Create(job.Id);
-        await store.AddCaptureAsync(job, cancellationToken).ConfigureAwait(false);
-        LogCreated(job.Id, scanner.Name, preset.Id);
+            scannerSettingsGate.Semaphore.Release();
+        }
         return new JobStart(job.Id, await ScanAsync(job.Id, ScanAction.Next, cancellationToken).ConfigureAwait(false));
     }
 
@@ -106,7 +124,8 @@ public sealed partial class JobRunner(
         if (preset is null)
             return JobCommandResult.UnknownPreset;
 
-        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token));
+        var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
+        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token), operation);
         if (!_running.TryAdd(jobId, run))
         {
             run.Dispose();
@@ -262,13 +281,15 @@ public sealed partial class JobRunner(
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
-        if (job.State != JobState.Review || _running.ContainsKey(jobId))
+        if (job.State != JobState.Review || _running.ContainsKey(jobId) || IsTagging(jobId))
             return JobCommandResult.WrongState;
         var updated = await drafts.WithDraftGateAsync(jobId, () => store.UpdateIfAsync(jobId, j =>
         {
             if (j.State != JobState.Review || _running.ContainsKey(jobId))
                 return false;
             folders.Remove(jobId, JobFolders.AiReply);
+            folders.Remove(jobId, JobFolders.AiTagReply);
+            j.TagProblem = null;
             folders.Remove(jobId, JobFolders.ReviewDraft);
             j.State = JobState.Processing;
             j.Step = ProcessingStep.Waiting;
@@ -282,9 +303,72 @@ public sealed partial class JobRunner(
         return JobCommandResult.Accepted;
     }
 
+    /// <summary>True while <see cref="SuggestTagsAgainAsync"/> is at work on the job.</summary>
+    public bool IsTagging(string jobId) => _tagging.ContainsKey(jobId);
+
+    /// <summary>
+    /// Runs only the tagging of a job in review again (paid), in the background. The draft is not touched: the review
+    /// takes in what the run proposes.
+    /// </summary>
+    public async Task<JobCommandResult> SuggestTagsAgainAsync(string jobId, CancellationToken cancellationToken)
+    {
+        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        if (job is null)
+            return JobCommandResult.NotFound;
+        if (job.State != JobState.Review || _running.ContainsKey(jobId) || !folders.Exists(jobId, JobFolders.AiReply)
+            || operationGate.TryEnter() is not { } operation)
+            return JobCommandResult.WrongState;
+        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token), operation);
+        if (!_tagging.TryAdd(jobId, run))
+        {
+            run.Dispose();
+            return JobCommandResult.WrongState;
+        }
+        run.Task = Task.Run(() => RunTaggingAsync(jobId, run.Cancellation.Token), CancellationToken.None);
+        return JobCommandResult.Accepted;
+    }
+
+    async Task RunTaggingAsync(string jobId, CancellationToken cancellationToken)
+    {
+        // Lets the caller store the task before it can end.
+        await Task.Yield();
+        try
+        {
+            try
+            {
+                await processor.RetagAsync(jobId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The job was discarded, or Kenny is stopping.
+            }
+            catch (Exception ex)
+            {
+                LogTaggingError(jobId, ex.GetType().Name);
+                await store.UpdateAsync(jobId, j => j.TagProblem = AnalysisProblem.Unreachable, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _tagging.TryRemove(jobId, out var run);
+            try
+            {
+                // Tells open reviews that the run is over.
+                await store.UpdateAsync(jobId, _ => { }, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LogTaggingError(jobId, ex.GetType().Name);
+            }
+            run?.Dispose();
+        }
+    }
+
     void StartProcessing(string jobId)
     {
-        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token));
+        var operation = operationGate.TryEnter()
+            ?? throw new InvalidOperationException("Processing cannot start during maintenance.");
+        var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token), operation);
         if (!_running.TryAdd(jobId, run))
         {
             run.Dispose();
@@ -335,6 +419,11 @@ public sealed partial class JobRunner(
         {
             await run.Cancellation.CancelAsync().ConfigureAwait(false);
             await run.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        if (_tagging.TryGetValue(jobId, out var tagging))
+        {
+            await tagging.Cancellation.CancelAsync().ConfigureAwait(false);
+            await tagging.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         return await drafts.WithDraftGateAsync(jobId, async () =>
         {
@@ -489,7 +578,7 @@ public sealed partial class JobRunner(
                 return;
             _stopping.Cancel();
         }
-        var running = _running.Values.Select(r => r.Task).Append(_retention);
+        var running = _running.Values.Concat(_tagging.Values).Select(r => r.Task).Append(_retention);
         await Task.WhenAll(running).WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -509,6 +598,7 @@ public sealed partial class JobRunner(
 
     async Task CleanUpAsync(bool startup, CancellationToken cancellationToken)
     {
+        using var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
         var cutoff = time.GetUtcNow().AddDays(-options.CurrentValue.Jobs.RetentionDays);
         var candidates = await store.FindAsync(j => j.State != JobState.Cancelled
             && (startup || (j.Updated < cutoff && !j.Scanning && j.State != JobState.Processing)), cancellationToken).ConfigureAwait(false);
@@ -516,7 +606,7 @@ public sealed partial class JobRunner(
         {
             Task<Job?> CleanJobAsync() => store.UpdateIfAsync(job.Id, current =>
             {
-                if (current.State != job.State || _running.ContainsKey(job.Id)
+                if (current.State != job.State || _running.ContainsKey(job.Id) || IsTagging(job.Id)
                     || (!startup && (current.Scanning || current.Updated >= cutoff)))
                     return false;
 
@@ -562,12 +652,19 @@ public sealed partial class JobRunner(
         }
     }
 
-    sealed class RunningWork(CancellationTokenSource cancellation) : IDisposable
+    sealed class RunningWork(CancellationTokenSource cancellation, IDisposable operation) : IDisposable
     {
         public CancellationTokenSource Cancellation { get; } = cancellation;
         public Task Task { get; set; } = Task.CompletedTask;
-        public void Dispose() => Cancellation.Dispose();
+        public void Dispose()
+        {
+            Cancellation.Dispose();
+            operation.Dispose();
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: tagging failed unexpectedly ({ErrorType})")]
+    partial void LogTaggingError(string jobId, string errorType);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} created on {Scanner} with preset {Preset}")]
     partial void LogCreated(string jobId, string scanner, string preset);

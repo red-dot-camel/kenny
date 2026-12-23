@@ -1,14 +1,22 @@
 # Kenny: plan for a friendlier UI
 
+**Status refresh · 22 December 2026:** Steps 1–4 and the review feedback in Step 3 are implemented.
+Step 5 is partly still waiting on richer processing progress; Step 6 has independent archive documents but
+still needs the final recent-filed presentation; Step 7 remains an optional polish backlog.
+
 The redesign (decision 21, [design.md](design.md#look-and-feel)) gave Kenny his look. This plan covers how the screens work. It is ordered by what saves the most effort per document, since every document passes the review (decision 2). Each step is one branch, and the owner picks the order.
 
 ## Where it hurts today
+
+The original hotspots below describe the redesign's starting point. They are retained as history for the
+screen decisions; implemented items are marked in the steps rather than presented as current defects.
 
 - **Review: fields and pages are far apart.** The fields are at the top and the enhanced pages and the OCR text sit far below them. Checking a date or an amount against the paper means scrolling back and forth or opening the PDF in another tab. The design asks for pages and fields side by side on a PC.
 - **Values the checks held back need context.** They belong under the field they would fill, rather than in a separate table.
 - **Saving is a background operation.** It needs visible progress and a clear recovery path if the file or browser version is stale.
 - **Problems need to point to the repair.** Each problem that blocks *Accept* should identify its field and expose the reason there.
-- **After *Accept*, the trail ends.** *Done* says who accepted the job and when, but the home page doesn't show what was filed recently, and there is no archive view yet (see the [archive and search phases](design.md#roadmap)).
+- **After *Accept*, the trail ends.** The original redesign had no archive view or recent-filed presentation. Independent
+  document view and correction history now exist; the dedicated home presentation remains follow-up work.
 
 ## Steps
 
@@ -48,8 +56,9 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 
 ### 6. After *Accept*
 
-- The home page gets *Recently filed*: the user's last accepted jobs with title and date (an accepted job keeps its reviewed values, decision 10). Once the archive core exists, the entry links to the document.
-- *Scan next document* remains available after *Accept*; it does not require waiting for or accepting the review.
+- **Archive foundation implemented:** accepted jobs can be opened and corrected independently of their folders. The
+  dedicated recent-filed home presentation remains follow-up work.
+- **Implemented:** *Scan next document* remains available after *Accept*; it does not require waiting for or accepting the review.
 
 (Written for the upload to Paperless, which went with decision 24; the Paperless link and the public Paperless address are void.)
 
@@ -57,7 +66,8 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 
 - Home: when there is one scanner with one available preset, a large *Scan* button at the top.
 - Tag input as a combobox with chips: type to filter the vocabulary, <kbd>Enter</kbd> to add, <kbd>Backspace</kbd> to remove the last chip.
-- Empty states with Kenny: no open jobs ("All papers fetched!"), no scanners configured.
+- Empty states with Kenny. **Implemented:** the empty inbox, Research without matches and page not found
+  ([design.md](design.md#look-and-feel)). Open: no scanners configured, an empty history.
 - Dark mode: the palette already has the tones for it. Only if the owner wants it.
 
 ## Owner decisions needed

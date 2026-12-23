@@ -1,13 +1,17 @@
 @* The sections of the settings (docs/design.md, "Settings"). *@
 
 <nav aria-label="@Text["Settings.NavLabel"]" class="lg:sticky lg:top-4">
-    <ul class="flex gap-1 overflow-x-auto lg:flex-col">
+    <ul class="flex flex-wrap gap-1 lg:flex-col">
         @Item("settings", Text["Settings.General"])
+        @Item("settings/scanners", Text["ScannerSettings.Title"])
+        @Item("settings/tags", Text["Settings.Tags"])
         @Item("settings/archive-context", Text["Settings.ArchiveContext"])
-        @* Only admins manage accounts (decision 25); the page itself also requires the role. *@
+        @* Admin-only settings pages also enforce the role at the route. *@
         <AuthorizeView Roles="@KennyClaims.AdminRole">
             @Item("settings/accounts", Text["Settings.Accounts"])
+            @Item("settings/dev-support", Text["DevSupport.Title"])
         </AuthorizeView>
+        @Item("settings/about", Text["Settings.About"])
     </ul>
 </nav>
 

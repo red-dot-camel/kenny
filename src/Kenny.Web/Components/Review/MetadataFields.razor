@@ -40,16 +40,40 @@
 
     <div>
         <label for="tag" class="label block font-medium">@Text["Snapshot.Tags"]</label>
+        @{
+            var suggestions = Suggestions();
+            var open = OpenExplanation(suggestions);
+        }
         <div class="@InputClass("tag", "flex w-full flex-wrap items-center gap-2 focus-within:border-lagoon-400 focus-within:ring-3 focus-within:ring-lagoon-200")">
             @foreach (var tag in Draft.Tags)
             {
-                <span class="inline-flex items-center gap-1 rounded-full bg-lagoon-100 py-1 pr-1.5 pl-3 text-sm font-medium text-lagoon-800">
+                <span @key="@("tag:" + tag)" class="inline-flex items-center gap-1 rounded-full bg-lagoon-100 py-1 pr-1.5 pl-3 text-sm font-medium text-lagoon-800">
                     @tag
-                    <button type="button" data-removes-value="tag" class="grid size-5 cursor-pointer place-items-center rounded-full text-lagoon-700 hover:bg-lagoon-200"
+                    @if (Explanation(tag) is not null)
+                    {
+                        <button type="button" class="grid size-6 cursor-pointer place-items-center rounded-full text-lagoon-700 hover:bg-lagoon-200"
+                                aria-label="@Text.Format("TagChip.Why", tag)" aria-expanded="@(_why == tag ? "true" : "false")"
+                                aria-controls="@(_why == tag ? "tag-why" : null)" @onclick="() => ToggleWhy(tag)">?</button>
+                    }
+                    <button type="button" data-removes-value="tag" class="grid size-6 cursor-pointer place-items-center rounded-full text-lagoon-700 hover:bg-lagoon-200"
                             aria-label="@Text.Format("Metadata.RemoveNamed", tag)" @onclick="() => RemoveTagAsync(tag)">×</button>
                 </span>
             }
-            <input id="tag" class="min-w-32 flex-1 border-0 bg-transparent outline-none" list="tags" placeholder="@Text["Metadata.AddTag"]"
+            @foreach (var check in suggestions)
+            {
+                var name = check.Value;
+                <span @key="@("suggestion:" + name)" class="inline-flex items-center gap-1 rounded-full border border-dashed border-honey-800 bg-white py-0.5 pr-1.5 pl-1 text-sm font-medium text-honey-800" data-suggestion="@name">
+                    <button type="button" @ref="_suggestionButtons[name]" class="min-h-6 cursor-pointer rounded-full px-2 hover:bg-honey-100"
+                            aria-label="@Text.Format("TagChip.Add", name)" aria-keyshortcuts="Enter Delete"
+                            @onclick="() => AddSuggestionAsync(check)" @onkeydown="e => SuggestionKeyAsync(e, check)"><span aria-hidden="true">+ </span>@name</button>
+                    <button type="button" class="grid size-6 cursor-pointer place-items-center rounded-full hover:bg-honey-100"
+                            aria-label="@Text.Format("TagChip.Why", name)" aria-expanded="@(_why == name ? "true" : "false")"
+                            aria-controls="@(_why == name ? "tag-why" : null)" @onclick="() => ToggleWhy(name)">?</button>
+                    <button type="button" class="grid size-6 cursor-pointer place-items-center rounded-full hover:bg-honey-100"
+                            aria-label="@Text.Format("TagChip.Dismiss", name)" @onclick="() => DismissSuggestionAsync(check)">×</button>
+                </span>
+            }
+            <input id="tag" @ref="_tagInput" class="min-w-32 flex-1 border-0 bg-transparent outline-none" list="tags" placeholder="@Text["Metadata.AddTag"]"
                    aria-invalid="@AriaInvalid("tag")" aria-describedby="@ErrorDescription("tag")"
                    value="@_newTag" @oninput="SetPendingTagAsync" @onkeydown="TagKeyAsync" @onblur="AddTagAsync" />
         </div>
@@ -59,9 +83,41 @@
                 <option value="@name"></option>
             }
         </datalist>
+        @if (suggestions.Count > 0)
+        {
+            <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-500">
+                <span>@Text["TagChip.Hint"]</span>
+                @if (suggestions.Count > 1)
+                {
+                    <button type="button" id="add-all-tags" class="btn btn-small" @onclick="() => AddAllAsync(suggestions)">@Text["TagChip.AddAll"]</button>
+                }
+            </div>
+        }
+        @if (open is not null)
+        {
+            <div id="tag-why" class="mt-2 rounded-lg bg-cream-100 px-3 py-2 text-sm text-ink-700" data-tag-signals="@open.Value">
+                <strong>@open.Value</strong>
+                @if (open.Reason is { } reason)
+                {
+                    <span class="block">@Text.For(reason)</span>
+                }
+                @if (open.Signals is { Count: > 0 } signals)
+                {
+                    <span class="block">@Text.Format("TagSignals.Summary", string.Join(", ", signals.Select(Text.For)))</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(open.Detail))
+                {
+                    <span class="block">@Text.ModelReason(open)</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(open.Quote))
+                {
+                    <q class="mt-1 block text-ink-500">@open.Quote</q>
+                }
+            </div>
+        }
         @SourceLink("tag")
         @Errors("tag")
-        <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.Tag, null) ?? [])" OnUse="UseSuggestionAsync" />
+        @TagStatus
     </div>
 
     <div>
@@ -150,6 +206,8 @@
     [Parameter] public IEnumerable<string> TagVocabulary { get; set; } = [];
     [Parameter] public Func<string, string?>? FieldHint { get; set; }
     [Parameter] public Func<TargetKind, string?, IEnumerable<ValueCheck>>? HeldBackFor { get; set; }
+    [Parameter] public Func<string, IEnumerable<ValueCheck>>? TagChecks { get; set; }
+    [Parameter] public RenderFragment? TagStatus { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
     [Parameter] public EventCallback<ValueCheck> UseSuggestion { get; set; }
     [Parameter] public Func<string, int?>? SourcePage { get; set; }
@@ -164,6 +222,9 @@
     ReviewDraft? _shownDraft;
     ElementReference _title;
     ElementReference _typeInput;
+    ElementReference _tagInput;
+    readonly Dictionary<string, ElementReference> _suggestionButtons = new(StringComparer.Ordinal);
+    string? _why;
     ElementReference _searchInput;
     int _titleLength;
     string? _newTag;
@@ -303,6 +364,7 @@
         if (!string.IsNullOrEmpty(tag) && !Draft.Tags.Contains(tag))
         {
             Draft.Tags.Add(tag);
+            Draft.RejectedTags.Remove(tag);
             changed = ChangedAsync();
         }
         await PendingTagChanged.InvokeAsync(false);
@@ -316,7 +378,69 @@
         await PendingTagChanged.InvokeAsync(!string.IsNullOrEmpty(tag) && !Draft.Tags.Contains(tag));
     }
 
+    // What Kenny offers and the reviewer has neither taken nor removed.
+    List<ValueCheck> Suggestions() => (HeldBackFor?.Invoke(TargetKind.Tag, null) ?? [])
+        .Where(check => !Draft.Tags.Contains(check.Value) && !Draft.RejectedTags.Contains(check.Value))
+        .DistinctBy(check => check.Value)
+        .ToList();
+
+    ValueCheck? Explanation(string tag) =>
+        TagChecks?.Invoke(tag).FirstOrDefault(check => check.Signals is { Count: > 0 });
+
+    ValueCheck? OpenExplanation(List<ValueCheck> suggestions) =>
+        _why is null ? null
+        : suggestions.FirstOrDefault(check => check.Value == _why) ?? (Draft.Tags.Contains(_why) ? Explanation(_why) : null);
+
+    void ToggleWhy(string tag) => _why = _why == tag ? null : tag;
+
+    async Task AddSuggestionAsync(ValueCheck check)
+    {
+        var next = After(check);
+        await UseSuggestion.InvokeAsync(check);
+        await FocusNextAsync(next);
+    }
+
+    async Task DismissSuggestionAsync(ValueCheck check)
+    {
+        var next = After(check);
+        Draft.RejectedTags.Add(check.Value);
+        await ChangedAsync();
+        await FocusNextAsync(next);
+    }
+
+    async Task AddAllAsync(List<ValueCheck> suggestions)
+    {
+        foreach (var check in suggestions)
+            await UseSuggestion.InvokeAsync(check);
+        await FocusNextAsync(null);
+    }
+
+    Task SuggestionKeyAsync(KeyboardEventArgs e, ValueCheck check) =>
+        e.Key is "Delete" or "Backspace" ? DismissSuggestionAsync(check) : Task.CompletedTask;
+
+    // The handled chip disappears; the keyboard goes on to the next suggestion, or back to the tag field.
+    string? After(ValueCheck handled)
+    {
+        var rest = Suggestions().Select(check => check.Value).ToList();
+        var at = rest.IndexOf(handled.Value);
+        rest.Remove(handled.Value);
+        return rest.Count == 0 ? null : rest[Math.Clamp(at, 0, rest.Count - 1)];
+    }
+
+    async Task FocusNextAsync(string? suggestion)
+    {
+        if (suggestion is not null && _suggestionButtons.TryGetValue(suggestion, out var button))
+            await button.FocusAsync();
+        else
+            await _tagInput.FocusAsync();
+    }
+
     Task TagKeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? AddTagAsync() : Task.CompletedTask;
-    async Task RemoveTagAsync(string tag) { Draft.Tags.Remove(tag); await ChangedAsync(); }
+    async Task RemoveTagAsync(string tag)
+    {
+        Draft.Tags.Remove(tag);
+        if (!Draft.RejectedTags.Contains(tag)) Draft.RejectedTags.Add(tag);
+        await ChangedAsync();
+    }
     async Task SetDateAsync(ChangeEventArgs e) { Draft.Date = e.Value?.ToString() ?? ""; await ChangedAsync(); }
 }

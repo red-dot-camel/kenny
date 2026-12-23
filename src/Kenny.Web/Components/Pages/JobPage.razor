@@ -3,11 +3,12 @@
 @implements IDisposable
 @inject JobStore Store
 @inject JobRunner Runner
+@inject JobProcessor Processor
 @inject JobFolders Folders
 @inject JobEvents Events
 @inject ReviewDrafts Drafts
 @inject ReviewNavigator Queue
-@inject IOptions<KennyOptions> Options
+@inject IOptionsMonitor<KennyOptions> Options
 @inject NavigationManager Navigation
 @inject DateDisplay Dates
 
@@ -135,10 +136,29 @@ else
     else if (_job.State == JobState.Processing)
     {
         <div class="card my-6 flex flex-wrap items-center gap-4">
-            <img src="@Assets["img/kenny-128.webp"]" alt="" width="56" height="56" class="size-14 motion-safe:animate-bounce rounded-full bg-lagoon-100 p-1 [animation-duration:2s]" />
-            <div>
-                <p class="font-display text-lg font-semibold" role="status">@Text.For(_job.Step ?? ProcessingStep.Waiting)</p>
-                <p class="muted text-sm">@Text["Job.ProcessingHint"]</p>
+            <div class="grid size-24 shrink-0 place-items-center">
+                @switch (_job.Step)
+                {
+                    case ProcessingStep.Enhancing or ProcessingStep.Tesseract:
+                        <img src="@Assets["img/kenny-128.webp"]" alt="" width="128" height="128" class="size-16 motion-safe:animate-bounce rounded-full bg-lagoon-100 p-1 [animation-duration:2s]" />
+                        break;
+                    case ProcessingStep.MistralOcr or ProcessingStep.Analysing:
+                        <img src="@Assets["img/kenny-ai.webp"]" alt="" width="512" height="512" class="size-24" />
+                        break;
+                    default:
+                        <img src="@Assets["img/kenny-sleep.webp"]" alt="" width="512" height="512" class="size-24" />
+                        break;
+                }
+            </div>
+            <div class="min-w-44 flex-1">
+                <p class="font-display text-lg font-semibold" role="status">
+                    @Text.For(_job.Step ?? ProcessingStep.Waiting)
+                    @if (_job.Step is ProcessingStep.MistralOcr or ProcessingStep.Analysing)
+                    {
+                        <span class="spinner ml-1 text-lagoon-500" aria-hidden="true"></span>
+                    }
+                </p>
+                <p class="muted text-sm">@Text[_job.Step is null or ProcessingStep.Waiting ? "Job.WaitingHint" : "Job.ProcessingHint"]</p>
             </div>
             <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">@Text["Job.DiscardJobButton"]</button>
         </div>
@@ -166,7 +186,10 @@ else
         <div class="mb-4 space-y-3 empty:hidden">
             @if (!string.IsNullOrWhiteSpace(_proposal?.Reply.Decision))
             {
-                <p class="alert alert-warn" role="alert"><strong>@Text["Job.DecisionNeeded"]</strong> @_proposal.Reply.Decision</p>
+                <div class="alert alert-warn flex items-center gap-4" role="alert">
+                    <img src="@Assets["img/kenny-review.webp"]" alt="" width="512" height="512" class="size-20 shrink-0" />
+                    <p class="min-w-0"><strong>@Text["Job.DecisionNeeded"]</strong> @_proposal.Reply.Decision</p>
+                </div>
             }
             @if (_job.AnalysisProblem is { } analysisProblem)
             {
@@ -219,7 +242,35 @@ else
             </div>
             <MetadataFields @ref="_metadataFields" Draft="draft" ErrorsByField="FieldErrors" Correspondents="[]"
                             DocumentTypes="DocumentTypes.All" TagVocabulary="TagVocabulary" FieldHint="FieldHint"
-                            HeldBackFor="HeldBackFor" Changed="SaveDraftAsync" UseSuggestion="TakeOverAsync" />
+                            HeldBackFor="HeldBackFor" TagChecks="TagChecks" Changed="SaveDraftAsync" UseSuggestion="TakeOverAsync">
+                <TagStatus>
+                    @if (_proposal is not null)
+                    {
+                        <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-500" data-tag-status aria-live="polite">
+                            @if (Runner.IsTagging(Id))
+                            {
+                                <span class="spinner"></span> @Text["Job.TagsRunning"]
+                            }
+                            else
+                            {
+                                @if (_job.TagProblem is { } tagProblem)
+                                {
+                                    <span class="text-brick-700">@Text["Job.TagsFailed"] @Text.For(tagProblem)</span>
+                                }
+                                else if (!_proposal.TagsChecked)
+                                {
+                                    <span>@Text["Job.TagsNotChecked"]</span>
+                                }
+                                else if (_proposal.Review?.Checks.Any(c => c.Target.Kind == TargetKind.Tag) != true)
+                                {
+                                    <span>@Text["Job.TagsNone"]</span>
+                                }
+                                <button type="button" id="suggest-tags" class="btn btn-small" disabled="@_advancing" @onclick="SuggestTagsAsync">@Text["Job.SuggestTags"]</button>
+                            }
+                        </div>
+                    }
+                </TagStatus>
+            </MetadataFields>
             @if (_draftProblems.Count > 0)
             {
                 <ul class="alert alert-problem mt-6 list-inside list-disc space-y-1" role="alert">
@@ -345,6 +396,7 @@ else
     ReviewDraft? _draft;
     DraftSaveState _saveState = DraftSaveState.Saved;
     ArchiveContext? _context;
+    IReadOnlyList<string> _tagNames = [];
     IReadOnlyList<DraftProblem> _draftProblems = [];
     bool _confirmAnalyse;
     string? _shownId;
@@ -364,11 +416,14 @@ else
             c.Target.Kind == kind &&
             (name is null || c.Target.Name == name)) ?? [];
 
+    IEnumerable<ValueCheck> TagChecks(string name) =>
+        _proposal?.Review?.Checks.Where(check => check.Target.Kind == TargetKind.Tag && check.Target.Name == name) ?? [];
+
     bool CanAccept => _draftProblems.Count == 0 && _saveState == DraftSaveState.Saved;
 
-    // The names the checks accept as tags (context.json).
+    // The archive's tags and the people and things of the context, which are tags as well.
     IEnumerable<string> TagVocabulary =>
-        (_context is null ? [] : _context.TagRuleNames.Concat(_context.Persons).Concat(_context.Households.Select(h => h.Name))
+        _tagNames.Concat(_context is null ? [] : _context.Persons.Concat(_context.Households.Select(h => h.Name))
             .Concat(_context.Communities).Concat(_context.Properties.Select(p => p.Name)).Concat(_context.Vehicles.Select(v => v.Name)))
         .Distinct().Order(StringComparer.CurrentCulture);
 
@@ -385,7 +440,7 @@ else
     };
 
     string PresetLabel =>
-        Options.Value.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase)) is { } preset
+        Options.CurrentValue.Presets.FirstOrDefault(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase)) is { } preset
             ? Text.For(preset) : _job?.Preset ?? "";
 
     string JobLabel => _job?.Source == JobSource.Pdf && _job.OriginalFileName is { } file
@@ -400,8 +455,8 @@ else
         _ => Text["Job.Accepted"],
     };
 
-    bool CanRepeat => Options.Value.Scanners.Any(s => string.Equals(s.Name, _job?.Scanner, StringComparison.OrdinalIgnoreCase))
-        && Options.Value.Presets.Any(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase));
+    bool CanRepeat => Options.CurrentValue.Scanners.Any(s => string.Equals(s.Name, _job?.Scanner, StringComparison.OrdinalIgnoreCase))
+        && Options.CurrentValue.Presets.Any(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase));
 
     bool ScanControlsDisabled => _captureCommand || _confirmCancel || _job?.Scanning == true;
 
@@ -420,6 +475,7 @@ else
                 Apply(adopted);
         }
         await ReloadAsync();
+        await TakeInTagsAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -505,6 +561,7 @@ else
         _mistralText = snapshot.MistralText;
         _proposal = snapshot.Proposal;
         _context = snapshot.Context;
+        _tagNames = snapshot.TagNames;
         _draft = snapshot.Draft;
         IncludeHeldBackFields();
         _saveState = snapshot.DraftStatus switch
@@ -632,6 +689,7 @@ else
             case TargetKind.Tag:
                 if (!_draft.Tags.Contains(check.Value))
                     _draft.Tags.Add(check.Value);
+                _draft.RejectedTags.Remove(check.Value);
                 break;
             default:
                 var field = _draft.Fields.FirstOrDefault(f => f.Name == check.Target.Name);
@@ -708,6 +766,25 @@ else
         Navigation.NavigateTo($"jobs/{next}");
     }
 
+    async Task SuggestTagsAsync() => Show(await Runner.SuggestTagsAgainAsync(Id, CancellationToken.None));
+
+    // A tagging run can end while the review is open: what it proposes joins the draft as it stands on screen.
+    async Task RefreshProposalAsync()
+    {
+        if (_draft is null || _job is not { State: JobState.Review })
+            return;
+        _proposal = await Processor.ProposalAsync(Id, CancellationToken.None);
+        await TakeInTagsAsync();
+    }
+
+    async Task TakeInTagsAsync()
+    {
+        if (_advancing || _job is not { State: JobState.Review } || _saveState != DraftSaveState.Saved)
+            return;
+        if (_draft?.Offer(_proposal?.Review) == true)
+            await SaveDraftAsync();
+    }
+
     async Task AnalyseAgainAsync()
     {
         _confirmAnalyse = false;
@@ -721,10 +798,14 @@ else
             return;
         _ = InvokeAsync(async () =>
         {
+            using var operation = await Gate.EnterAsync(CancellationToken.None);
+            if (ResetCircuit.IsStale)
+                return;
             // The page may have moved on to the next review meanwhile.
             if (jobId != Id)
                 return;
             await ReloadAsync();
+            await RefreshProposalAsync();
             StateHasChanged();
         });
     }

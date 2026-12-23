@@ -2,6 +2,7 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Rules;
+using Kenny.Core.Tags;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -9,7 +10,9 @@ using Microsoft.Extensions.Options;
 namespace Kenny.Core.Settings;
 
 /// <summary>
-/// Imports the OmNom archive context once, stores it in PostgreSQL and keeps the D2 vocabulary in step with it.
+/// Imports the OmNom archive context once, stores it in PostgreSQL and keeps the fixed document types and the custom
+/// fields of the D2 vocabulary in step with it. Tags are Kenny's own (docs/design.md, "Tags"): no change
+/// of the context adds or removes one.
 /// Every later change is exported atomically to the configured <c>context.json</c> path.
 /// </summary>
 public sealed partial class ArchiveContextStore(
@@ -25,6 +28,7 @@ public sealed partial class ArchiveContextStore(
     ArchiveContext? _context;
     SettingChange? _change;
     bool _initialized;
+    bool _needsReinitialization;
 
     /// <summary>The context currently read by the review and AI services, or null before initialisation.</summary>
     public ArchiveContext? Current
@@ -54,6 +58,28 @@ public sealed partial class ArchiveContextStore(
             lock (_lock)
                 return _change;
         }
+    }
+
+    /// <summary>Forgets the stored copy and its history, retaining the configured context until it is needed again.</summary>
+    public void ForgetStoredContext()
+    {
+        lock (_lock)
+        {
+            _change = null;
+            _initialized = false;
+            _needsReinitialization = true;
+        }
+    }
+
+    /// <summary>Restores configured vocabulary before new work after a data reset.</summary>
+    public Task InitializeAfterResetAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            if (!_needsReinitialization)
+                return Task.CompletedTask;
+        }
+        return InitializeAsync(cancellationToken);
     }
 
     /// <summary>
@@ -100,8 +126,7 @@ public sealed partial class ArchiveContextStore(
         try
         {
             context = ArchiveContext.Parse(json);
-            if (context.TagRuleNames.Concat(context.CustomFields.Select(f => f.Name))
-                .Any(name => string.IsNullOrWhiteSpace(name) || name.Length > 128))
+            if (context.CustomFields.Any(field => string.IsNullOrWhiteSpace(field.Name) || field.Name.Length > 128))
                 return new([SettingsProblem.ArchiveContextInvalid]);
         }
         catch (Exception e) when (e is FormatException or System.Text.Json.JsonException)
@@ -177,6 +202,7 @@ public sealed partial class ArchiveContextStore(
             _context = context;
             _change = change;
             _initialized = true;
+            _needsReinitialization = false;
         }
     }
 
@@ -191,24 +217,18 @@ public sealed partial class ArchiveContextStore(
         });
         if (!await SyncVocabularyAsync(db, context, cancellationToken).ConfigureAwait(false))
             throw new InvalidOperationException("The archive context cannot remove vocabulary that an archive document still uses.");
+
+        // A new archive gets its tags with its first administrator, whose language decides. This covers the case that the
+        // administrator is there first.
+        var administrator = await db.Accounts.AsNoTracking().Where(account => account.IsAdmin).OrderBy(account => account.Id)
+            .Select(account => account.Language).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (administrator is not null)
+            await DefaultTags.SeedAsync(db, administrator, changed, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     static async Task<bool> SyncVocabularyAsync(KennyDb db, ArchiveContext context, CancellationToken cancellationToken)
     {
-        var desiredTags = context.TagRuleNames.ToHashSet(StringComparer.Ordinal);
-        var tags = await db.Set<DocumentTag>().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var removeTags = tags.Where(t => !desiredTags.Contains(t.Name)).ToList();
-        if (removeTags.Count > 0)
-        {
-            var ids = removeTags.Select(t => t.Id).ToArray();
-            if (await db.Documents.AnyAsync(d => d.Tags.Any(t => ids.Contains(t.Id)), cancellationToken).ConfigureAwait(false))
-                return false;
-            db.Set<DocumentTag>().RemoveRange(removeTags);
-        }
-        var existingTags = tags.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
-        db.Set<DocumentTag>().AddRange(desiredTags.Where(n => !existingTags.Contains(n)).Select(n => new DocumentTag { Name = n }));
-
         var desiredFields = context.CustomFields.ToDictionary(f => f.Name, f => Kind(f.Kind), StringComparer.Ordinal);
         var fields = await db.Set<DocumentField>().ToListAsync(cancellationToken).ConfigureAwait(false);
         var removeFields = fields.Where(f => !desiredFields.ContainsKey(f.Name)).ToList();

@@ -1,16 +1,17 @@
 using System.Text.RegularExpressions;
 using Kenny.Core.Ai;
+using Kenny.Core.Tags;
 
 namespace Kenny.Core.Rules;
 
 /// <summary>
 /// Checks the model's proposal against the OCR text and the domain rules (OmNom <c>review</c> and,
 /// for the status, <c>priority_checked</c> of a single complete pass). Every value needs a quotation
-/// that the text confirms; values without one are held back with their reason.
+/// that the text confirms; values without one are held back with their reason. Which tags are manual or only
+/// suggested comes from the tag definitions; OmNom's fixed list of tax and status tags is data there (decision 28).
 /// </summary>
 public static class Reviewer
 {
-    static readonly string[] ManualTags = ["Steuerrelevant", "Bezahlt", "ToDo"];
     static readonly string[] MultiDocumentFields = ["Rechnungsnummer", "Rechnungsbetrag", "Vertragsnummer"];
     static readonly string[] CorrespondentFillers = ["gmbh", "company", "gesellschaft"];
     static readonly ReviewTarget[] BaseTargets = [ReviewTarget.Date, ReviewTarget.Correspondent, ReviewTarget.DocumentType];
@@ -31,15 +32,26 @@ public static class Reviewer
         return Text.IsMatch(Text.Norm(text), @"(?:kund\w*[\s.:/-]*(?:nr|nummer|no)\b|kundennummer|debitor\w*)[^\d]{0,80}?" + number);
     }
 
-    public static ReviewResult Review(ModelReply reply, string ocrText, ArchiveContext context)
+    public static ReviewResult Review(
+        ModelReply reply,
+        string ocrText,
+        ArchiveContext context,
+        TagCatalog tags,
+        IReadOnlyList<TagDecision>? tagDecisions = null)
     {
         ArgumentNullException.ThrowIfNull(reply);
         ArgumentNullException.ThrowIfNull(ocrText);
         ArgumentNullException.ThrowIfNull(context);
-        return new Run(reply, ocrText, context).Execute();
+        ArgumentNullException.ThrowIfNull(tags);
+        return new Run(reply, ocrText, context, tags, tagDecisions).Execute();
     }
 
-    sealed class Run(ModelReply reply, string body, ArchiveContext context)
+    sealed class Run(
+        ModelReply reply,
+        string body,
+        ArchiveContext context,
+        TagCatalog tags,
+        IReadOnlyList<TagDecision>? tagDecisions)
     {
         readonly OrderedDictionary<string, string> _values = new(StringComparer.Ordinal);
         readonly Dictionary<string, ReviewTarget> _targets = new(StringComparer.Ordinal);
@@ -77,32 +89,10 @@ public static class Reviewer
                 Add(ReviewTarget.Field(n), f.Value, f.Quote, context.HasCustomField(n), reason, ReviewTarget.Field(dest));
             }
 
-            var tagNames = reply.Tags.Select(t => Text.Clean(t.Name)).ToHashSet(StringComparer.Ordinal);
-            foreach (var t in reply.Tags)
-            {
-                var raw = Text.Clean(t.Name);
-                var name = raw;
-                var withoutPrefix = raw.StartsWith("Haushalt ", StringComparison.Ordinal) ? raw["Haushalt ".Length..] : raw;
-                if (context.Households.Any(h => h.Name == withoutPrefix))
-                    name = withoutPrefix;
-                var quote = t.Quote;
-                ReviewReason? reason = null;
-                var ok = KnownTag(name) || Text.FullMatch(name, @"Nebenkosten (19|20)\d\d").Success;
-                if (Text.FullMatch(name, @"Steuer (19|20)\d\d").Success || ManualTags.Contains(name))
-                {
-                    reason = ReviewReason.ManualOnly;
-                    ok = true;
-                }
-                else if (name == "Nachlass" && !Text.IsMatch(Text.Norm(quote), "nachlass|todes|verstorben|erbfall|erbschein|erbschaft|testament|ableben"))
-                    reason = ReviewReason.InheritanceNotEvidenced;
-                else if (name is "Rechnung" or "Urkunde" && name != _values.GetValueOrDefault("Typ"))
-                    reason = ReviewReason.TypeMismatch;
-                else if (VehicleConflict(name, tagNames))
-                    reason = ReviewReason.VehicleConflict;
-                else if (name.Contains("JJJJ", StringComparison.Ordinal))
-                    ok = false;
-                Add(ReviewTarget.Tag(raw), name, quote, ok, reason, ReviewTarget.Tag(name));
-            }
+            if (tagDecisions is null)
+                ReviewMetadataTags();
+            else
+                ReviewTags(tagDecisions);
 
             var title = reply.Title;
             var normTitle = Text.Norm(title);
@@ -130,7 +120,89 @@ public static class Reviewer
                 unreadable);
         }
 
-        void Add(ReviewTarget label, string? value, string? quote, bool ok = true, ReviewReason? reason = null, ReviewTarget? target = null)
+        void ReviewMetadataTags()
+        {
+            var tagNames = reply.Tags.Select(t => Text.Clean(t.Name)).ToHashSet(StringComparer.Ordinal);
+            foreach (var t in reply.Tags)
+            {
+                var raw = Text.Clean(t.Name);
+                var name = raw;
+                var withoutPrefix = raw.StartsWith("Haushalt ", StringComparison.Ordinal) ? raw["Haushalt ".Length..] : raw;
+                if (context.Households.Any(h => h.Name == withoutPrefix))
+                    name = withoutPrefix;
+                var quote = t.Quote;
+                ReviewReason? reason = null;
+                // A name that still carries the year placeholder is no tag; the last branch below refuses it, as OmNom does.
+                var definition = name.Contains(TagDefinition.YearPlaceholder, StringComparison.Ordinal) ? null : tags.Find(name);
+                var ok = definition is not null || EntityTag(name) || Text.FullMatch(name, @"Nebenkosten (19|20)\d\d").Success;
+                // kenny: the tag's mode replaces OmNom's fixed list of tax and status tags.
+                if (definition?.Mode == TagMode.Manual)
+                {
+                    reason = ReviewReason.ManualOnly;
+                    ok = true;
+                }
+                else if (name == "Nachlass" && !Text.IsMatch(Text.Norm(quote), "nachlass|todes|verstorben|erbfall|erbschein|erbschaft|testament|ableben"))
+                    reason = ReviewReason.InheritanceNotEvidenced;
+                else if (name is "Rechnung" or "Urkunde" && name != _values.GetValueOrDefault("Typ"))
+                    reason = ReviewReason.TypeMismatch;
+                else if (VehicleConflict(name, tagNames))
+                    reason = ReviewReason.VehicleConflict;
+                else if (name.Contains("JJJJ", StringComparison.Ordinal))
+                    ok = false;
+                Add(ReviewTarget.Tag(raw), name, quote, ok, reason, ReviewTarget.Tag(name), definition?.Mode == TagMode.Suggest);
+            }
+        }
+
+        void ReviewTags(IReadOnlyList<TagDecision> decisions)
+        {
+            var tagNames = decisions.Select(decision => Text.Clean(decision.Name)).ToHashSet(StringComparer.Ordinal);
+            foreach (var decision in decisions)
+            {
+                var name = Text.Clean(decision.Name);
+                var definition = tags.Find(name);
+                var reason = decision.Reason;
+                if (definition is null || definition.Mode == TagMode.Manual)
+                    continue;
+                if (name == "Nachlass" && !Text.IsMatch(Text.Norm(decision.Quote), "nachlass|todes|verstorben|erbfall|erbschein|erbschaft|testament|ableben"))
+                    reason = ReviewReason.InheritanceNotEvidenced;
+                else if (name is "Rechnung" or "Urkunde" && name != _values.GetValueOrDefault("Typ"))
+                    reason = ReviewReason.TypeMismatch;
+                else if (VehicleConflict(name, tagNames))
+                    reason = ReviewReason.VehicleConflict;
+                var heldBack = reason is not null;
+                if (heldBack)
+                {
+                    var checkReason = reason!.Value;
+                    _notes.Add(new ReviewNote(ReviewNoteKind.Value, ReviewTarget.Tag(name), checkReason));
+                    _checks.Add(new ValueCheck(
+                        ReviewTarget.Tag(name), name, decision.Quote, decision.Evidence, ReviewTarget.Tag(name),
+                        ValueGrade.HeldBack, checkReason, decision.Detail, decision.Signals, decision.Verdict));
+                }
+                else if (decision.Grade == ValueGrade.HeldBack)
+                {
+                    _notes.Add(new ReviewNote(ReviewNoteKind.Value, ReviewTarget.Tag(name), decision.Reason));
+                    _checks.Add(new ValueCheck(
+                        ReviewTarget.Tag(name), name, decision.Quote, decision.Evidence, ReviewTarget.Tag(name),
+                        decision.Grade, decision.Reason, decision.Detail, decision.Signals, decision.Verdict));
+                }
+                else
+                {
+                    Store(ReviewTarget.Tag(name), name);
+                    _checks.Add(new ValueCheck(
+                        ReviewTarget.Tag(name), name, decision.Quote, decision.Evidence, ReviewTarget.Tag(name),
+                        ValueGrade.Review, null, decision.Detail, decision.Signals, decision.Verdict));
+                }
+            }
+        }
+
+        void Add(
+            ReviewTarget label,
+            string? value,
+            string? quote,
+            bool ok = true,
+            ReviewReason? reason = null,
+            ReviewTarget? target = null,
+            bool suggestOnly = false)
         {
             if (value is null || Text.Clean(value).Length == 0)
                 return;
@@ -217,6 +289,9 @@ public static class Reviewer
                 weak = ReviewReason.NameOnlyInText;
             if (label.Kind == TargetKind.DocumentType && reason == ReviewReason.NoTextMatch)
                 weak = ReviewReason.TypeWithoutQuote;
+            // A value that passed every check is still only offered when its tag is in suggest mode.
+            if (suggestOnly && reason is null && weak is null)
+                reason = ReviewReason.SuggestOnly;
 
             ValueGrade grade;
             if (weak is not null)
@@ -261,8 +336,9 @@ public static class Reviewer
             return set;
         }
 
-        bool KnownTag(string name) =>
-            context.TagRuleNames.Contains(name) || context.Persons.Contains(name) || context.Households.Any(h => h.Name == name)
+        // The people, households, communities, properties and vehicles of the context are tags without a definition.
+        bool EntityTag(string name) =>
+            context.Persons.Contains(name) || context.Households.Any(h => h.Name == name)
             || context.Communities.Contains(name) || context.Properties.Any(p => p.Name == name) || context.Vehicles.Any(v => v.Name == name);
 
         // kenny: configured pairs of vehicles that exclude each other replace OmNom's hard-coded pair.

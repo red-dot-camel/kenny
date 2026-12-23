@@ -15,10 +15,10 @@ public sealed class AccountCommand(AccountService accounts, TextReader input, Te
 
     const string Usage = """
         Usage:
-          kenny accounts add <username> [--admin] [--name "Display name"]
+          kenny accounts add <username> [--admin] [--name "Display name"] [--language en|de]
           kenny accounts set-password <username>
           kenny accounts list
-        Passwords are asked for, never given as arguments.
+        Passwords are asked for, never given as arguments. The language of the first admin is also that of the default tags.
         """;
 
     /// <summary>Runs the command after <c>accounts</c>; returns the exit code (0 done, 1 refused, 2 usage).</summary>
@@ -32,17 +32,18 @@ public sealed class AccountCommand(AccountService accounts, TextReader input, Te
             case ["set-password", var username]:
                 return await SetPasswordAsync(username, cancellationToken).ConfigureAwait(false);
             case ["add", var username, .. var rest] when ParseAdd(rest) is { } add:
-                return await AddAsync(username, add.Name, add.Admin, cancellationToken).ConfigureAwait(false);
+                return await AddAsync(username, add.Name, add.Admin, add.Language, cancellationToken).ConfigureAwait(false);
             default:
                 await output.WriteLineAsync(Usage).ConfigureAwait(false);
                 return 2;
         }
     }
 
-    static (bool Admin, string? Name)? ParseAdd(string[] rest)
+    static (bool Admin, string? Name, string Language)? ParseAdd(string[] rest)
     {
         var admin = false;
         string? name = null;
+        var language = UiLanguage.English;
         for (var i = 0; i < rest.Length; i++)
         {
             switch (rest[i])
@@ -53,18 +54,21 @@ public sealed class AccountCommand(AccountService accounts, TextReader input, Te
                 case "--name" when i + 1 < rest.Length:
                     name = rest[++i];
                     break;
+                case "--language" when i + 1 < rest.Length && UiLanguage.IsSupported(rest[i + 1]):
+                    language = rest[++i];
+                    break;
                 default:
                     return null;
             }
         }
-        return (admin, name);
+        return (admin, name, language);
     }
 
-    async Task<int> AddAsync(string username, string? name, bool admin, CancellationToken cancellationToken)
+    async Task<int> AddAsync(string username, string? name, bool admin, string language, CancellationToken cancellationToken)
     {
         if (await NewPasswordAsync(username).ConfigureAwait(false) is not { } password)
             return 1;
-        var result = await accounts.CreateAsync(username, name, password, admin, actorId: null, cancellationToken).ConfigureAwait(false);
+        var result = await accounts.CreateAsync(username, name, password, admin, actorId: null, language, cancellationToken).ConfigureAwait(false);
         if (result.Account is not { } account)
             return await RefusedAsync(result.Problem).ConfigureAwait(false);
         await output.WriteLineAsync($"Account {account.Username} created{(account.IsAdmin ? " (admin)" : "")}.").ConfigureAwait(false);

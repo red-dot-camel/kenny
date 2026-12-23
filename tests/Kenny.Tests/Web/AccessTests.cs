@@ -30,6 +30,7 @@ public sealed partial class AccessTests
 
     [Theory]
     [InlineData("/")]
+    [InlineData("/settings/about")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef/pages/1")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef/document.pdf")]

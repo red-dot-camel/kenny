@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Kenny.Core.Ai;
 using Kenny.Core.Rules;
+using Kenny.Core.Tags;
 
 namespace Kenny.Tests.Rules;
 
@@ -17,6 +18,12 @@ public sealed class OmNomParityTests
     static readonly JsonObject Expected = (JsonObject)JsonNode.Parse(File.ReadAllText(Path.Combine(Folder, "expected.json")))!;
     static readonly ArchiveContext Context = ArchiveContext.Load(Path.Combine(Folder, "context.json"));
     static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    // OmNom as tag definitions (decision 28): its tag rules, and its fixed list of tax and status tags as manual ones.
+    static readonly TagCatalog Tags = new(
+        Context.TagRules.Select(rule => new TagDefinition(rule.Key) { Rule = (string)rule.Value! }) // the fixture's rules are strings
+            .Concat(new[] { "Steuer JJJJ", "Steuerrelevant", "Bezahlt", "ToDo" }
+                .Select(name => new TagDefinition(name) { Mode = TagMode.Manual })));
 
     [Theory]
     [InlineData("context")]
@@ -44,6 +51,8 @@ public sealed class OmNomParityTests
             // Deliberate difference: a new scan has no previous title, so kenny leaves OmNom's empty "Titel bisher" out.
             if (group == "request" && (string?)expectedNode["user"]?["Titel bisher"] == "")
                 expectedNode["user"]!.AsObject().Remove("Titel bisher");
+            if (group == "request")
+                expectedNode["rules"]!["tags"] = new JsonObject();
             var expected = expectedNode.ToJsonString(Json);
             var actual = Run(group, c).ToJsonString(Json);
             if (group == "match_partners")
@@ -92,7 +101,7 @@ public sealed class OmNomParityTests
     static JsonObject RequestNode(string text)
     {
         const string RulesStart = "Regeln und zulässige Werte:\n";
-        var system = MetadataPrompt.System(Context, text);
+        var system = MetadataPrompt.System(Context, Tags, text);
         var head = system[..(system.IndexOf(RulesStart, StringComparison.Ordinal) + RulesStart.Length)];
         var rules = system[head.Length..system.IndexOf('\n', head.Length)];
         return new JsonObject
@@ -112,7 +121,7 @@ public sealed class OmNomParityTests
     static JsonObject ReviewNode(JsonObject c)
     {
         var reply = ModelReply.Parse(c["reply"]!.ToJsonString());
-        var result = Reviewer.Review(reply, (string)c["text"]!, Context);
+        var result = Reviewer.Review(reply, (string)c["text"]!, Context, Tags);
         var p = result.Proposed;
 
         var outList = new JsonArray();

@@ -39,6 +39,8 @@
     --color-coral-400: #f28c6b;
     --color-coral-600: #a3432c;
 
+    --color-lilac-100: #ece8fb;
+
     --color-sage-100: #e3f3e8;
     --color-sage-700: #276b43;
     --color-honey-100: #fff4d6;
@@ -150,11 +152,11 @@
             text-lagoon-700;
     }
 
-    .badge.status-Proposal, .badge.grade-TextMatch {
+    .badge.status-Proposal, .badge.grade-TextMatch, .badge.tag-Prefill {
         @apply bg-sage-100 text-sage-700;
     }
 
-    .badge.status-QuickReview, .badge.grade-Review {
+    .badge.status-QuickReview, .badge.grade-Review, .badge.tag-Suggest {
         @apply bg-honey-100 text-honey-800;
     }
 
@@ -170,7 +172,7 @@
         @apply bg-brick-100 text-brick-700;
     }
 
-    .badge.grade-Manual {
+    .badge.grade-Manual, .badge.tag-Manual, .badge.tag-NoRule {
         @apply bg-cream-200 text-ink-500;
     }
 
@@ -199,6 +201,13 @@
 
     .form-grid > .label {
         @apply pt-3 font-medium text-ink-500 @lg:pt-2;
+    }
+
+    /* The settings pages: the menu beside the content from lg on, as wide as its longest entry. minmax(0,1fr) keeps
+       wide content from widening the page on a phone, and wrap-anywhere lets long names (a tag may have 128
+       characters) break, also shrinking the min-content width of the nested grids and flex items. */
+    .settings-layout {
+        @apply mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 wrap-anywhere lg:grid-cols-[max-content_minmax(0,1fr)];
     }
 
     /* A page thumbnail: the paper on a soft shadow. */

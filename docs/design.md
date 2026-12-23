@@ -10,12 +10,12 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | --- | --- | --- |
 | 1 | Repository | `kenny` on GitHub, `github.com/red-dot-camel/kenny` (moved 2026-12-20); the Forgejo repository `git.home.arpa/uwe/kenny` stays as the backup remote `local-backup` |
 | 2 | Review screen | Every document is reviewed before it is accepted (changed on 2026-12-20 from before upload, decision 24) |
-| 3 | UI language | English and German web interfaces; the language is an account preference, with English for anonymous pages. Document metadata and the German OmNom/Mistral contract stay German (changed on 2026-12-21 from English only) |
+| 3 | UI language | English and German web interfaces; the language is an account preference; pages before sign-in follow the browser language, otherwise English. Document metadata and the German OmNom/Mistral contract stay German (changed on 2026-12-21 from English only; browser language before sign-in since 2026-12-23) |
 | 4 | Devices | PC first; a phone is the exception and gets a usable, simpler layout. No PWA for now (changed on 2026-12-19 from phone and PC as a PWA) |
 | 5 | Access | Kenny's own accounts (decision 25). Until 2026-12-20: sign-in with the user's own Paperless credentials |
 | 5 | Document owner | None: uploaded documents have no owner, so every Paperless user sees them. Void since 2026-12-20: Kenny uploads nothing (decision 24) |
 | 6 | Paperless API user | A new dedicated user, `kenny` |
-| 7 | AI passes | One pass with `reasoning_effort: "high"` and the complete OCR text |
+| 7 | AI passes | One pass with `reasoning_effort: "high"` and the complete OCR text. Tags will get a request of their own (decision 28) |
 | 8 | OCR | Mistral OCR by default (see the gate in [OCR](#ocr)) |
 | 9 | Scanners | Generic eSCL, capabilities read at runtime. HP checked on 2026-12-19 (see [Scanners and capabilities](#scanners-and-capabilities)); no replacement chosen yet |
 | 10 | Scan storage | Kept: an accepted job keeps its PDF, both OCR texts and the reviewed values until the archive takes them over; retention never deletes it (changed on 2026-12-20 from deleted after the upload, decision 24) |
@@ -35,7 +35,8 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 24 | No Paperless upload (2026-12-20) | Kenny uploads nothing to Paperless and there is no parallel upload to Kenny and Paperless; this reverses A1 of [paperless-architecture-review.md](paperless-architecture-review.md). A job ends with *Accept* in the review: it becomes `Done`, records the reviewer and keeps its folder. The review works without Paperless (no Paperless catalog, no full-text choice); `Paperless:TestTargets` and the marker settings are gone. Kenny keeps the read side of its Paperless client for the later import and the sign-in. What the upload taught is in [paperless-import-notes.md](paperless-import-notes.md) |
 | 25 | Own accounts (2026-12-20) | Kenny has its own accounts in place of the Paperless sign-in (decisions 5 and 14), with no fallback to Paperless. Admins manage accounts on *Settings → Accounts*; everyone changes their own name and password. The first account, and a lost admin password, come from a command in the container (`kenny accounts …`), so nobody on the network can claim an empty Kenny. Brought forward from roadmap item 7 of [history/archive-foundation-handover.md](history/archive-foundation-handover.md) |
 | 26 | Shared AI capabilities (2026-12-20) | Mistral is first; reusable task chat goes through `Microsoft.Extensions.AI.IChatClient`, while OCR stays separate. Every logical task records its source, provider, model, prompt and check versions, safe per-value decisions and cost. Missing or local providers leave local OCR and manual review usable. OCR and chat share one concurrent daily budget |
-| 27 | Deployment (2026-12-22) | Production on the NAS uses GitHub Actions for CI, GitHub Container Registry for images and Doco-CD for pull-based Compose deployments. Kenny runs as a non-root container; a one-shot migration step precedes it (see [Deployment on the NAS](#deployment-on-the-nas)). Only a published GitHub release publishes an image, privately, and only an approved digest committed to the infrastructure repository deploys it; GitHub has no access to the NAS |
+| 27 | Deployment (2026-12-22) | Production on the NAS uses GitHub Actions for CI, GitHub Container Registry for images and Doco-CD for pull-based Compose deployments. Kenny runs as a non-root container; a one-shot migration step precedes it (see [Deployment on the NAS](#deployment-on-the-nas)). Only a published GitHub release publishes an image, privately. After successful publication and private-package verification, stable releases propose that exact digest in an infrastructure PR using a repository-scoped GitHub App; promotion never merges, downgrades or connects to the NAS. Only the owner's approved merge deploys it. Setup and retry safeguards are in [deployment.md](deployment.md#production-promotion-setup) |
+| 28 | AI tagging (2026-12-22) | Tags are Kenny's own: each has a rule, the subjects it covers, a reach and a mode, edited on *Settings → Tags* (see [Tags](#tags)). A new or wiped archive starts with general household tags in English or German (2026-12-23); OmNom's `tagregeln` is imported only on request and is no longer kept in step, which changes decision 22 for tags. Kenny proposes tax tags; `Bezahlt` and `ToDo` stay manual, which changes the ported OmNom rule. Tags will be decided in an AI request of their own after the metadata request, which changes decision 7 for tags and is not built yet (#142). Every document is still reviewed (decision 2) |
 
 ## Architecture
 
@@ -72,7 +73,7 @@ One ASP.NET Core process in one Docker container on the NAS:
 
 ### Localization
 
-The web UI is resource-backed in English and German (`Kenny.Web/Resources/Messages.resx` and `Messages.de.resx`). Razor markup, generated component labels, page titles, accessibility text and browser-generated status text use that catalog; English is the neutral fallback. Every account stores its UI language in `accounts`, and the authentication cookie carries it into request localization and interactive-server rendering. Anonymous pages, including sign-in, use English and do not negotiate from the browser's `Accept-Language` header. Changing the account language renews the cookie and reloads the page, while account validation observes a change from another device on the next request.
+The web UI is resource-backed in English and German (`Kenny.Web/Resources/Messages.resx` and `Messages.de.resx`). Razor markup, generated component labels, page titles, accessibility text and browser-generated status text use that catalog; English is the neutral fallback. Every account stores its UI language in `accounts`, and the authentication cookie carries it into request localization and interactive-server rendering. Pages before sign-in, including sign-in itself, follow the browser's `Accept-Language` header (`de-DE` and `de-AT` count as German) and use English when it names no supported language. After sign-in the account language always wins over the browser. Changing the account language renews the cookie and reloads the page, while account validation observes a change from another device on the next request.
 
 Culture is used for display-only dates, month names, decimal separators and USD presentation. ISO draft values, database values, query parameters and external/API representations stay invariant. User-authored and stored archive metadata remains unchanged and German archive vocabulary, OmNom JSON keys, Mistral prompts and command-line output are not translated.
 
@@ -132,7 +133,7 @@ D2 publishes a PostgreSQL model and an internal application read contract in `Ke
 
 - **Identity and provenance.** Document and page IDs are UUIDs independent of file names, content hashes and page order. A unique source key is the source namespace, item ID and 1-based part (for example `scan`, the capture job ID, and part 2). A later import can use a separate namespace for each source collection. The many-to-many job links are separate: a capture can yield several documents and later jobs can work on any of them. Deleting a job removes only its job links, not the source key or archive records.
 - **Pages and assets.** Pages have a 1-based document order and a separate 1-based source number from the I6 manifest. Original files, archive PDFs and previews are separate references to archive bytes by SHA-256 and media type, never paths into a job folder. Each file can map its own 1-based positions to stable page IDs in the same document. For an omitted blank, the original and preview can still map to that page while the archive PDF does not. Text is stored once per page and engine (Tesseract, Mistral or embedded); an absent result is distinct from an empty one.
-- **Metadata.** A document has a title, summary and optional document date, correspondent and type, with shared vocabulary for correspondents, types, tags and custom field definitions. Each field value matches its definition and is stored in a native text, date, integer, decimal, boolean or money column shape (money is decimal plus a three-letter currency code). Missing fields have no value row. D6 synchronizes the fixed document types, OmNom tag rules and custom fields with this vocabulary; removing a tag or field that a document still uses, or changing such a field's type, is refused. Review acceptance additionally retains the reviewer, acceptance time and the proposal checks with their target, proposed value, quotation, evidence grade, value grade and reason. This is audit evidence, separate from the validated values in the document.
+- **Metadata.** A document has a title, summary and optional document date, correspondent and type, with shared vocabulary for correspondents, types, tags and custom field definitions. Each field value matches its definition and is stored in a native text, date, integer, decimal, boolean or money column shape (money is decimal plus a three-letter currency code). Missing fields have no value row. D6 synchronizes the fixed document types and custom fields with this vocabulary, and tags carry Kenny's own definitions ([Tags](#tags)); removing a tag or field that a document still uses, or changing such a field's type, is refused. Review acceptance additionally retains the reviewer, acceptance time and the proposal checks with their target, proposed value, quotation, evidence grade, value grade and reason. This is audit evidence, separate from the validated values in the document.
 
 The initial review provenance is copied with a filing: the reviewer's Kenny username and the acceptance time. Later filing sources may leave it null. The source key, job links and immutable asset hashes remain separate from that provenance.
 
@@ -291,7 +292,7 @@ P3's `PaperlessImporter` is a Maintenance application service, not a scanner job
 
 ### Scanners and capabilities
 
-Scanners are configured by address (`http://<ip>` plus the eSCL root, normally `/eSCL`). On start and on demand Kenny reads `GET /eSCL/ScannerCapabilities` and caches it: input sources (platen, ADF simplex, ADF duplex), colour modes, resolutions, document formats, maximum scan area. A preset that a scanner cannot do is shown as unavailable with the reason. mDNS discovery (`_uscan._tcp`) is optional and off by default, because it needs host networking on Synology Docker.
+Scanners can be configured by address (`http://<ip>` plus the eSCL root, normally `/eSCL`) or managed under *Settings → Scanners*. A signed-in user enters an IPv4 or IPv6 address, an optional port and HTTP or HTTPS, checks the scanner, then saves its suggested or edited name. Kenny probes again before saving; it stores the parsed model, input sources, colour modes, resolutions and document formats as the last-discovered capabilities. They are not live status: Home probes the scanner again and checks presets against the current capabilities. A failed probe does not change the stored scanner. A preset that a scanner cannot do is shown as unavailable with the reason. mDNS discovery (`_uscan._tcp`) is optional and off by default, because it needs host networking on Synology Docker.
 
 To confirm the HP and a candidate replacement (run on any machine in the home network; prints the capability document, no secrets):
 
@@ -301,7 +302,7 @@ curl -s http://<scanner-ip>/eSCL/ScannerCapabilities | xmllint --format - | grep
 
 **Checked devices.** HP LaserJet Pro MFP 3102fdw at `192.168.178.152` (mDNS `HP6C0B5EE993F2.local`, eSCL also on port 8080), checked on 2026-12-19: eSCL 2.63; glass 75–1200 dpi, feeder 75–300 dpi, one-sided only (50 sheets, no duplex capabilities and no duplex option); black and white, grey and colour; JPEG and PDF. Its recorded capabilities support the glass and one-sided feeder presets, but not the two-sided feeder preset. The feeder has not yet been tested on the real device through Kenny. A manual test scan on 2026-12-19 (glass, A4, 300 dpi, colour, JPEG) followed the flow below: `POST ScanJobs` answered `201` in 1.4 s with an absolute `Location`; the first `NextDocument` returned the page after 5.7 s (2480 × 3508 px, 300 dpi, sRGB, 0.48 MB), the second `404`. Right after the job the scanner still reported `Processing`, then `Idle`, so the next page-by-page scan waits for `Idle`. Through Kenny itself (2026-12-19, glass, page by page) the first page took 7.1 s from the click to the stored file; a second job started at once waited for `Idle` and took 5.9 s; both pages were identical in format to the manual scan. Tesseract read the test page with a mean word confidence of 88; `ocrmypdf` took 2.2 s on the workstation, so expect several times that on the NAS. The answer, with serial number, UUID and URIs removed, is a test fixture. The HP should keep its address through a DHCP reservation. The workstation and the NAS are both in `192.168.178.0/24`, so the container reaches the HP over the Docker bridge without host networking.
 
-Some devices serve eSCL only over HTTPS with a self-signed certificate. Kenny does not turn off certificate validation: a scanner on HTTPS gets its certificate fingerprint pinned in the configuration.
+HTTPS scanners need a certificate trusted by Kenny; self-signed certificate pinning is not implemented. Scanner requests do not follow redirects to other addresses.
 
 ### Presets
 
@@ -390,7 +391,7 @@ and `IChatClient`:
 
 - `POST https://api.mistral.ai/v1/chat/completions`, model `mistral-large-4-0`, `temperature: 0`, `response_format: {"type": "json_object"}`, `reasoning_effort: "high"`.
 - `max_tokens` 32,768; one extra attempt with 65,536 when `finish_reason` is `length`, independent of the ordinary attempts. Timeout 900 s.
-- **System message:** OmNom's first-pass prompt verbatim (see the handover), followed by the relevant parts of `context.json` as JSON (`kontext`, `partner`, `titel`, `typen`, `tags`, `felder`), then the single-pass additions below.
+- **System message:** OmNom's first-pass prompt verbatim (see the handover), followed by the rules as JSON (`kontext`, `partner`, `titel`, `typen` and `felder` from the archive context, and an empty `tags` object), then the single-pass additions below. Tag rules go to the separate [tagging task](#tagging-task), not to the metadata request.
 - **User message:** `{"OCR": "<complete text>"}`, up to 600,000 characters. There is no previous title for a new scan, so `Titel bisher` is left out.
 
 Single-pass additions to the system prompt, adapted from OmNom's second-pass wording without the draft:
@@ -398,16 +399,18 @@ Single-pass additions to the system prompt, adapted from OmNom's second-pass wor
 ```text
 Korrespondent ist immer die Gegenpartei, nie die eigene Seite. Bei selbst verfassten Schreiben ist es der Empfänger. Titel und Kurzfassung dürfen nur enthalten, was das OCR hergibt. Jedes Zitat muss wörtlich im OCR stehen.
 Zusätzliche Pflichtschlüssel: "nicht_vorhanden":[] mit den Namen aus datum, korrespondent, typ, die das Dokument tatsächlich nicht hergibt, sowie "entscheidung":"".
+Tags bleiben in diesem Metadaten-Durchgang immer ein leeres Array []. Kenny entscheidet sie getrennt nach der Regelprüfung.
 entscheidung nur ausfüllen, wenn Datum, Korrespondent, Typ oder ein Betrag trotz vollständigem OCR mehrdeutig bleibt oder der Scan mehrere eigenständige Dokumente enthält und ein Mensch zwischen konkreten Möglichkeiten wählen muss. Dann als eine kurze Frage mit den Möglichkeiten formulieren, sonst leer lassen. Alle übrigen Bemerkungen, etwa zu fehlenden Angaben, Anlagen, Lesefehlern, Tags, Steuer oder Zahlungsstatus, gehören nur unter unsicher.
 ```
 
-The prompts are kept in resource files under version control (`src/Kenny.Core/Ai/Prompts`: `first-pass.txt`, `single-pass.txt`) with a prompt version number (`MetadataPrompt.Version`), which is stored with each job. A parity group (`request`) captures the request OmNom's first pass would send for synthetic texts and checks that Kenny's prompt head, rules JSON and user message are identical, except for the empty `Titel bisher` that Kenny leaves out.
+The prompts are kept in resource files under version control (`src/Kenny.Core/Ai/Prompts`: `first-pass.txt`, `single-pass.txt`) with a prompt version number (`MetadataPrompt.Version`), which is stored with each job. A parity group (`request`) captures the request OmNom's first pass would send for synthetic texts and checks that Kenny's prompt head, rules JSON and user message are identical, except for the empty `Titel bisher` that Kenny leaves out and the deliberate empty `tags` object. The tagging task consumes the definitions instead.
 
 The AI reads Mistral's OCR text when there is one, otherwise Tesseract's. Before each request `AiTaskChat` reserves an estimate against the
 daily budget (about three characters per token in, the whole token limit out); afterwards the request's real tokens settle the reservation
 at the chat prices. The validated reply is stored as `ai-reply.json` in the job folder; its content never reaches the database task record
 or log. The local rule decisions are stored as names/outcomes only. A first live run on a synthetic page (2026-12-19) took 39 s with 1,023
-prompt and 4,289 completion tokens, about 0.01 USD, and all five values were found in the text.
+prompt and 4,289 completion tokens, about 0.01 USD, and all five values were found in the text. That measurement predates
+the separate tagging request; a document with candidates now has one additional chat task and reservation.
 
 ### Reply handling
 
@@ -415,6 +418,54 @@ prompt and 4,289 completion tokens, about 0.01 USD, and all five values were fou
 - Validate: a JSON object with all keys; `titel` and `kurz` non-empty strings; `tags` and `felder` arrays of objects; `entscheidung` a string. On a schema or JSON error, retry up to three times with `Korrigiere folgenden Formatfehler beim neuen Versuch: <error> . Halte das JSON-Schema exakt ein.` appended, waiting 5 × attempt seconds plus jitter.
 - HTTP: stop at once on 401, 402, 403, 404 (key, billing, model) and show the user that the AI is unavailable; retry 408, 429, 500, 502, 503, 504. A persistent 429 fails the job's analysis step with *Try again later*.
 - If analysis fails, the job still reaches the review screen with empty fields, so the user can file the document by hand. On the first start Kenny imports `context.json` after the database is migrated and refuses to start when the file is missing, unreadable or invalid; the message names the path and keys, never values. Later starts read only the PostgreSQL copy, so an external change to the file does not silently replace reviewed settings. A change on the archive-context settings page is applied to the provider in memory at once.
+
+### Tagging task
+
+Decision 28 for tags, which deliberately departs from decision 7's one request. After the metadata reply is validated and
+stored, `TagAnalyzer` makes an `AiTaskChat` task named `tag-proposal`; it has `tagging.txt` and prompt version 1. It can run
+again as `RetagAsync` from the stored OCR and metadata reply without repeating OCR or metadata analysis.
+
+- **Candidates.** Every tag with a rule or subjects that is not manual, including a yearly definition such as `Steuer JJJJ`.
+  A rule with no subjects is still a candidate. Plain vocabulary and manual tags are not sent.
+- **Request.** The system message says that every candidate needs exactly one entry; each object has `name`, concrete `tag`,
+  `urteil` (`ja`, `nein`, `unsicher`), `grund` and `beleg`. The user message is the complete OCR (the same 600,000-character
+  limit) plus the proposed title, date, correspondent, type and summary as data. Candidate definitions carry rule,
+  exclusion, subject names and terms, and reach (`direkt_betroffen` or `erwähnt`).
+- **Validation.** A reply that omits or repeats a candidate is a format error and is retried up to three times. A yes needs a
+  concrete allowed tag name and a quotation that is present word for word in the OCR. A no or unsure may have no quotation,
+  and a supplied quotation must be in the OCR. A yearly yes must contain a year from 1900 to 2099.
+- **Safe provenance.** The private provider reply is atomic `ai-tags-reply.json` in the job folder. `ai_task_checks` gets
+  only the candidate name, `Yes`/`No`/`Unsure`, and `Passage`/`NoPassage`. The prompt, OCR, reason text and quotations never
+  enter the task record or a log.
+- **Failure.** A no-key, budget, HTTP or format failure leaves the valid metadata proposal in place, and the previous tag
+  reply if there is one. Why the run failed is stored on the job (`tag_problem`). The metadata task is not marked failed.
+  Tokens and actual cost are added to the job's totals and to the shared daily limit.
+- **In the review.** Below the tags the page says when the check runs, why it failed, that it has not run, or that no tag
+  rule applies, and offers *Suggest tags again* (no automatic retry; owner decision, 2026-12-23). That repeats only the
+  tagging request, in the job runner, and is cancelled when the job is discarded. The run never writes the draft: the open
+  review, or the next one to open it, adds the tags to fill in to the draft as it is on screen. A tag the reviewer removed
+  is never filled in again, and the [track record](#tag-review-record) counts only tags that were offered.
+
+Three signals are combined independently:
+
+1. **Model:** a `ja` verdict with checked quotation.
+2. **Text:** a subject name or term, normalised and case-folded like the OmNom rules. It matches only at Unicode word
+   boundaries, so a person or customer number does not match inside a longer word or number.
+3. **Precedent:** a tag carried by up to eight similar accepted documents from the most recent 1,000 visible to the job
+   owner's account. Exact typed customer, contract and insurance identifiers score highest, followed by the same
+   correspondent and overlap of long title/summary/correspondent words. The query uses `DocumentReader.VisibleTo`;
+   inaccessible and disabled accounts contribute no precedent. Page text never leaves PostgreSQL for this decision.
+
+Two positive signals fill the tag into the review draft. One positive signal, or any tag in suggest mode, is held back and
+offered as a suggestion. An explicit `nein` from the model holds a tag back however many other signals speak for it
+(`ModelDisagrees`; owner decision, 2026-12-23); `unsicher` does not. A `ja` alone never fills in, also for the default topic
+tags (same date). Manual tags never become decisions. *Why?* on a tag shows the reason it is only suggested, the signal
+names, the model's short reason marked as the model's (for, against or unsure) and the quotation. A tag in one category does not inherit a model's confidence: the signal count, not a self-reported confidence,
+controls the grade. The OmNom vehicle, type and inheritance checks still run over the concrete result.
+
+The result is derived again when a review opens, using the same persisted provider reply and current tag definition. A
+changed or removed definition contributes nothing; *Suggest tags again* can replace the reply. This keeps a rule edit visible
+without trusting old candidates.
 
 ### Local checks (port of OmNom)
 
@@ -431,7 +482,7 @@ OmNom's `intelligence.sh` and `tests/test_offline.py` are the specification. Por
 | `amount`, `field_value` | Paperless value formats (`EUR123.45`, `YYYY-MM-DD`, 128 characters) |
 | `UNREAD` | Titles saying unreadable or unknown are flagged |
 
-Tax and status tags (`Steuer JJJJ`, `Steuerrelevant`, `Bezahlt`, `ToDo`) are never proposed; the user can set them by hand in the review.
+Which tags are manual is no longer a fixed list in the checks: it follows each tag's mode ([Tags](#tags)). `Bezahlt` and `ToDo` are always manual; the tax tags `Steuer JJJJ` and `Steuerrelevant`, which OmNom never proposes, are proposed (decision 28).
 
 **Status in kenny.** One complete pass with `entscheidung` and `nicht_vorhanden` is OmNom's second pass without a draft, so the status follows OmNom's `priority_checked` with no changes: `Prüfen` when correspondent or type is missing (and the model did not say the document lacks it), `entscheidung` is set, or values conflict; `Kurz prüfen` when the date is missing or correspondent or type are shown without a confirmed quotation; otherwise `Vorschlag`. A title flagged as unreadable always gives `Prüfen`. In the code the statuses and reasons are English enums; the comments give OmNom's German wording, and the UI words them.
 
@@ -452,6 +503,84 @@ Without these keys Kenny behaves like OmNom minus those special cases. To keep O
 - Reply values that are lists or objects instead of text count as missing; OmNom would turn some of them into text.
 - `str.casefold()` is reproduced for the characters that occur in German text (ß, ligatures, long s), not for every script.
 
+One difference is not at the edges: OmNom's fixed list of manual tax and status tags is data in Kenny (decision 28). The parity tests supply that list as manual tag definitions, so the `review` group still compares every case; Kenny's own definitions propose the tax tags.
+
+### Tags
+
+Decision 28. A tag is a row in `document_tags` with what the user told Kenny about it; *Settings → Tags* edits it (see [Settings](#settings)).
+
+| Part | Meaning |
+| --- | --- |
+| Rule | When the tag applies, in the user's words, and optionally when it does not |
+| Subjects | The persons, families, properties or vehicles the tag covers, each with the terms it appears under in documents: spellings, addresses, customer, contract and policy numbers, plates |
+| Reach | Whether a document must directly concern a subject (as recipient, insured person or contract partner) or only mention one. It applies only to a tag with subjects |
+| Mode | *Fill in*: the tag goes into the review draft. *Suggest*: it is offered beside the tags field and the reviewer takes it over. *Leave to me*: Kenny never proposes it |
+
+- **Which tags Kenny proposes.** Only a tag with a rule or subjects. Any other tag is vocabulary for people: a tag typed in a review or imported from Paperless is not proposed until it gets a rule.
+- **People and things.** Each person, household, community, property and vehicle of the archive context becomes a tag with subjects: a person with their full name, a household with its members, a property with its street and tenants, a vehicle with its plate, model and keywords. The rule is the context's rule for people, properties or vehicles, the reach *directly concerned*, the mode *Fill in*. This happens once per archive, after its first administrator exists, and again after a wipe (owner decision, 2026-12-23). A tag that already has a definition keeps it, a bare name gets one, and a tag removed later stays removed. A name added to the context afterwards needs its tag added on *Settings → Tags*.
+- **Yearly tags.** `JJJJ` in a name stands for a year from 1900 to 2099: the definition `Steuer JJJJ` governs `Steuer 2025`. A year with a definition of its own follows that instead. A yearly definition is not offered for assignment.
+- **Status tags.** `Bezahlt` and `ToDo`, in English `Paid` and `To do`, record what the owner did with a document, which no text shows, so they are always manual, whatever is stored.
+- **Request.** The metadata reply's `tags` array is always empty (decision 28). The definitions are sent only to the separate [tagging task](#tagging-task).
+- **Checks.** The tagging task checks the model quotation; the combined proposal additionally passes the OmNom tag checks. One positive signal gets `OneTagSignal`; a model `nein` gets `ModelDisagrees`; a *Suggest* definition gets `SuggestOnly`. Both become suggestions with their independent signals. A manual tag is excluded from the task and is not shown.
+- **Default tags.** A new or wiped archive starts with general household tags (`src/Kenny.Core/Tags/Defaults/household-tags.json`; owner decision, 2026-12-23): topics such as health, insurance, home or school, each with a rule and an exclusion that separates it from its neighbours. A document can belong to several topics. The file holds the same set in English and German. Tags are shared by the household, so an archive gets one language: that of the administrator who wipes it, or of the first administrator of a new one. The tax tag starts as a suggestion, the paid and to-do tags are manual, all others fill in. The defaults are ordinary tags afterwards: they can be changed and removed, and neither an update nor a language change touches the tags of an existing archive. They name no document type, because the document type is a field of its own.
+- **Import.** `tagregeln` is read on two occasions only. The migration that introduced the definitions copied the rules of the stored context, and *Settings → Tags* imports them on request: it adds a tag for each rule that has none and never changes an existing tag. Both make status tags manual and start `Steuer JJJJ` and `Steuerrelevant` as suggestions; every other rule fills in. No change to the archive context adds, changes or removes a tag. The key stays unchanged in the stored and exported JSON, because OmNom cannot start without it.
+- **Limits.** A unique name of up to 128 characters; rule and exclusion up to 2,000 characters each; up to 40 subjects per tag with 40 terms each; subject names and terms up to 128 characters, and subject names unique within the tag. Whitespace is collapsed, and empty subjects and terms are dropped.
+- **Privacy.** Rules and terms name people and numbers. They live only in PostgreSQL and in the request to the provider, never in a log, a task record or Git.
+
+### Tag review record
+
+Decision of 2026-12-22. The review record is derived from what acceptance already keeps, rather than being a second
+history:
+
+1. `document_review_evidence` says which tags the proposal offered and whether each had grade *Filled in* or *Suggested*.
+2. The accepted document's `document_tags` say which tags were actually kept.
+3. A final tag with no proposal check was added by hand.
+
+Only accepted documents with a job link take part; a Paperless import is not a human review of Kenny's proposal. The
+window is the most recent **100 accepted reviews visible to the caller**. No OCR, quotation or model reason is copied for
+the record. The settings page shows counts and up to 20 disagreement links: a document where a proposal was removed or a
+tag was added by hand. Both the counts and links use `DocumentReader.VisibleTo`, so another account's private or household
+scope cannot appear.
+
+Each tag stores `definition_changed`, the UTC start of its current definition. A change to its name, rule, exclusion,
+subject list or reach moves this epoch and starts a fresh record. A mode-only change does not erase history: choosing
+*Suggest* already prevents another fill-in, while changing it back to *Fill in* deliberately restores the old record.
+
+A *Fill in* tag is temporarily demoted when the visible record has at least **10 fill-in proposals** and at least
+**25 %** of them were removed. It keeps its stored mode, but the next tag task treats it as *Suggest*: one
+confirmation therefore cannot make a poor rule return to automatic filling. The Tags page marks it *Demoted to suggest*
+and shows the counts and percentage. Changing its name, rule, exclusion, subjects or reach resets the demotion. A window
+with fewer than 10 fill-in proposals is never demoted.
+
+The page labels the five counts separately: fill-in kept, fill-in removed, suggested and kept, suggested and removed,
+and added by hand. A suggested-but-unused tag is recorded as a suggested removal; it is not silently treated as no
+proposal. A yearly definition matches its concrete `JJJJ` years in the record.
+
+### Try a tag rule
+
+*Settings → Tags → Try rule* is a paid-action workflow, not a save. The first click prepares and displays everything that
+needs confirmation without contacting the provider:
+
+- a sample of at most **12** accepted documents visible to the caller, using up to 1,000 recent reviewed documents to choose
+  six with the tag and six similar without it;
+- documents with the same correspondent or type and overlapping title/summary words rank first among the negatives;
+- the number with and without the tag and a conservative estimate for the initial request to each document.
+
+If one side has fewer matches, the remaining space goes to the other side. Documents with no usable page text or retained
+import content cannot be sampled. Preparing the plan never creates an AI task, reservation or provider request.
+
+*Run paid trial* sends the unsaved definition as the only candidate of the existing `tag-rule-trial` task, one task per
+visible document. The prompt version and strict yes/no/unsure schema are those of [Tagging task](#tagging-task), but the
+initial output limit is 2,048 tokens (4,096 after a length retry). A tag `yes` for a document that lacks it is *Would gain*;
+a `no` for a document that carries it is *Would lose*; the other matches stay *Unchanged*; `unsure` is *Needs a decision*.
+The result shows the title, current tag state, reason and supporting passage as a link to the archive document.
+
+The run rechecks access to every sampled document and refuses a definition that changed after the estimate. It stops at the
+first daily-limit or provider failure and shows the partial result and actual reserved/settled cost. The *Cancel trial*
+button and circuit disposal cancel the active request; an unknown transport outcome keeps the reservation counted, as for
+every other paid task. No document, tag assignment, rule or review record is changed by a trial. Its source is the
+document ID and safe task checks only; no plan or reply enters archive metadata.
+
 ### Costs
 
 Tokens and estimated cost are logged per task: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), embeddings at 0.10 USD per million input tokens, and Mistral OCR per page at `Mistral:OcrPricePerPageUsd` (0.004 USD, Mistral's list price of 4 USD per 1000 pages in December 2026). Every paid request goes into the spending ledger (task, job/document/source IDs, kind, provider/model, time, pages or tokens, estimated cost; no content). A PostgreSQL advisory transaction lock makes the check-and-reserve step atomic, including across concurrent OCR, chat and embedding tasks. The estimate counts while the request is in flight and is then replaced with actual reported usage. A crash or an unknown transport outcome leaves the conservative reservation counted; a response that proves no paid work occurred releases it.
@@ -462,7 +591,18 @@ A request that does not fit is not sent: the job falls back to Tesseract (later 
 
 ## Look and feel
 
-Decision 21. Kenny's portrait (master: [assets/kenny-portrait.png](assets/kenny-portrait.png); web sizes in `src/Kenny.Web/wwwroot/img`) appears in the header, on the sign-in page, while a job is processed and when it is done, and as the favicon. Home uses the scanner, PDF and research illustrations, all WebP files in `wwwroot/img` referenced the same way; the inbox activity strip uses the inbox illustration. The palette complements the cream and tan fur instead of copying it:
+Decision 21. Kenny's portrait (master: [assets/kenny-portrait.png](assets/kenny-portrait.png); web sizes in `src/Kenny.Web/wwwroot/img`) appears in the header, on the sign-in page, while Kenny enhances a job's pages and builds its PDF, when the job is done, on the error page, and as the favicon. The inbox activity strip on Home uses a plain inbox icon, because the drawings below are unreadable that small.
+
+Drawings of Kenny show what he is doing (owner decision, 2026-12-23). They are WebP files in `wwwroot/img`, decorative (empty `alt`) and never the only sign of a state; the text beside them says it.
+
+| Drawing | Meaning | Where |
+| --- | --- | --- |
+| `kenny-scan`, `kenny-upload`, `kenny-research` | The three things to do | The cards on Home, on a sage, coral and lilac panel |
+| `kenny-sleep` | Nothing to do | Inbox all caught up; a job waiting for another to finish processing |
+| `kenny-ai` | Reading with the AI | A job's Mistral OCR and analysis steps; *Ask Kenny* while it searches |
+| `kenny-review` | Puzzled, or needs a person | *Decision needed* in the review; Research without matches; page not found |
+
+The palette complements the cream and tan fur instead of copying it:
 
 | Name | Role | Main tone |
 | --- | --- | --- |
@@ -470,6 +610,7 @@ Decision 21. Kenny's portrait (master: [assets/kenny-portrait.png](assets/kenny-
 | cream | Page background, borders, input fields | `#fbf6ef` |
 | ink | Text; `ink-500` for secondary text; `ink-950` for the header, with white text | `#1e2a36`, header `#111820` |
 | coral | Small, playful highlights (*Ready for review*, new correspondent, the user's initial) | `#a3432c` on `#fde6de` |
+| lilac | The panel behind the research drawing; never behind text | `#ece8fb` |
 | sage, honey, brick | Success, warning, problem | `#276b43`, `#7a4b00`, `#b42318` on light tints |
 
 Text pairs meet WCAG AA (4.5:1). Each screen has one primary (lagoon) action, except Home's equally prominent scan, upload and research actions; destructive buttons are quiet until confirmed. The job page shows the job's progress as steps: Scan, Process, Review, Done. The theme and the shared component classes (`btn`, `card`, `input`, `alert`, `badge`) are in `src/Kenny.Web/Styles/app.css`; badges keep explicit CSS classes because their names are built at runtime (`status-…`, `grade-…`, `job-…`), which Tailwind's scanner cannot see. The plan for making the UI friendlier is in [ui-plan.md](ui-plan.md).
@@ -485,7 +626,7 @@ Decision 2: every document stops here, and a person accepts it. Designed for a P
 - **OCR comparison (prototype):** both OCR texts side by side per page, with differences highlighted, and for each AI value whether its quotation is found in the Tesseract text, the Mistral text or both. *Analyse with Tesseract text* repeats the AI step on the other text for comparison; it is paid, so it asks first.
 - **Actions:** *Accept*, *Re-analyse*, *Discard* (with confirmation). A job can be left in review and picked up later from the job list, on any device, by any signed-in user. The form shows *Saving…*, *Saved* and save failures. Revision checks stop a stale browser from overwriting a newer draft or accepting it; the reviewer can reload the latest saved draft explicitly.
 
-**Implemented so far: fields and accept.** The review and archive editor always show title, date, correspondent, tags and summary. Document type and custom fields appear when populated; searchable *Add field* exposes other available fields. A selected or cleared field remains visible during editing, and an explicit remove action clears it. Review also shows otherwise empty fields with held-back suggestions. Tags are inline chips with autocomplete; the title counter appears above 110 characters. The review asks nothing of Paperless (decision 24). Every change is saved at once to `review.json` in the job folder, the draft, so a job can be left and picked up on any device. <kbd>Ctrl</kbd>+<kbd>S</kbd> (or <kbd>⌘</kbd>+<kbd>S</kbd>) commits the focused edit and retries a failed save without accepting. Saves show progress, success and a recoverable failure state. A monotonically increasing revision prevents a stale browser from overwriting a newer draft; acceptance takes the same per-job gate, rechecks the complete draft against validation and only advances the stored revision it was shown. A conflict keeps the browser's unsaved edits and offers *Reload latest saved version*. The first open fills the draft from the AI proposal: the values the checks accepted and the title without a trailing correspondent (`without_party`). Values the checks held back appear beside their field with quotation and reason and are taken over with *Use*. Problems that stop *Accept* are shown on the field and as links above the buttons: an empty or overlong title, an invalid date, a name over 128 characters, a value that does not fit the field's type in `context.json` (`Geldbetrag` an amount with currency such as `EUR123.45`, `Datum` a date as `YYYY-MM-DD`). *Accept* saves the draft, checks the same revision and files the independent document before ending the job (see [Job lifecycle](#job-lifecycle)); a filing failure leaves the review available with a retry message. *Analyse again* (paid, confirmed) runs the AI step again on the stored OCR text and starts a new draft. Page editing (rotate, delete, reorder, restore, rescan, append) and the OCR comparison come in a later branch.
+**Implemented so far: fields and accept.** The review and archive editor always show title, date, correspondent, tags and summary. Document type and custom fields appear when populated; searchable *Add field* exposes other available fields. A selected or cleared field remains visible during editing, and an explicit remove action clears it. Review also shows otherwise empty fields with held-back suggestions. Tags are inline chips with autocomplete over the archive's tags and the people and things of the archive context. Suggested tags stand beside them as dashed chips: <kbd>Enter</kbd> or a click adds one, <kbd>Delete</kbd> or × dismisses it, *Add all* takes several, and a suggestion left untouched is dropped on *Accept* without a question (owner decision, 2026-12-23); the title counter appears above 110 characters. The review asks nothing of Paperless (decision 24). Every change is saved at once to `review.json` in the job folder, the draft, so a job can be left and picked up on any device. <kbd>Ctrl</kbd>+<kbd>S</kbd> (or <kbd>⌘</kbd>+<kbd>S</kbd>) commits the focused edit and retries a failed save without accepting. Saves show progress, success and a recoverable failure state. A monotonically increasing revision prevents a stale browser from overwriting a newer draft; acceptance takes the same per-job gate, rechecks the complete draft against validation and only advances the stored revision it was shown. A conflict keeps the browser's unsaved edits and offers *Reload latest saved version*. The first open fills the draft from the AI proposal: the values the checks accepted and the title without a trailing correspondent (`without_party`). Values the checks held back appear beside their field with quotation and reason and are taken over with *Use*; a tag whose mode is *Suggest* appears there as *Suggested* ([Tags](#tags)). Problems that stop *Accept* are shown on the field and as links above the buttons: an empty or overlong title, an invalid date, a name over 128 characters, a value that does not fit the field's type in `context.json` (`Geldbetrag` an amount with currency such as `EUR123.45`, `Datum` a date as `YYYY-MM-DD`). *Accept* saves the draft, checks the same revision and files the independent document before ending the job (see [Job lifecycle](#job-lifecycle)); a filing failure leaves the review available with a retry message. *Analyse again* (paid, confirmed) runs the AI step again on the stored OCR text and starts a new draft. Page editing (rotate, delete, reorder, restore, rescan, append) and the OCR comparison come in a later branch.
 
 **Implemented so far: review queue.** The ready reviews form one queue in the inbox's order (oldest first). A bar above the review shows *Review 2 of 5* and, when jobs wait in recovery, a link to them with their count, so a failed job is never hidden by the queue. *Accept & next* (<kbd>Ctrl</kbd>+<kbd>Enter</kbd>, <kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac) commits the draft on screen, checks it, accepts exactly that revision and opens the next ready review; the next review after an accepted one is the one that followed it, wrapping around to the start. *Skip* (<kbd>Alt</kbd>+<kbd>N</kbd>) commits the draft, which may still have problems, and leaves the job in the queue, where it comes back after the others; on a job that is not in review, the same key and a *Review next* button resume the queue. Before either action the focused field hands over its value and any running save finishes. Nothing advances unless the draft was saved: a failed save, a stale revision (another browser saved or accepted meanwhile) or a validation problem keeps the job and the browser's edits on screen with the usual save state, reload offer or field problems, and a note why Kenny stayed. Nothing is ever accepted on its own: once the current draft is saved and valid, the next review is read ahead (pages, texts, proposal and draft) without changing its state, and on arrival it is checked again against the stored job and draft, so a review accepted or edited elsewhere in the meantime is not shown stale. The title field takes the focus after moving on. The aim is to open the read-ahead review in under 250 ms; this is a [target](vision.md#8-speed-and-friction-budgets), not a measured result. The queue logic lives in `ReviewNavigator` (Kenny.Core); the page and the bar only show it.
 
@@ -509,22 +650,25 @@ Decision 25: Kenny's own accounts, in the table `accounts` (`src/Kenny.Core/Acce
 - **Access.** Every page, the job endpoints and the page images and PDF need a signed-in user (a fallback authorization policy); only `/sign-in`, `/healthz`, `/readyz`, static assets and the error pages are open. After sign-in Kenny returns to the page asked for, and only to an address on Kenny itself. A job records the user who started it and the one who accepted it (decision 12).
 - **Your account** (`/account`, the name in the header): everyone changes their display name, chooses English or German for the web interface and, with the current password, changes their password. A language change applies to every device signed in to that account and renews this device's cookie; it does not end sessions. A new password ends the other sessions; this device's cookie is issued again in the same request, so it stays signed in.
 - **Settings → Accounts** (`/settings/accounts`, admins only, the role checked on the page and again in `AccountService`): add an account with a first password to pass on, reset a password, make or remove an admin, disable or enable. Admins cannot disable themselves or remove their own admin role, so the last admin always stays. The other settings stay open to every account (decision 22).
-- **The command** `kenny accounts add <username> [--admin] [--name "…"]`, `kenny accounts set-password <username>` and `kenny accounts list`, run in the container (`docker exec -it kenny /app/kenny accounts …`) or on the workstation (`dotnet run --project src/Kenny.Web -- accounts …`). It migrates the database like a start, then works on it and exits, logging only warnings. Passwords are asked for twice without echo, or read one per line from redirected input; never as arguments, which would leave them in the shell history and the process list. Only someone who can run commands in the container can use it, so it needs no sign-in. The sign-in page points to it while no account exists.
+- **The command** `kenny accounts add <username> [--admin] [--name "…"] [--language en|de]`, `kenny accounts set-password <username>` and `kenny accounts list`, run in the container ([production command](deployment.md#first-installation)) or on the workstation (`dotnet run --project src/Kenny.Web -- accounts …`). It migrates the database like a start, then works on it and exits, logging only warnings. Passwords are asked for twice without echo, or read one per line from redirected input; never as arguments, which would leave them in the shell history and the process list. Only someone who can run commands in the container can use it, so it needs no sign-in. The sign-in page points to it while no account exists.
 - **Logs** use account IDs for successful sign-ins and account changes, and record refusals without usernames; never a password or hash.
 
 ## Settings
 
 Decision 22. The settings pages (*Settings* in the header) change settings while Kenny runs; changes apply at once, for every user, without a restart.
 
-- **Storage.** The table `settings` in Kenny's PostgreSQL database: one row per section (`general` and the complete `archive-context`), the value as `jsonb`, with who changed it last and when. New general settings go into the JSON of that section.
-- **Precedence.** A value saved on a settings page overrides `appsettings*.json` and environment variables. A value equal to the file's default is stored as unset, so a later change to the files still applies; each field shows whether it is at its default and offers *Use the default*.
+- **Storage.** The table `settings` in Kenny's PostgreSQL database: one row per section (`general`, `scanners` and the complete `archive-context`), the value as `jsonb`, with who changed it last and when. New general settings go into the JSON of that section.
+- **Precedence.** A value saved on a settings page overrides `appsettings*.json` and environment variables. A general value equal to the file's default is stored as unset, so a later change to the files still applies; each general field shows whether it is at its default and offers *Use the default*. Scanners start with the configured list; the first settings change stores the complete list, including any configured scanners. Thereafter the stored list, even when empty, overrides the configured list.
 - **Live.** Each save signals the options to rebuild (`IOptionsMonitor`); the sign-in cookie's lifetime follows too. Code that reads an editable setting uses `IOptionsMonitor`, never a snapshot taken at start.
 - **Checks.** A change is saved only when every field is valid and the whole configuration with it passes the start-up validation, so a saved setting never keeps Kenny from starting.
-- **Not editable.** The safety gates of decision 18 (`Ocr:*`), addresses, file paths and secrets stay in the files.
-- **Archive context.** The database copy is imported once from `Context:File`, and is then the source of truth. *Settings → Archive context* edits the lossless OmNom JSON. A save validates it, synchronizes D2's tags, fixed document types and custom fields in the same PostgreSQL transaction, and atomically exports it for OmNom with mode 600. If the vocabulary is still used by a document, or the export mount is not writable, nothing is saved and the page gives a specific diagnostic. The file is never reread on an ordinary restart.
+- **Scanners.** Every signed-in user may add, edit and remove scanners. A scanner cannot be renamed, moved or removed while an unfinished capture refers to it; finish or discard that capture first. A scanner edit or removal and the creation of a capture are coordinated so the capture does not lose its scanner. Scanner changes take effect without restarting; simultaneous edits based on an outdated list are refused.
+- **Not editable.** The safety gates of decision 18 (`Ocr:*`), other service addresses, file paths and secrets stay in the files.
+- **Archive context.** The database copy is imported once from `Context:File`, and is then the source of truth. *Settings → Archive context* edits the lossless OmNom JSON. A save validates it, synchronizes D2's fixed document types and custom fields in the same PostgreSQL transaction, and atomically exports it for OmNom with mode 600. Its `tagregeln` key is optional and is kept only for OmNom; a save never adds or removes a tag. If the vocabulary is still used by a document, or the export mount is not writable, nothing is saved and the page gives a specific diagnostic. The file is never reread on an ordinary restart.
+- **Tags.** *Settings → Tags* lists every tag with its mode, or *No rule* for a tag Kenny does not propose, and filters the list by name. The editor sits beside the list from 1024 pixels and below it on narrower screens. Choosing a tag moves focus to the editor heading and brings it into view. Every signed-in user may add a tag, edit its [definition](#tags) and remove a tag that no document carries. A save based on a form that somebody else's change has overtaken is refused, as is a name another tag has. The mode of `Bezahlt` and `ToDo` cannot be changed. A change applies to the next proposal and to a review the next time it is opened, because the checks run again on every read.
+- **About.** *Settings → About* shows the web assembly's build date and time in the configured display formats and server time zone, and its full source commit. The build embeds these values; CI passes the checked-out revision into the production image because its build context excludes Git metadata. A commit identifies the checkout, not any uncommitted changes. A value that was not available at build time is shown as unavailable. Local Docker builds can supply the commit with `--build-arg SOURCE_REVISION=<commit>`.
 - **Log.** The section, never the user name or values.
 
-**Implemented so far: general settings and archive context.** Date and time format (with a live example), the daily Mistral limit (0 to 1,000 USD), abandoned empty job retention (1 to 365 days), how long a session lasts (1 to 365 days), and the lossless editable OmNom context. *Accounts* is described in [Sign-in and access](#sign-in-and-access); scanners and presets follow in their own branches.
+**Implemented so far: general settings, scanners and archive context.** Date and time format (with a live example), the daily Mistral limit (0 to 1,000 USD), abandoned empty job retention (1 to 365 days), how long a session lasts (1 to 365 days), scanner management, and the lossless editable OmNom context. *Accounts* is described in [Sign-in and access](#sign-in-and-access); preset editing follows separately.
 
 To undo every general-settings change made in the UI, delete only that row: `delete from settings where key = 'general';` in `psql` (development: `docker compose -f deploy/dev/compose.yml exec postgres psql -U kenny`), then restart Kenny. Do not delete `archive-context` casually: its database copy is the current reviewed vocabulary and the corresponding export already contains the same JSON.
 
@@ -556,7 +700,7 @@ To undo every general-settings change made in the UI, delete only that row: `del
 | `Ocr:TestDocumentsOnly` | `true` | The owner declares that only test documents are scanned (decision 18) |
 | `Context:File` | `/config/context.json` | OmNom-compatible `context.json`: imported once, then replaced atomically after every settings change. The parent directory must be a writable mount, not a read-only single-file mount. The handover calls the setting `Context__Path`; Kenny keeps all settings under `Kenny`, so it is `Kenny__Context__File`. Development: the synthetic `examples/context.example.json`, unless the Git-ignored `src/Kenny.Web/appsettings.Local.json` names another file (a copy of the development context in `~/.config/kenny/`). A leading `~/` is the home folder |
 | `Mistral:ChatInputPricePerMillionUsd` / `Mistral:ChatOutputPricePerMillionUsd` / `Mistral:EmbeddingPricePerMillionUsd` | `0.70` / `2.10` / `0.10` | OmNom/Mistral estimates; compare with the current provider billing before live use |
-| `Scanners` | list of `{ name, url, certificateSha256? }` | |
+| `Scanners` | list of `{ name, url, esclRoot? }` | Initial list; after a settings-page change the saved list takes precedence |
 | `Presets` | list as in [Presets](#presets) | |
 | `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Empty-job retention and idle temporary file cleanup: 1 to 365 days, editable on the settings page. Captured work and accepted jobs do not expire |
 | `Archive:Folder` | `/data/archive` | Private immutable originals and derivatives, separate from job folders and the web root (development: `data/archive`) |
@@ -589,24 +733,26 @@ GitHub Actions runs all tests except the paid live one on pull requests and push
 - **Fake eSCL scanner** (`tools/Kenny.FakeScanner`): an ASP.NET Core app that serves capabilities, status, jobs and synthetic A4 pages with a little German text (Magick.NET), and simulates an empty feeder (`PagesInFeeder=0`), a paper jam after page N (`JamAfterPage`), a busy scanner (`Busy`), cancellation, slow pages (`PageDelayMs`) and the HP's short `Processing` after a job (`SettleMs`). PDF-only devices are still to come. Used in-process by tests and standalone for UI work.
 - **Mistral** mocked with WireMock.Net: string vs block content, embedding vector order, `<think>` and fences, invalid JSON, missing keys, `finish_reason: length`, 401/402/429/5xx.
 - **Paperless** as an in-process fake with state (`tests/Kenny.Tests/Paperless/FakePaperless.cs`): labels, custom fields and documents, answering the reads Kenny keeps for the import (`PaperlessReadTests`, which also checks that Kenny sends only `GET` requests). P3's synthetic source opens originals from memory and checks pause across a new runner, cancellation and restart, failed-read retry, exact SHA-256 refusal, relationship stopping, final reconciliation and unchanged counts after replay. It makes no HTTP request. The upload's tests went with it (decision 24). The draft: values from the proposal, the title without correspondent, every custom field, and every validation rule, with fields typed from `context.json` alone. *Accept*: the job files one source-keyed archive document with source pages, originals, derivatives, per-page OCR, typed reviewed values, reviewer, times and proposal evidence, then becomes `Done` and keeps its folder. Repeated acceptance, a stale revision and an injected archive write failure leave exactly one recoverable filing, or none before retry; retention never deletes a done job.
-- **Accounts and sign-in** (`tests/Kenny.Tests/Access`, `tests/Kenny.Tests/Web/AccessTests.cs`): the password stored only as a salted hash; username rules and uniqueness ignoring case; weak passwords refused; one's own password change needs the current one; a reset, a disabled account or a changed admin role ends the sessions, a new display name or UI language does not; only admins manage accounts, and never their own flags; the sign-in time recorded. Signing in: ID, name, language and stamp; case and spaces in the username; a wrong password and an unknown user answered alike; a disabled account refused; the throttle; no request to Paperless. The command: the first admin with the password read twice, differing or weak passwords refused, a reset, the list without secrets, and the usage for unknown commands or a password given as an argument. In the web app: an account signs in, returns to the page asked for and signs out; a wrong password (not written back); the sign-in page's hint while no account exists; a disabled account's session ends at the next request; a changed password keeps this device signed in and retires the old one; an English/German account change renews the culture, and anonymous pages stay English even with a German browser preference; only admins reach *Settings → Accounts*; pages, job endpoints, page images and the PDF redirect to the sign-in, while the health check, the sign-in page and its assets stay open; no redirect to another site. Resource-key parity and representative localized UI, accessibility and formatting output are tested. Other web tests sign in as a synthetic admin.
+- **Accounts and sign-in** (`tests/Kenny.Tests/Access`, `tests/Kenny.Tests/Web/AccessTests.cs`): the password stored only as a salted hash; username rules and uniqueness ignoring case; weak passwords refused; one's own password change needs the current one; a reset, a disabled account or a changed admin role ends the sessions, a new display name or UI language does not; only admins manage accounts, and never their own flags; the sign-in time recorded. Signing in: ID, name, language and stamp; case and spaces in the username; a wrong password and an unknown user answered alike; a disabled account refused; the throttle; no request to Paperless. The command: the first admin with the password read twice, differing or weak passwords refused, a reset, the list without secrets, and the usage for unknown commands or a password given as an argument. In the web app: an account signs in, returns to the page asked for and signs out; a wrong password (not written back); the sign-in page's hint while no account exists; a disabled account's session ends at the next request; a changed password keeps this device signed in and retires the old one; an English/German account change renews the culture, and wins over the browser language, while the sign-in page follows the browser and falls back to English; only admins reach *Settings → Accounts*; pages, job endpoints, page images and the PDF redirect to the sign-in, while the health check, the sign-in page and its assets stay open; no redirect to another site. Resource-key parity and representative localized UI, accessibility and formatting output are tested. Other web tests sign in as a synthetic admin.
 - **OmNom parity:** a small Python script in `tools/` runs OmNom's functions (`evidence`, `review`, `match_partners`, `without_party`, `amount`, `date_matches`, `period_matches`) on synthetic inputs and writes their results as JSON fixtures; the C# tests must produce the same output. The fixtures are regenerated when OmNom's rules change.
 - **Pipeline:** enhancement on synthetic test images (straight, skewed, blank with noise), the external-tool wrapper (arguments without a shell, exit codes, timeouts, missing tools), Mistral OCR against WireMock (answers, retries, errors, missing key), the spending limits, and processing end to end with `ocrmypdf` (skipped when it is not installed), including the fallback to Tesseract, the daily limit and a restart during processing. `ocrmypdf` in the container image is covered by the smoke test. The AI step against WireMock: OmNom's settings through `Microsoft.Extensions.AI`, reasoning blocks and fences dropped, format errors fed back, the larger token limit after `length`, stops on 401/402/404, retries on 429/5xx, no request without context or over the daily limit, and processing that still reaches the review when the AI fails. Task tests cover job/document source provenance, safe per-value checks, provider/model/prompt versions and costs without content, plus atomic concurrent reservations shared by OCR and chat. A missing provider records a skipped task, sends nothing and leaves local/manual work available. The context check: both synthetic examples pass, a missing key or a key of the wrong type is named without its value, and Kenny does not start with a missing or broken file. One paid test (`Kenny.Tests.Live`) sends a synthetic page through the whole pipeline to the real Mistral OCR and chat; it runs only with `KENNY_LIVE_MISTRAL=1` and the key file, and passed on 2026-12-19.
 - **PDF intake:** synthetic generated PDFs cover a multi-file batch, one result per file, private SHA-256 original preservation, independent exact duplicates, bad-sibling isolation, I6 source/page identity, embedded-text reuse and OCR fallback. Multipart tests check the per-file response and antiforgery. Poppler and OCR tool tests skip clearly when those tools are unavailable.
 - **Review queue:** the next review follows the queue order and wraps around, so a skipped review comes back; *Skip* saves an incomplete draft and leaves the job in review; *Accept & next* accepts only the job on screen and continues after its place; a validation problem, a stale revision and a failed save each block both actions and keep the edits; the read-ahead review is not accepted and is refreshed after edits or an accept elsewhere.
 - **UI:** the review page renders the saved draft for editing with *Accept*, without asking Paperless, and shows its place in the queue, the shortcuts, *Skip* and the recovery count; a done job offers the next review (prerendered HTML). The archive page renders independently of job folders, links values to available source pages, and serves every original/preview through the document access check. bUnit tests cover the queue bar: the shortcuts, ignoring them while a save runs, *Skip* without another review and the keyboard module's registration.
+- **Tags:** rule tests cover the three modes, yearly definitions and the request entry of a tag with subjects; database tests cover saving, the stale-form and in-use refusals, the first import and the migration that copied the stored rules; component tests drive *Settings → Tags*. OmNom parity runs with OmNom's manual list as tag definitions and the deliberate empty `tags` object in the metadata request. Mocked chat and database tests cover one verdict per candidate, format retries, OCR boundaries, inaccessible precedents, signal combination, daily-limit failure, re-running tags from stored OCR, the review record and rule trials. Trial tests verify a free capped preparation, the cost confirmation in the component, gain/loss results, access rechecks, budget and stale-definition stops, cancellation and unchanged document tags.
 - **Correction reuse:** synthetic database tests verify that accepted D8 examples and explicit rules cannot escape the archive access predicate. Mocked metadata requests contain relevant support without changing the provider reply, and a held-out evaluator fixture reports repeated mistakes without network calls. OmNom parity still runs over the unchanged no-support path.
 
 ### Development Paperless
 
-The unlinked `/dev-support` page is available only in the Development environment to signed-in administrators. Its
-import is restricted to `https://dev.paperless.home.arpa`, with an empty `Paperless:HostHeader`. It reads a complete,
+The Settings → Development page is available to signed-in administrators in every environment for now. Its
+import is restricted to `https://dev.paperless.home.arpa`, with an empty `Paperless:HostHeader`; it files documents
+from development Paperless into the current Kenny instance, owned by the importing administrator. It reads a complete,
 unsplit directory export, excludes trashed documents and deleted notes and field values, and checks its active inventory,
 metadata and original hashes against the read-only Paperless API before filing anything. A restricted token or
 inconsistent export stops the run. The server continues independently of the browser, and a repeat with the same export
 and owner resumes checkpoints without duplicates.
 
-The importing administrator owns the imported documents. Supported metadata is mapped into Kenny; the covered source
+Supported metadata is mapped into Kenny; the covered source
 metadata, including document-wide text, notes and unsupported custom-field values, is also retained with each document.
 The text is searchable and shown with the notes without inventing page citations. Mapping issues are shown on the
 support page. Original Paperless permissions, versions, derivatives and relationships without a Kenny target are not
@@ -616,17 +762,27 @@ API, not the real development exporter. Setup, permissions and the private expor
 
 ### Development document reset
 
-The Development-only administrator support page can schedule an irreversible document reset after an explicit typed
-confirmation. Kenny stops; on the next start the reset runs before jobs or the web server start. It removes jobs,
-documents, archive vocabulary, import checkpoints, maintenance sessions, research workspaces, job folders and archive
-blobs. Accounts, settings, explicit correction rules, AI task provenance and the spending ledger remain, so the daily
-paid-request limit cannot be reset. External Paperless exports and backups are not touched.
+The administrator support page can irreversibly wipe data in any environment, including production, after typed
+confirmation. Kenny stays running and confirms completion. It clears the current PostgreSQL schema's application
+tables, including settings, correction rules, AI provenance and spending history, as well as job folders and archive
+originals, derivatives and thumbnails. Accounts and migration history remain; account sign-in and scanner selection
+history are cleared. Database extensions and their own tables are not removed.
 
-Kenny processes hold a shared database lease, and a reset requires the exclusive lease; stop all other Kenny processes
-first. The reset refuses changed or unsafe storage paths, links and unexpected storage entries. A failure prevents startup
-and leaves the request pending for retry after the cause is fixed; file deletion and the database transaction cannot be
-atomic, so a failed reset may already have deleted some files. Older Kenny versions and external tools do not take the
-lease and must also be stopped. Completion or failure is recorded in the server log without document content.
+The configured context file, credentials, operational configuration, external Paperless exports and backups are not
+deleted. The configured context remains available in memory and its vocabulary is imported again when needed for new
+work. Other open browser circuits reload after a successful wipe so they do not retain the old displayed state.
+Erasing the `costs` rows also erases request history, but the amount spent on the current local day survives as one
+aggregate guard on every account. Paid requests cannot use the reset to exceed the configured daily limit. The floor has
+no provider, job or request IDs, is never logged, expires at local midnight, and is removed only with the account.
+
+Kenny refuses a reset while work is active or another Kenny process holds its shared database lease; retry after the work
+finishes and stop other processes. Older Kenny versions and external tools do not take the lease and must also be stopped.
+Changed or unsafe storage paths, links and unexpected entries are refused. File deletion and the database transaction
+cannot be atomic: a failed reset may be incomplete and leaves a pending request. Do not add data until the problem is
+fixed and the reset is successfully retried. A restart also retries a pending request before serving; if recovery fails,
+Kenny refuses to start. A reset requested by an older version retains that version's narrower deletion scope. The
+current version clears tag definitions with the rest of the database settings; the configured archive context seeds
+the OmNom tag rules again when new work next needs it.
 
 ## Development loop
 
@@ -636,7 +792,7 @@ Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on th
 
 How to build, configure and operate it is in [deployment.md](deployment.md).
 
-- **Delivery (decision 27):** GitHub Actions for CI, images in GitHub Container Registry, Doco-CD pulling and deploying the Compose project from the separate infrastructure repository. The image is built once per release, tested on Docker Engine 24.0.2 and published byte for byte as a single manifest, without attestations or `latest`; a version is never overwritten.
+- **Delivery (decision 27):** GitHub Actions for CI, images in GitHub Container Registry, Doco-CD pulling and deploying the Compose project from the separate infrastructure repository. The image is built once per release, tested on Docker Engine 24.0.2 and published byte for byte as a single manifest, without attestations or `latest`; a version is never overwritten. A separate job proposes stable releases by exact digest in a review-only infrastructure PR after private-package verification, with monotonic version checks and retry-safe branch/PR reuse; see [deployment.md](deployment.md#production-promotion-setup).
 - **Image:** multi-stage Dockerfile; runtime `mcr.microsoft.com/dotnet/aspnet:10.0-noble` (Ubuntu 24.04) with `ocrmypdf`, `tesseract-ocr-deu`, `tesseract-ocr-eng`, `ghostscript` and Poppler from apt (ocrmypdf 15.2 there, while the workstation has 17.x); built for `linux/amd64` (DS918+), for Docker Engine 24.0.2.
 - **Compose project:** `/volume1/docker/kenny`. `postgres` (container `kenny-postgres`) runs the same pinned `pgvector/pgvector` image as development, on an internal network without a published port. `migrate` applies the EF Core migrations once, then `kenny` starts against the matching schema, published on `127.0.0.1:<port>` for the reverse proxy. Kenny joins the Paperless network (`paperless_default`; for testing, `paperless-dev_default` with its own token file) only with the optional override, when the import needs it. All host paths are absolute; secrets are files outside Git.
 - **Backup:** the PostgreSQL database, job folders and archive blob root are one recovery set. Once archive filing is enabled, a nightly `pg_dump` (for example a DSM scheduled task running `docker exec kenny-postgres pg_dump -U kenny -Fc kenny > /volume1/backup/kenny/kenny-$(date +%F).dump`, kept for a few weeks) and the file backup need one matching point-in-time generation. The database dump holds job metadata and document text and metadata, so the target folder is private. Back up committed job folders and both archive blob namespaces; temporary write files are never authoritative. The backup folder is taken out of the Synology ACL and made private, as in OmNom's `dev-instance.md`. The local [recovery rehearsal](#local-recovery-rehearsal) demonstrates the restore shape without making any NAS claim.
@@ -656,15 +812,17 @@ None while Kenny uploads nothing (decision 24). With the upload, OmNom's `replan
 1. **Mistral OCR retention:** the owner checks with Mistral whether Zero Data Retention covers `/v1/ocr`. Until then the prototype compares both engines on test documents only.
 2. **After the prototype:** keep `Compare`, or settle on one engine, based on the comparison figures.
 3. **Development instance (Paperless 3.5.1, API version 10):** what the upload found there is in [paperless-import-notes.md](paperless-import-notes.md).
-4. **First accounts:** on the NAS, create the first admin with `docker exec -it kenny /app/kenny accounts add <username> --admin` once Kenny is deployed; the family members who scan get their accounts on *Settings → Accounts*. The group `kenny-users` and the permissions `view_user` and `view_group` of the Paperless user `kenny` are no longer needed and may be removed.
+4. **First accounts:** on the NAS, use the [production administrator command](deployment.md#first-installation); the family members who scan get their accounts on *Settings → Accounts*. The group `kenny-users` and the permissions `view_user` and `view_group` of the Paperless user `kenny` are no longer needed and may be removed.
 
 ## Roadmap
 
-The scan pipeline, rules, AI proposals and review are in place. The real HP scanner has been checked. PostgreSQL and accounts are in place ([foundation handover](history/archive-foundation-handover.md)). The [product vision](vision.md) sets the direction; the [architecture review](paperless-architecture-review.md) records the archive decisions.
+The scan pipeline, rules, AI proposals and review are in place. The real HP scanner has been checked. PostgreSQL, accounts, archive filing, page identity, PDF intake, search, cited answers and maintenance sessions are implemented ([foundation handover](history/archive-foundation-handover.md)). The [product vision](vision.md) sets the direction; the [architecture review](paperless-architecture-review.md) records the archive decisions.
 
-This is a proposed development plan, not a change to current behaviour. Each phase ends with a user-visible outcome. Confirm the relevant [open product choices](vision.md#10-product-choices-to-confirm-before-implementation) before changing existing decisions.
+This separates shipped development work from future integration work. It is not a change to current behaviour. Confirm the relevant [open product choices](vision.md#10-product-choices-to-confirm-before-implementation) before changing existing decisions.
 
 ### 1. Capture a pile of mail and review it later
+
+**Status:** core ingest loop implemented; session grouping and reversible page editing remain follow-up work.
 
 Deliver in small steps, using the existing job runner and review rather than building a generic workflow engine up front.
 
@@ -677,6 +835,8 @@ Deliver in small steps, using the existing job runner and review rather than bui
 
 ### 2. File independent archive documents
 
+**Status:** implemented for acceptance, backfill, viewing and metadata correction.
+
 Build on the [archive document model](#archive-document-model) and the [archive blob store](#archive-blob-storage). The archive context now lives in PostgreSQL (D6, decision 22), with one-time import, vocabulary settings and an atomic OmNom-compatible export. Reuse review components for viewing and editing.
 
 File on acceptance and migrate already accepted jobs without losing their folders or creating duplicates on retry. Reuse the shared `Microsoft.Extensions.AI` chat task capability, separate OCR and the per-value/cost provenance now in place.
@@ -685,13 +845,17 @@ File on acceptance and migrate already accepted jobs without losing their folder
 
 ### 3. Find and retrieve documents without AI
 
+**Status:** indexed search, saved selections and export are implemented. AI-independent retrieval is the baseline for Ask Kenny.
+
 Build on [classic archive search](#classic-archive-search) with saved searches, previews, download and export. Preserve research selections and context across devices.
 
 **Exit check:** with AI offline, find a document by text and metadata, inspect the matching passage and export a selection. Measure indexed search against a representative synthetic archive.
 
 ### 4. Bring the Paperless archive home
 
-The development-only support page combines the P1 coverage check, an unsplit exporter projection, P2 mapping and the
+**Status:** development support and synthetic/resumable import are implemented. The real export rehearsal and owner-operated NAS cutover remain open.
+
+The administrator support page combines the P1 coverage check, an unsplit exporter projection, P2 mapping and the
 resumable P3 filing run. The integration has synthetic coverage but still needs a real development-export rehearsal.
 It does not request AI enrichment. Keep optional quality assessment and AI enrichment separate.
 
@@ -699,11 +863,15 @@ It does not request AI enrichment. Keep optional quality assessment and AI enric
 
 ### 5. Ask questions of the archive
 
+**Status:** hybrid retrieval and cited answers are implemented. Comparative verification against a real archive remains future work.
+
 Add embeddings with `pgvector`, hybrid retrieval, scoped conversations, page citations, structured queries, deterministic calculations and document comparison. Let users move between filters and chat without losing their selection.
 
 **Exit check:** answer a comparative question over a selected synthetic collection, reproduce the calculation from cited documents and identify missing evidence.
 
 ### 6. Improve the archive a little at a time
+
+**Status:** ranked suggestions, resumable sessions and correction reuse are implemented.
 
 Build optional maintenance sessions for duplicates, correspondent consolidation, metadata corrections and poor OCR. Preview bulk changes, preserve decisions and reuse accepted examples. Extend provider coverage to Lumo and local models as needed. Later sources (consume folder, mail, API) should reuse the ingest workflow.
 

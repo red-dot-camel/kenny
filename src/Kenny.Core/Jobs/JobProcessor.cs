@@ -4,6 +4,7 @@ using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Imaging;
 using Kenny.Core.Ocr;
+using Kenny.Core.Tags;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -21,7 +22,10 @@ public sealed partial class JobProcessor(
     OcrMyPdf ocrmypdf,
     MistralOcrClient mistral,
     MetadataAnalyzer analyzer,
+    TagAnalyzer tagAnalyzer,
+    TagProposalService tagProposals,
     ArchiveContextProvider contexts,
+    TagStore tags,
     Spending spending,
     IOptionsMonitor<KennyOptions> options,
     ILogger<JobProcessor> logger)
@@ -114,7 +118,7 @@ public sealed partial class JobProcessor(
 
     /// <summary>
     /// The metadata proposal of a job with the local checks run on it (docs/design.md, "Local checks"), or null without one.
-    /// The checks are cheap and run again on each read, so a corrected <c>context.json</c> applies at once.
+    /// The checks are cheap and run again on each read, so a corrected context or tag definition applies at once.
     /// </summary>
     public async Task<Proposal?> ProposalAsync(string jobId, CancellationToken cancellationToken)
     {
@@ -127,7 +131,15 @@ public sealed partial class JobProcessor(
             ?? await folders.ReadTextAsync(jobId, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false)
             ?? "";
         var context = contexts.Get();
-        return new Proposal(reply, context is null ? null : Rules.Reviewer.Review(reply, text, context));
+        if (context is null)
+            return new Proposal(reply, null);
+        var catalog = await tags.CatalogForJobAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var tagJson = await folders.ReadTextAsync(jobId, JobFolders.AiTagReply, cancellationToken).ConfigureAwait(false);
+        var tagDecisions = tagJson is null
+            ? []
+            : await tagProposals.DecideAsync(jobId, text, reply, TaggingReply.Read(tagJson), catalog, cancellationToken)
+                .ConfigureAwait(false);
+        return new Proposal(reply, Rules.Reviewer.Review(reply, text, context, catalog, tagDecisions), tagJson is not null);
     }
 
     async Task<IReadOnlyList<EnhancedPage>?> EnhanceAsync(Job job, CancellationToken cancellationToken)
@@ -324,7 +336,11 @@ public sealed partial class JobProcessor(
     async Task AnalyseAsync(Job job, CancellationToken cancellationToken)
     {
         if (folders.Exists(job.Id, JobFolders.AiReply))
+        {
+            if (!folders.Exists(job.Id, JobFolders.AiTagReply))
+                await RetagAsync(job.Id, cancellationToken).ConfigureAwait(false);
             return;
+        }
         var current = await store.GetAsync(job.Id, cancellationToken).ConfigureAwait(false);
         if (current?.AnalysisProblem is not null)
             return;
@@ -347,7 +363,42 @@ public sealed partial class JobProcessor(
             j.ChatMs += elapsed;
             j.CostMicroUsd += (long)Math.Ceiling(result.CostUsd * 1_000_000m);
         }, cancellationToken).ConfigureAwait(false);
+        if (result.ReplyJson is not null)
+            await RetagAsync(job.Id, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Runs only the tag task from the stored OCR and metadata reply. It never repeats OCR or the metadata request. The
+    /// previous tag reply stays until a new one replaces it, and why a run failed is kept on the job.
+    /// </summary>
+    public async Task<TagAnalysisResult> RetagAsync(string jobId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
+        var metadata = await folders.ReadTextAsync(jobId, JobFolders.AiReply, cancellationToken).ConfigureAwait(false);
+        if (metadata is null)
+            return new(null, AnalysisProblem.NoText, ChatUsage.None, 0, 0);
+        var text = await OcrTextAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var started = Stopwatch.GetTimestamp();
+        var result = await tagAnalyzer.AnalyseAsync(jobId, text, ModelReply.Parse(metadata), cancellationToken).ConfigureAwait(false);
+        var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        if (result.ReplyJson is { } reply)
+            await folders.WriteTextAsync(jobId, JobFolders.AiTagReply, reply, cancellationToken).ConfigureAwait(false);
+        await store.UpdateAsync(jobId, j =>
+        {
+            j.TagProblem = result.Problem;
+            j.ChatPromptTokens += result.Usage.PromptTokens;
+            j.ChatCompletionTokens += result.Usage.CompletionTokens;
+            j.ChatMs += elapsed;
+            j.CostMicroUsd += (long)Math.Ceiling(result.CostUsd * 1_000_000m);
+        }, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    async Task<string> OcrTextAsync(string jobId, CancellationToken cancellationToken) =>
+        await folders.ReadTextAsync(jobId, JobFolders.EmbeddedText, cancellationToken).ConfigureAwait(false)
+        ?? await folders.ReadTextAsync(jobId, JobFolders.MistralText, cancellationToken).ConfigureAwait(false)
+        ?? await folders.ReadTextAsync(jobId, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false)
+        ?? "";
 
     Task<Job?> SetStepAsync(string jobId, ProcessingStep step, CancellationToken cancellationToken) =>
         store.UpdateAsync(jobId, j => j.Step = step, cancellationToken);

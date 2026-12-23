@@ -131,7 +131,7 @@
   <data name="ReviewReason.CheckPaymentDate" xml:space="preserve"><value>The quotation does not mention a payment.</value></data>
   <data name="ReviewReason.NoTextMatch" xml:space="preserve"><value>The quotation is not in the OCR text.</value></data>
   <data name="ReviewReason.NotAnInvoice" xml:space="preserve"><value>An invoice field on a document that is not an invoice.</value></data>
-  <data name="ReviewReason.ManualOnly" xml:space="preserve"><value>Tax and status tags are set by hand only.</value></data>
+  <data name="ReviewReason.ManualOnly" xml:space="preserve"><value>This tag is set by hand only.</value></data>
   <data name="ReviewReason.InheritanceNotEvidenced" xml:space="preserve"><value>No evidence of an inheritance.</value></data>
   <data name="ReviewReason.TypeMismatch" xml:space="preserve"><value>The tag does not fit the document type.</value></data>
   <data name="ReviewReason.VehicleConflict" xml:space="preserve"><value>Tags of vehicles that exclude each other.</value></data>
@@ -217,6 +217,10 @@
   <data name="Settings.General" xml:space="preserve"><value>General</value></data>
   <data name="Settings.ArchiveContext" xml:space="preserve"><value>Archive context</value></data>
   <data name="Settings.Accounts" xml:space="preserve"><value>Accounts</value></data>
+  <data name="Settings.About" xml:space="preserve"><value>About</value></data>
+  <data name="About.BuildDate" xml:space="preserve"><value>Build date</value></data>
+  <data name="About.Commit" xml:space="preserve"><value>Source commit</value></data>
+  <data name="About.Unavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="NotFound.Title" xml:space="preserve"><value>Not found</value></data>
   <data name="NotFound.Heading" xml:space="preserve"><value>Kenny sniffed everywhere…</value></data>
   <data name="NotFound.Body" xml:space="preserve"><value>…but this page does not exist.</value></data>
@@ -260,7 +264,39 @@
   <data name="Home.ScanHint" xml:space="preserve"><value>Turn paper into searchable documents.</value></data>
   <data name="Home.CheckingScanners" xml:space="preserve"><value>Checking scanners…</value></data>
   <data name="Home.ScannerUnavailable" xml:space="preserve"><value>Scanner status unavailable · {0}</value></data>
-  <data name="Home.NoScanners" xml:space="preserve"><value>No scanners configured. Check Kenny's configuration.</value></data>
+  <data name="Home.NoScanners" xml:space="preserve"><value>No scanners configured yet.</value></data>
+  <data name="ScannerSettings.Open" xml:space="preserve"><value>Set up a scanner</value></data>
+  <data name="ScannerSettings.Title" xml:space="preserve"><value>Scanners</value></data>
+  <data name="ScannerSettings.Intro" xml:space="preserve"><value>Connect network scanners for everyone using Kenny.</value></data>
+  <data name="ScannerSettings.Empty" xml:space="preserve"><value>No scanners have been added yet.</value></data>
+  <data name="ScannerSettings.LastDiscovered" xml:space="preserve"><value>Last discovered capabilities (not current status)</value></data>
+  <data name="ScannerSettings.NotDiscovered" xml:space="preserve"><value>Capabilities have not yet been saved. Edit and check this scanner to discover them.</value></data>
+  <data name="ScannerSettings.Glass" xml:space="preserve"><value>Glass</value></data>
+  <data name="ScannerSettings.Simplex" xml:space="preserve"><value>One-sided feeder</value></data>
+  <data name="ScannerSettings.Duplex" xml:space="preserve"><value>Two-sided feeder</value></data>
+  <data name="ScannerSettings.ResolutionUnknown" xml:space="preserve"><value>resolution not reported</value></data>
+  <data name="ScannerSettings.Resolutions" xml:space="preserve"><value>{0} dpi</value></data>
+  <data name="ScannerSettings.Add" xml:space="preserve"><value>Add a scanner</value></data>
+  <data name="ScannerSettings.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="ScannerSettings.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="ScannerSettings.ConfirmRemove" xml:space="preserve"><value>Remove this scanner?</value></data>
+  <data name="ScannerSettings.Address" xml:space="preserve"><value>IP address</value></data>
+  <data name="ScannerSettings.AddressHint" xml:space="preserve"><value>Enter the scanner's IPv4 or IPv6 address, without http:// or a port.</value></data>
+  <data name="ScannerSettings.Port" xml:space="preserve"><value>Port (optional)</value></data>
+  <data name="ScannerSettings.PortHint" xml:space="preserve"><value>Leave blank for the standard port.</value></data>
+  <data name="ScannerSettings.Https" xml:space="preserve"><value>Use HTTPS (a trusted certificate is required)</value></data>
+  <data name="ScannerSettings.Check" xml:space="preserve"><value>Check scanner</value></data>
+  <data name="ScannerSettings.Found" xml:space="preserve"><value>Scanner found: {0}</value></data>
+  <data name="ScannerSettings.Name" xml:space="preserve"><value>Scanner name</value></data>
+  <data name="ScannerSettings.Saved" xml:space="preserve"><value>Scanner settings saved.</value></data>
+  <data name="ScannerSettings.Reset" xml:space="preserve"><value>Clear and refresh</value></data>
+  <data name="ScannerSettingsProblem.InvalidAddress" xml:space="preserve"><value>Enter a valid IP address and an optional port from 1 to 65535.</value></data>
+  <data name="ScannerSettingsProblem.InvalidName" xml:space="preserve"><value>Enter a scanner name of 1 to 100 characters.</value></data>
+  <data name="ScannerSettingsProblem.DuplicateName" xml:space="preserve"><value>Another scanner already uses this name.</value></data>
+  <data name="ScannerSettingsProblem.DuplicateAddress" xml:space="preserve"><value>Another scanner already uses this address and port.</value></data>
+  <data name="ScannerSettingsProblem.Changed" xml:space="preserve"><value>Scanner settings changed elsewhere. Clear and refresh, then try again.</value></data>
+  <data name="ScannerSettingsProblem.InUse" xml:space="preserve"><value>Finish or discard this scanner's open capture before changing or removing it.</value></data>
+  <data name="ScannerSettingsProblem.InvalidConfiguration" xml:space="preserve"><value>Kenny cannot save this change because the resulting configuration is invalid.</value></data>
   <data name="Home.ScannerUnreachable" xml:space="preserve"><value>Can't reach the scanner. Check that it is switched on and connected.</value></data>
   <data name="Home.ScannerCheckFailed" xml:space="preserve"><value>Kenny could not check the scanner. Open scan options for details.</value></data>
   <data name="Home.ChooseScanner" xml:space="preserve"><value>Choose a scanner and preset in scan options.</value></data>
@@ -408,6 +444,7 @@
   <data name="Job.ScanMoreSheets" xml:space="preserve"><value>Scan more sheets</value></data>
   <data name="Job.CancelJob" xml:space="preserve"><value>Cancel job</value></data>
   <data name="Job.ProcessingHint" xml:space="preserve"><value>Kenny is on it. You can close this page; the job keeps running.</value></data>
+  <data name="Job.WaitingHint" xml:space="preserve"><value>Kenny is napping until it's this job's turn. You can close this page; the job starts by itself.</value></data>
   <data name="Job.DiscardJobButton" xml:space="preserve"><value>Discard job</value></data>
   <data name="Job.ProcessAgain" xml:space="preserve"><value>Process again</value></data>
   <data name="Job.DecisionNeeded" xml:space="preserve"><value>Decision needed:</value></data>
@@ -423,6 +460,11 @@
   <data name="Job.AcceptNextTitle" xml:space="preserve"><value>Save, accept and open the next review (Ctrl+Enter)</value></data>
   <data name="Job.AnalyseAgainConfirm" xml:space="preserve"><value>Ask Mistral again? This is paid and replaces your changes.</value></data>
   <data name="Job.AnalyseAgain" xml:space="preserve"><value>Analyse again</value></data>
+  <data name="Job.TagsRunning" xml:space="preserve"><value>Kenny is checking the tags…</value></data>
+  <data name="Job.TagsFailed" xml:space="preserve"><value>Tags could not be checked.</value></data>
+  <data name="Job.TagsNotChecked" xml:space="preserve"><value>Tags have not been checked yet.</value></data>
+  <data name="Job.TagsNone" xml:space="preserve"><value>No tag rule applies.</value></data>
+  <data name="Job.SuggestTags" xml:space="preserve"><value>Suggest tags again</value></data>
   <data name="Job.DiscardScanConfirm" xml:space="preserve"><value>Discard this job and its scan?</value></data>
   <data name="Job.DoneHeading" xml:space="preserve"><value>Fetched and filed. Good boy!</value></data>
   <data name="Job.Accepted" xml:space="preserve"><value>Accepted.</value></data>
@@ -495,7 +537,7 @@
   <data name="Settings.UseDefault" xml:space="preserve"><value>Use the default</value></data>
   <data name="ArchiveContext.Title" xml:space="preserve"><value>Archive context</value></data>
   <data name="ArchiveContext.Intro" xml:space="preserve"><value>The database is the source of truth. The first start imports the private context once; every saved change is exported for OmNom.</value></data>
-  <data name="ArchiveContext.Hint" xml:space="preserve"><value>Edit the complete OmNom vocabulary and rules. The JSON stays private; the log never contains values.</value></data>
+  <data name="ArchiveContext.Hint" xml:space="preserve"><value>Edit the complete OmNom vocabulary and rules. Tags have their own page, Settings → Tags; tagregeln stays here only for OmNom. The JSON stays private; the log never contains values.</value></data>
   <data name="ArchiveContext.JsonLabel" xml:space="preserve"><value>OmNom-compatible context.json</value></data>
   <data name="ArchiveContext.Saved" xml:space="preserve"><value>Saved. Kenny uses the new vocabulary now, and context.json was exported for OmNom.</value></data>
   <data name="ArchiveContext.SaveExport" xml:space="preserve"><value>Save and export</value></data>
@@ -535,7 +577,7 @@
   <data name="ArchiveDocument.Status.Conflict" xml:space="preserve"><value>This document changed in another browser. Reload the latest version before continuing.</value></data>
   <data name="ArchiveDocument.Status.Invalid" xml:space="preserve"><value>Fix the marked values before confirming.</value></data>
   <data name="ArchiveDocument.Status.Unavailable" xml:space="preserve"><value>This document is no longer available to your account.</value></data>
-  <data name="DevSupport.Title" xml:space="preserve"><value>Development support</value></data>
+  <data name="DevSupport.Title" xml:space="preserve"><value>Development</value></data>
   <data name="DevSupport.ImportHeading" xml:space="preserve"><value>Paperless import</value></data>
   <data name="DevSupport.ImportIntro" xml:space="preserve"><value>Import the development Paperless archive from the configured complete export. Kenny first checks that the export and the Paperless API agree. Imported documents belong to your account.</value></data>
   <data name="DevSupport.ImportHint" xml:space="preserve"><value>Paperless text and notes are retained without page attribution. Unsupported metadata is retained as source metadata, not mapped into Kenny fields.</value></data>
@@ -544,11 +586,14 @@
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>Filed {0} of {1} documents; {2} failed, {3} pending.</value></data>
   <data name="DevSupport.Issues" xml:space="preserve"><value>Source mapping issues ({0}; first 50 shown)</value></data>
   <data name="DevSupport.ResetHeading" xml:space="preserve"><value>Reset documents</value></data>
-  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Permanently delete all documents, jobs, imports and their stored files. Accounts, settings, correction rules and the spending ledger are kept. This cannot be undone.</value></data>
-  <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny will stop. Restart him to complete the reset before any work resumes. Stop any other Kenny processes using this database first.</value></data>
+  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Permanently delete all documents, jobs, settings, tags, history and their stored files in this Kenny instance, including production data and thumbnails. Accounts are kept. This cannot be undone.</value></data>
+  <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny stays running. Wait for active work to finish and stop any other Kenny processes using this database. Today's spending still counts towards the daily limit. Kenny starts again with the default tags in your language.</value></data>
   <data name="DevSupport.Confirmation" xml:space="preserve"><value>Type DELETE DOCUMENTS to confirm</value></data>
-  <data name="DevSupport.Delete" xml:space="preserve"><value>Delete documents and stop Kenny</value></data>
-  <data name="DevSupport.ResetFailed" xml:space="preserve"><value>The reset could not be scheduled. Check your administrator access and server logs.</value></data>
+  <data name="DevSupport.Delete" xml:space="preserve"><value>Delete all data except accounts</value></data>
+  <data name="DevSupport.ResetFailed" xml:space="preserve"><value>The reset failed and may be incomplete. Do not add data until you have checked the server logs and successfully retried the reset.</value></data>
+  <data name="DevSupport.ResetComplete" xml:space="preserve"><value>Data wiped. Accounts were kept.</value></data>
+  <data name="DevSupport.ResetBusy" xml:space="preserve"><value>Work is still running or another Kenny process is connected. Stop it and try again.</value></data>
+  <data name="DevSupport.ResetRefused" xml:space="preserve"><value>The reset was refused. Check your administrator access, confirmation and any pending reset.</value></data>
   <data name="DevSupport.Status.Ready" xml:space="preserve"><value>Ready to import.</value></data>
   <data name="DevSupport.Status.Running" xml:space="preserve"><value>Import is running on the server.</value></data>
   <data name="DevSupport.Status.Completed" xml:space="preserve"><value>Import completed and reconciled.</value></data>
@@ -723,4 +768,103 @@
   <data name="Maintenance.Impact.Medium" xml:space="preserve"><value>Medium</value></data>
   <data name="Maintenance.Impact.High" xml:space="preserve"><value>High</value></data>
   <data name="Research.SelectionChanged" xml:space="preserve"><value>The saved selection changed while Kenny was preparing it. Reload Research and try again.</value></data>
+  <data name="Settings.Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Tags.Title" xml:space="preserve"><value>Tags</value></data>
+  <data name="Tags.Intro" xml:space="preserve"><value>Tell Kenny when a tag applies and whom it covers. He proposes only tags that have a rule or subjects.</value></data>
+  <data name="Tags.List" xml:space="preserve"><value>All tags</value></data>
+  <data name="Tags.Filter" xml:space="preserve"><value>Filter tags</value></data>
+  <data name="Tags.Empty" xml:space="preserve"><value>There are no tags yet.</value></data>
+  <data name="Tags.NoMatch" xml:space="preserve"><value>No tag matches the filter.</value></data>
+  <data name="Tags.NoRule" xml:space="preserve"><value>No rule</value></data>
+  <data name="Tags.Yearly" xml:space="preserve"><value>Yearly</value></data>
+  <data name="Tags.Follows" xml:space="preserve"><value>Follows {0}</value></data>
+  <data name="Tags.Add" xml:space="preserve"><value>New tag</value></data>
+  <data name="Tags.Edit" xml:space="preserve"><value>Edit {0}</value></data>
+  <data name="Tags.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Tags.NameHint" xml:space="preserve"><value>JJJJ in the name stands for a year: Steuer JJJJ covers Steuer 2025, Steuer 2026 and so on.</value></data>
+  <data name="Tags.Rule" xml:space="preserve"><value>When does the tag apply?</value></data>
+  <data name="Tags.RuleHint" xml:space="preserve"><value>In your own words, for example: invoices that could matter for the tax return.</value></data>
+  <data name="Tags.Exclusion" xml:space="preserve"><value>When not?</value></data>
+  <data name="Tags.ExclusionHint" xml:space="preserve"><value>Optional: cases that look similar but should not get the tag.</value></data>
+  <data name="Tags.Subjects" xml:space="preserve"><value>Whom or what does it cover?</value></data>
+  <data name="Tags.SubjectsHint" xml:space="preserve"><value>People, families, properties or vehicles, each with the ways they appear in documents: spellings, addresses, customer or contract numbers, plates.</value></data>
+  <data name="Tags.SubjectName" xml:space="preserve"><value>Person or thing</value></data>
+  <data name="Tags.SubjectTerms" xml:space="preserve"><value>Appears as (one per line)</value></data>
+  <data name="Tags.AddSubject" xml:space="preserve"><value>Add a person or thing</value></data>
+  <data name="Tags.RemoveSubject" xml:space="preserve"><value>Remove</value></data>
+  <data name="Tags.Reach" xml:space="preserve"><value>How closely must a document concern them?</value></data>
+  <data name="Tags.Mode" xml:space="preserve"><value>What should Kenny do?</value></data>
+  <data name="Tags.ModeHint" xml:space="preserve"><value>Fill in: the tag is already set when you review. Suggest: Kenny offers the tag and you take it over. Leave to me: Kenny never proposes it.</value></data>
+  <data name="Tags.StatusTagHint" xml:space="preserve"><value>Bezahlt and ToDo record what you have done with a document, so only you set them.</value></data>
+  <data name="Tags.Saved" xml:space="preserve"><value>Tag saved.</value></data>
+  <data name="Tags.Removed" xml:space="preserve"><value>Tag removed.</value></data>
+  <data name="Tags.Import" xml:space="preserve"><value>Import {0} rules from the archive context</value></data>
+  <data name="Tags.ImportHint" xml:space="preserve"><value>Adds a tag for each of your own rules that has none yet. Existing tags stay as they are. Remove default tags that cover the same topic.</value></data>
+  <data name="Tags.Imported" xml:space="preserve"><value>{0} tags added. {1} already existed and were not changed.</value></data>
+  <data name="Tags.Remove" xml:space="preserve"><value>Remove tag</value></data>
+  <data name="Tags.ConfirmRemove" xml:space="preserve"><value>Remove this tag?</value></data>
+  <data name="TagMode.Prefill" xml:space="preserve"><value>Fill in</value></data>
+  <data name="TagMode.Suggest" xml:space="preserve"><value>Suggest</value></data>
+  <data name="TagMode.Manual" xml:space="preserve"><value>Leave to me</value></data>
+  <data name="TagReach.Direct" xml:space="preserve"><value>Only when directly concerned</value></data>
+  <data name="Tags.ReachHint" xml:space="preserve"><value>Directly concerned means, for example, as recipient, insured person or contract partner.</value></data>
+  <data name="TagReach.Mentioned" xml:space="preserve"><value>Whenever they are mentioned</value></data>
+  <data name="TagProblem.NameMissing" xml:space="preserve"><value>Give the tag a name.</value></data>
+  <data name="TagProblem.NameTooLong" xml:space="preserve"><value>A tag name has at most {0} characters.</value></data>
+  <data name="TagProblem.NameTaken" xml:space="preserve"><value>There is already a tag with this name.</value></data>
+  <data name="TagProblem.RuleTooLong" xml:space="preserve"><value>A rule has at most {0} characters.</value></data>
+  <data name="TagProblem.SubjectInvalid" xml:space="preserve"><value>Every person or thing needs a name of its own. Names and entries have at most {0} characters, and a tag takes up to {1} persons or things with {2} entries each.</value></data>
+  <data name="TagProblem.NotFound" xml:space="preserve"><value>This tag no longer exists.</value></data>
+  <data name="TagProblem.Changed" xml:space="preserve"><value>Somebody changed this tag in the meantime. Open it again from the list and repeat your change.</value></data>
+  <data name="TagProblem.InUse" xml:space="preserve"><value>Documents still carry this tag, so it stays.</value></data>
+  <data name="ReviewSuggestion.Suggested" xml:space="preserve"><value>Suggested:</value></data>
+  <data name="ReviewReason.SuggestOnly" xml:space="preserve"><value>This tag is set to be suggested, not filled in.</value></data>
+  <data name="ReviewReason.OneTagSignal" xml:space="preserve"><value>Only one independent tagging signal spoke for this tag.</value></data>
+  <data name="ReviewReason.ModelDisagrees" xml:space="preserve"><value>The AI says no, although other signals speak for this tag.</value></data>
+  <data name="TagSignal.Model" xml:space="preserve"><value>tagging rule</value></data>
+  <data name="TagSignal.Text" xml:space="preserve"><value>text match</value></data>
+  <data name="TagSignal.Precedent" xml:space="preserve"><value>similar accepted document</value></data>
+  <data name="TagChip.Why" xml:space="preserve"><value>Why {0}?</value></data>
+  <data name="TagChip.Add" xml:space="preserve"><value>Add suggested tag {0}</value></data>
+  <data name="TagChip.Dismiss" xml:space="preserve"><value>Dismiss suggested tag {0}</value></data>
+  <data name="TagChip.Hint" xml:space="preserve"><value>Dashed tags are suggestions: add with + or dismiss with ×.</value></data>
+  <data name="TagChip.AddAll" xml:space="preserve"><value>Add all</value></data>
+  <data name="TagSignals.Summary" xml:space="preserve"><value>Signals: {0}.</value></data>
+  <data name="TagSignals.ModelYes" xml:space="preserve"><value>AI: {0}</value></data>
+  <data name="TagSignals.ModelNo" xml:space="preserve"><value>AI says no: {0}</value></data>
+  <data name="TagSignals.ModelUnsure" xml:space="preserve"><value>AI is unsure: {0}</value></data>
+  <data name="Tags.Demoted" xml:space="preserve"><value>Demoted to suggest</value></data>
+  <data name="Tags.TrackRecord" xml:space="preserve"><value>Review record</value></data>
+  <data name="Tags.TrackWindow" xml:space="preserve"><value>The latest 100 visible accepted reviews. A rule, subject, reach or name change starts a new record.</value></data>
+  <data name="Tags.PrefillKept" xml:space="preserve"><value>Filled in and kept</value></data>
+  <data name="Tags.PrefillRemoved" xml:space="preserve"><value>Filled in and removed</value></data>
+  <data name="Tags.SuggestKept" xml:space="preserve"><value>Suggested and kept</value></data>
+  <data name="Tags.SuggestRemoved" xml:space="preserve"><value>Suggested and removed</value></data>
+  <data name="Tags.AddedByHand" xml:space="preserve"><value>Added by hand</value></data>
+  <data name="Tags.DemotionReason" xml:space="preserve"><value>With {0} fill-in proposals, {1} were removed. Kenny offers this tag as a suggestion until its definition changes.</value></data>
+  <data name="Tags.Disagreements" xml:space="preserve"><value>Documents where the reviewer disagreed</value></data>
+  <data name="Tags.OutcomeRemoved" xml:space="preserve"><value>removed</value></data>
+  <data name="Tags.OutcomeAdded" xml:space="preserve"><value>added by hand</value></data>
+  <data name="TagTrialProblem.InvalidDefinition" xml:space="preserve"><value>Give the tag a name and a rule or subject before trying it.</value></data>
+  <data name="TagTrialProblem.NoDocuments" xml:space="preserve"><value>No visible accepted documents with usable text matched the sample.</value></data>
+  <data name="TagTrialProblem.Changed" xml:space="preserve"><value>The tag definition changed. Prepare the trial again.</value></data>
+  <data name="TagTrialProblem.NotAvailable" xml:space="preserve"><value>The signed-in account can no longer read all documents in this sample.</value></data>
+  <data name="TagTrialProblem.DailyLimit" xml:space="preserve"><value>The daily AI limit was reached. The trial stopped before any further request.</value></data>
+  <data name="TagTrialProblem.Provider" xml:space="preserve"><value>The AI provider could not complete the trial. The archive was not changed.</value></data>
+  <data name="TagTrialProblem.Cancelled" xml:space="preserve"><value>The trial was cancelled.</value></data>
+  <data name="TagTrialOutcome.WouldGain" xml:space="preserve"><value>Would gain the tag</value></data>
+  <data name="TagTrialOutcome.WouldLose" xml:space="preserve"><value>Would lose the tag</value></data>
+  <data name="TagTrialOutcome.Unchanged" xml:space="preserve"><value>Would stay unchanged</value></data>
+  <data name="TagTrialOutcome.Unclear" xml:space="preserve"><value>Needs a decision</value></data>
+  <data name="Tags.TryRule" xml:space="preserve"><value>Try rule</value></data>
+  <data name="Tags.TrialReady" xml:space="preserve"><value>Try this definition?</value></data>
+  <data name="Tags.TrialPlan" xml:space="preserve"><value>Sample: {0} documents ({1} with the tag, {2} without it). Estimated cost: {3}.</value></data>
+  <data name="Tags.TrialPrivacy" xml:space="preserve"><value>Nothing is saved or changed. Confirming sends the sample texts and this unsaved definition to the configured AI provider.</value></data>
+  <data name="Tags.TrialRun" xml:space="preserve"><value>Run paid trial</value></data>
+  <data name="Tags.TrialRunning" xml:space="preserve"><value>Trying the rule…</value></data>
+  <data name="Tags.TrialCancel" xml:space="preserve"><value>Cancel trial</value></data>
+  <data name="Tags.TrialResults" xml:space="preserve"><value>Trial results</value></data>
+  <data name="Tags.TrialDone" xml:space="preserve"><value>Checked {0} documents with {1} requests for {2}.</value></data>
+  <data name="Tags.TrialHasTag" xml:space="preserve"><value>has the tag</value></data>
+  <data name="Tags.TrialNoTag" xml:space="preserve"><value>does not have the tag</value></data>
 </root>
