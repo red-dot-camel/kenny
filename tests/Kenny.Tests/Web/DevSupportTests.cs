@@ -50,10 +50,10 @@ public sealed class DevSupportTests
         var settingsPage = await client.GetStringAsync(new Uri("/settings", UriKind.Relative), Ct);
         var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
 
-        Assert.Contains("Development support", page, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"muted mt-1\">Development</p>", page, StringComparison.Ordinal);
         Assert.Contains("Import documents", page, StringComparison.Ordinal);
         Assert.Contains("Delete all data except accounts", page, StringComparison.Ordinal);
-        Assert.Contains("Development support", settingsPage, StringComparison.Ordinal);
+        Assert.Contains("href=\"settings/dev-support\"", settingsPage, StringComparison.Ordinal);
         Assert.DoesNotContain("Kenny sniffed everywhere", page, StringComparison.Ordinal);
         Assert.DoesNotContain("dev-support", home, StringComparison.Ordinal);
     }
@@ -84,7 +84,7 @@ public sealed class DevSupportTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         using var settings = await client.GetAsync(new Uri("/settings", UriKind.Relative), Ct);
         var settingsPage = await settings.Content.ReadAsStringAsync(Ct);
-        Assert.DoesNotContain("Development support", settingsPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("settings/dev-support", settingsPage, StringComparison.Ordinal);
     }
 
     [Fact]

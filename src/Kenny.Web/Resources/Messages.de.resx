@@ -576,7 +576,7 @@
   <data name="ArchiveDocument.Status.Conflict" xml:space="preserve"><value>Dieses Dokument wurde in einem anderen Browser geändert. Lade die neueste Version, bevor du fortfährst.</value></data>
   <data name="ArchiveDocument.Status.Invalid" xml:space="preserve"><value>Korrigiere die markierten Werte, bevor du bestätigst.</value></data>
   <data name="ArchiveDocument.Status.Unavailable" xml:space="preserve"><value>Dieses Dokument ist für dein Konto nicht mehr verfügbar.</value></data>
-  <data name="DevSupport.Title" xml:space="preserve"><value>Entwicklungsunterstützung</value></data>
+  <data name="DevSupport.Title" xml:space="preserve"><value>Entwicklung</value></data>
   <data name="DevSupport.ImportHeading" xml:space="preserve"><value>Paperless-Import</value></data>
   <data name="DevSupport.ImportIntro" xml:space="preserve"><value>Importiere das Entwicklungsarchiv von Paperless aus dem eingerichteten vollständigen Export. Kenny prüft zuerst, ob Export und Paperless-API übereinstimmen. Importierte Dokumente gehören deinem Konto.</value></data>
   <data name="DevSupport.ImportHint" xml:space="preserve"><value>Paperless-Text und -Notizen bleiben ohne Seitenzuordnung erhalten. Nicht unterstützte Metadaten bleiben Quellmetadaten und werden nicht in Kenny-Felder übernommen.</value></data>

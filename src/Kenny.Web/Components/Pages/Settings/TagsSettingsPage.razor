@@ -11,7 +11,7 @@
 <h1>@Text["Navigation.Settings"]</h1>
 <p class="muted mt-1">@Text["Tags.Intro"]</p>
 
-<div class="mt-6 grid items-start gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
+<div class="settings-layout">
     <SettingsNav />
     <div class="grid max-w-6xl items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section class="card" aria-labelledby="tag-list">
@@ -38,7 +38,7 @@
                             <button type="button" disabled="@(_busy || _trialRunning)" @onclick="() => Edit(tag)"
                                     aria-current="@(tag.Id == _editing?.Id ? "true" : null)"
                                     class="flex w-full cursor-pointer flex-wrap items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-cream-100 aria-[current]:bg-lagoon-100">
-                                <span class="min-w-0 flex-1 font-semibold break-words">@tag.Definition.Name</span>
+                                <span class="min-w-0 flex-1 font-semibold">@tag.Definition.Name</span>
                                 @if (tag.Definition.IsYearly)
                                 {
                                     <span class="badge">@Text["Tags.Yearly"]</span>

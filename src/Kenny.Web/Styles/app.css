@@ -201,6 +201,13 @@
         @apply pt-3 font-medium text-ink-500 @lg:pt-2;
     }
 
+    /* The settings pages: the menu beside the content from lg on, as wide as its longest entry. minmax(0,1fr) keeps
+       wide content from widening the page on a phone, and wrap-anywhere lets long names (a tag may have 128
+       characters) break, also shrinking the min-content width of the nested grids and flex items. */
+    .settings-layout {
+        @apply mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 wrap-anywhere lg:grid-cols-[max-content_minmax(0,1fr)];
+    }
+
     /* A page thumbnail: the paper on a soft shadow. */
     .page-thumb {
         @apply aspect-[210/297] w-full rounded-md bg-white object-contain shadow-md ring-1 ring-cream-300 transition

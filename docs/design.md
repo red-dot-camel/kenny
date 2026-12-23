@@ -732,7 +732,7 @@ GitHub Actions runs all tests except the paid live one on pull requests and push
 
 ### Development Paperless
 
-The Settings → Development support page is available to signed-in administrators in every environment for now. Its
+The Settings → Development page is available to signed-in administrators in every environment for now. Its
 import is restricted to `https://dev.paperless.home.arpa`, with an empty `Paperless:HostHeader`; it files documents
 from development Paperless into the current Kenny instance, owned by the importing administrator. It reads a complete,
 unsplit directory export, excludes trashed documents and deleted notes and field values, and checks its active inventory,
