@@ -49,6 +49,52 @@ public sealed class TagSettingsTests
     }
 
     [Fact]
+    public async Task Choosing_a_tag_focuses_the_heading_with_its_name_even_when_already_open()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>());
+        var store = app.Services.GetRequiredService<TagStore>();
+        await store.ImportContextRulesAsync(Ct);
+        using var context = Context(store, app.Services.GetRequiredService<TagTrialService>());
+        var page = context.Render<TagsSettingsPage>();
+        const string tagButtons = "[aria-labelledby='tag-list'] li button";
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(tagButtons)));
+
+        await page.FindAll(tagButtons).Single(button =>
+            button.TextContent.Contains("Versicherung", StringComparison.Ordinal)).ClickAsync();
+
+        page.WaitForAssertion(() =>
+        {
+            Assert.Equal("Edit Versicherung", page.Find("#tag-form").TextContent);
+            context.JSInterop.VerifyFocusAsyncInvoke();
+        });
+
+        await page.Find($"{tagButtons}[aria-current='true']").ClickAsync();
+
+        page.WaitForAssertion(() => context.JSInterop.VerifyFocusAsyncInvoke(2));
+    }
+
+    [Fact]
+    public async Task Saving_an_edited_tag_does_not_move_focus_to_the_heading()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>());
+        var store = app.Services.GetRequiredService<TagStore>();
+        await store.ImportContextRulesAsync(Ct);
+        using var context = Context(store, app.Services.GetRequiredService<TagTrialService>());
+        var page = context.Render<TagsSettingsPage>();
+        const string tagButtons = "[aria-labelledby='tag-list'] li button";
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(tagButtons)));
+        await page.FindAll(tagButtons).Single(button =>
+            button.TextContent.Contains("Versicherung", StringComparison.Ordinal)).ClickAsync();
+        await page.Find("#tag-name").ChangeAsync("Synthetic Insurance");
+
+        await page.Find("form").SubmitAsync();
+
+        Assert.Equal("Edit Synthetic Insurance", page.Find("#tag-form").TextContent);
+        Assert.Contains("Tag saved.", page.Markup, StringComparison.Ordinal);
+        context.JSInterop.VerifyFocusAsyncInvoke();
+    }
+
+    [Fact]
     public async Task A_status_tag_cannot_leave_manual_and_an_unused_tag_is_removed_after_confirmation()
     {
         await using var app = new KennyWebFactory(new Dictionary<string, string?>());

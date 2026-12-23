@@ -13,7 +13,7 @@
 
 <div class="settings-layout">
     <SettingsNav />
-    <div class="grid max-w-6xl items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div class="grid max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section class="card" aria-labelledby="tag-list">
             <h2 id="tag-list">@Text["Tags.List"]</h2>
             @if (_tags.Count == 0)
@@ -35,29 +35,31 @@
                         var governing = _catalog.Find(tag.Definition.Name);
                         var track = _tracks.GetValueOrDefault(tag.Id);
                         <li>
-                            <button type="button" disabled="@(_busy || _trialRunning)" @onclick="() => Edit(tag)"
+                            <button type="button" disabled="@(_busy || _trialRunning)" @onclick="() => Choose(tag)"
                                     aria-current="@(tag.Id == _editing?.Id ? "true" : null)"
                                     class="flex w-full cursor-pointer flex-wrap items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-cream-100 aria-[current]:bg-lagoon-100">
-                                <span class="min-w-0 flex-1 font-semibold">@tag.Definition.Name</span>
-                                @if (tag.Definition.IsYearly)
-                                {
-                                    <span class="badge">@Text["Tags.Yearly"]</span>
-                                }
-                                @if (governing is null)
-                                {
-                                    <span class="badge tag-NoRule">@Text["Tags.NoRule"]</span>
-                                }
-                                else
-                                {
-                                    <span class="badge tag-@(track?.EffectiveMode ?? governing.Mode)">@Text.For(track?.EffectiveMode ?? governing.Mode)</span>
-                                    @if (track?.Demoted == true)
+                                <span class="max-w-full grow font-semibold">@tag.Definition.Name</span>
+                                <span class="flex max-w-full flex-wrap gap-2">
+                                    @if (tag.Definition.IsYearly)
                                     {
-                                        <span class="badge bg-brick-100! text-brick-700!">@Text["Tags.Demoted"]</span>
+                                        <span class="badge">@Text["Tags.Yearly"]</span>
                                     }
-                                    @if (governing.Name != tag.Definition.Name)
+                                    @if (governing is null)
                                     {
-                                        <span class="w-full text-sm text-ink-500">@Text.Format("Tags.Follows", governing.Name)</span>
+                                        <span class="badge tag-NoRule">@Text["Tags.NoRule"]</span>
                                     }
+                                    else
+                                    {
+                                        <span class="badge tag-@(track?.EffectiveMode ?? governing.Mode)">@Text.For(track?.EffectiveMode ?? governing.Mode)</span>
+                                        @if (track?.Demoted == true)
+                                        {
+                                            <span class="badge bg-brick-100! text-brick-700!">@Text["Tags.Demoted"]</span>
+                                        }
+                                    }
+                                </span>
+                                @if (governing is not null && governing.Name != tag.Definition.Name)
+                                {
+                                    <span class="w-full text-sm text-ink-500">@Text.Format("Tags.Follows", governing.Name)</span>
                                 }
                             </button>
                         </li>
@@ -77,8 +79,8 @@
             }
         </section>
 
-        <section class="card md:p-7" aria-labelledby="tag-form">
-            <h2 id="tag-form">@(_editing is null ? Text["Tags.Add"] : Text.Format("Tags.Edit", _editing.Definition.Name))</h2>
+        <section class="card @@container md:p-7" aria-labelledby="tag-form">
+            <h2 id="tag-form" tabindex="-1" class="focus-visible:outline-none" @ref="_editorHeading">@(_editing is null ? Text["Tags.Add"] : Text.Format("Tags.Edit", _editing.Definition.Name))</h2>
             <EditForm Model="_form" OnSubmit="SaveAsync" class="mt-5">
                 <fieldset disabled="@(_busy || _trialRunning)" class="space-y-5">
                     <div>
@@ -104,7 +106,7 @@
                         {
                             var index = i;
                             var subject = _form.Subjects[index];
-                            <div class="mt-3 grid items-start gap-3 rounded-xl border border-cream-200 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]">
+                            <div class="mt-3 grid items-start gap-3 rounded-xl border border-cream-200 p-3 @@lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]">
                                 <div>
                                     <label for="@($"tag-subject-name-{index}")" class="label">@Text["Tags.SubjectName"]</label>
                                     <InputText id="@($"tag-subject-name-{index}")" class="input mt-1 w-full" @bind-Value="subject.Name" />
@@ -114,7 +116,7 @@
                                     <InputTextArea id="@($"tag-subject-terms-{index}")" class="input mt-1 w-full resize-y" rows="3"
                                                    @bind-Value="subject.Terms" />
                                 </div>
-                                <button type="button" class="btn btn-small md:mt-7" disabled="@_busy"
+                                <button type="button" class="btn btn-small @@lg:mt-7" disabled="@_busy"
                                         @onclick="() => _form.Subjects.RemoveAt(index)">@Text["Tags.RemoveSubject"]</button>
                             </div>
                         }
@@ -151,7 +153,7 @@
                         <section class="rounded-xl border border-cream-200 bg-cream-50 p-4" aria-labelledby="tag-record">
                             <h3 id="tag-record" class="font-semibold">@Text["Tags.TrackRecord"]</h3>
                             <p class="mt-1 text-sm text-ink-500">@Text["Tags.TrackWindow"]</p>
-                            <dl class="mt-3 grid grid-cols-2 gap-3 text-sm md:grid-cols-5">
+                            <dl class="mt-3 grid grid-cols-2 gap-3 text-sm @@lg:grid-cols-3 @@xl:grid-cols-5">
                                 <div><dt class="text-ink-500">@Text["Tags.PrefillKept"]</dt><dd class="font-semibold">@track.PrefillKept</dd></div>
                                 <div><dt class="text-ink-500">@Text["Tags.PrefillRemoved"]</dt><dd class="font-semibold">@track.PrefillRemoved</dd></div>
                                 <div><dt class="text-ink-500">@Text["Tags.SuggestKept"]</dt><dd class="font-semibold">@track.SuggestKept</dd></div>
@@ -288,6 +290,8 @@
     int _importable;
     bool _confirmRemove;
     bool _busy;
+    ElementReference _editorHeading;
+    bool _focusEditorHeading;
 
     IEnumerable<TagRecord> Shown => _filter.Trim().Length == 0
         ? _tags
@@ -304,6 +308,15 @@
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusEditorHeading)
+        {
+            _focusEditorHeading = false;
+            await _editorHeading.FocusAsync();
+        }
+    }
+
     async Task LoadAsync()
     {
         _tags = await Store.ListAsync(CancellationToken.None);
@@ -319,6 +332,12 @@
         _editing = null;
         _form = new();
         Clear();
+    }
+
+    void Choose(TagRecord tag)
+    {
+        Edit(tag);
+        _focusEditorHeading = true;
     }
 
     void Edit(TagRecord tag)
