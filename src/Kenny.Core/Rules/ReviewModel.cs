@@ -1,3 +1,4 @@
+using Kenny.Core.Ai;
 using Kenny.Core.Tags;
 
 namespace Kenny.Core.Rules;
@@ -36,7 +37,8 @@ public sealed record ValueCheck(
     ValueGrade Grade,
     ReviewReason? Reason,
     string? Detail = null,
-    IReadOnlyList<TagSignal>? Signals = null);
+    IReadOnlyList<TagSignal>? Signals = null,
+    TaggingVerdictKind? Verdict = null);
 
 public enum ReviewNoteKind
 {

@@ -117,6 +117,15 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
 
     public string For(TagSignal signal) => Get(signal);
 
+    /// <summary>The model's short reason, marked as the model's, with where it stood on the tag.</summary>
+    public string ModelReason(ValueCheck check) => check.Verdict switch
+    {
+        TaggingVerdictKind.Yes => Format("TagSignals.ModelYes", check.Detail ?? ""),
+        TaggingVerdictKind.No => Format("TagSignals.ModelNo", check.Detail ?? ""),
+        TaggingVerdictKind.Unsure => Format("TagSignals.ModelUnsure", check.Detail ?? ""),
+        _ => check.Detail ?? "",
+    };
+
     /// <summary>The label of a checked value. Field and tag names are the archive's German names.</summary>
     public string For(ReviewTarget target)
     {

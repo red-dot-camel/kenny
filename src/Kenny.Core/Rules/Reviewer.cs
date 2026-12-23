@@ -176,21 +176,21 @@ public static class Reviewer
                     _notes.Add(new ReviewNote(ReviewNoteKind.Value, ReviewTarget.Tag(name), checkReason));
                     _checks.Add(new ValueCheck(
                         ReviewTarget.Tag(name), name, decision.Quote, decision.Evidence, ReviewTarget.Tag(name),
-                        ValueGrade.HeldBack, checkReason, decision.Detail, decision.Signals));
+                        ValueGrade.HeldBack, checkReason, decision.Detail, decision.Signals, decision.Verdict));
                 }
                 else if (decision.Grade == ValueGrade.HeldBack)
                 {
                     _notes.Add(new ReviewNote(ReviewNoteKind.Value, ReviewTarget.Tag(name), decision.Reason));
                     _checks.Add(new ValueCheck(
                         ReviewTarget.Tag(name), name, decision.Quote, decision.Evidence, ReviewTarget.Tag(name),
-                        decision.Grade, decision.Reason, decision.Detail, decision.Signals));
+                        decision.Grade, decision.Reason, decision.Detail, decision.Signals, decision.Verdict));
                 }
                 else
                 {
                     Store(ReviewTarget.Tag(name), name);
                     _checks.Add(new ValueCheck(
                         ReviewTarget.Tag(name), name, decision.Quote, decision.Evidence, ReviewTarget.Tag(name),
-                        ValueGrade.Review, null, decision.Detail, decision.Signals));
+                        ValueGrade.Review, null, decision.Detail, decision.Signals, decision.Verdict));
                 }
             }
         }

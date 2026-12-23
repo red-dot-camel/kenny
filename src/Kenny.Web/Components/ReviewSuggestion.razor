@@ -19,7 +19,7 @@
                 <span class="mt-1 block text-ink-500">@Text.Format("TagSignals.Summary", string.Join(", ", signals.Select(Text.For)))</span>
                 @if (!string.IsNullOrWhiteSpace(check.Detail))
                 {
-                    <span class="block text-ink-500">@check.Detail</span>
+                    <span class="block text-ink-500">@Text.ModelReason(check)</span>
                 }
             }
         </span>

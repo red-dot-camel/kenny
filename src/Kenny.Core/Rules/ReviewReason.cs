@@ -44,6 +44,8 @@ public enum ReviewReason
     SuggestOnly,
     /// <summary>Only one independent tagging signal spoke for the tag, so a person should confirm it.</summary>
     OneTagSignal,
+    /// <summary>The model said no to a tag that other signals speak for.</summary>
+    ModelDisagrees,
     /// <summary>Erbfall nicht belegt: the inheritance tag without evidence of an inheritance.</summary>
     InheritanceNotEvidenced,
     /// <summary>Typ passt nicht: a type tag that differs from the document type.</summary>
