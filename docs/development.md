@@ -181,9 +181,9 @@ The database tasks call `bash tools/dev-database.sh start|stop`. With the dev co
 python3 -m unittest discover -s tests -p test_dev_database.py
 ```
 
-### Filing issues with Fix-it
+### Filing issues with Issue Scribe
 
-To report a bug or a wish, choose **Fix-it** in the agent drop-down of the chat (Copilot CLI: `/agent`) and **Copilot Fusion** (High) in the model picker, then describe it and attach screenshots if useful. The agent drafts the issue and creates it on GitHub only after you confirm; it does not fix anything. It needs a signed-in `gh`. An agent file cannot select Copilot Fusion itself, so choose it each time it is not already selected. The agent's rules are in [fix-it.agent.md](../.github/agents/fix-it.agent.md).
+To report a bug or a wish, choose **Issue Scribe** in the agent drop-down of the chat (Copilot CLI: `/agent`) and **Copilot Fusion** (High) in the model picker, then describe it and attach screenshots if useful. The agent drafts the issue and creates it on GitHub only after you confirm; it does not fix anything. It needs a signed-in `gh`. An agent file cannot select Copilot Fusion itself, so choose it each time it is not already selected. The agent's rules are in [issue-scribe.agent.md](../.github/agents/issue-scribe.agent.md).
 
 ## Development settings
 
