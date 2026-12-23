@@ -81,7 +81,7 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
         System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.English),
         System.Globalization.CultureInfo.GetCultureInfo(UiLanguage.German),
     ];
-    options.RequestCultureProviders = [new AccountRequestCultureProvider()];
+    options.RequestCultureProviders = [new AccountRequestCultureProvider(), new AcceptLanguageHeaderRequestCultureProvider()];
 });
 
 // Relative job and context paths (as in appsettings.Development.json) are relative to the project, not to the working
