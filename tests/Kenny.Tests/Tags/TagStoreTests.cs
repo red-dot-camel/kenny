@@ -188,6 +188,56 @@ public sealed class TagStoreTests
     }
 
     [Fact]
+    public async Task The_names_of_the_archive_context_become_tags_that_match_how_documents_write_them()
+    {
+        await using var kenny = await ExampleKennyAsync();
+
+        var catalog = await kenny.GetRequired<TagStore>().CatalogAsync(Ct);
+
+        var matched = TagTextMatcher.Match(catalog, "Erika Mustermann, Beispielstraße 1, Kennzeichen B-XY 123")
+            .Select(match => match.Definition).Order(StringComparer.Ordinal);
+        Assert.Equal(["Erika", "Familienauto", "Musterweg", "Wohnung Beispielstadt"], matched);
+        var person = catalog.Find("Erika")!;
+        Assert.Equal(("Person nur taggen, wenn sie im Dokument direkt betroffen ist.", TagReach.Direct, TagMode.Prefill),
+            (person.Rule, person.Reach, person.Mode));
+    }
+
+    [Fact]
+    public async Task A_context_name_never_replaces_a_definition_and_a_removed_tag_stays_removed()
+    {
+        await using var kenny = await ExampleKennyAsync(async db =>
+        {
+            db.AddRange(new DocumentTag { Name = "Erika", Rule = "Eigene Regel." }, new DocumentTag { Name = "Max" });
+            await db.SaveChangesAsync(Ct);
+        });
+        var tags = kenny.GetRequired<TagStore>();
+
+        var first = await tags.ListAsync(Ct);
+        var vehicle = first.Single(tag => tag.Definition.Name == "Wohnmobil");
+        Assert.True((await tags.RemoveAsync(vehicle.Id, vehicle.Snapshot, Ct)).Saved);
+        var second = await tags.ListAsync(Ct);
+
+        Assert.Equal(("Eigene Regel.", 0), (first.Single(t => t.Definition.Name == "Erika").Definition.Rule,
+            first.Single(t => t.Definition.Name == "Erika").Definition.Subjects.Count));
+        Assert.Equal("Max Mustermann", Assert.Single(first.Single(t => t.Definition.Name == "Max").Definition.Subjects).Terms.Single());
+        Assert.DoesNotContain(second, tag => tag.Definition.Name == "Wohnmobil");
+    }
+
+    static async Task<JobHarness> ExampleKennyAsync(Func<Kenny.Core.Data.KennyDb, Task>? seed = null)
+    {
+        var kenny = new JobHarness(null, o => o.Context.File = Path.Combine(AppContext.BaseDirectory, "examples", "context.example.json"));
+        await kenny.PrepareAsync();
+        await kenny.GetRequired<ArchiveContextStore>().InitializeAsync(Ct);
+        Assert.True((await kenny.Accounts.CreateAsync("erika", null, "lange-passphrase-1", isAdmin: true, actorId: null, Ct)).Succeeded);
+        if (seed is not null)
+        {
+            await using var db = kenny.Database();
+            await seed(db);
+        }
+        return kenny;
+    }
+
+    [Fact]
     public async Task The_migration_turns_the_stored_tag_rules_into_definitions()
     {
         using var database = PostgresFixture.Instance.CreateDatabase(empty: true);

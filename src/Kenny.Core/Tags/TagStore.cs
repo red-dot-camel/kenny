@@ -4,6 +4,7 @@ using Kenny.Core.Ai;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Rules;
+using Kenny.Core.Settings;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -16,6 +17,7 @@ namespace Kenny.Core.Tags;
 public sealed class TagStore(
     IDbContextFactory<KennyDb> databases,
     ArchiveContextProvider contexts,
+    ArchiveContextStore archive,
     TagPerformanceService performance,
     TimeProvider time)
 {
@@ -23,6 +25,9 @@ public sealed class TagStore(
     public const int MaxRuleLength = 2000;
     public const int MaxSubjects = 40;
     public const int MaxTerms = 40;
+
+    // Marks an archive whose context names have become tags, so that a removed one stays removed.
+    const string ContextTagsKey = "context-entity-tags";
 
     /// <summary>The definitions for the metadata request and the review checks, ordered by name.</summary>
     public async Task<TagCatalog> CatalogAsync(CancellationToken cancellationToken)
@@ -63,6 +68,7 @@ public sealed class TagStore(
         IEnumerable<string> names;
         if (contexts.Stored)
         {
+            await EnsureContextTagsAsync(cancellationToken).ConfigureAwait(false);
             await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             names = await db.Set<DocumentTag>().AsNoTracking().Select(tag => tag.Name).ToListAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -76,6 +82,7 @@ public sealed class TagStore(
     /// <summary>Every tag with its definition, ordered by name.</summary>
     public async Task<IReadOnlyList<TagRecord>> ListAsync(CancellationToken cancellationToken)
     {
+        await EnsureContextTagsAsync(cancellationToken).ConfigureAwait(false);
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var tags = await db.Set<DocumentTag>().AsNoTracking().Include(tag => tag.Subjects)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -243,6 +250,51 @@ public sealed class TagStore(
             || subjects.Select(s => s.Name).Distinct(StringComparer.Ordinal).Count() != subjects.Count)
             return TagProblem.SubjectInvalid;
         return null;
+    }
+
+    // Once per archive, and only after the first administrator: any tag before that would keep the default tags out.
+    async Task EnsureContextTagsAsync(CancellationToken cancellationToken)
+    {
+        // A wipe forgets the stored context until it is needed again.
+        await archive.InitializeAfterResetAsync(cancellationToken).ConfigureAwait(false);
+        if (!contexts.Stored || contexts.Get() is not { } context)
+            return;
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        if (await db.Settings.AnyAsync(row => row.Key == ContextTagsKey, cancellationToken).ConfigureAwait(false)
+            || !await db.Accounts.AnyAsync(account => account.IsAdmin, cancellationToken).ConfigureAwait(false))
+            return;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE document_tags IN SHARE ROW EXCLUSIVE MODE", cancellationToken).ConfigureAwait(false);
+        if (await db.Settings.AnyAsync(row => row.Key == ContextTagsKey, cancellationToken).ConfigureAwait(false))
+            return;
+        var existing = await db.Set<DocumentTag>().Include(tag => tag.Subjects)
+            .ToDictionaryAsync(tag => tag.Name, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
+        var now = time.GetUtcNow();
+        foreach (var definition in ContextTags.For(context).Where(definition => ValidationProblem(definition) is null))
+        {
+            if (!existing.TryGetValue(definition.Name, out var tag))
+            {
+                tag = DefaultTags.Row(definition, now);
+                existing.Add(tag.Name, tag);
+                db.Add(tag);
+            }
+            // A tag someone has already defined stays as it is; a bare name, for example from an import, gets the definition.
+            else if (tag is { Rule: "", Exclusion: "", Mode: TagMode.Prefill, Subjects.Count: 0 })
+            {
+                tag.Rule = definition.Rule;
+                tag.Mode = definition.Mode;
+                tag.DefinitionChanged = now;
+            }
+            else
+            {
+                continue;
+            }
+            foreach (var (subject, position) in definition.Subjects.Select((subject, position) => (subject, position)))
+                tag.Subjects.Add(new DocumentTagSubject { Position = position, Name = subject.Name, Terms = [.. subject.Terms] });
+        }
+        db.Settings.Add(new SettingRow { Key = ContextTagsKey, Json = "{}", ChangedBy = "import", Changed = now });
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     // The row lock makes a concurrent edit wait, and keeps a document from taking the tag while it is being removed.

@@ -177,4 +177,18 @@ public sealed class KennyRuleTests
     {
         Assert.Equal("mullerstrasse12", Text.Flat("Müller-Straße 12"));
     }
+
+    [Fact]
+    public void Context_vehicles_that_exclude_each_other_are_held_back_as_proposed_tags()
+    {
+        var context = ArchiveContext.Load(Path.Combine(AppContext.BaseDirectory, "examples", "context.example.json"));
+        var catalog = new TagCatalog(ContextTags.For(context));
+        static TagDecision Decision(string name) => new(
+            name, name, EvidenceGrade.Verbatim, ValueGrade.Review, null, "Fahrzeug", "", [TagSignal.Model, TagSignal.Text], TaggingVerdictKind.Yes);
+
+        var result = Reviewer.Review(Reply(), "Fahrzeug", context, catalog, [Decision("Familienauto"), Decision("Wohnmobil")]);
+
+        Assert.Empty(result.Proposed.Tags);
+        Assert.All(result.Checks.Where(c => c.Target.Kind == TargetKind.Tag), c => Assert.Equal(ReviewReason.VehicleConflict, c.Reason));
+    }
 }
