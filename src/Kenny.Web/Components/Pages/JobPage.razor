@@ -136,10 +136,29 @@ else
     else if (_job.State == JobState.Processing)
     {
         <div class="card my-6 flex flex-wrap items-center gap-4">
-            <img src="@Assets["img/kenny-128.webp"]" alt="" width="56" height="56" class="size-14 motion-safe:animate-bounce rounded-full bg-lagoon-100 p-1 [animation-duration:2s]" />
-            <div>
-                <p class="font-display text-lg font-semibold" role="status">@Text.For(_job.Step ?? ProcessingStep.Waiting)</p>
-                <p class="muted text-sm">@Text["Job.ProcessingHint"]</p>
+            <div class="grid size-24 shrink-0 place-items-center">
+                @switch (_job.Step)
+                {
+                    case ProcessingStep.Enhancing or ProcessingStep.Tesseract:
+                        <img src="@Assets["img/kenny-128.webp"]" alt="" width="128" height="128" class="size-16 motion-safe:animate-bounce rounded-full bg-lagoon-100 p-1 [animation-duration:2s]" />
+                        break;
+                    case ProcessingStep.MistralOcr or ProcessingStep.Analysing:
+                        <img src="@Assets["img/kenny-ai.webp"]" alt="" width="512" height="512" class="size-24" />
+                        break;
+                    default:
+                        <img src="@Assets["img/kenny-sleep.webp"]" alt="" width="512" height="512" class="size-24" />
+                        break;
+                }
+            </div>
+            <div class="min-w-44 flex-1">
+                <p class="font-display text-lg font-semibold" role="status">
+                    @Text.For(_job.Step ?? ProcessingStep.Waiting)
+                    @if (_job.Step is ProcessingStep.MistralOcr or ProcessingStep.Analysing)
+                    {
+                        <span class="spinner ml-1 text-lagoon-500" aria-hidden="true"></span>
+                    }
+                </p>
+                <p class="muted text-sm">@Text[_job.Step is null or ProcessingStep.Waiting ? "Job.WaitingHint" : "Job.ProcessingHint"]</p>
             </div>
             <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">@Text["Job.DiscardJobButton"]</button>
         </div>
@@ -167,7 +186,10 @@ else
         <div class="mb-4 space-y-3 empty:hidden">
             @if (!string.IsNullOrWhiteSpace(_proposal?.Reply.Decision))
             {
-                <p class="alert alert-warn" role="alert"><strong>@Text["Job.DecisionNeeded"]</strong> @_proposal.Reply.Decision</p>
+                <div class="alert alert-warn flex items-center gap-4" role="alert">
+                    <img src="@Assets["img/kenny-review.webp"]" alt="" width="512" height="512" class="size-20 shrink-0" />
+                    <p class="min-w-0"><strong>@Text["Job.DecisionNeeded"]</strong> @_proposal.Reply.Decision</p>
+                </div>
             }
             @if (_job.AnalysisProblem is { } analysisProblem)
             {
