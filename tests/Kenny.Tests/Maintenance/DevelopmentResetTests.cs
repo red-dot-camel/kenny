@@ -172,6 +172,9 @@ public sealed class DevelopmentResetTests
         await using var db = fixture.Database.CreateDbContext();
         var tags = await db.Set<DocumentTag>().ToDictionaryAsync(tag => tag.Name, Ct);
         Assert.Equal(DefaultTags.For("de").Select(tag => tag.Name).ToHashSet(), tags.Keys.ToHashSet());
+        // The names of the context are tags again as soon as tags are read.
+        var listed = await fixture.Tags.ListAsync(Ct);
+        Assert.Contains(listed, tag => tag.Definition.Name == "Erika" && tag.Definition.Subjects.Count == 1);
         Assert.Equal(TagMode.Suggest, tags["Steuer"].Mode);
         Assert.True(tags["Gesundheit"].Rule.Length > 0 && tags["Gesundheit"].Exclusion.Length > 0);
     }
@@ -360,6 +363,7 @@ public sealed class DevelopmentResetTests
             ArchiveContext = services.GetRequiredService<ArchiveContextStore>();
             Runner = services.GetRequiredService<JobRunner>();
             Spending = services.GetRequiredService<Spending>();
+            Tags = services.GetRequiredService<TagStore>();
             Lease = services.GetRequiredService<DatabaseLeaseAccessor>().Current;
             Lifetime = services.GetRequiredService<IHostApplicationLifetime>();
         }
@@ -375,6 +379,7 @@ public sealed class DevelopmentResetTests
         public ArchiveContextStore ArchiveContext { get; }
         public JobRunner Runner { get; }
         public Spending Spending { get; }
+        public TagStore Tags { get; }
 
         public async Task<SignedInUser> CreateUserAsync(bool admin)
         {
