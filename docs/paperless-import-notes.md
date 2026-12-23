@@ -106,6 +106,6 @@ Before D3 filing, the importer verifies the source stream's complete digest agai
 
 The result reconciles every projected source document and original reference, distinct blobs, tag and field assignments, and P2's count of checked relationships. Correspondents, document types, custom fields, tags, document links, tag parents and storage paths are all checked against source inventories. Discrepancies, unresolved links and repeated or invalid source IDs stop filing; unsupported target shapes are retained as explicit issues. A resolved document link, tag parent or storage-path link is not falsely presented as a Kenny relationship. Vocabulary is created or reused by kind and exact name, never merged after a collision.
 
-The admin-only Settings → Development support page connects this runner to an exporter projection and the REST coverage
+The admin-only Settings → Development page connects this runner to an exporter projection and the REST coverage
 check. It has not yet been verified against a real export or used for a live development import. Unsupported
 relationships are not recreated in Kenny; see [design.md](design.md#development-paperless).

@@ -441,7 +441,7 @@ token file:
 env Kenny__Paperless__TokenFile="$HOME/.config/kenny/paperless_import_token" dotnet watch --project src/Kenny.Web
 ```
 
-Sign in to Kenny as an administrator, open **Settings → Development support**, select **Import
+Sign in to Kenny as an administrator, open **Settings → Development**, select **Import
 documents**, and use **Refresh status**. Kenny first compares the export with the development API; a missing
 permission or mismatch stops filing. An unavailable export means the configured directory, `manifest.json` or an
 original cannot be read. The page shows mapping issues without source values.
@@ -453,7 +453,7 @@ export is rejected once this import is prepared. Import behavior and limitations
 
 #### Reset development documents
 
-In **Settings → Development support**, an administrator can type `DELETE DOCUMENTS` and select **Delete all data except
+In **Settings → Development**, an administrator can type `DELETE DOCUMENTS` and select **Delete all data except
 accounts**. Wait for active work to finish and stop other Kenny processes or external tools using the same database or
 storage. The irreversible wipe includes production data; Kenny stays running and shows a confirmation. It does not
 delete external exports or backups. If it fails, do not add data until the cause is fixed and a retry succeeds. A pending
