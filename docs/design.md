@@ -437,9 +437,14 @@ again as `RetagAsync` from the stored OCR and metadata reply without repeating O
 - **Safe provenance.** The private provider reply is atomic `ai-tags-reply.json` in the job folder. `ai_task_checks` gets
   only the candidate name, `Yes`/`No`/`Unsure`, and `Passage`/`NoPassage`. The prompt, OCR, reason text and quotations never
   enter the task record or a log.
-- **Failure.** The tagging file is removed before a rerun. A no-key, budget, HTTP or format failure leaves the valid metadata
-  proposal in place and the review with no tag proposals. The metadata task is not marked failed. Tokens and actual cost
-  are added to the job's totals and to the shared daily limit.
+- **Failure.** A no-key, budget, HTTP or format failure leaves the valid metadata proposal in place, and the previous tag
+  reply if there is one. Why the run failed is stored on the job (`tag_problem`). The metadata task is not marked failed.
+  Tokens and actual cost are added to the job's totals and to the shared daily limit.
+- **In the review.** Below the tags the page says when the check runs, why it failed, that it has not run, or that no tag
+  rule applies, and offers *Suggest tags again* (no automatic retry; owner decision, 2026-12-23). That repeats only the
+  tagging request, in the job runner, and is cancelled when the job is discarded. The run never writes the draft: the open
+  review, or the next one to open it, adds the tags to fill in to the draft as it is on screen. A tag the reviewer removed
+  is never filled in again, and the [track record](#tag-review-record) counts only tags that were offered.
 
 Three signals are combined independently:
 
@@ -459,7 +464,7 @@ reason marked as the model's: for, against or unsure. A tag in one category does
 controls the grade. The OmNom vehicle, type and inheritance checks still run over the concrete result.
 
 The result is derived again when a review opens, using the same persisted provider reply and current tag definition. A
-changed or removed definition contributes nothing; `RetagAsync` can replace the reply. This keeps a rule edit visible
+changed or removed definition contributes nothing; *Suggest tags again* can replace the reply. This keeps a rule edit visible
 without trusting old candidates.
 
 ### Local checks (port of OmNom)

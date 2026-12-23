@@ -78,6 +78,7 @@
             }
         }
         <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.Tag, null) ?? [])" OnUse="UseSuggestionAsync" />
+        @TagStatus
     </div>
 
     <div>
@@ -167,6 +168,7 @@
     [Parameter] public Func<string, string?>? FieldHint { get; set; }
     [Parameter] public Func<TargetKind, string?, IEnumerable<ValueCheck>>? HeldBackFor { get; set; }
     [Parameter] public Func<string, IEnumerable<ValueCheck>>? TagChecks { get; set; }
+    [Parameter] public RenderFragment? TagStatus { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
     [Parameter] public EventCallback<ValueCheck> UseSuggestion { get; set; }
     [Parameter] public Func<string, int?>? SourcePage { get; set; }
@@ -320,6 +322,7 @@
         if (!string.IsNullOrEmpty(tag) && !Draft.Tags.Contains(tag))
         {
             Draft.Tags.Add(tag);
+            Draft.RejectedTags.Remove(tag);
             changed = ChangedAsync();
         }
         await PendingTagChanged.InvokeAsync(false);
@@ -334,6 +337,11 @@
     }
 
     Task TagKeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? AddTagAsync() : Task.CompletedTask;
-    async Task RemoveTagAsync(string tag) { Draft.Tags.Remove(tag); await ChangedAsync(); }
+    async Task RemoveTagAsync(string tag)
+    {
+        Draft.Tags.Remove(tag);
+        if (!Draft.RejectedTags.Contains(tag)) Draft.RejectedTags.Add(tag);
+        await ChangedAsync();
+    }
     async Task SetDateAsync(ChangeEventArgs e) { Draft.Date = e.Value?.ToString() ?? ""; await ChangedAsync(); }
 }

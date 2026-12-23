@@ -139,7 +139,7 @@ public sealed partial class JobProcessor(
             ? []
             : await tagProposals.DecideAsync(jobId, text, reply, TaggingReply.Read(tagJson), catalog, cancellationToken)
                 .ConfigureAwait(false);
-        return new Proposal(reply, Rules.Reviewer.Review(reply, text, context, catalog, tagDecisions));
+        return new Proposal(reply, Rules.Reviewer.Review(reply, text, context, catalog, tagDecisions), tagJson is not null);
     }
 
     async Task<IReadOnlyList<EnhancedPage>?> EnhanceAsync(Job job, CancellationToken cancellationToken)
@@ -368,8 +368,8 @@ public sealed partial class JobProcessor(
     }
 
     /// <summary>
-    /// Runs only the tag task from the stored OCR and metadata reply. It never repeats OCR or the metadata request.
-    /// A failed or budget-limited run leaves the previous tag file removed, so the review opens with no tag proposals.
+    /// Runs only the tag task from the stored OCR and metadata reply. It never repeats OCR or the metadata request. The
+    /// previous tag reply stays until a new one replaces it, and why a run failed is kept on the job.
     /// </summary>
     public async Task<TagAnalysisResult> RetagAsync(string jobId, CancellationToken cancellationToken)
     {
@@ -378,7 +378,6 @@ public sealed partial class JobProcessor(
         if (metadata is null)
             return new(null, AnalysisProblem.NoText, ChatUsage.None, 0, 0);
         var text = await OcrTextAsync(jobId, cancellationToken).ConfigureAwait(false);
-        folders.Remove(jobId, JobFolders.AiTagReply);
         var started = Stopwatch.GetTimestamp();
         var result = await tagAnalyzer.AnalyseAsync(jobId, text, ModelReply.Parse(metadata), cancellationToken).ConfigureAwait(false);
         var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -386,6 +385,7 @@ public sealed partial class JobProcessor(
             await folders.WriteTextAsync(jobId, JobFolders.AiTagReply, reply, cancellationToken).ConfigureAwait(false);
         await store.UpdateAsync(jobId, j =>
         {
+            j.TagProblem = result.Problem;
             j.ChatPromptTokens += result.Usage.PromptTokens;
             j.ChatCompletionTokens += result.Usage.CompletionTokens;
             j.ChatMs += elapsed;
