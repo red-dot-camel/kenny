@@ -68,7 +68,7 @@ public sealed class TagCatalog
         return tags;
     }
 
-    /// <summary>What a first import makes of the <c>tagregeln</c> of an OmNom context, in the order of the file.</summary>
+    /// <summary>What an import makes of the <c>tagregeln</c> of an OmNom context, in the order of the file.</summary>
     public static TagCatalog FromContext(ArchiveContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

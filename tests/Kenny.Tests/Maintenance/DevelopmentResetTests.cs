@@ -10,6 +10,7 @@ using Kenny.Core.Maintenance;
 using Kenny.Core.Paperless;
 using Kenny.Core.Research;
 using Kenny.Core.Settings;
+using Kenny.Core.Tags;
 using Kenny.FakeScanner;
 using Kenny.Tests.Data;
 using Kenny.Tests.Web;
@@ -132,7 +133,8 @@ public sealed class DevelopmentResetTests
         Assert.Empty(await result.PaperlessImportJobs.ToListAsync(Ct));
         Assert.Empty(await result.ResearchWorkspaces.ToListAsync(Ct));
         Assert.Empty(await result.Set<DocumentField>().ToListAsync(Ct));
-        Assert.Empty(await result.Set<DocumentTag>().ToListAsync(Ct));
+        Assert.Equal(DefaultTags.For("en").Select(tag => tag.Name).Order(StringComparer.Ordinal),
+            (await result.Set<DocumentTag>().Select(tag => tag.Name).ToListAsync(Ct)).Order(StringComparer.Ordinal));
         Assert.Equal(0, await result.Database.SqlQueryRaw<long>("SELECT COUNT(*) AS \"Value\" FROM synthetic_module").SingleAsync(Ct));
         Assert.False(Directory.Exists(folder));
         Assert.False(File.Exists(blob));
@@ -154,6 +156,24 @@ public sealed class DevelopmentResetTests
         Assert.False(fixture.Lifetime.ApplicationStopping.IsCancellationRequested);
         await using var db = fixture.Database.CreateDbContext();
         Assert.Empty(await db.Settings.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_wipe_loads_the_default_tags_in_the_language_of_the_admin_and_new_work_keeps_them()
+    {
+        await using var fixture = new Fixture();
+        var admin = await fixture.CreateUserAsync(true);
+        // The cached sign-in still says English; the account decides.
+        Assert.True((await fixture.Accounts.SetLanguageAsync(admin.Id, "de", Ct)).Succeeded);
+
+        Assert.Equal(ResetResult.Completed, await fixture.Reset.ResetAsync(admin, "DELETE DOCUMENTS", Ct));
+        await fixture.Runner.StartAsync("synthetic", "unknown", "unknown", Ct);
+
+        await using var db = fixture.Database.CreateDbContext();
+        var tags = await db.Set<DocumentTag>().ToDictionaryAsync(tag => tag.Name, Ct);
+        Assert.Equal(DefaultTags.For("de").Select(tag => tag.Name).ToHashSet(), tags.Keys.ToHashSet());
+        Assert.Equal(TagMode.Suggest, tags["Steuer"].Mode);
+        Assert.True(tags["Gesundheit"].Rule.Length > 0 && tags["Gesundheit"].Exclusion.Length > 0);
     }
 
     [Fact]
@@ -207,7 +227,8 @@ public sealed class DevelopmentResetTests
                     State = "pending",
                     Jobs = fixture.Options.Jobs.Folder,
                     Archive = fixture.Options.Archive.Folder,
-                    Version = version
+                    Version = version,
+                    Language = "de"
                 }),
                 ChangedBy = "synthetic",
                 Changed = DateTimeOffset.UtcNow
@@ -223,6 +244,8 @@ public sealed class DevelopmentResetTests
         Assert.Equal(version == 0 ? 1 : 0, await result.Costs.CountAsync(Ct));
         Assert.Equal(version == 0 ? 1 : 0,
             await result.Settings.CountAsync(row => row.Key == "development-document-reset", Ct));
+        // Version 0 kept defined tags; version 1 starts again in the language stored with the request.
+        Assert.Equal(version == 1, await result.Set<DocumentTag>().AnyAsync(tag => tag.Name == "Gesundheit", Ct));
     }
 
     [Fact]

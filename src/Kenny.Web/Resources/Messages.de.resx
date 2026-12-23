@@ -580,8 +580,8 @@
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>{0} von {1} Dokumenten abgelegt; {2} fehlgeschlagen, {3} ausstehend.</value></data>
   <data name="DevSupport.Issues" xml:space="preserve"><value>Quellzuordnungsprobleme ({0}; die ersten 50 werden angezeigt)</value></data>
   <data name="DevSupport.ResetHeading" xml:space="preserve"><value>Dokumente zurücksetzen</value></data>
-  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Alle Dokumente, Aufträge, Einstellungen, den Verlauf und gespeicherte Dateien in dieser Kenny-Instanz dauerhaft löschen, einschließlich Produktivdaten und Vorschaubildern. Konten bleiben erhalten. Dies kann nicht rückgängig gemacht werden.</value></data>
-  <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny bleibt aktiv. Warte, bis laufende Arbeiten beendet sind, und beende andere Kenny-Prozesse, die diese Datenbank verwenden. Das Löschen der Kostenhistorie setzt den heute erfassten Verbrauch auf null; bezahlte Anfragen bleiben verfügbar.</value></data>
+  <data name="DevSupport.ResetIntro" xml:space="preserve"><value>Alle Dokumente, Aufträge, Einstellungen, Tags, den Verlauf und gespeicherte Dateien in dieser Kenny-Instanz dauerhaft löschen, einschließlich Produktivdaten und Vorschaubildern. Konten bleiben erhalten. Dies kann nicht rückgängig gemacht werden.</value></data>
+  <data name="DevSupport.ResetHint" xml:space="preserve"><value>Kenny bleibt aktiv. Warte, bis laufende Arbeiten beendet sind, und beende andere Kenny-Prozesse, die diese Datenbank verwenden. Die heutigen Ausgaben zählen weiter zum Tageslimit. Kenny beginnt wieder mit den Standard-Tags in deiner Sprache.</value></data>
   <data name="DevSupport.Confirmation" xml:space="preserve"><value>Gib DELETE DOCUMENTS zur Bestätigung ein</value></data>
   <data name="DevSupport.Delete" xml:space="preserve"><value>Alle Daten außer Konten löschen</value></data>
   <data name="DevSupport.ResetFailed" xml:space="preserve"><value>Das Zurücksetzen ist fehlgeschlagen und möglicherweise unvollständig. Füge keine Daten hinzu, bis du die Serverprotokolle geprüft und das Zurücksetzen erfolgreich wiederholt hast.</value></data>
@@ -792,6 +792,9 @@
   <data name="Tags.StatusTagHint" xml:space="preserve"><value>Bezahlt und ToDo halten fest, was du mit einem Dokument getan hast; deshalb setzt nur du sie.</value></data>
   <data name="Tags.Saved" xml:space="preserve"><value>Tag gespeichert.</value></data>
   <data name="Tags.Removed" xml:space="preserve"><value>Tag entfernt.</value></data>
+  <data name="Tags.Import" xml:space="preserve"><value>{0} Regeln aus dem Archivkontext importieren</value></data>
+  <data name="Tags.ImportHint" xml:space="preserve"><value>Legt für jede deiner eigenen Regeln, zu der es noch kein Tag gibt, eines an. Vorhandene Tags bleiben, wie sie sind. Entferne Standard-Tags zum selben Thema.</value></data>
+  <data name="Tags.Imported" xml:space="preserve"><value>{0} Tags hinzugefügt. {1} gab es schon; sie wurden nicht geändert.</value></data>
   <data name="Tags.Remove" xml:space="preserve"><value>Tag entfernen</value></data>
   <data name="Tags.ConfirmRemove" xml:space="preserve"><value>Dieses Tag entfernen?</value></data>
   <data name="TagMode.Prefill" xml:space="preserve"><value>Eintragen</value></data>

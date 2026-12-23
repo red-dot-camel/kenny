@@ -64,6 +64,17 @@
                     }
                 </ul>
             }
+            @if (_importable > 0)
+            {
+                <div class="mt-4 border-t border-cream-200 pt-4">
+                    <button type="button" id="tag-import" class="btn btn-small" disabled="@(_busy || _trialRunning)" @onclick="ImportAsync">@Text.Format("Tags.Import", _importable)</button>
+                    <p class="mt-1 text-sm text-ink-500">@Text["Tags.ImportHint"]</p>
+                </div>
+            }
+            @if (_imported is { } imported)
+            {
+                <p class="alert alert-info mt-4" role="status">@Text.Format("Tags.Imported", imported.Added, imported.Existing)</p>
+            }
         </section>
 
         <section class="card md:p-7" aria-labelledby="tag-form">
@@ -273,6 +284,8 @@
     TagTrialResult? _trialResult;
     CancellationTokenSource? _trialCancellation;
     bool _trialRunning;
+    TagImportResult? _imported;
+    int _importable;
     bool _confirmRemove;
     bool _busy;
 
@@ -295,6 +308,7 @@
     {
         _tags = await Store.ListAsync(CancellationToken.None);
         _catalog = new TagCatalog(_tags.Select(tag => tag.Definition));
+        _importable = await Store.ImportableAsync(CancellationToken.None);
         var state = Authentication is null ? null : await Authentication;
         _tracks = (await Store.TracksAsync(state is null ? null : KennyClaims.SignedIn(state.User), CancellationToken.None))
             .ToDictionary(track => track.TagId);
@@ -318,6 +332,7 @@
     {
         _problem = null;
         _done = null;
+        _imported = null;
         _confirmRemove = false;
         ClearTrial();
     }
@@ -344,6 +359,21 @@
             else
                 New();
             _done = "Tags.Saved";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // The form keeps what is being typed: an import only adds other tags.
+    async Task ImportAsync()
+    {
+        _busy = true;
+        try
+        {
+            _imported = await Store.ImportContextRulesAsync(CancellationToken.None);
+            await LoadAsync();
         }
         finally
         {

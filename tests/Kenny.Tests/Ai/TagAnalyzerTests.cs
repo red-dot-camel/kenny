@@ -151,6 +151,7 @@ public sealed class TagAnalyzerTests : IDisposable
         });
         await kenny.PrepareAsync();
         await kenny.GetRequired<ArchiveContextStore>().InitializeAsync(Ct);
+        await kenny.GetRequired<TagStore>().ImportContextRulesAsync(Ct);
         return kenny;
     }
 

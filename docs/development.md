@@ -197,7 +197,7 @@ Archive originals and derivatives use `Kenny:Archive:Folder` (`data/archive` in 
 bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "Mistral API key: " k; printf "%s" "$k" > ~/.config/kenny/mistral_key; echo'
 ```
 
-Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD; decisions 16 and 20); the home page shows today's total. Live requests are allowed on test documents only. A paid end-to-end check (one synthetic page, about 0.004 USD) runs only on request:
+Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD; decisions 16 and 20); the home page shows today's total. Live requests are allowed on test documents only. Paid checks run only on request: one synthetic page end to end (about 0.004 USD), and the [default tags](design.md#tags) on synthetic household letters in English and German (about 0.45 USD). Repeat the second one after changing a default tag; `KENNY_LIVE_REPORT=<file>` writes its result per letter:
 
 ```bash
 KENNY_LIVE_MISTRAL=1 dotnet test -- --filter-class Kenny.Tests.Live.LiveMistralTests
@@ -217,14 +217,14 @@ Then point Kenny at it in `src/Kenny.Web/appsettings.Local.json`:
 { "Kenny": { "Context": { "File": "~/.config/kenny/context.json" } } }
 ```
 
-On the first start against an empty database, Kenny refuses to start when the context file is missing or lacks a key, so copy it first. After that it no longer rereads external changes. The first import also creates a tag for every rule in `tagregeln`; from then on tags are edited on *Settings → Tags* ([design.md](design.md#tags)). *Settings → Archive context* edits the stored JSON, synchronizes the custom-field vocabulary and atomically exports the same OmNom-compatible JSON to the configured file. The parent directory must be writable; a read-only or single-file Docker bind mount is refused explicitly and no database change is committed. A workstation save changes only `~/.config/kenny/context.json`; it does not send the file back to the NAS.
+On the first start against an empty database, Kenny refuses to start when the context file is missing or lacks a key, so copy it first. After that it no longer rereads external changes. Tags do not come from the file: the archive starts with the default household tags in the language of its first administrator, and *Settings → Tags* imports the rules in `tagregeln` on request ([design.md](design.md#tags)). *Settings → Archive context* edits the stored JSON, synchronizes the custom-field vocabulary and atomically exports the same OmNom-compatible JSON to the configured file. The parent directory must be writable; a read-only or single-file Docker bind mount is refused explicitly and no database change is committed. A workstation save changes only `~/.config/kenny/context.json`; it does not send the file back to the NAS.
 
 ### Sign-in
 
 Kenny has its own accounts (decision 25). Create the first one, an admin, with the development database running (it asks for the password twice, without echo; at least 12 characters):
 
 ```bash
-dotnet run --project src/Kenny.Web -- accounts add <username> --admin --name "Your Name"
+dotnet run --project src/Kenny.Web -- accounts add <username> --admin --name "Your Name" --language de
 ```
 
 then sign in at `http://localhost:5080/sign-in`. Further accounts come from *Settings → Accounts*; everyone changes their own password under their name in the header. `accounts set-password <username>` resets a lost password and `accounts list` shows the accounts. Sessions last 30 days; the cookie keys live in `src/Kenny.Web/data/keys`.

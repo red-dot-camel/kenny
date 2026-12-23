@@ -14,12 +14,13 @@ public sealed class TagStoreTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // A normal start imports the context; from then on the tags in PostgreSQL are the definitions.
+    // The user imported the rules of the context; the tags in PostgreSQL are the definitions.
     static async Task<JobHarness> KennyAsync()
     {
         var kenny = new JobHarness(null, o => o.Context.File = JobHarness.ParityContext);
         await kenny.PrepareAsync();
         await kenny.GetRequired<ArchiveContextStore>().InitializeAsync(Ct);
+        await kenny.GetRequired<TagStore>().ImportContextRulesAsync(Ct);
         return kenny;
     }
 
@@ -164,6 +165,26 @@ public sealed class TagStoreTests
 
         Assert.Contains("Versicherung", names);
         Assert.DoesNotContain("Nebenkosten JJJJ", names);
+    }
+
+    [Fact]
+    public async Task Importing_the_context_rules_adds_missing_tags_and_keeps_existing_ones()
+    {
+        await using var kenny = new JobHarness(null, o => o.Context.File = JobHarness.ParityContext);
+        await kenny.PrepareAsync();
+        await kenny.GetRequired<ArchiveContextStore>().InitializeAsync(Ct);
+        var tags = kenny.GetRequired<TagStore>();
+        await tags.SaveAsync(new TagDraft(null, null, new TagDefinition("Versicherung") { Rule = "Eigene Regel." }), Ct);
+        var importable = await tags.ImportableAsync(Ct);
+
+        var first = await tags.ImportContextRulesAsync(Ct);
+        var second = await tags.ImportContextRulesAsync(Ct);
+
+        Assert.True(importable > 0);
+        Assert.Equal(new TagImportResult(importable, 1), first);
+        Assert.Equal(new TagImportResult(0, importable + 1), second);
+        Assert.Equal(0, await tags.ImportableAsync(Ct));
+        Assert.Equal("Eigene Regel.", (await tags.CatalogAsync(Ct)).Find("Versicherung")!.Rule);
     }
 
     [Fact]

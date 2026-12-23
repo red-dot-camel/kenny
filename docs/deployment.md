@@ -277,7 +277,7 @@ Then, in the folder with the Compose file and `.env`:
 
 ```bash
 docker compose up -d --wait
-docker exec -it kenny dotnet /app/Kenny.Web.dll accounts add username --admin
+docker exec -it kenny dotnet /app/Kenny.Web.dll accounts add username --admin --language de
 ```
 
 Kenny needs `context.json` only for the first start, which imports it into the database.

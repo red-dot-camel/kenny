@@ -10,8 +10,8 @@ using Npgsql;
 namespace Kenny.Core.Tags;
 
 /// <summary>
-/// The tags and their definitions in PostgreSQL (docs/design.md, "Tags"). They are Kenny's own: OmNom's
-/// <c>tagregeln</c> only seeds them when a context file is first imported.
+/// The tags and their definitions in PostgreSQL (docs/design.md, "Tags"). They are Kenny's own: a new
+/// archive starts with <see cref="DefaultTags"/>, and OmNom's <c>tagregeln</c> is read only when the user imports it.
 /// </summary>
 public sealed class TagStore(
     IDbContextFactory<KennyDb> databases,
@@ -27,8 +27,8 @@ public sealed class TagStore(
     /// <summary>The definitions for the metadata request and the review checks, ordered by name.</summary>
     public async Task<TagCatalog> CatalogAsync(CancellationToken cancellationToken)
     {
-        // Until the archive context is in PostgreSQL (tests, standalone services) the configured file stands in for the
-        // import, as it does in ArchiveContextProvider.
+        // Until the archive context is in PostgreSQL (tests, standalone services) the rules of the configured
+        // file stand in for the stored tags, as the file does in ArchiveContextProvider.
         if (!contexts.Stored)
             return contexts.Get() is { } context ? TagCatalog.FromContext(context) : TagCatalog.Empty;
         return new TagCatalog((await ListAsync(cancellationToken).ConfigureAwait(false)).Select(tag => tag.Definition));
@@ -148,6 +148,41 @@ public sealed class TagStore(
             return new(TagProblem.NameTaken);
         }
         return new(null, tag.Id);
+    }
+
+    /// <summary>How many rules of the archive context have no tag yet.</summary>
+    public async Task<int> ImportableAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return (await MissingAsync(db, cancellationToken).ConfigureAwait(false)).Missing.Count;
+    }
+
+    /// <summary>Adds a tag for each rule of the archive context (<c>tagregeln</c>). A tag that exists keeps its definition.</summary>
+    public async Task<TagImportResult> ImportContextRulesAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        // Someone may add a tag of the same name meanwhile; readers are not held up.
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE document_tags IN SHARE ROW EXCLUSIVE MODE", cancellationToken).ConfigureAwait(false);
+        var (missing, existing) = await MissingAsync(db, cancellationToken).ConfigureAwait(false);
+        var now = time.GetUtcNow();
+        db.Set<DocumentTag>().AddRange(missing.Select(definition => DefaultTags.Row(definition, now)));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return new(missing.Count, existing);
+    }
+
+    async Task<(List<TagDefinition> Missing, int Existing)> MissingAsync(KennyDb db, CancellationToken cancellationToken)
+    {
+        if (contexts.Get() is not { } context)
+            return ([], 0);
+        var rules = TagCatalog.FromContext(context).Definitions.Select(Normalize)
+            .Where(definition => ValidationProblem(definition) is null)
+            .DistinctBy(definition => definition.Name, StringComparer.Ordinal).ToList();
+        var names = await db.Set<DocumentTag>().Select(tag => tag.Name)
+            .ToHashSetAsync(StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
+        var missing = rules.Where(definition => !names.Contains(definition.Name)).ToList();
+        return (missing, rules.Count - missing.Count);
     }
 
     /// <summary>Removes a tag that no document carries.</summary>

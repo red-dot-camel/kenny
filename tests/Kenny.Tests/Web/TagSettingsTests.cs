@@ -24,6 +24,7 @@ public sealed class TagSettingsTests
     {
         await using var app = new KennyWebFactory(new Dictionary<string, string?>());
         var store = app.Services.GetRequiredService<TagStore>();
+        await store.ImportContextRulesAsync(Ct);
         using var context = Context(store, app.Services.GetRequiredService<TagTrialService>());
         var page = context.Render<TagsSettingsPage>();
         page.WaitForAssertion(() => Assert.Contains("Versicherung", page.Find("ul.divide-y").TextContent, StringComparison.Ordinal));
@@ -52,6 +53,7 @@ public sealed class TagSettingsTests
     {
         await using var app = new KennyWebFactory(new Dictionary<string, string?>());
         var store = app.Services.GetRequiredService<TagStore>();
+        await store.ImportContextRulesAsync(Ct);
         using var context = Context(store, app.Services.GetRequiredService<TagTrialService>());
         var page = context.Render<TagsSettingsPage>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("ul.divide-y button")));
@@ -73,10 +75,29 @@ public sealed class TagSettingsTests
     }
 
     [Fact]
+    public async Task The_page_imports_the_context_rules_and_keeps_what_is_being_typed()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>());
+        var store = app.Services.GetRequiredService<TagStore>();
+        using var context = Context(store, app.Services.GetRequiredService<TagTrialService>());
+        var page = context.Render<TagsSettingsPage>();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("#tag-import")));
+        page.Find("#tag-name").Change("Familie Muster");
+
+        await page.Find("#tag-import").ClickAsync(new());
+
+        page.WaitForAssertion(() => Assert.Contains("tags added", page.Markup, StringComparison.Ordinal));
+        Assert.Empty(page.FindAll("#tag-import"));
+        Assert.Contains("Versicherung", page.Find("ul.divide-y").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Familie Muster", page.Find("#tag-name").GetAttribute("value"));
+    }
+
+    [Fact]
     public async Task The_tag_page_shows_visible_outcomes_and_marks_a_demoted_tag()
     {
         await using var app = new KennyWebFactory(new Dictionary<string, string?>());
         var store = app.Services.GetRequiredService<TagStore>();
+        await store.ImportContextRulesAsync(Ct);
         var caller = (await app.Services.GetRequiredService<AccountService>()
             .CreateAsync("track-user", "Track User", "synthetic-password-1", false, null, Ct)).Account;
         Assert.NotNull(caller);
