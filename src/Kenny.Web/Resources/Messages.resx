@@ -823,6 +823,11 @@
   <data name="TagSignal.Model" xml:space="preserve"><value>tagging rule</value></data>
   <data name="TagSignal.Text" xml:space="preserve"><value>text match</value></data>
   <data name="TagSignal.Precedent" xml:space="preserve"><value>similar accepted document</value></data>
+  <data name="TagChip.Why" xml:space="preserve"><value>Why {0}?</value></data>
+  <data name="TagChip.Add" xml:space="preserve"><value>Add suggested tag {0}</value></data>
+  <data name="TagChip.Dismiss" xml:space="preserve"><value>Dismiss suggested tag {0}</value></data>
+  <data name="TagChip.Hint" xml:space="preserve"><value>Dashed tags are suggestions: add with + or dismiss with ×.</value></data>
+  <data name="TagChip.AddAll" xml:space="preserve"><value>Add all</value></data>
   <data name="TagSignals.Summary" xml:space="preserve"><value>Signals: {0}.</value></data>
   <data name="TagSignals.ModelYes" xml:space="preserve"><value>AI: {0}</value></data>
   <data name="TagSignals.ModelNo" xml:space="preserve"><value>AI says no: {0}</value></data>

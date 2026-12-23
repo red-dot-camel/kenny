@@ -823,6 +823,11 @@
   <data name="TagSignal.Model" xml:space="preserve"><value>Tag-Regel</value></data>
   <data name="TagSignal.Text" xml:space="preserve"><value>OCR-Treffer</value></data>
   <data name="TagSignal.Precedent" xml:space="preserve"><value>ähnliches akzeptiertes Dokument</value></data>
+  <data name="TagChip.Why" xml:space="preserve"><value>Warum {0}?</value></data>
+  <data name="TagChip.Add" xml:space="preserve"><value>Vorgeschlagenes Tag {0} übernehmen</value></data>
+  <data name="TagChip.Dismiss" xml:space="preserve"><value>Vorgeschlagenes Tag {0} verwerfen</value></data>
+  <data name="TagChip.Hint" xml:space="preserve"><value>Gestrichelte Tags sind Vorschläge: mit + übernehmen oder mit × verwerfen.</value></data>
+  <data name="TagChip.AddAll" xml:space="preserve"><value>Alle übernehmen</value></data>
   <data name="TagSignals.Summary" xml:space="preserve"><value>Signale: {0}.</value></data>
   <data name="TagSignals.ModelYes" xml:space="preserve"><value>KI: {0}</value></data>
   <data name="TagSignals.ModelNo" xml:space="preserve"><value>KI sagt nein: {0}</value></data>
