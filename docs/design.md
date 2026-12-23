@@ -591,7 +591,18 @@ A request that does not fit is not sent: the job falls back to Tesseract (later 
 
 ## Look and feel
 
-Decision 21. Kenny's portrait (master: [assets/kenny-portrait.png](assets/kenny-portrait.png); web sizes in `src/Kenny.Web/wwwroot/img`) appears in the header, on the sign-in page, while a job is processed and when it is done, and as the favicon. Home uses the scanner, PDF and research illustrations, all WebP files in `wwwroot/img` referenced the same way; the inbox activity strip uses the inbox illustration. The palette complements the cream and tan fur instead of copying it:
+Decision 21. Kenny's portrait (master: [assets/kenny-portrait.png](assets/kenny-portrait.png); web sizes in `src/Kenny.Web/wwwroot/img`) appears in the header, on the sign-in page, while Kenny enhances a job's pages and builds its PDF, when the job is done, on the error page, and as the favicon. The inbox activity strip on Home uses a plain inbox icon, because the drawings below are unreadable that small.
+
+Drawings of Kenny show what he is doing (owner decision, 2026-12-23). They are WebP files in `wwwroot/img`, decorative (empty `alt`) and never the only sign of a state; the text beside them says it.
+
+| Drawing | Meaning | Where |
+| --- | --- | --- |
+| `kenny-scan`, `kenny-upload`, `kenny-research` | The three things to do | The cards on Home, on a sage, coral and lilac panel |
+| `kenny-sleep` | Nothing to do | Inbox all caught up; a job waiting for another to finish processing |
+| `kenny-ai` | Reading with the AI | A job's Mistral OCR and analysis steps; *Ask Kenny* while it searches |
+| `kenny-review` | Puzzled, or needs a person | *Decision needed* in the review; Research without matches; page not found |
+
+The palette complements the cream and tan fur instead of copying it:
 
 | Name | Role | Main tone |
 | --- | --- | --- |
@@ -599,6 +610,7 @@ Decision 21. Kenny's portrait (master: [assets/kenny-portrait.png](assets/kenny-
 | cream | Page background, borders, input fields | `#fbf6ef` |
 | ink | Text; `ink-500` for secondary text; `ink-950` for the header, with white text | `#1e2a36`, header `#111820` |
 | coral | Small, playful highlights (*Ready for review*, new correspondent, the user's initial) | `#a3432c` on `#fde6de` |
+| lilac | The panel behind the research drawing; never behind text | `#ece8fb` |
 | sage, honey, brick | Success, warning, problem | `#276b43`, `#7a4b00`, `#b42318` on light tints |
 
 Text pairs meet WCAG AA (4.5:1). Each screen has one primary (lagoon) action, except Home's equally prominent scan, upload and research actions; destructive buttons are quiet until confirmed. The job page shows the job's progress as steps: Scan, Process, Review, Done. The theme and the shared component classes (`btn`, `card`, `input`, `alert`, `badge`) are in `src/Kenny.Web/Styles/app.css`; badges keep explicit CSS classes because their names are built at runtime (`status-…`, `grade-…`, `job-…`), which Tailwind's scanner cannot see. The plan for making the UI friendlier is in [ui-plan.md](ui-plan.md).

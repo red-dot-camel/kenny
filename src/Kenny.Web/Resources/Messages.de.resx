@@ -444,6 +444,7 @@
   <data name="Job.ScanMoreSheets" xml:space="preserve"><value>Weitere Blätter scannen</value></data>
   <data name="Job.CancelJob" xml:space="preserve"><value>Auftrag abbrechen</value></data>
   <data name="Job.ProcessingHint" xml:space="preserve"><value>Kenny ist dran. Du kannst diese Seite schließen; der Auftrag läuft weiter.</value></data>
+  <data name="Job.WaitingHint" xml:space="preserve"><value>Kenny döst, bis dieser Auftrag an der Reihe ist. Du kannst diese Seite schließen; der Auftrag startet von selbst.</value></data>
   <data name="Job.DiscardJobButton" xml:space="preserve"><value>Auftrag verwerfen</value></data>
   <data name="Job.ProcessAgain" xml:space="preserve"><value>Erneut verarbeiten</value></data>
   <data name="Job.DecisionNeeded" xml:space="preserve"><value>Entscheidung nötig:</value></data>

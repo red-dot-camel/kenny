@@ -66,7 +66,8 @@ Implemented as described below; the tab for the proposal is called *AI checks*, 
 
 - Home: when there is one scanner with one available preset, a large *Scan* button at the top.
 - Tag input as a combobox with chips: type to filter the vocabulary, <kbd>Enter</kbd> to add, <kbd>Backspace</kbd> to remove the last chip.
-- Empty states with Kenny: no open jobs ("All papers fetched!"), no scanners configured.
+- Empty states with Kenny. **Implemented:** the empty inbox, Research without matches and page not found
+  ([design.md](design.md#look-and-feel)). Open: no scanners configured, an empty history.
 - Dark mode: the palette already has the tones for it. Only if the owner wants it.
 
 ## Owner decisions needed

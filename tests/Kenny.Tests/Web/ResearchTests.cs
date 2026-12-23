@@ -313,6 +313,7 @@ public sealed class ResearchTests
         Assert.Equal(new DateOnly(2026, 2, 1), saved.State.Filters.FromDate);
         await page.FindAll("input[type=date]")[1].ChangeAsync("2026-03-31");
         Assert.Contains("No matches found", page.Markup, StringComparison.Ordinal);
+        Assert.Contains("img/kenny-review", page.Markup, StringComparison.Ordinal);
         saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
         Assert.Equal(new DateOnly(2026, 3, 1), saved.State.Filters.FromDate);
         Assert.Equal(new DateOnly(2026, 3, 31), saved.State.Filters.ThroughDate);

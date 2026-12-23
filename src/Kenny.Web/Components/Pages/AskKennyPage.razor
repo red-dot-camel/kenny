@@ -93,13 +93,16 @@ else
             <textarea class="input min-h-28 w-full" @bind="_question" maxlength="1000"
                       placeholder="@Text["AskKenny.QuestionPlaceholder"]" required></textarea>
         </label>
-        <div class="mt-4 flex items-center gap-3">
+        <div class="mt-4 flex flex-wrap items-center gap-3">
             <button class="btn btn-primary" type="submit" disabled="@(_asking || string.IsNullOrWhiteSpace(_question))">
                 @(_asking ? Text["AskKenny.Checking"] : Text["AskKenny.Title"])
             </button>
             @if (_asking)
             {
-                <span class="muted flex items-center gap-2 text-sm"><span class="spinner"></span> @Text["AskKenny.Searching"]</span>
+                <span class="muted flex items-center gap-2 text-sm">
+                    <img src="@Assets["img/kenny-ai.webp"]" alt="" width="512" height="512" class="size-20 shrink-0" />
+                    <span class="spinner shrink-0"></span> @Text["AskKenny.Searching"]
+                </span>
             }
         </div>
     </form>

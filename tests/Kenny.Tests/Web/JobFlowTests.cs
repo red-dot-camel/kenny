@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using AngleSharp.Html.Parser;
 using Bunit;
 using ImageMagick;
 using Kenny.Core.Access;
@@ -336,6 +337,29 @@ public sealed partial class JobFlowTests
         Assert.Contains("1 ready for review", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"jobs/{waiting}\"", html, StringComparison.Ordinal);
         Assert.Contains("Review next", html, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, "kenny-sleep")]
+    [InlineData(ProcessingStep.Waiting, "kenny-sleep")]
+    [InlineData(ProcessingStep.Enhancing, "kenny-128")]
+    [InlineData(ProcessingStep.MistralOcr, "kenny-ai")]
+    [InlineData(ProcessingStep.Analysing, "kenny-ai")]
+    public async Task Processing_job_shows_kenny_doing_the_current_step(ProcessingStep? step, string drawing)
+    {
+        await using var app = new KennyWebFactory(Settings);
+        using var client = app.CreateClient();
+        var id = await SeedJobAsync(app, JobState.Processing);
+        await app.Services.GetRequiredService<JobStore>().UpdateAsync(id, job => job.Step = step, Ct);
+
+        var html = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
+
+        var document = await new HtmlParser().ParseDocumentAsync(html, Ct);
+        Assert.Contains(drawing == "kenny-sleep" ? "Kenny is napping" : "Kenny is on it", document.Body?.TextContent, StringComparison.Ordinal);
+        var source = Assert.Single(document.QuerySelectorAll("main .card img")).GetAttribute("src");
+        Assert.StartsWith($"img/{drawing}.", source, StringComparison.Ordinal);
+        using var image = await client.GetAsync(new Uri("/" + source, UriKind.Relative), Ct);
+        Assert.Equal("image/webp", image.Content.Headers.ContentType?.MediaType);
     }
 
     static async Task<string> SeedJobAsync(KennyWebFactory app, JobState state, ReviewDraft? draft = null)
