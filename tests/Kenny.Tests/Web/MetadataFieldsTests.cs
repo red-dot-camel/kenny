@@ -159,4 +159,132 @@ public sealed class MetadataFieldsTests : BunitContext
         Assert.Empty(editor.FindAll("#add-all-tags"));
 
     }
+
+    static readonly string[] Types = ["Rechnung", "Sonstiges", "Vertrag"];
+
+    IRenderedComponent<MetadataFields> RenderType(ReviewDraft draft, bool immediate, List<string> saves,
+        Func<TargetKind, string?, IEnumerable<ValueCheck>>? heldBack = null) =>
+        Render<MetadataFields>(p => p.Add(c => c.Draft, draft)
+            .Add(c => c.DocumentTypes, Types)
+            .Add(c => c.ImmediateChanges, immediate)
+            .Add(c => c.HeldBackFor, heldBack)
+            .Add(c => c.UseSuggestion, check => draft.DocumentType = check.Value)
+            .Add(c => c.Changed, () => saves.Add(draft.DocumentType)));
+
+    static string[] Options(IRenderedComponent<MetadataFields> editor) =>
+        [.. editor.FindAll("#type option").Select(o => o.GetAttribute("value") ?? "")];
+
+    static string OtherValue(IRenderedComponent<MetadataFields> editor) =>
+        editor.Find("#type option[data-other-type]").GetAttribute("value") ?? "";
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_set_document_type_still_offers_every_type_and_a_choice_is_saved_once(bool immediate)
+    {
+        var draft = new ReviewDraft { DocumentType = "Sonstiges" };
+        var saves = new List<string>();
+        var editor = RenderType(draft, immediate, saves);
+
+        Assert.Equal(["", .. Types, OtherValue(editor)], Options(editor));
+        Assert.Equal("Sonstiges", editor.Find("#type").GetAttribute("value"));
+        Assert.Equal("Other type…", editor.Find("#type option[data-other-type]").TextContent);
+
+        editor.Find("#type").Change("Rechnung");
+
+        Assert.Equal("Rechnung", draft.DocumentType);
+        Assert.Equal(["Rechnung"], saves);
+        Assert.Equal("Rechnung", editor.Find("#type").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void A_document_type_outside_the_list_stays_selected()
+    {
+        var draft = new ReviewDraft { DocumentType = "Angebot" };
+        var saves = new List<string>();
+        var editor = RenderType(draft, true, saves);
+
+        Assert.Equal(["", .. Types, "Angebot", OtherValue(editor)], Options(editor));
+        Assert.Equal("Angebot", editor.Find("#type").GetAttribute("value"));
+        Assert.Equal("Angebot", draft.DocumentType);
+        Assert.Empty(saves);
+
+        editor.FindAll("button").Single(b => b.TextContent.Trim() == "Remove").Click();
+        Assert.Equal("", draft.DocumentType);
+        Assert.Empty(editor.FindAll("#type"));
+        Assert.Equal([""], saves);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Other_type_keeps_the_current_type_until_a_name_is_typed(bool immediate)
+    {
+        var draft = new ReviewDraft { DocumentType = "Sonstiges" };
+        var saves = new List<string>();
+        var editor = RenderType(draft, immediate, saves);
+
+        Assert.Empty(editor.FindAll("#type-other"));
+        editor.Find("#type").Change(OtherValue(editor));
+
+        Assert.Equal("Sonstiges", draft.DocumentType);
+        Assert.Empty(saves);
+        Assert.Equal("", editor.Find("#type-other").GetAttribute("value"));
+        Assert.Equal("Name of the other type", editor.Find("label[for='type-other']").TextContent);
+
+        editor.Find("#type-other").Input("Angebot");
+        Assert.Equal(immediate ? "Angebot" : "Sonstiges", draft.DocumentType);
+        editor.Find("#type-other").Change("Angebot");
+
+        Assert.Equal("Angebot", draft.DocumentType);
+        Assert.Equal(["Angebot"], saves);
+        Assert.Equal(OtherValue(editor), editor.Find("#type").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Reopening_the_same_type_or_removing_an_empty_one_is_no_change_and_the_select_reports_the_draft_value()
+    {
+        var draft = new ReviewDraft { DocumentType = "Sonstiges" };
+        var saves = new List<string>();
+        var editor = RenderType(draft, false, saves);
+
+        editor.Find("#type").Change(OtherValue(editor));
+        Assert.Equal("Sonstiges", editor.Find("#type").GetAttribute("data-current"));
+        editor.Find("#type").Change("Sonstiges");
+        Assert.Empty(saves);
+
+        editor.Find("#type").Change("");
+        Assert.Equal("", editor.Find("#type").GetAttribute("data-current"));
+        editor.Find("#type").Change(OtherValue(editor));
+        Assert.Equal("", editor.Find("#type").GetAttribute("data-current"));
+        editor.FindAll("button").Single(b => b.TextContent.Trim() == "Remove").Click();
+
+        Assert.Equal("", draft.DocumentType);
+        Assert.Equal([""], saves);
+    }
+
+    [Fact]
+    public void Other_type_closes_for_a_taken_suggestion_and_for_another_draft()
+    {
+        var draft = new ReviewDraft { DocumentType = "Sonstiges" };
+        var suggestion = new ValueCheck(ReviewTarget.DocumentType, "Vertrag", "", EvidenceGrade.Open,
+            ReviewTarget.DocumentType, ValueGrade.HeldBack, null);
+        IEnumerable<ValueCheck> HeldBack(TargetKind kind, string? name) => kind == TargetKind.DocumentType ? [suggestion] : [];
+        var saves = new List<string>();
+        var editor = RenderType(draft, true, saves, HeldBack);
+
+        editor.Find("#type").Change(OtherValue(editor));
+        editor.FindAll("button").Single(b => b.TextContent.Trim() == "Use").Click();
+
+        Assert.Equal("Vertrag", draft.DocumentType);
+        Assert.Empty(editor.FindAll("#type-other"));
+        Assert.Equal("Vertrag", editor.Find("#type").GetAttribute("value"));
+
+        editor.Find("#type").Change(OtherValue(editor));
+        editor.Render(p => p.Add(c => c.Draft, new ReviewDraft { DocumentType = "Rechnung" }));
+
+        Assert.Empty(editor.FindAll("#type-other"));
+        Assert.Equal("Rechnung", editor.Find("#type").GetAttribute("value"));
+        Assert.DoesNotContain(OtherValue(editor), saves);
+    }
 }

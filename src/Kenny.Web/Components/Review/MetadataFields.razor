@@ -134,15 +134,31 @@
                 <label for="type" class="label block font-medium">@Text["Metadata.DocumentType"]</label>
                 <button type="button" data-removes-value="field" class="text-sm font-semibold" @onclick="RemoveTypeAsync">@Text["Common.Remove"]</button>
             </div>
-            <input id="type" @ref="_typeInput" class="@InputClass("type", "w-full")" list="types" value="@Draft.DocumentType"
-                   aria-invalid="@AriaInvalid("type")" aria-describedby="@ErrorDescription("type")"
-                   @oninput="e => SetTextAsync(e, v => Draft.DocumentType = v, true)" @onchange="e => SetTextAsync(e, v => Draft.DocumentType = v, false)" />
-            <datalist id="types">
-                @foreach (var name in DocumentTypes)
+            @{
+                var types = DocumentTypes.Distinct(StringComparer.Ordinal).ToList();
+                var current = Draft.DocumentType;
+            }
+            @* data-current tells the archive editor's script the draft's value, which the select alone cannot show while "Other type…" is open. *@
+            <select id="type" @ref="_typeInput" class="@InputClass("type", "w-full")" value="@(_otherType ? OtherTypeValue : current)" data-current="@current"
+                    aria-invalid="@AriaInvalid("type")" aria-describedby="@ErrorDescription("type")" @onchange="ChooseTypeAsync">
+                <option value=""></option>
+                @foreach (var name in types)
                 {
-                    <option value="@name"></option>
+                    <option value="@name">@name</option>
                 }
-            </datalist>
+                @if (current.Length > 0 && !types.Contains(current, StringComparer.Ordinal))
+                {
+                    <option value="@current">@current</option>
+                }
+                <option value="@OtherTypeValue" data-other-type>@Text["Metadata.OtherType"]</option>
+            </select>
+            @if (_otherType)
+            {
+                <label for="type-other" class="sr-only">@Text["Metadata.OtherTypeName"]</label>
+                <input id="type-other" @ref="_otherTypeInput" class="input mt-2 w-full" value="@_otherTypeText"
+                       placeholder="@Text["Metadata.OtherTypeName"]"
+                       @oninput="e => SetTextAsync(e, SetOtherType, true)" @onchange="e => SetTextAsync(e, SetOtherType, false)" />
+            }
             @SourceLink("type")
             @Errors("type")
             <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.DocumentType, null) ?? [])" OnUse="UseSuggestionAsync" />
@@ -216,12 +232,20 @@
     [Parameter] public EventCallback<bool> PendingTagChanged { get; set; }
 
     const string TypeKey = "type";
+    const string OtherTypeKey = "type-other";
+    // Never a document type: the select's value for "Other type…", which opens the text field instead.
+    const string OtherTypeValue = "kenny:other-type";
     readonly HashSet<string> _shown = new(StringComparer.Ordinal);
     readonly HashSet<string> _removed = new(StringComparer.Ordinal);
     readonly Dictionary<string, ElementReference> _fieldInputs = new(StringComparer.Ordinal);
     ReviewDraft? _shownDraft;
     ElementReference _title;
     ElementReference _typeInput;
+    ElementReference _otherTypeInput;
+    bool _otherType;
+    string _otherTypeText = "";
+    // The draft's type as this component last saw it, so a change from outside (a taken suggestion) closes the text field.
+    string _otherTypeSeen = "";
     ElementReference _tagInput;
     readonly Dictionary<string, ElementReference> _suggestionButtons = new(StringComparer.Ordinal);
     string? _why;
@@ -243,7 +267,9 @@
             _newTag = null;
             _titleLength = Draft.Title.Length;
             _pickerOpen = false;
+            _otherType = false;
         }
+        CloseOtherTypeIfChangedElsewhere();
         if (!_removed.Contains(TypeKey) && (!string.IsNullOrWhiteSpace(Draft.DocumentType) || HasSuggestion(TargetKind.DocumentType, null)))
             _shown.Add(TypeKey);
         foreach (var field in Draft.Fields)
@@ -281,6 +307,8 @@
             _focusField = null;
             if (key == TypeKey)
                 await _typeInput.FocusAsync();
+            else if (key == OtherTypeKey)
+                await _otherTypeInput.FocusAsync();
             else if (_fieldInputs.TryGetValue(key[6..], out var input))
                 await input.FocusAsync();
         }
@@ -288,7 +316,17 @@
     public async Task FocusTitleAsync() => await _title.FocusAsync();
     public Task CommitPendingTagAsync() => AddTagAsync();
     Task ChangedAsync() => Changed.InvokeAsync();
-    Task UseSuggestionAsync(ValueCheck check) => UseSuggestion.InvokeAsync(check);
+    async Task UseSuggestionAsync(ValueCheck check)
+    {
+        await UseSuggestion.InvokeAsync(check);
+        CloseOtherTypeIfChangedElsewhere();
+    }
+
+    void CloseOtherTypeIfChangedElsewhere()
+    {
+        if (_otherType && !string.Equals(Draft.DocumentType, _otherTypeSeen, StringComparison.Ordinal))
+            _otherType = false;
+    }
 
     Task SetTitleAsync(ChangeEventArgs e, bool input)
     {
@@ -305,10 +343,37 @@
             await ChangedAsync();
     }
 
+    async Task ChooseTypeAsync(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString() ?? "";
+        if (value == OtherTypeValue)
+        {
+            // The current type stays until a name is typed.
+            _otherType = true;
+            _otherTypeText = "";
+            _otherTypeSeen = Draft.DocumentType;
+            _focusField = OtherTypeKey;
+            return;
+        }
+        _otherType = false;
+        if (string.Equals(value, Draft.DocumentType, StringComparison.Ordinal))
+            return;
+        Draft.DocumentType = value;
+        await ChangedAsync();
+    }
+
+    void SetOtherType(string value)
+    {
+        _otherTypeText = value;
+        _otherTypeSeen = value;
+        Draft.DocumentType = value;
+    }
+
     async Task RemoveTypeAsync()
     {
         _shown.Remove(TypeKey);
         _removed.Add(TypeKey);
+        _otherType = false;
         if (Draft.DocumentType.Length == 0) return;
         Draft.DocumentType = "";
         await ChangedAsync();
