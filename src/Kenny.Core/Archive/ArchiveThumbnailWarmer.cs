@@ -56,7 +56,7 @@ public sealed partial class ArchiveThumbnailWarmer(
         }
     }
 
-    /// <summary>Visits the preview selected for each document, creating missing thumbnails.</summary>
+    /// <summary>Visits the preview selected for each document outside the trash, creating missing thumbnails.</summary>
     public async Task WarmAsync(CancellationToken cancellationToken)
     {
         using var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
@@ -64,7 +64,7 @@ public sealed partial class ArchiveThumbnailWarmer(
         var offset = 0;
         while (true)
         {
-            var batch = await db.Documents.AsNoTracking().OrderBy(d => d.Id).Skip(offset).Take(BatchSize)
+            var batch = await db.Documents.AsNoTracking().Where(d => d.TrashedAt == null).OrderBy(d => d.Id).Skip(offset).Take(BatchSize)
                 .Select(d => d.Assets.Where(a => a.Kind == DocumentAssetKind.Preview).OrderBy(a => a.Id)
                     .Select(a => new Candidate(a.Id, a.Sha256)).FirstOrDefault())
                 .ToListAsync(cancellationToken).ConfigureAwait(false);

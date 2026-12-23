@@ -270,6 +270,44 @@ public sealed class PaperlessImportTests
         Assert.Empty(source.Paperless.Requests);
     }
 
+    [Fact]
+    public async Task A_permanently_removed_source_is_not_refiled_and_is_counted_apart()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var removed = source.Paperless.Documents[0].Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await using (var db = database.CreateDbContext())
+        {
+            db.DeletedDocumentSources.Add(new DeletedDocumentSource
+            {
+                Source = SourceNamespace,
+                SourceItemId = removed,
+                SourcePart = 1,
+                DeletedAt = TimeProvider.System.GetUtcNow(),
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        var importer = Importer(database, folder.Path);
+
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        var result = await importer.ResumeAsync(prepared.JobId, source, Ct);
+
+        Assert.Equal(PaperlessImportJobState.Completed, result.State);
+        Assert.Equal(2, result.ExpectedDocuments);
+        Assert.Equal(1, result.FiledDocuments);
+        Assert.Equal(1, result.PermanentlyDeletedDocuments);
+        Assert.Equal(0, result.FailedDocuments);
+        Assert.Equal(0, result.PendingDocuments);
+        Assert.False(result.IsReconciled);
+        Assert.Equal(PaperlessImportCheckpointState.PermanentlyDeleted,
+            result.Checkpoints.Single(c => c.SourceItemId == removed).State);
+        await using var verify = database.CreateDbContext();
+        Assert.DoesNotContain(await verify.Documents.ToListAsync(Ct), d => d.SourceItemId == removed);
+        Assert.Single(await verify.Documents.ToListAsync(Ct));
+    }
+
     static PaperlessImporter Importer(TestDatabase database, string root)
     {
         var blobs = new ArchiveBlobStore(root);

@@ -13,6 +13,7 @@ public sealed class Document
     public DateTimeOffset? FiledAt { get; init; }
     public string? ReviewedBy { get; init; }
     public DateTimeOffset? ReviewedAt { get; init; }
+    public DateTimeOffset? TrashedAt { get; set; }
     public required string Title { get; set; }
     public string Summary { get; set; } = "";
     /// <summary>Unmapped source metadata retained without inventing page provenance.</summary>

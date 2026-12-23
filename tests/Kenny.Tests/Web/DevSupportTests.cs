@@ -189,6 +189,67 @@ public sealed class DevSupportTests
         }
     }
 
+    [Fact]
+    public async Task Garbage_collection_is_an_admin_setting_that_shows_counts_and_needs_the_typed_confirmation()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(), environment: "Production");
+        using (var client = app.CreateClient())
+        {
+            var settingsPage = await client.GetStringAsync(new Uri("/settings", UriKind.Relative), Ct);
+            Assert.Contains("href=\"settings/garbage-collection\"", settingsPage, StringComparison.Ordinal);
+            using var route = await client.GetAsync(new Uri("/settings/garbage-collection", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.OK, route.StatusCode);
+        }
+        await using (var nonAdmin = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddAuthentication(options => options.DefaultScheme = "NonAdmin")
+                .AddScheme<AuthenticationSchemeOptions, NonAdminUser>("NonAdmin", _ => { }))))
+        {
+            using var client = nonAdmin.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+            using var refused = await client.GetAsync(new Uri("/settings/garbage-collection", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            var settingsPage = await client.GetStringAsync(new Uri("/settings", UriKind.Relative), Ct);
+            Assert.DoesNotContain("settings/garbage-collection", settingsPage, StringComparison.Ordinal);
+        }
+
+        var admin = (await app.Services.GetRequiredService<AccountService>()
+            .CreateAsync("admin", null, "synthetic-password-1", true, null, Ct)).Account;
+        Assert.NotNull(admin);
+        var writer = app.Services.GetRequiredService<DocumentWriter>();
+        using var original = new MemoryStream("synthetic original"u8.ToArray());
+        var document = await writer.FileAsync(new DocumentFiling(new("test", "1", 1), admin.Id, "Synthetic secret title",
+            [new(1, 1, [])],
+            [new(DocumentAssetKind.Original, "application/pdf", original, [new(1, 1)])]), Ct);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            await db.Documents.Where(d => d.Id == document)
+                .ExecuteUpdateAsync(set => set.SetProperty(d => d.TrashedAt, DateTimeOffset.UtcNow), Ct);
+        }
+        using var context = new BunitContext();
+        context.AddAuthorization().SetAuthorized("admin");
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(app.Services.GetRequiredService<OperationGate>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<ResetNotifications>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<TrashCollector>());
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
+        var page = context.Render<GarbageCollectionPage>(parameters => parameters.AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.Contains("Documents in the trash: 1", page.Find("[data-garbage-counts]").TextContent,
+            StringComparison.Ordinal));
+        Assert.DoesNotContain("Synthetic secret title", page.Markup, StringComparison.Ordinal);
+        Assert.True(page.Find("[data-garbage-run]").HasAttribute("disabled"));
+        page.Find("#garbage-confirmation").Input("empty trash");
+        Assert.True(page.Find("[data-garbage-run]").HasAttribute("disabled"));
+        page.Find("#garbage-confirmation").Input(TrashCollector.Confirmation);
+
+        await page.Find("[data-garbage-run]").ClickAsync();
+
+        page.WaitForAssertion(() => Assert.Contains("Removed permanently. Documents: 1", page.Find("[data-garbage-result]").TextContent,
+            StringComparison.Ordinal));
+        Assert.Contains("There is nothing to remove.", page.Markup, StringComparison.Ordinal);
+        await using var after = await databases.CreateDbContextAsync(Ct);
+        Assert.Empty(await after.Documents.ToListAsync(Ct));
+    }
+
     sealed class NonAdminUser(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {

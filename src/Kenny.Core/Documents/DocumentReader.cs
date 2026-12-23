@@ -101,5 +101,10 @@ public sealed class DocumentReader(IDbContextFactory<KennyDb> databases)
 
     internal static IQueryable<Document> VisibleTo(KennyDb db, SignedInUser caller) =>
         db.Documents.Where(d => (d.OwnerId == caller.Id || d.HouseholdVisible)
+            && d.TrashedAt == null
+            && db.Accounts.Any(a => a.Id == caller.Id && !a.Disabled && a.SecurityStamp == caller.SecurityStamp));
+
+    internal static IQueryable<Document> OwnedTrash(KennyDb db, SignedInUser caller) =>
+        db.Documents.Where(d => d.OwnerId == caller.Id && d.TrashedAt != null
             && db.Accounts.Any(a => a.Id == caller.Id && !a.Disabled && a.SecurityStamp == caller.SecurityStamp));
 }

@@ -29,8 +29,12 @@ public sealed class ReviewDocumentFiler(
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(reviewer);
         var source = new DocumentDetails.SourceLink("scan", job.Id, 1);
-        if (await writer.FindAsync(source, cancellationToken).ConfigureAwait(false) is { } existing)
-            return await ReadExistingAsync(existing, cancellationToken).ConfigureAwait(false);
+        var lookup = await writer.LookupAsync(source, cancellationToken).ConfigureAwait(false);
+        // A Filed lookup always carries the document's ID.
+        if (lookup.State == DocumentSourceState.Filed)
+            return await ReadExistingAsync(lookup.DocumentId!.Value, cancellationToken).ConfigureAwait(false);
+        if (lookup.State == DocumentSourceState.PermanentlyDeleted)
+            throw new DocumentSourcePermanentlyDeletedException();
 
         var pages = await processor.PagesAsync(job.Id, cancellationToken).ConfigureAwait(false)
             ?? throw new IOException($"Job {job.Id} has no source page manifest.");

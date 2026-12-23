@@ -1,5 +1,6 @@
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
+using Kenny.Core.Archive;
 using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
 using Kenny.Core.Escl;
@@ -27,6 +28,8 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public DbSet<SettingRow> Settings => Set<SettingRow>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<DeletedDocumentSource> DeletedDocumentSources => Set<DeletedDocumentSource>();
+    public DbSet<PendingRemoval> PendingRemovals => Set<PendingRemoval>();
     public DbSet<CorrectionRule> CorrectionRules => Set<CorrectionRule>();
     public DbSet<DocumentEmbedding> DocumentEmbeddings => Set<DocumentEmbedding>();
     public DbSet<PaperlessImportJob> PaperlessImportJobs => Set<PaperlessImportJob>();
@@ -58,6 +61,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<AiTaskState>().HaveConversion<string>();
         configurationBuilder.Properties<DocumentAssetKind>().HaveConversion<string>();
         configurationBuilder.Properties<DocumentFieldKind>().HaveConversion<string>();
+        configurationBuilder.Properties<PendingRemovalKind>().HaveConversion<string>();
         configurationBuilder.Properties<PageTextEngine>().HaveConversion<string>();
         configurationBuilder.Properties<Tags.TagMode>().HaveConversion<string>();
         configurationBuilder.Properties<Tags.TagReach>().HaveConversion<string>();
