@@ -107,6 +107,7 @@ jobs:
         with:
           context: . # the working tree, not a fresh Git clone
           platforms: linux/amd64
+          # No layer cache: a fresh runner has none, so every image is built with current packages.
           pull: true
           # A single gzip manifest without attestations, which Docker Engine 24.0.2 pulls (docs/deployment.md).
           outputs: type=oci,dest=${{ runner.temp }}/kenny.tar,compression=gzip
@@ -118,10 +119,6 @@ jobs:
             org.opencontainers.image.version=${{ env.VERSION }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-          # Releases are built afresh, with current packages. Only main writes the cache; every branch can read it.
-          no-cache: ${{ inputs.version != '' }}
-          cache-from: type=gha
-          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
       - name: Test the image in Docker Engine 24.0.2
         run: tools/image-test/run.sh "$RUNNER_TEMP/kenny.tar" "$VERSION" "$GITHUB_SHA"
       - name: Keep the tested image for publishing
