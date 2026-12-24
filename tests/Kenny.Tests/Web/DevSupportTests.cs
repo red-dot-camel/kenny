@@ -144,10 +144,12 @@ public sealed class DevSupportTests
         other.Services.AddSingleton<DateDisplay>();
         other.Services.AddSingleton(BuildInformation.Current);
         var otherPage = other.Render<AboutPage>();
-        page.Find("#reset-confirmation").Change("DELETE DOCUMENTS");
+        page.WaitForAssertion(() =>
+            Assert.False(page.FindAll("button").Single(button => button.TextContent == "Refresh status").HasAttribute("disabled")));
+        await page.InvokeAsync(() => page.Find("#reset-confirmation").ChangeAsync("DELETE DOCUMENTS"));
 
-        await page.FindAll("button").Single(button => button.TextContent.Contains("Delete all data", StringComparison.Ordinal))
-            .ClickAsync();
+        await page.InvokeAsync(() => page.FindAll("button")
+            .Single(button => button.TextContent.Contains("Delete all data", StringComparison.Ordinal)).ClickAsync());
 
         page.WaitForAssertion(() => Assert.Contains("Data wiped. Accounts were kept.", page.Markup, StringComparison.Ordinal));
         Assert.False(context.Services.GetRequiredService<ResetCircuit>().IsStale);
