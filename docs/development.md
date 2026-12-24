@@ -487,7 +487,7 @@ Add a case to `tests/Kenny.Tests/Rules/Parity/cases.json` for every rule change,
 
 ## Container
 
-Built locally on request only; GitHub Actions builds it for pull requests, `main` and releases:
+Built locally on request only; GitHub Actions builds it only for release pull requests into `main` and for published releases:
 
 ```bash
 docker build -t kenny:local .

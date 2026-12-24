@@ -771,7 +771,7 @@ The owner's real `context.json` stays on the NAS and is never in Git, the image,
 
 Development runs against fakes first, then the development Paperless, and production only with the owner's go-ahead. No paid Mistral requests without the owner's go-ahead.
 
-GitHub Actions runs all tests except the paid live one on pull requests and pushes to `main`, and tests the production image on Docker Engine 24.0.2 ([deployment.md](deployment.md#github-actions)); its dependencies and local test commands are described in [development.md](development.md#build-test-run).
+GitHub Actions runs all tests except the paid live one, and tests the production image on Docker Engine 24.0.2, on the release pull request into `main` and at publishing; other pull requests get the fast run ([deployment.md](deployment.md#github-actions)); its dependencies and local test commands are described in [development.md](development.md#build-test-run).
 
 - **Database:** tests that need the database run against a real PostgreSQL: one container per test run through Testcontainers (an xUnit assembly fixture), with the image pinned in `deploy/dev/compose.yml`, so tests and development run the same server. The migrations are applied once to a template database, and each harness or test gets its own copy (`CREATE DATABASE … TEMPLATE`), dropped afterwards. Without Docker these tests skip with a clear message. Covered beyond the existing tests: the migrations apply to an empty database, the model has no change missing from the migrations, times round-trip in UTC for jobs, costs and settings, concurrent changes to one job are not lost, Kenny does not start with incomplete settings, without the password file, when the server does not answer (a Unix socket path, no network) or when it refuses the password, and the NAS template pins the same image as development.
 
@@ -833,7 +833,7 @@ the OmNom tag rules again when new work next needs it.
 
 ## Development loop
 
-Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation, with `tesseract` and `ocrmypdf` installed there; the Docker image is built locally only on request. GitHub Actions builds and tests it for pull requests, `main` and releases. The development PostgreSQL with `pgvector` runs in Docker from `deploy/dev/compose.yml`, pinned by version and digest. Commands and set-up: [development.md](development.md); rules and conventions: [AGENTS.md](../AGENTS.md).
+Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation, with `tesseract` and `ocrmypdf` installed there; the Docker image is built locally only on request. GitHub Actions builds and tests it only for release pull requests into `main` and for published releases. The development PostgreSQL with `pgvector` runs in Docker from `deploy/dev/compose.yml`, pinned by version and digest. Commands and set-up: [development.md](development.md); rules and conventions: [AGENTS.md](../AGENTS.md).
 
 ## Deployment on the NAS
 
