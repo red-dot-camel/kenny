@@ -31,13 +31,14 @@ public sealed partial class MistralEmbeddingGenerator(
         var model = options?.ModelId ?? settings.CurrentValue.Mistral.EmbeddingModel;
         var apiKey = await key.ReadAsync(cancellationToken).ConfigureAwait(false);
         if (apiKey is null)
-            return new GeneratedEmbeddings<Embedding<float>>();
+            return new EmbeddingFailureDetails(EmbeddingFailure.Unavailable, NoPaidWork: true).ToBatch();
 
+        var dimensions = options?.Dimensions ?? settings.CurrentValue.Mistral.EmbeddingDimensions;
         var body = new JsonObject
         {
             ["model"] = model,
             ["input"] = JsonSerializer.SerializeToNode(input),
-            ["output_dimension"] = options?.Dimensions ?? settings.CurrentValue.Mistral.EmbeddingDimensions,
+            ["output_dimension"] = dimensions,
         };
         try
         {
@@ -48,30 +49,36 @@ public sealed partial class MistralEmbeddingGenerator(
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timer.CancelAfter(timings.ChatTimeout);
-            using var response = await http.SendAsync(request, timer.Token).ConfigureAwait(false);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timer.Token)
+                .ConfigureAwait(false);
             var code = (int)response.StatusCode;
             if (!response.IsSuccessStatusCode)
             {
                 LogHttp(code);
-                return new GeneratedEmbeddings<Embedding<float>>();
+                var failure = code is 401 or 402 or 403 or 404 or 408 or 429 or (>= 500 and <= 599)
+                    ? EmbeddingFailure.Unavailable : EmbeddingFailure.Rejected;
+                return new EmbeddingFailureDetails(failure, NoPaidWork: true).ToBatch();
             }
-            var answer = await response.Content.ReadFromJsonAsync<JsonObject>(timer.Token).ConfigureAwait(false);
-            return Read(answer, input.Count, model);
+            await using var stream = await response.Content.ReadAsStreamAsync(timer.Token).ConfigureAwait(false);
+            var answer = await JsonSerializer.DeserializeAsync<JsonElement>(stream, cancellationToken: timer.Token)
+                .ConfigureAwait(false);
+            return Read(answer, input.Count, model, dimensions);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            LogUnreachable("Timeout");
-            return new GeneratedEmbeddings<Embedding<float>>();
+            return Unreachable("Timeout");
         }
         catch (HttpRequestException ex)
         {
-            LogUnreachable(ex.HttpRequestError.ToString());
-            return new GeneratedEmbeddings<Embedding<float>>();
+            return Unreachable(ex.HttpRequestError.ToString());
+        }
+        catch (IOException ex)
+        {
+            return Unreachable(ex.GetType().Name);
         }
         catch (JsonException)
         {
-            LogInvalidResponse();
-            return new GeneratedEmbeddings<Embedding<float>>();
+            return InvalidResponse();
         }
     }
 
@@ -89,44 +96,61 @@ public sealed partial class MistralEmbeddingGenerator(
 
     public void Dispose() => http.Dispose();
 
-    GeneratedEmbeddings<Embedding<float>> Read(JsonObject? answer, int expected, string model)
+    GeneratedEmbeddings<Embedding<float>> Read(JsonElement answer, int expected, string model, int dimensions)
     {
-        var data = (answer?["data"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
-        var sorted = new Dictionary<int, float[]>();
-        foreach (var row in data)
-        {
-            var index = row["index"]?.GetValueKind() == JsonValueKind.Number
-                ? row["index"]!.GetValue<int>()
-                : sorted.Count;
-            if (index < 0 || index >= expected || sorted.ContainsKey(index))
-            {
-                LogInvalidResponse();
-                return new GeneratedEmbeddings<Embedding<float>>();
-            }
-            sorted[index] = row["embedding"]?.Deserialize<float[]>() ?? [];
-        }
-        if (sorted.Count != expected || sorted.Values.Any(vector => vector.Length == 0))
-        {
-            LogInvalidResponse();
-            return new GeneratedEmbeddings<Embedding<float>>();
-        }
+        if (answer.ValueKind != JsonValueKind.Object
+            || !answer.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array
+            || data.GetArrayLength() != expected)
+            return InvalidResponse();
 
-        var dimensions = sorted[0].Length;
-        if (sorted.Values.Any(vector => vector.Length != dimensions)
-            || dimensions != settings.CurrentValue.Mistral.EmbeddingDimensions)
+        var sorted = new Embedding<float>[expected];
+        var position = 0;
+        foreach (var row in data.EnumerateArray())
         {
-            LogInvalidResponse();
-            return new GeneratedEmbeddings<Embedding<float>>();
+            if (row.ValueKind != JsonValueKind.Object)
+                return InvalidResponse();
+            var index = position++;
+            if (row.TryGetProperty("index", out var ordinal)
+                && (ordinal.ValueKind != JsonValueKind.Number || !ordinal.TryGetInt32(out index)))
+                return InvalidResponse();
+            if (index < 0 || index >= expected || sorted[index] is not null
+                || !row.TryGetProperty("embedding", out var embedding) || embedding.ValueKind != JsonValueKind.Array
+                || embedding.GetArrayLength() != dimensions)
+                return InvalidResponse();
+
+            var vector = embedding.Deserialize<float[]>();
+            if (vector is null || vector.Any(value => !float.IsFinite(value)))
+                return InvalidResponse();
+            sorted[index] = new Embedding<float>(vector) { ModelId = model };
         }
-        var generated = new GeneratedEmbeddings<Embedding<float>>(Enumerable.Range(0, expected)
-            .Select(index => new Embedding<float>(sorted[index]) { ModelId = model }))
+        int? units = null;
+        if (answer.TryGetProperty("usage", out var usage) && usage.ValueKind != JsonValueKind.Null)
         {
-            Usage = new UsageDetails
+            if (usage.ValueKind != JsonValueKind.Object)
+                return InvalidResponse();
+            if (usage.TryGetProperty("total_tokens", out var total) && total.ValueKind != JsonValueKind.Null)
             {
-                InputTokenCount = (answer?["usage"] as JsonObject)?["total_tokens"]?.GetValue<int>(),
-            },
+                if (total.ValueKind != JsonValueKind.Number || !total.TryGetInt32(out var count) || count < 0)
+                    return InvalidResponse();
+                units = count;
+            }
+        }
+        return new GeneratedEmbeddings<Embedding<float>>(sorted)
+        {
+            Usage = new UsageDetails { InputTokenCount = units },
         };
-        return generated;
+    }
+
+    GeneratedEmbeddings<Embedding<float>> InvalidResponse()
+    {
+        LogInvalidResponse();
+        return new EmbeddingFailureDetails(EmbeddingFailure.Rejected, NoPaidWork: false).ToBatch();
+    }
+
+    GeneratedEmbeddings<Embedding<float>> Unreachable(string error)
+    {
+        LogUnreachable(error);
+        return new EmbeddingFailureDetails(EmbeddingFailure.Unavailable, NoPaidWork: false).ToBatch();
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Mistral embeddings: HTTP {StatusCode}")]
