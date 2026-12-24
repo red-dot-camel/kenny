@@ -5,6 +5,7 @@ using Kenny.Core.Rules;
 using Kenny.Core.Tags;
 using Kenny.Web.Components.Review;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kenny.Tests.Web;
 
@@ -13,7 +14,28 @@ public sealed class MetadataFieldsTests : BunitContext
     public MetadataFieldsTests()
     {
         Services.AddKennyLocalization();
+        Services.AddSingleton(new Kenny.Web.DateDisplay(
+            new FixedMonitor(new Kenny.Core.Configuration.KennyOptions()), TimeProvider.System));
         JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
+    [Fact]
+    public void Date_fields_show_the_display_format_and_store_iso()
+    {
+        var draft = new ReviewDraft
+        {
+            Title = "Synthetic",
+            Fields = [new() { Name = "From", Value = "2026-05-03" }],
+        };
+
+        var editor = Render<MetadataFields>(p => p.Add(c => c.Draft, draft).Add(c => c.FieldHint, _ => "YYYY-MM-DD"));
+        var input = editor.Find("#field-0");
+
+        Assert.Equal("03.05.2026", input.GetAttribute("value"));
+
+        input.Change("04.05.2026");
+
+        Assert.Equal("2026-05-04", draft.Fields[0].Value);
     }
 
     [Fact]
@@ -287,4 +309,11 @@ public sealed class MetadataFieldsTests : BunitContext
         Assert.Equal("Rechnung", editor.Find("#type").GetAttribute("value"));
         Assert.DoesNotContain(OtherValue(editor), saves);
     }
+}
+
+sealed class FixedMonitor(Kenny.Core.Configuration.KennyOptions value) : Microsoft.Extensions.Options.IOptionsMonitor<Kenny.Core.Configuration.KennyOptions>
+{
+    public Kenny.Core.Configuration.KennyOptions CurrentValue => value;
+    public Kenny.Core.Configuration.KennyOptions Get(string? name) => value;
+    public IDisposable? OnChange(Action<Kenny.Core.Configuration.KennyOptions, string?> listener) => null;
 }
