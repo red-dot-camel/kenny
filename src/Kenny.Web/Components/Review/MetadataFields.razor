@@ -174,7 +174,7 @@
                 <label for="@id" class="label block font-medium">@field.Name</label>
                 <button type="button" data-removes-value="field" class="text-sm font-semibold" aria-label="@Text.Format("Metadata.RemoveNamed", field.Name)" @onclick="() => RemoveFieldAsync(field)">@Text["Common.Remove"]</button>
             </div>
-            <input id="@id" @ref="_fieldInputs[field.Name]" class="@InputClass(id, "w-full")" value="@field.Value"
+            <input id="@id" @ref="_fieldInputs[field.Name]" class="@InputClass(id, "w-full")" value="@field.Value" type="@(IsDateInput(field) ? "date" : "text")"
                    aria-invalid="@AriaInvalid(id)" aria-describedby="@ErrorDescription(id)"
                    @oninput="e => SetTextAsync(e, v => field.Value = v, true)" @onchange="e => SetTextAsync(e, v => field.Value = v, false)"
                    placeholder="@(FieldHint?.Invoke(field.Name) ?? "")" />
@@ -276,6 +276,11 @@
             if (!_removed.Contains(FieldKey(field.Name)) && (!string.IsNullOrWhiteSpace(field.Value) || HasSuggestion(TargetKind.Field, field.Name)))
                 _shown.Add(FieldKey(field.Name));
     }
+
+    // A date input shows the browser's locale format; text that is not ISO stays visible as text.
+    bool IsDateInput(DraftField field) =>
+        FieldHint?.Invoke(field.Name) == "YYYY-MM-DD"
+        && (field.Value.Length == 0 || DateOnly.TryParseExact(field.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _));
 
     static string FieldKey(string name) => "field:" + name;
     bool HasSuggestion(TargetKind kind, string? name) => HeldBackFor?.Invoke(kind, name).Any() == true;
