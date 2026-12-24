@@ -229,34 +229,40 @@ Decision 29. Deleting a document is two steps: its owner moves it to a trash, an
 - Copies can remain in retained job folders, in an original still used by a job, in external Paperless exports and in backups. Retained correction rules can include values or reasons taken from a document. Research workspaces can retain document IDs; import checkpoints retain source IDs and digests, not document content.
 - The log holds counts, durations and exception type names only.
 
-The lock keeps out every current Kenny process: uploads, the job runner, filing, the thumbnail warmer, the import and the web pages work under the operation gate, and every process holds the shared database lease. Older Kenny versions and external tools, including the [recovery rehearsal](#local-recovery-rehearsal), do not take the lock; stop them first. Do not run a garbage collection between the nightly database dump and the file backup ([deployment](#deployment-on-the-nas)).
+The operation gate keeps out work in this process, including uploads, the job runner, filing, import and web requests. Active foreground work makes collection report Busy immediately without interrupting background work. Otherwise the gate blocks new work, asks the thumbnail and embedding warmers to stop their current work and waits up to 10 seconds for them to leave. If they do not leave in time, collection reports Busy and reopens the gate. Interrupted thumbnail work is picked up by a fresh sweep. Every Kenny process holds a shared database lease, so the exclusive database lock also keeps out other current Kenny processes. Older Kenny versions and external tools, including the [recovery rehearsal](#local-recovery-rehearsal), do not take the lock; stop them first. Do not run a garbage collection between the nightly database dump and the file backup ([deployment](#deployment-on-the-nas)).
 
 ## Hybrid archive retrieval
 
 Q1 keeps classic search as the no-embedding and provider-unavailable fallback. `DocumentEmbeddingIndex` may index one visible
-document without joining the capture critical path: it sends its title/summary and every engine's page text through the
-replaceable `IEmbeddingGenerator<string, Embedding<float>>`, then atomically replaces that model's sources for the document.
+document without joining the capture critical path: it sends its title/summary and every engine's nonblank page text through
+the replaceable `IEmbeddingGenerator<string, Embedding<float>>`. Requests are capped at 16,000 UTF-16 code units in total.
+A longer source is cut at that limit without splitting a surrogate pair; only the document ID and lengths are logged.
+That model's sources for the document are replaced in one transaction only after every batch succeeds.
 The generated values contain no original text. Each `document_embeddings` row records the stable document/page source, OCR engine,
 document revision, provider model and a fixed 1024-element pgvector. A `hnsw` index uses cosine distance. Missing keys, local
 providers and an exhausted daily budget do not produce an indexing failure or make classic retrieval unavailable.
 
 `DocumentEmbeddingWarmer` is a hosted service that keeps the vectors current. Every minute it asks `DocumentEmbeddingIndex` for
-documents outside the trash that lack a current-model metadata vector for their revision, or that have page texts without
-vectors, and indexes them under the operation gate. This covers new filings, imports, corrections and a changed embedding
-model without touching the capture critical path. A sweep stops at the first document that yields no vectors (no key or an
-exhausted daily budget) and retries on the next interval; a database or HTTP failure is logged without content and retried.
+documents outside the trash that lack a current-model metadata vector for their revision, or that have nonblank page texts
+without vectors, and indexes them under the operation gate. This covers new filings, imports, corrections and a changed
+embedding model without touching the capture critical path. Provider-wide unavailability (including a missing key or
+exhausted budget) stops the sweep until the next interval. A rejected document is deferred in memory for five minutes,
+doubling after each rejection up to 24 hours; it does not occupy a place in the pending batch or hold up other documents.
+Successful indexing clears the delay, and a restart forgets it. Maintenance cancels the current indexing work; the warmer
+queries again after maintenance without counting the interruption as a rejection or deferring the document. Documents removed
+or trashed during a sweep are skipped. The spending reservation for an interrupted request stays counted because its outcome is unknown.
 
 `DocumentSearch` first applies `DocumentReader`'s account, current security stamp and owner/household access check plus the exact
 same metadata filters and optional selected-document IDs. Only that visible scope may enter classic or similarity ranking, and
 metadata embeddings from older document revisions are ignored. The two best-per-document rank lists are combined with reciprocal
 rank fusion (constant 60). A classic hit keeps its highlighted R1 passage; a similarity-only hit cites the matching page and a
 plain-text excerpt. Missing embeddings never trigger a paid query-embedding request. If no vectors exist, or query generation
-is unavailable, the result is the unchanged classic page, including its explicit date/title sorting and paging.
+is unavailable or rejected, the result is the unchanged classic page, including its explicit date/title sorting and paging.
 
 Mistral embeddings use `/v1/embeddings` and `mistral-embed`; tests inject a synthetic generator and never make paid calls.
-Embedding token usage and estimated cost use the same atomic daily spending ledger and limit as OCR and chat. Content is never
-stored in the task/cost record or logged. - Embedding generation is injectable through Microsoft.Extensions.AI so a local provider
-can replace Mistral without changing retrieval.
+Embedding token usage and estimated cost use the same atomic daily spending ledger and limit as OCR and chat. An HTTP error
+status or missing key releases the reservation; a timeout, lost connection or unreadable or invalid success response leaves
+it counted. Content is never stored in the task/cost record or logged.
 
 ## Ask Kenny with cited evidence
 
@@ -765,7 +771,7 @@ The owner's real `context.json` stays on the NAS and is never in Git, the image,
 
 Development runs against fakes first, then the development Paperless, and production only with the owner's go-ahead. No paid Mistral requests without the owner's go-ahead.
 
-GitHub Actions runs all tests except the paid live one on pull requests and pushes to `main`, and tests the production image on Docker Engine 24.0.2 ([deployment.md](deployment.md#github-actions)); its dependencies and local test commands are described in [development.md](development.md#build-test-run).
+GitHub Actions runs all tests except the paid live one, and tests the production image on Docker Engine 24.0.2, on the release pull request into `main` and at publishing; other pull requests get the fast run ([deployment.md](deployment.md#github-actions)); its dependencies and local test commands are described in [development.md](development.md#build-test-run).
 
 - **Database:** tests that need the database run against a real PostgreSQL: one container per test run through Testcontainers (an xUnit assembly fixture), with the image pinned in `deploy/dev/compose.yml`, so tests and development run the same server. The migrations are applied once to a template database, and each harness or test gets its own copy (`CREATE DATABASE … TEMPLATE`), dropped afterwards. Without Docker these tests skip with a clear message. Covered beyond the existing tests: the migrations apply to an empty database, the model has no change missing from the migrations, times round-trip in UTC for jobs, costs and settings, concurrent changes to one job are not lost, Kenny does not start with incomplete settings, without the password file, when the server does not answer (a Unix socket path, no network) or when it refuses the password, and the NAS template pins the same image as development.
 
@@ -814,8 +820,10 @@ Erasing the `costs` rows also erases request history, but the amount spent on th
 aggregate guard on every account. Paid requests cannot use the reset to exceed the configured daily limit. The floor has
 no provider, job or request IDs, is never logged, expires at local midnight, and is removed only with the account.
 
-Kenny refuses a reset while work is active or another Kenny process holds its shared database lease; retry after the work
-finishes and stop other processes. Older Kenny versions and external tools do not take the lease and must also be stopped.
+Kenny refuses a reset immediately while foreground work is active. Otherwise it asks the thumbnail and embedding warmers to
+stop and waits up to 10 seconds for them to leave, as for [garbage collection](#trash-and-garbage-collection). A timeout or
+another Kenny process holding its shared database lease still makes the reset report Busy; retry after the work finishes and
+stop other processes. Older Kenny versions and external tools do not take the lease and must also be stopped.
 Changed or unsafe storage paths, links and unexpected entries are refused. File deletion and the database transaction
 cannot be atomic: a failed reset may be incomplete and leaves a pending request. Do not add data until the problem is
 fixed and the reset is successfully retried. A restart also retries a pending request before serving; if recovery fails,
@@ -825,7 +833,7 @@ the OmNom tag rules again when new work next needs it.
 
 ## Development loop
 
-Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation, with `tesseract` and `ocrmypdf` installed there; the Docker image is built locally only on request. GitHub Actions builds and tests it for pull requests, `main` and releases. The development PostgreSQL with `pgvector` runs in Docker from `deploy/dev/compose.yml`, pinned by version and digest. Commands and set-up: [development.md](development.md); rules and conventions: [AGENTS.md](../AGENTS.md).
+Decided by the owner on 2026-12-19: Kenny is built, run and tested locally on the workstation, with `tesseract` and `ocrmypdf` installed there; the Docker image is built locally only on request. GitHub Actions builds and tests it only for release pull requests into `main` and for published releases. The development PostgreSQL with `pgvector` runs in Docker from `deploy/dev/compose.yml`, pinned by version and digest. Commands and set-up: [development.md](development.md); rules and conventions: [AGENTS.md](../AGENTS.md).
 
 ## Deployment on the NAS
 

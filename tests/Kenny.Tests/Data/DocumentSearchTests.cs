@@ -350,6 +350,112 @@ public sealed class DocumentSearchTests
     }
 
     [Fact]
+    public async Task Rejected_documents_do_not_fill_the_pending_batch_and_retry_with_growing_delays()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        for (var id = 1; id <= 26; id++)
+            db.Documents.Add(NewDocument(owner, "Rejected", $"rejected-{id}", id));
+        db.Documents.Add(NewDocument(owner, "Accepted", "accepted", 27));
+        await db.SaveChangesAsync(Ct);
+        var clock = new FixedTime(DateTimeOffset.UnixEpoch);
+        var generator = new SyntheticEmbeddingGenerator(reject: values => values[0].StartsWith("Rejected", StringComparison.Ordinal));
+        var (_, warmer) = EmbeddingServices(database, generator, clock);
+
+        Assert.Equal(1, await warmer.SweepAsync(Ct));
+        Assert.Equal(27, generator.Calls);
+        db.Documents.Add(NewDocument(owner, "Accepted", "accepted-later", 28));
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal(1, await warmer.SweepAsync(Ct));
+        Assert.Equal(28, generator.Calls);
+
+        clock.Now += TimeSpan.FromMinutes(5);
+        Assert.Equal(0, await warmer.SweepAsync(Ct));
+        Assert.Equal(54, generator.Calls);
+        clock.Now += TimeSpan.FromMinutes(5);
+        Assert.Equal(0, await warmer.SweepAsync(Ct));
+        Assert.Equal(54, generator.Calls);
+        clock.Now += TimeSpan.FromMinutes(5);
+        Assert.Equal(0, await warmer.SweepAsync(Ct));
+        Assert.Equal(80, generator.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Long_documents_use_bounded_requests_and_only_write_vectors_when_all_succeed(bool rejectLast)
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var document = NewDocument(owner, "Synthetic", "large");
+        var prefix = new string('a', 15_999);
+        AddPage(document, prefix + "\U0001F600tail");
+        AddPage(document, new string('b', 8_000));
+        AddPage(document, new string('c', 8_000));
+        db.Documents.Add(document);
+        await db.SaveChangesAsync(Ct);
+        var requests = new List<string[]>();
+        var generator = new SyntheticEmbeddingGenerator(reject: values =>
+        {
+            requests.Add(values);
+            return rejectLast && requests.Count == 3;
+        });
+        var (index, _) = EmbeddingServices(database, generator, TimeProvider.System);
+
+        Assert.Equal(rejectLast ? 0 : 4, await index.IndexAsync(document.Id, Session(owner), Ct));
+        Assert.Equal(3, requests.Count);
+        Assert.All(requests, batch => Assert.InRange(batch.Sum(input => input.Length), 1, 16_000));
+        Assert.Contains(prefix, requests.SelectMany(batch => batch));
+        Assert.Equal(rejectLast ? 0 : 4, await db.DocumentEmbeddings.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Whitespace_only_page_text_is_not_embedded_or_left_pending()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var document = NewDocument(owner, "Synthetic", "blank");
+        AddPage(document, " \t\r\n\u0085\u00a0\u2003");
+        AddPage(document, "Synthetic evidence");
+        db.Documents.Add(document);
+        await db.SaveChangesAsync(Ct);
+        var (index, warmer) = EmbeddingServices(database, new SyntheticEmbeddingGenerator(), TimeProvider.System);
+
+        Assert.Equal(1, await warmer.SweepAsync(Ct));
+        Assert.Equal(2, await db.DocumentEmbeddings.CountAsync(Ct));
+        Assert.Empty(await index.PendingAsync(10, Ct));
+    }
+
+    [Fact]
+    public async Task Warmer_skips_documents_trashed_during_a_sweep_and_continues()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var first = NewDocument(owner, "First", "first", 1);
+        var second = NewDocument(owner, "Second", "second", 2);
+        var third = NewDocument(owner, "Third", "third", 3);
+        db.Documents.AddRange(first, second, third);
+        await db.SaveChangesAsync(Ct);
+        var clock = new FixedTime(DateTimeOffset.UnixEpoch);
+        var generator = new SyntheticEmbeddingGenerator(reject: values =>
+        {
+            if (values[0].StartsWith("First", StringComparison.Ordinal))
+                db.Documents.Where(d => d.Id == first.Id || d.Id == second.Id)
+                    .ExecuteUpdate(set => set.SetProperty(d => d.TrashedAt, clock.Now));
+            return false;
+        });
+        var (_, warmer) = EmbeddingServices(database, generator, clock);
+
+        Assert.Equal(1, await warmer.SweepAsync(Ct));
+        Assert.Equal(2, generator.Calls);
+        Assert.Equal(third.Id, Assert.Single(await db.DocumentEmbeddings.ToListAsync(Ct)).DocumentId);
+    }
+
+    [Fact]
     public async Task Semantic_search_hides_a_trashed_document_until_it_is_restored()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
@@ -440,8 +546,10 @@ public sealed class DocumentSearchTests
         Assert.Equal(0, generator.Calls);
     }
 
-    [Fact]
-    public async Task Search_keeps_classic_results_when_an_existing_embedding_cannot_generate_a_query_vector()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Search_keeps_classic_results_when_an_existing_embedding_cannot_generate_a_query_vector(bool rejected)
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
         await using var db = database.CreateDbContext();
@@ -459,7 +567,7 @@ public sealed class DocumentSearchTests
         });
         await db.SaveChangesAsync(Ct);
         var options = new Monitor();
-        var unavailable = new SyntheticEmbeddingGenerator(false);
+        var unavailable = new SyntheticEmbeddingGenerator(available: false, reject: _ => rejected);
         var tasks = new AiTaskEmbeddings(
             unavailable, new Spending(database, options, TimeProvider.System), options);
 
@@ -467,6 +575,15 @@ public sealed class DocumentSearchTests
             .SearchAsync(new() { Text = "calibration" }, Session(owner), Ct));
         Assert.Equal(document.Id, hit.DocumentId);
         Assert.Equal(1, unavailable.Calls);
+    }
+
+    static (DocumentEmbeddingIndex, DocumentEmbeddingWarmer) EmbeddingServices(
+        TestDatabase database, IEmbeddingGenerator<string, Embedding<float>> generator, TimeProvider clock)
+    {
+        var options = new Monitor();
+        var tasks = new AiTaskEmbeddings(generator, new Spending(database, options, clock), options);
+        var index = new DocumentEmbeddingIndex(database, tasks, clock);
+        return (index, new DocumentEmbeddingWarmer(index, clock, new(), NullLogger<DocumentEmbeddingWarmer>.Instance));
     }
 
     static async Task<Account> AddAccountAsync(KennyDb db, string name, bool admin = false)
@@ -522,7 +639,7 @@ public sealed class DocumentSearchTests
         public IDisposable? OnChange(Action<KennyOptions, string?> listener) => null;
     }
 
-    sealed class SyntheticEmbeddingGenerator(bool available = true)
+    sealed class SyntheticEmbeddingGenerator(bool available = true, Func<string[], bool>? reject = null)
         : IEmbeddingGenerator<string, Embedding<float>>
     {
         public int Calls { get; private set; }
@@ -534,8 +651,11 @@ public sealed class DocumentSearchTests
         {
             ArgumentNullException.ThrowIfNull(values);
             Calls++;
+            var input = values.ToArray();
+            if (reject?.Invoke(input) == true)
+                return Task.FromResult(new GeneratedEmbeddings<Embedding<float>>([new Embedding<float>(new float[1])]));
             return Task.FromResult(available
-                ? new GeneratedEmbeddings<Embedding<float>>(values.Select(value =>
+                ? new GeneratedEmbeddings<Embedding<float>>(input.Select(value =>
                     new Embedding<float>(Vector(value).ToArray()) { ModelId = options?.ModelId }))
                 : new GeneratedEmbeddings<Embedding<float>>());
         }

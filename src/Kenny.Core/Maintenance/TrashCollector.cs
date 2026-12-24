@@ -54,7 +54,8 @@ public sealed partial class TrashCollector(
         if (confirmation != Confirmation || caller is null)
             return new(TrashCollectionStatus.Refused);
 
-        using var operation = operationGate.TryBeginMaintenance();
+        using var operation = await operationGate.BeginMaintenanceAsync(TimeSpan.FromSeconds(10), time, cancellationToken)
+            .ConfigureAwait(false);
         if (operation is null)
             return new(TrashCollectionStatus.Busy);
         var lease = leaseAccessor.Current;
