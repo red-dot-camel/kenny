@@ -229,7 +229,7 @@ Decision 29. Deleting a document is two steps: its owner moves it to a trash, an
 - Copies can remain in retained job folders, in an original still used by a job, in external Paperless exports and in backups. Retained correction rules can include values or reasons taken from a document. Research workspaces can retain document IDs; import checkpoints retain source IDs and digests, not document content.
 - The log holds counts, durations and exception type names only.
 
-The lock keeps out every current Kenny process: uploads, the job runner, filing, the thumbnail warmer, the import and the web pages work under the operation gate, and every process holds the shared database lease. Older Kenny versions and external tools, including the [recovery rehearsal](#local-recovery-rehearsal), do not take the lock; stop them first. Do not run a garbage collection between the nightly database dump and the file backup ([deployment](#deployment-on-the-nas)).
+The operation gate keeps out work in this process, including uploads, the job runner, filing, import and web requests. Active foreground work makes collection report Busy immediately without interrupting background work. Otherwise the gate blocks new work, asks the thumbnail and embedding warmers to stop their current work and waits up to 10 seconds for them to leave. If they do not leave in time, collection reports Busy and reopens the gate. Interrupted thumbnail work is picked up by a fresh sweep. Every Kenny process holds a shared database lease, so the exclusive database lock also keeps out other current Kenny processes. Older Kenny versions and external tools, including the [recovery rehearsal](#local-recovery-rehearsal), do not take the lock; stop them first. Do not run a garbage collection between the nightly database dump and the file backup ([deployment](#deployment-on-the-nas)).
 
 ## Hybrid archive retrieval
 
@@ -248,7 +248,9 @@ without vectors, and indexes them under the operation gate. This covers new fili
 embedding model without touching the capture critical path. Provider-wide unavailability (including a missing key or
 exhausted budget) stops the sweep until the next interval. A rejected document is deferred in memory for five minutes,
 doubling after each rejection up to 24 hours; it does not occupy a place in the pending batch or hold up other documents.
-Successful indexing clears the delay, and a restart forgets it. Documents removed or trashed during a sweep are skipped.
+Successful indexing clears the delay, and a restart forgets it. Maintenance cancels the current indexing work; the warmer
+queries again after maintenance without counting the interruption as a rejection or deferring the document. Documents removed
+or trashed during a sweep are skipped. The spending reservation for an interrupted request stays counted because its outcome is unknown.
 
 `DocumentSearch` first applies `DocumentReader`'s account, current security stamp and owner/household access check plus the exact
 same metadata filters and optional selected-document IDs. Only that visible scope may enter classic or similarity ranking, and
@@ -818,8 +820,10 @@ Erasing the `costs` rows also erases request history, but the amount spent on th
 aggregate guard on every account. Paid requests cannot use the reset to exceed the configured daily limit. The floor has
 no provider, job or request IDs, is never logged, expires at local midnight, and is removed only with the account.
 
-Kenny refuses a reset while work is active or another Kenny process holds its shared database lease; retry after the work
-finishes and stop other processes. Older Kenny versions and external tools do not take the lease and must also be stopped.
+Kenny refuses a reset immediately while foreground work is active. Otherwise it asks the thumbnail and embedding warmers to
+stop and waits up to 10 seconds for them to leave, as for [garbage collection](#trash-and-garbage-collection). A timeout or
+another Kenny process holding its shared database lease still makes the reset report Busy; retry after the work finishes and
+stop other processes. Older Kenny versions and external tools do not take the lease and must also be stopped.
 Changed or unsafe storage paths, links and unexpected entries are refused. File deletion and the database transaction
 cannot be atomic: a failed reset may be incomplete and leaves a pending request. Do not add data until the problem is
 fixed and the reset is successfully retried. A restart also retries a pending request before serving; if recovery fails,

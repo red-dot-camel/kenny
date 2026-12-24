@@ -48,7 +48,8 @@ public sealed partial class DevelopmentReset(
         if (confirmation != Confirmation || caller is null)
             return ResetResult.Refused;
 
-        using var operation = operationGate.TryBeginMaintenance();
+        using var operation = await operationGate.BeginMaintenanceAsync(TimeSpan.FromSeconds(10), time, cancellationToken)
+            .ConfigureAwait(false);
         if (operation is null)
             return ResetResult.Busy;
         var lease = leaseAccessor.Current;

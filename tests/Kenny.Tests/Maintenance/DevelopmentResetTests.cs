@@ -196,6 +196,25 @@ public sealed class DevelopmentResetTests
     }
 
     [Fact]
+    public async Task Reset_waits_for_interrupted_background_work_before_removing_data()
+    {
+        await using var fixture = new Fixture();
+        var admin = await fixture.CreateUserAsync(true);
+        var folder = Path.Combine(fixture.Options.Jobs.Folder, JobFolders.NewId());
+        Directory.CreateDirectory(folder);
+        using var background = await fixture.Gate.EnterBackgroundAsync(Ct);
+
+        var reset = fixture.Reset.ResetAsync(admin, "DELETE DOCUMENTS", Ct);
+
+        Assert.True(background.CancellationToken.IsCancellationRequested);
+        Assert.False(reset.IsCompleted);
+        Assert.True(Directory.Exists(folder));
+        background.Dispose();
+        Assert.Equal(ResetResult.Completed, await reset);
+        Assert.False(Directory.Exists(folder));
+    }
+
+    [Fact]
     public async Task Active_work_refuses_a_reset_without_removing_data()
     {
         await using var fixture = new Fixture();

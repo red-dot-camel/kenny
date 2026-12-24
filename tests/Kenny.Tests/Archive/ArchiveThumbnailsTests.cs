@@ -2,6 +2,7 @@ using ImageMagick;
 using Kenny.Core.Access;
 using Kenny.Core.Archive;
 using Kenny.Core.Documents;
+using Kenny.Core.Maintenance;
 using Kenny.FakeScanner;
 using Kenny.Tests.Data;
 using Microsoft.EntityFrameworkCore;
@@ -145,6 +146,62 @@ public sealed class ArchiveThumbnailsTests
         Assert.Equal(2, Directory.GetFiles(Path.Combine(folder.Path, "thumbnails-v1")).Length);
         await using var verify = database.CreateDbContext();
         Assert.Equal(2, await verify.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Hosted_warming_retries_an_interrupted_thumbnail_after_maintenance()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var blobs = new ArchiveBlobStore(folder.Path);
+        var thumbnails = new ArchiveThumbnails(blobs);
+        var gate = new OperationGate();
+        var started = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var published = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var warmer = new ArchiveThumbnailWarmer(database, blobs, thumbnails, TimeProvider.System, gate,
+            NullLogger<ArchiveThumbnailWarmer>.Instance, GenerateAsync);
+        await using (var db = database.CreateDbContext())
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 42,
+                Username = "synthetic",
+                NormalizedUsername = "SYNTHETIC",
+                DisplayName = "Synthetic",
+                SecurityStamp = "test",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        await FileAsync(new DocumentWriter(database, blobs, TimeProvider.System), 1);
+        // The first sweep must retry the preview itself, not consume a duplicate filing notification.
+        Assert.True(blobs.TryTakeThumbnail(out _));
+
+        await warmer.StartAsync(Ct);
+        try
+        {
+            var digest = await started.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            using (var maintenance = await gate.BeginMaintenanceAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Ct))
+            {
+                Assert.NotNull(maintenance);
+                Assert.False(published.Task.IsCompleted);
+                Assert.False(thumbnails.Exists(digest));
+            }
+            await published.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            Assert.True(thumbnails.Exists(digest));
+        }
+        finally
+        {
+            await warmer.StopAsync(Ct);
+        }
+
+        async Task<byte[]> GenerateAsync(string digest, CancellationToken cancellationToken)
+        {
+            if (started.TrySetResult(digest))
+                await new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task.WaitAsync(cancellationToken);
+            var image = await thumbnails.GetAsync(digest, cancellationToken);
+            published.SetResult();
+            return image;
+        }
     }
 
     [Fact]
