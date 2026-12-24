@@ -18,7 +18,7 @@ Kenny builds, runs and is tested **locally**; the Docker image is built locally 
 
 ```bash
 docker compose -f deploy/dev/compose.yml up -d --wait   # development database
-dotnet build && dotnet test && dotnet format --verify-no-changes
+dotnet build && dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-namespace "Kenny.Tests.Jobs*"   # only the area you changed
 dotnet watch --project src/Kenny.Web                    # with the fake scanner: dotnet run --project tools/Kenny.FakeScanner
 ```
 
@@ -65,6 +65,8 @@ The `.editorconfig` and the analyzers enforce formatting and most style; `dotnet
 
 - xUnit v3. Test names describe behaviour: `Accept_is_refused_for_a_job_that_is_not_in_review_or_has_no_draft`.
 - Unit tests do not touch the network or real services: the fake scanner (in-process), WireMock.Net for Mistral, the in-process fake Paperless (`tests/Kenny.Tests/Paperless/FakePaperless.cs`), temporary folders for jobs. Database tests use the PostgreSQL that Testcontainers starts for the test run (`tests/Kenny.Tests/Data/PostgresFixture.cs`), each in a database of its own; they skip with a clear message when Docker is missing.
+- Run only the tests a change needs, at every stage: locally the changed area, in CI the fast suite on feature pull requests, and the full suite plus the image test only on the release pull request into `main` and at publishing ([docs/development.md](docs/development.md#build-test-run)).
+- With rootless Docker (the workstation), database tests need `DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock` and `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/user/$(id -u)/docker.sock` in the environment; keep Ryuk enabled. Without them Testcontainers mounts the missing `/var/run/docker.sock` into Ryuk and every database test fails with `invalid mount config for type "bind"` (see [docs/development.md](docs/development.md#build-test-run)).
 - Tests that need `ocrmypdf` or `tesseract` skip with a clear message when the tool is missing; the container smoke test covers them in the image.
 - Every bug fix comes with a test that fails without it.
 - Synthetic data only. Parity fixtures for the OmNom rules are generated from OmNom's functions ([docs/development.md](docs/development.md#parity-fixtures)). Add a case to `tests/Kenny.Tests/Rules/Parity/cases.json` for every rule change, regenerate, and commit `expected.json` with it.
@@ -75,7 +77,7 @@ Every major development step (a feature, a redesign, a migration, a non-trivial 
 
 1. **Issue first.** `gh issue create` with a short imperative title, the problem, the intended change and a checklist of acceptance criteria. One deliverable per issue. Private data stays out of issues as it does everywhere else.
 2. **Branch linked to the issue.** `gh issue develop <n> --base dev --name <type>/<n>-<slug> --checkout`, where `<type>` is `feature`, `fix` or `docs` and the slug is a few lowercase words, such as `feature/42-review-side-by-side`. This creates the branch on GitHub, links it to the issue and checks it out locally. Start from an up-to-date `dev` (`git pull --ff-only origin dev`). Do not switch branches while uncommitted work would be lost.
-3. **Work on the branch** in small commits. Commit messages: an English subject in the imperative, at most 72 characters, a blank line, then what and why. Before asking to commit: `dotnet build` without warnings, `dotnet test` green, `dotnet format --verify-no-changes` clean, docs updated, and the diff reviewed for private data.
+3. **Work on the branch** in small commits. Commit messages: an English subject in the imperative, at most 72 characters, a blank line, then what and why. Before asking to commit: `dotnet build` without warnings, the tests of the changed area green (not the whole suite; the Docker-backed `Kenny.Tests.Data` namespace only when you touched the database, a migration or a query), `dotnet format --verify-no-changes` clean, docs updated, and the diff reviewed for private data.
 4. **Pull request.** `gh pr create --base dev --fill` with a body that summarises what and why, lists what was verified (tests, fake scanner, development Paperless) and ends with `Closes #<n>` so the merge closes the issue. Address review comments on the same branch.
 5. **Merge** with `gh pr merge <pr> --merge --delete-branch`, then `git switch dev && git pull --ff-only origin dev`.
 

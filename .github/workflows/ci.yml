@@ -2,19 +2,21 @@ name: CI
 
 on:
   pull_request:
-    paths-ignore: ["**/*.md"]
-  push:
-    branches: [main]
-    paths-ignore: ["**/*.md"]
+    paths-ignore: ["**/*.md", "docs/**", ".vscode/**"]
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   build:
     name: Build
     uses: ./.github/workflows/build.yml
+    with:
+      # Only a release pull request into main gets the full suite and the image; feature pull requests get the fast one.
+      full: ${{ github.base_ref == 'main' }}
+      pull-request: ${{ github.event.pull_request.number }}
