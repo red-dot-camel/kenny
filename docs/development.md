@@ -121,7 +121,7 @@ dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
   --filter-not-class Kenny.Tests.Live.LiveMistralTests
 ```
 
-GitHub Actions runs only what the change needs. A pull request into `dev` gets the fast suite (everything except the Docker-backed `Kenny.Tests.Data` namespace and the live test); the database tests, the OCR tools and the release-promotion tests run when the changed files can affect them; Markdown, `docs/` and `.vscode/` changes run nothing. The full test project and the production image build and test run only for the release pull request into `main` and again at publishing; see [deployment.md](deployment.md#github-actions). Pushes to `dev` and `main` run nothing: their pull requests were already tested.
+GitHub Actions runs only what the change needs. A pull request into `dev` gets the fast suite (everything except the Docker-backed `Kenny.Tests.Data` namespace and the live test); the database tests and the release-promotion tests run when the changed files can affect them; Markdown, `docs/` and `.vscode/` changes run nothing. The full test project and the production image build and test run only for the release pull request into `main` and again at publishing; see [deployment.md](deployment.md#github-actions). Pushes to `dev` and `main` run nothing: their pull requests were already tested.
 
 ### Logging
 

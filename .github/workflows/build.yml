@@ -50,12 +50,10 @@ jobs:
           [[ "$FULL" == true || -z "$PR" ]] || files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')
           flag() { [[ "$FULL" == true || -z "$PR" ]] || grep -Eq "$1" <<<"$files" && echo true || echo false; }
           {
-            echo "ocr=$(flag '^(src/Kenny\.Core/(Ocr|Imaging)/|tests/Kenny\.Tests/(Ocr|Imaging)/|Dockerfile|deploy/smoke-test\.sh|Directory\.Packages\.props)')"
             echo "database=$(flag '^(src/Kenny\.Core/(Data|Documents|Archive|Research|Maintenance)/|tests/Kenny\.Tests/(Data|Research|Maintenance)/|Directory\.Packages\.props|global\.json)')"
             echo "promotion=$(flag '^(tools/(promote-release\.py|release-promotion-requirements\.txt)|tests/test_release_promotion\.py|\.github/workflows/)')"
           } >> "$GITHUB_OUTPUT"
-      - name: Install OCR and PDF tools
-        if: steps.scope.outputs.ocr == 'true'
+      - name: Install OCR and PDF tools # also provide the fonts the synthetic-page tests render with
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \

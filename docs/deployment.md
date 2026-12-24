@@ -57,7 +57,7 @@ tools/image-test/run.sh /tmp/kenny.tar local "$(git rev-parse HEAD)"
 | --- | --- | --- |
 | [ci.yml](../.github/workflows/ci.yml) | Pull requests; not for changes only in Markdown, `docs/` or `.vscode/` | Calls `build.yml`: the full run for pull requests into `main`, the fast run otherwise; publishes nothing |
 | [publish.yml](../.github/workflows/publish.yml) | A published GitHub release | Checks tag and commit, calls `build.yml`, publishes the tested image, then proposes stable releases in an infrastructure PR |
-| [build.yml](../.github/workflows/build.yml) | Called by the two above | Fast run: build and the tests the changed files need (the Docker database tests, OCR tools and promotion tests only when affected). Full run (release pull request, publishing): all tests except the paid live one, image build and image test |
+| [build.yml](../.github/workflows/build.yml) | Called by the two above | Fast run: build and the tests the changed files need (the Docker database tests and promotion tests only when affected). Full run (release pull request, publishing): all tests except the paid live one, image build and image test |
 
 - Only GitHub-hosted runners. The built-in `GITHUB_TOKEN` reads Kenny; only the publishing job has `packages: write`.
   The separate promotion job has `packages: read` for immutable image metadata and uses a short-lived,
