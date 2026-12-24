@@ -234,29 +234,33 @@ The lock keeps out every current Kenny process: uploads, the job runner, filing,
 ## Hybrid archive retrieval
 
 Q1 keeps classic search as the no-embedding and provider-unavailable fallback. `DocumentEmbeddingIndex` may index one visible
-document without joining the capture critical path: it sends its title/summary and every engine's page text through the
-replaceable `IEmbeddingGenerator<string, Embedding<float>>`, then atomically replaces that model's sources for the document.
+document without joining the capture critical path: it sends its title/summary and every engine's nonblank page text through
+the replaceable `IEmbeddingGenerator<string, Embedding<float>>`. Requests are capped at 16,000 UTF-16 code units in total.
+A longer source is cut at that limit without splitting a surrogate pair; only the document ID and lengths are logged.
+That model's sources for the document are replaced in one transaction only after every batch succeeds.
 The generated values contain no original text. Each `document_embeddings` row records the stable document/page source, OCR engine,
 document revision, provider model and a fixed 1024-element pgvector. A `hnsw` index uses cosine distance. Missing keys, local
 providers and an exhausted daily budget do not produce an indexing failure or make classic retrieval unavailable.
 
 `DocumentEmbeddingWarmer` is a hosted service that keeps the vectors current. Every minute it asks `DocumentEmbeddingIndex` for
-documents outside the trash that lack a current-model metadata vector for their revision, or that have page texts without
-vectors, and indexes them under the operation gate. This covers new filings, imports, corrections and a changed embedding
-model without touching the capture critical path. A sweep stops at the first document that yields no vectors (no key or an
-exhausted daily budget) and retries on the next interval; a database or HTTP failure is logged without content and retried.
+documents outside the trash that lack a current-model metadata vector for their revision, or that have nonblank page texts
+without vectors, and indexes them under the operation gate. This covers new filings, imports, corrections and a changed
+embedding model without touching the capture critical path. Provider-wide unavailability (including a missing key or
+exhausted budget) stops the sweep until the next interval. A rejected document is deferred in memory for five minutes,
+doubling after each rejection up to 24 hours; it does not occupy a place in the pending batch or hold up other documents.
+Successful indexing clears the delay, and a restart forgets it. Documents removed or trashed during a sweep are skipped.
 
 `DocumentSearch` first applies `DocumentReader`'s account, current security stamp and owner/household access check plus the exact
 same metadata filters and optional selected-document IDs. Only that visible scope may enter classic or similarity ranking, and
 metadata embeddings from older document revisions are ignored. The two best-per-document rank lists are combined with reciprocal
 rank fusion (constant 60). A classic hit keeps its highlighted R1 passage; a similarity-only hit cites the matching page and a
 plain-text excerpt. Missing embeddings never trigger a paid query-embedding request. If no vectors exist, or query generation
-is unavailable, the result is the unchanged classic page, including its explicit date/title sorting and paging.
+is unavailable or rejected, the result is the unchanged classic page, including its explicit date/title sorting and paging.
 
 Mistral embeddings use `/v1/embeddings` and `mistral-embed`; tests inject a synthetic generator and never make paid calls.
-Embedding token usage and estimated cost use the same atomic daily spending ledger and limit as OCR and chat. Content is never
-stored in the task/cost record or logged. - Embedding generation is injectable through Microsoft.Extensions.AI so a local provider
-can replace Mistral without changing retrieval.
+Embedding token usage and estimated cost use the same atomic daily spending ledger and limit as OCR and chat. An HTTP error
+status or missing key releases the reservation; a timeout, lost connection or unreadable or invalid success response leaves
+it counted. Content is never stored in the task/cost record or logged.
 
 ## Ask Kenny with cited evidence
 
