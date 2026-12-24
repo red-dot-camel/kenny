@@ -67,6 +67,31 @@ public sealed class MetadataAnalyzerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_source_import_records_source_provenance_without_creating_a_job()
+    {
+        _mistral.Chat(Ok(MistralMock.ValidReply));
+        await using var kenny = await Kenny();
+        var owner = await kenny.TestUserAsync();
+
+        var result = await kenny.Analyzer.AnalyseAsync(
+            AiTaskSource.ForSource("paperless:synthetic", "42", 1), owner.Id,
+            "paperless:synthetic:42:1", Ocr, Ct);
+
+        Assert.Null(result.Problem);
+        await using var db = kenny.Database();
+        var task = await db.AiTaskRuns.SingleAsync(Ct);
+        Assert.Null(task.JobId);
+        Assert.Null(task.DocumentId);
+        Assert.Equal("paperless:synthetic", task.Source);
+        Assert.Equal("42", task.SourceItemId);
+        Assert.Equal(1, task.SourcePart);
+        var cost = await db.Costs.SingleAsync(Ct);
+        Assert.Equal("paperless:synthetic", cost.Source);
+        Assert.Equal("42", cost.SourceItemId);
+        Assert.Equal(1, cost.SourcePart);
+    }
+
+    [Fact]
     public async Task Request_carries_omnoms_settings_the_prompt_and_the_ocr_as_data()
     {
         _mistral.Chat(Ok(MistralMock.ValidReply));

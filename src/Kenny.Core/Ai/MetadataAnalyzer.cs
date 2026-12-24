@@ -31,12 +31,41 @@ public sealed partial class MetadataAnalyzer(
     const string TaskName = "metadata-proposal";
     const string CheckVersion = "review-1";
 
-    public async Task<AnalysisResult> AnalyseAsync(string jobId, string ocrText, CancellationToken cancellationToken)
+    public Task<AnalysisResult> AnalyseAsync(string jobId, string ocrText, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
+        return AnalyseAsync(
+            AiTaskSource.ForJob(jobId),
+            jobId,
+            ocrText,
+            token => corrections.GetForJobAsync(jobId, ocrText, token),
+            cancellationToken);
+    }
+
+    /// <summary>Runs a source-attributed proposal for an archive import owned by an enabled Kenny account.</summary>
+    public Task<AnalysisResult> AnalyseAsync(
+        AiTaskSource source, int ownerId, string sourceLabel, string ocrText, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceLabel);
+        return AnalyseAsync(
+            source,
+            sourceLabel,
+            ocrText,
+            token => corrections.GetForOwnerAsync(ownerId, ocrText, token),
+            cancellationToken);
+    }
+
+    async Task<AnalysisResult> AnalyseAsync(
+        AiTaskSource source,
+        string logId,
+        string ocrText,
+        Func<CancellationToken, Task<CorrectionProposalSupport>> supportAsync,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(ocrText);
         var task = await tasks.StartAsync(
-            new AiTaskDefinition(TaskName, AiTaskSource.ForJob(jobId), MetadataPrompt.Version, CheckVersion),
+            new AiTaskDefinition(TaskName, source, MetadataPrompt.Version, CheckVersion),
             cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(ocrText))
         {
@@ -59,7 +88,7 @@ public sealed partial class MetadataAnalyzer(
         AnalysisProblem problem = AnalysisProblem.Unreachable;
         try
         {
-            var support = await corrections.GetForJobAsync(jobId, ocrText, cancellationToken).ConfigureAwait(false);
+            var support = await supportAsync(cancellationToken).ConfigureAwait(false);
             var tags = await tagStore.CatalogAsync(cancellationToken).ConfigureAwait(false);
             for (var attempt = 1; attempt <= Attempts; attempt++)
             {
@@ -96,7 +125,7 @@ public sealed partial class MetadataAnalyzer(
 
                 if (answer.FinishReason == "length")
                 {
-                    LogTokenLimit(jobId, limit);
+                    LogTokenLimit(logId, limit);
                     if (limit == LargerTokenLimit)
                     {
                         await CompleteAsync(task, AiTaskState.Failed, AnalysisProblem.TokenLimit, [], cancellationToken).ConfigureAwait(false);
@@ -114,10 +143,10 @@ public sealed partial class MetadataAnalyzer(
                     {
                         var checks = Provenance(Reviewer.Review(ModelReply.Parse(json!), ocrText, context, tags), support);
                         await CompleteAsync(task, AiTaskState.Succeeded, (AnalysisProblem?)null, checks, cancellationToken).ConfigureAwait(false);
-                        LogAnalysed(jobId, requests, usage.PromptTokens, usage.CompletionTokens, cost);
+                        LogAnalysed(logId, requests, usage.PromptTokens, usage.CompletionTokens, cost);
                         return new AnalysisResult(json, null, usage, cost, requests);
                     }
-                    LogFormatError(jobId, attempt);
+                    LogFormatError(logId, attempt);
                     problem = AnalysisProblem.InvalidReply;
                 }
                 else if (answer.Failure == ChatFailure.NoText)
@@ -154,7 +183,7 @@ public sealed partial class MetadataAnalyzer(
                     await Task.Delay(timings.ChatRetryStep * attempt + TimeSpan.FromSeconds(random.NextDouble()), time, cancellationToken).ConfigureAwait(false);
             }
             await CompleteAsync(task, AiTaskState.Failed, problem, [], cancellationToken).ConfigureAwait(false);
-            LogFailed(jobId, problem, requests);
+            LogFailed(logId, problem, requests);
             return new AnalysisResult(null, problem, usage, cost, requests);
         }
         catch (OperationCanceledException)

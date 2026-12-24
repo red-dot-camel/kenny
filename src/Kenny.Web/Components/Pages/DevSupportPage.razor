@@ -20,6 +20,18 @@
             <h2>@Text["DevSupport.ImportHeading"]</h2>
             <p class="mt-4">@Text["DevSupport.ImportIntro"]</p>
             <p class="muted mt-2">@Text["DevSupport.ImportHint"]</p>
+            <label class="mt-4 flex items-start gap-2" for="ai-refresh">
+                <input id="ai-refresh" class="mt-1" type="checkbox" @bind="_aiRefresh"
+                       disabled="@(_busy || _status.State == DevPaperlessImportState.Running || _status.Result is not null)" />
+                <span>
+                    <strong>@Text["DevSupport.AiRefresh"]</strong>
+                    <span class="muted block">@Text["DevSupport.AiRefreshHint"]</span>
+                </span>
+            </label>
+            @if (_aiRefresh)
+            {
+                <p class="alert mt-3">@Text["DevSupport.AiRefreshCost"]</p>
+            }
             <div class="mt-4 flex flex-wrap gap-2">
                 <button type="button" class="btn btn-primary" @onclick="StartAsync"
                         disabled="@(_busy || _status.State == DevPaperlessImportState.Running)">@Text["DevSupport.ImportDocuments"]</button>
@@ -65,6 +77,7 @@
 
     DevPaperlessImportStatus _status = new(DevPaperlessImportState.Idle);
     bool _busy;
+    bool _aiRefresh;
     ResetResult? _resetResult;
     string _confirmation = "";
 
@@ -72,6 +85,7 @@
     {
         DevPaperlessImportState.Idle => Text["DevSupport.Status.Ready"],
         DevPaperlessImportState.Running => Text["DevSupport.Status.Running"],
+        DevPaperlessImportState.Paused => Text.Format("DevSupport.Status.Paused", PauseProblem),
         DevPaperlessImportState.Completed => Text["DevSupport.Status.Completed"],
         DevPaperlessImportState.InvalidTarget => Text["DevSupport.Status.InvalidTarget"],
         DevPaperlessImportState.Unauthorized => Text["DevSupport.Status.Unauthorized"],
@@ -102,6 +116,11 @@
         return state is null ? null : KennyClaims.SignedIn(state.User);
     }
 
+    string PauseProblem => _status.Result?.Checkpoints
+        .Where(checkpoint => !string.IsNullOrWhiteSpace(checkpoint.Problem))
+        .Select(checkpoint => checkpoint.Problem)
+        .FirstOrDefault() ?? "paused";
+
     async Task StartAsync()
     {
         if (_busy || ResetCircuit.IsStale)
@@ -109,7 +128,8 @@
         _busy = true;
         try
         {
-            var state = await Import.StartAsync(await UserAsync(), CancellationToken.None);
+            var mode = _aiRefresh ? PaperlessImportMode.AiMetadata : PaperlessImportMode.Exact;
+            var state = await Import.StartAsync(await UserAsync(), mode, CancellationToken.None);
             _status = new(state);
         }
         finally
@@ -127,6 +147,8 @@
         try
         {
             _status = await Import.GetAsync(await UserAsync(), CancellationToken.None);
+            if (_status.Result is { } result)
+                _aiRefresh = result.Mode == PaperlessImportMode.AiMetadata;
         }
         finally
         {

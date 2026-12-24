@@ -56,6 +56,9 @@ public sealed class Spending(IDbContextFactory<KennyDb> databases, IOptionsMonit
         {
             JobId = source.JobId,
             DocumentId = source.DocumentId,
+            Source = source.Source,
+            SourceItemId = source.SourceItemId,
+            SourcePart = source.SourcePart,
             TaskRunId = taskRunId,
             Provider = provider,
             Model = model,

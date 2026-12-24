@@ -159,6 +159,13 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     /// <summary>The values set in the review (<see cref="Jobs.ReviewDraft"/>); stays in the job folder only.</summary>
     public const string ReviewDraft = "review.json";
 
+    /// <summary>Private original used while an external import item is being enriched.</summary>
+    public const string ImportOriginal = "import-original.bin";
+    /// <summary>Digest that ties private enrichment work to the verified source original.</summary>
+    public const string ImportSourceDigest = "import-source.sha256";
+    /// <summary>Non-content OCR outcome used to avoid repeating an uncertain provider request.</summary>
+    public const string ImportMistralState = "ocr-mistral-state.txt";
+
     /// <summary>Deletes one job file if it exists.</summary>
     public void Remove(string jobId, string name)
     {
@@ -247,7 +254,7 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     [GeneratedRegex("^[0-9a-f]{32}$")]
     private static partial Regex IdPattern();
 
-    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|original\.pdf|ai-(reply|tags-reply)\.json|review\.json|ocr-(tesseract|mistral|embedded)(-pages\.json|\.txt))$")]
+    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|original\.pdf|import-original\.bin|import-source\.sha256|ocr-mistral-state\.txt|ai-(reply|tags-reply)\.json|review\.json|ocr-(tesseract|mistral|embedded)(-pages\.json|\.txt))$")]
     private static partial Regex FileName();
 
     [GeneratedRegex(@"^page-(\d{3,})\.(jpg|png|pdf|bin)$")]

@@ -461,9 +461,16 @@ documents**, and use **Refresh status**. Kenny first compares the export with th
 permission or mismatch stops filing. An unavailable export means the configured directory, `manifest.json` or an
 original cannot be read. The page shows mapping issues without source values.
 
+Leave **Rerun Kenny OCR and replace metadata with AI** off for an exact migration. Select it only for the explicitly
+separate AI-refresh rehearsal. That mode supports PDF, JPEG and PNG originals, runs Kenny's configured OCR, and
+automatically applies only locally valid title, summary, date, correspondent and document-type proposals. Imported
+tags and supported custom fields stay exactly as mapped; the tag model is not called. It can make paid OCR and chat
+requests for every document and run for hours. The normal development daily spending limit remains in force.
+
 The import belongs to the signed-in Kenny administrator. After a failure or restart, use the same account and the
-same unchanged export and select **Import documents** again; completed checkpoints are not duplicated. A different
-export is rejected once this import is prepared. Import behavior and limitations are in
+same policy and unchanged export and select **Import documents** again; completed checkpoints are not duplicated.
+After the daily limit pauses an AI-refresh run, start it again on a later day with the same checkbox state. A
+different export or policy is rejected once this import is prepared. Import behavior and limitations are in
 [design.md](design.md#development-paperless).
 
 #### Reset development documents

@@ -16,4 +16,13 @@ public sealed record AiTaskSource(
 
     public static AiTaskSource ForDocument(Guid documentId) =>
         documentId == Guid.Empty ? throw new ArgumentException("The document ID is empty.", nameof(documentId)) : new AiTaskSource(DocumentId: documentId);
+
+    /// <summary>Identifies one item and part in an external source archive.</summary>
+    public static AiTaskSource ForSource(string source, string itemId, int part)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        ArgumentOutOfRangeException.ThrowIfLessThan(part, 1);
+        return new(Source: source, SourceItemId: itemId, SourcePart: part);
+    }
 }
