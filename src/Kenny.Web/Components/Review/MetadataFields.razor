@@ -1,3 +1,4 @@
+@inject DateDisplay Dates
 <div class="mt-5 space-y-5">
     <div>
         <label for="title" class="label block font-medium">@Text["Snapshot.Title"]</label>
@@ -174,10 +175,19 @@
                 <label for="@id" class="label block font-medium">@field.Name</label>
                 <button type="button" data-removes-value="field" class="text-sm font-semibold" aria-label="@Text.Format("Metadata.RemoveNamed", field.Name)" @onclick="() => RemoveFieldAsync(field)">@Text["Common.Remove"]</button>
             </div>
-            <input id="@id" @ref="_fieldInputs[field.Name]" class="@InputClass(id, "w-full")" value="@field.Value"
-                   aria-invalid="@AriaInvalid(id)" aria-describedby="@ErrorDescription(id)"
-                   @oninput="e => SetTextAsync(e, v => field.Value = v, true)" @onchange="e => SetTextAsync(e, v => field.Value = v, false)"
-                   placeholder="@(FieldHint?.Invoke(field.Name) ?? "")" />
+            @if (IsDateField(field))
+            {
+                <input id="@id" @ref="_fieldInputs[field.Name]" class="@InputClass(id, "w-full")" value="@Dates.FromIso(field.Value)" inputmode="numeric"
+                       aria-invalid="@AriaInvalid(id)" aria-describedby="@ErrorDescription(id)" placeholder="@Dates.DatePattern"
+                       @onchange="e => SetTextAsync(e, v => field.Value = Dates.ToIso(v), false)" />
+            }
+            else
+            {
+                <input id="@id" @ref="_fieldInputs[field.Name]" class="@InputClass(id, "w-full")" value="@field.Value"
+                       aria-invalid="@AriaInvalid(id)" aria-describedby="@ErrorDescription(id)"
+                       @oninput="e => SetTextAsync(e, v => field.Value = v, true)" @onchange="e => SetTextAsync(e, v => field.Value = v, false)"
+                       placeholder="@(FieldHint?.Invoke(field.Name) ?? "")" />
+            }
             @SourceLink("field-" + field.Name)
             @Errors(id)
             <ReviewSuggestion Checks="@(HeldBackFor?.Invoke(TargetKind.Field, field.Name) ?? [])" OnUse="UseSuggestionAsync" />
@@ -276,6 +286,8 @@
             if (!_removed.Contains(FieldKey(field.Name)) && (!string.IsNullOrWhiteSpace(field.Value) || HasSuggestion(TargetKind.Field, field.Name)))
                 _shown.Add(FieldKey(field.Name));
     }
+
+    bool IsDateField(DraftField field) => FieldHint?.Invoke(field.Name) == "YYYY-MM-DD";
 
     static string FieldKey(string name) => "field:" + name;
     bool HasSuggestion(TargetKind kind, string? name) => HeldBackFor?.Invoke(kind, name).Any() == true;
