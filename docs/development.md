@@ -222,7 +222,7 @@ Archive originals and derivatives use `Kenny:Archive:Folder` (`data/archive` in 
 bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "Mistral API key: " k; printf "%s" "$k" > ~/.config/kenny/mistral_key; echo'
 ```
 
-Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD; decisions 16 and 20); the home page shows today's total. Live requests are allowed on test documents only. Paid checks run only on request: one synthetic page end to end (about 0.004 USD), and the [default tags](design.md#tags) on synthetic household letters in English and German (about 0.45 USD). Repeat the second one after changing a default tag; `KENNY_LIVE_REPORT=<file>` writes its result per letter:
+Paid Mistral requests stop for the day at 5 USD in development (`Mistral:DailyLimitUsd`; production: 2 USD; decisions 16 and 20); the home page shows today's total. Live requests are allowed on test documents only. Paid checks run only on request: one synthetic page end to end (about 0.004 USD), and the [default tags](design.md#tags) on synthetic household letters in English and German (about 0.45 USD). A third check embeds three synthetic documents with the embedding warmer, compares hybrid with classic search and asks Kenny one cited question (a fraction of a cent for embeddings plus one chat request). Repeat the second one after changing a default tag; `KENNY_LIVE_REPORT=<file>` writes its result per letter:
 
 ```bash
 KENNY_LIVE_MISTRAL=1 dotnet test -- --filter-class Kenny.Tests.Live.LiveMistralTests

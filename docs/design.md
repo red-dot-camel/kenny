@@ -240,6 +240,12 @@ The generated values contain no original text. Each `document_embeddings` row re
 document revision, provider model and a fixed 1024-element pgvector. A `hnsw` index uses cosine distance. Missing keys, local
 providers and an exhausted daily budget do not produce an indexing failure or make classic retrieval unavailable.
 
+`DocumentEmbeddingWarmer` is a hosted service that keeps the vectors current. Every minute it asks `DocumentEmbeddingIndex` for
+documents outside the trash that lack a current-model metadata vector for their revision, or that have page texts without
+vectors, and indexes them under the operation gate. This covers new filings, imports, corrections and a changed embedding
+model without touching the capture critical path. A sweep stops at the first document that yields no vectors (no key or an
+exhausted daily budget) and retries on the next interval; a database or HTTP failure is logged without content and retried.
+
 `DocumentSearch` first applies `DocumentReader`'s account, current security stamp and owner/household access check plus the exact
 same metadata filters and optional selected-document IDs. Only that visible scope may enter classic or similarity ranking, and
 metadata embeddings from older document revisions are ignored. The two best-per-document rank lists are combined with reciprocal
