@@ -313,6 +313,20 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("reserved");
 
+                    b.Property<string>("Source")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceItemId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("source_item_id");
+
+                    b.Property<int?>("SourcePart")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_part");
+
                     b.Property<long?>("TaskRunId")
                         .HasColumnType("bigint")
                         .HasColumnName("task_run_id");
@@ -1699,6 +1713,10 @@ namespace Kenny.Core.Data.Migrations
                     b.Property<int>("ExpectedTagAssignments")
                         .HasColumnType("integer")
                         .HasColumnName("expected_tag_assignments");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer")
+                        .HasColumnName("mode");
 
                     b.Property<int>("OwnerId")
                         .HasColumnType("integer")

@@ -36,6 +36,7 @@ public sealed class DevPaperlessImportTests
         Assert.Equal(DevPaperlessImportState.Running, await runner.StartAsync(admin, Ct));
         var done = await FinishedAsync(runner, admin);
         Assert.Equal(DevPaperlessImportState.Completed, done.State);
+        Assert.Equal(PaperlessImportMode.Exact, done.Result?.Mode);
         Assert.Equal(2, done.Result?.FiledDocuments);
         Assert.True(done.Result?.IsReconciled);
         var matches = await factory.Services.GetRequiredService<DocumentSearch>()

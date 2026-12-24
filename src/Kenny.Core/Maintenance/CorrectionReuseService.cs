@@ -65,6 +65,27 @@ public sealed class CorrectionReuseService(IDbContextFactory<KennyDb> databases,
         return support;
     }
 
+    /// <summary>Returns support using the owner account of a background source-import task.</summary>
+    public async Task<CorrectionProposalSupport> GetForOwnerAsync(
+        int ownerId, string ocrText, CancellationToken cancellationToken,
+        int exampleLimit = DefaultExamples, int ruleLimit = DefaultRules)
+    {
+        ArgumentNullException.ThrowIfNull(ocrText);
+        ValidateLimits(exampleLimit, ruleLimit);
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await db.Database
+            .BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken).ConfigureAwait(false);
+        var account = await db.Accounts.AsNoTracking().SingleOrDefaultAsync(a => a.Id == ownerId && !a.Disabled,
+            cancellationToken).ConfigureAwait(false);
+        if (account is null)
+            return CorrectionProposalSupport.Empty;
+        var caller = new SignedInUser(
+            account.Id, account.Username, account.DisplayName, account.IsAdmin, account.SecurityStamp);
+        var support = await RetrieveAsync(db, caller, ocrText, exampleLimit, ruleLimit, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return support;
+    }
+
     /// <summary>Saves a structured explicit rule for the current account; admin status grants no ownership bypass.</summary>
     public async Task<CorrectionRuleResult> SaveRuleAsync(
         CorrectionRuleDraft draft,

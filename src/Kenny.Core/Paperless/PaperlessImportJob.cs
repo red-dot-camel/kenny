@@ -7,6 +7,7 @@ public sealed class PaperlessImportJob
     public required int OwnerId { get; init; }
     public required string SourceNamespace { get; init; }
     public required string PlanSha256 { get; init; }
+    public PaperlessImportMode Mode { get; init; }
     public PaperlessImportJobState State { get; set; }
     public int ExpectedSourceRows { get; set; }
     public int ExpectedDocuments { get; set; }

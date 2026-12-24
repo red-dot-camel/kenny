@@ -11,18 +11,27 @@ namespace Kenny.Core.Paperless;
 public sealed class PaperlessImporter(
     IDbContextFactory<KennyDb> databases,
     DocumentWriter writer,
-    TimeProvider time)
+    TimeProvider time,
+    IPaperlessImportEnricher? enricher = null)
 {
     readonly PaperlessImportStore _store = new(databases, time);
 
     /// <summary>Prepares or reopens the stable job for this source namespace and exact P2 plan.</summary>
+    public Task<PaperlessImportResult> StartAsync(
+        int ownerId, string sourceNamespace, IPaperlessImportSource source, CancellationToken cancellationToken) =>
+        StartAsync(ownerId, sourceNamespace, source, PaperlessImportMode.Exact, cancellationToken);
+
+    /// <summary>Prepares or reopens a stable job with the selected import policy.</summary>
     public async Task<PaperlessImportResult> StartAsync(
-        int ownerId, string sourceNamespace, IPaperlessImportSource source, CancellationToken cancellationToken)
+        int ownerId, string sourceNamespace, IPaperlessImportSource source, PaperlessImportMode mode,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceNamespace);
+        if (!Enum.IsDefined(mode))
+            throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown Paperless import mode.");
         var plan = PaperlessImportDryRun.Map(source.Export(), sourceNamespace);
-        var id = await _store.PrepareAsync(ownerId, sourceNamespace, plan, Fingerprint(plan), cancellationToken);
+        var id = await _store.PrepareAsync(ownerId, sourceNamespace, plan, mode, Fingerprint(plan, mode), cancellationToken);
         return await _store.ResultAsync(id, cancellationToken);
     }
 
@@ -119,11 +128,22 @@ public sealed class PaperlessImporter(
         }
         var entry = plan.Documents.Single(e =>
             e.Source.ItemId == checkpoint.SourceItemId && e.Source.Part == checkpoint.SourcePart);
-        if ((await writer.LookupAsync(entry.Source, cancellationToken).ConfigureAwait(false)).State
-            == DocumentSourceState.PermanentlyDeleted)
+        var sourceLookup = await writer.LookupAsync(entry.Source, cancellationToken).ConfigureAwait(false);
+        if (sourceLookup.State == DocumentSourceState.PermanentlyDeleted)
         {
             await _store.PermanentlyDeletedAsync(
                 jobId, checkpoint.SourceItemId, checkpoint.SourcePart, cancellationToken).ConfigureAwait(false);
+            return (true, vocabulary);
+        }
+        if (sourceLookup.State == DocumentSourceState.Filed && job.Mode == PaperlessImportMode.AiMetadata)
+        {
+            vocabulary ??= await ResolveVocabularyAsync(plan, cancellationToken);
+            await ReconcileSourceAsync(
+                sourceLookup.DocumentId!.Value, job, entry, vocabulary, cancellationToken).ConfigureAwait(false);
+            await _store.FileAsync(
+                jobId, checkpoint.SourceItemId, checkpoint.SourcePart, sourceLookup.DocumentId.Value, cancellationToken)
+                .ConfigureAwait(false);
+            enricher?.Complete(entry);
             return (true, vocabulary);
         }
         var problem = "execution-failed";
@@ -144,13 +164,57 @@ public sealed class PaperlessImporter(
             problem = "original-hash-mismatch";
             if (actualSha256 != entry.OriginalSha256)
                 throw new InvalidDataException("The original does not match the export digest.");
-            var filing = Filing(job, entry, vocabulary, original.MediaType, content);
-            problem = "filing-invalid";
-            var documentId = await writer.FileAsync(filing, cancellationToken);
-            problem = "reconciliation-mismatch";
-            await ReconcileAsync(documentId, job, entry, vocabulary, cancellationToken);
-            problem = "checkpoint-write-failed";
-            await _store.FileAsync(jobId, checkpoint.SourceItemId, checkpoint.SourcePart, documentId, cancellationToken);
+            PaperlessImportEnrichment? enrichment = null;
+            int? correspondentId = entry.Correspondent is { } correspondent
+                ? vocabulary[(PaperlessImportReport.SourceKind.Correspondent, correspondent)] : null;
+            int? typeId = entry.DocumentType is { } type
+                ? vocabulary[(PaperlessImportReport.SourceKind.DocumentType, type)] : null;
+            if (job.Mode == PaperlessImportMode.AiMetadata)
+            {
+                if (enricher is null)
+                    throw new InvalidOperationException("AI Paperless import enrichment is not registered.");
+                problem = "enrichment-failed";
+                enrichment = await enricher.EnrichAsync(job, entry, original, cancellationToken).ConfigureAwait(false);
+                if (enrichment.Problem == "daily-limit")
+                {
+                    await enrichment.DisposeAsync();
+                    await _store.PauseForAsync(
+                        jobId, checkpoint.SourceItemId, checkpoint.SourcePart, enrichment.Problem, cancellationToken)
+                        .ConfigureAwait(false);
+                    return (false, vocabulary);
+                }
+                if (enrichment.Problem is { } enrichmentProblem)
+                {
+                    await enrichment.DisposeAsync();
+                    problem = enrichmentProblem;
+                    throw new InvalidOperationException(enrichmentProblem);
+                }
+            }
+            Guid documentId;
+            try
+            {
+                if (enrichment is not null)
+                {
+                    (correspondentId, typeId) = await ResolveAiVocabularyAsync(
+                        enrichment.Correspondent, enrichment.DocumentType, cancellationToken).ConfigureAwait(false);
+                    content.Position = 0;
+                }
+                var filing = Filing(
+                    job, entry, vocabulary, original.MediaType, content, enrichment, correspondentId, typeId);
+                problem = "filing-invalid";
+                documentId = await writer.FileAsync(filing, cancellationToken);
+                problem = "reconciliation-mismatch";
+                await ReconcileAsync(documentId, job, entry, vocabulary, filing, cancellationToken);
+                problem = "checkpoint-write-failed";
+                await _store.FileAsync(
+                    jobId, checkpoint.SourceItemId, checkpoint.SourcePart, documentId, cancellationToken);
+            }
+            finally
+            {
+                if (enrichment is not null)
+                    await enrichment.DisposeAsync();
+            }
+            enricher?.Complete(entry);
         }
         catch (OperationCanceledException)
         {
@@ -173,6 +237,15 @@ public sealed class PaperlessImporter(
     public Task<PaperlessImportResult> GetAsync(Guid jobId, CancellationToken cancellationToken) =>
         _store.ResultAsync(jobId, cancellationToken);
 
+    /// <summary>Reattaches status to the prepared job for one owner and source after a process restart.</summary>
+    public async Task<PaperlessImportResult?> GetAsync(
+        int ownerId, string sourceNamespace, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceNamespace);
+        var job = await _store.GetAsync(ownerId, sourceNamespace, cancellationToken).ConfigureAwait(false);
+        return job is null ? null : await _store.ResultAsync(job.Id, cancellationToken).ConfigureAwait(false);
+    }
+
     async Task<(PaperlessImportJob Job, PaperlessImportPlan Plan)> PrepareRunAsync(
         Guid jobId, IPaperlessImportSource source, CancellationToken cancellationToken)
     {
@@ -184,7 +257,7 @@ public sealed class PaperlessImporter(
     static PaperlessImportPlan ValidatedPlan(IPaperlessImportSource source, PaperlessImportJob job)
     {
         var plan = PaperlessImportDryRun.Map(source.Export(), job.SourceNamespace);
-        if (Fingerprint(plan) != job.PlanSha256)
+        if (Fingerprint(plan, job.Mode) != job.PlanSha256)
             throw new InvalidOperationException("The supplied source changed after the import was prepared.");
         return plan;
     }
@@ -257,21 +330,41 @@ public sealed class PaperlessImporter(
         return readId(added);
     }
 
+    async Task<(int? CorrespondentId, int? TypeId)> ResolveAiVocabularyAsync(
+        string? correspondent, string? type, CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        var correspondentId = correspondent is null ? (int?)null : await GetOrAddAsync(
+            db, db.Set<Correspondent>(), correspondent, row => row.Name, row => row.Id,
+            () => new Correspondent { Name = correspondent }, cancellationToken);
+        var typeId = type is null ? (int?)null : await GetOrAddAsync(
+            db, db.Set<DocumentType>(), type, row => row.Name, row => row.Id,
+            () => new DocumentType { Name = type }, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return (correspondentId, typeId);
+    }
+
     static DocumentFiling Filing(PaperlessImportJob job, PaperlessImportPlan.DocumentEntry entry,
-        Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int> vocabulary, string mediaType, Stream content)
+        Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int> vocabulary, string mediaType, Stream content,
+        PaperlessImportEnrichment? enrichment, int? correspondentId, int? typeId)
     {
         if (string.IsNullOrWhiteSpace(mediaType))
             throw new ArgumentException("The source must provide an original media type.");
-        return new(entry.Source, job.OwnerId, entry.Title, [], [
+        var pages = enrichment?.Pages ?? [];
+        var assets = new List<DocumentFiling.Asset>
+        {
             new(DocumentAssetKind.Original, mediaType, content, []),
-        ])
+        };
+        if (enrichment?.ArchivePdf is { } archivePdf)
+            assets.Add(new(DocumentAssetKind.ArchivePdf, "application/pdf", archivePdf,
+                pages.Select(page => new DocumentFiling.AssetPage(page.Number, page.Number)).ToArray()));
+        return new(entry.Source, job.OwnerId, enrichment?.Title ?? entry.Title, pages, assets)
         {
             SourceMetadataJson = JsonSerializer.Serialize(entry.SourceDocument),
-            DocumentDate = entry.Date,
-            CorrespondentId = entry.Correspondent is { } correspondent
-                ? vocabulary[(PaperlessImportReport.SourceKind.Correspondent, correspondent)] : null,
-            TypeId = entry.DocumentType is { } type
-                ? vocabulary[(PaperlessImportReport.SourceKind.DocumentType, type)] : null,
+            Summary = enrichment?.Summary ?? "",
+            DocumentDate = enrichment is null ? entry.Date : enrichment.Date,
+            CorrespondentId = correspondentId,
+            TypeId = typeId,
             TagIds = entry.Tags.Select(id => vocabulary[(PaperlessImportReport.SourceKind.Tag, id)]).ToArray(),
             Fields = entry.Fields.Select(field => new DocumentFiling.Field(
                 vocabulary[(PaperlessImportReport.SourceKind.CustomField, field.Id)],
@@ -280,11 +373,12 @@ public sealed class PaperlessImporter(
     }
 
     async Task ReconcileAsync(Guid documentId, PaperlessImportJob job, PaperlessImportPlan.DocumentEntry entry,
-        Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int> vocabulary, CancellationToken cancellationToken)
+        Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int> vocabulary, DocumentFiling filing,
+        CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
         var document = await db.Documents.AsNoTracking()
-            .Include(d => d.Assets).Include(d => d.Tags).Include(d => d.Fields)
+            .Include(d => d.Assets).Include(d => d.Tags).Include(d => d.Fields).Include(d => d.Pages).ThenInclude(p => p.Texts)
             .SingleAsync(d => d.Id == documentId, cancellationToken);
         var expectedTags = entry.Tags.Select(id => vocabulary[(PaperlessImportReport.SourceKind.Tag, id)]).Order().ToArray();
         var expectedFields = entry.Fields.Select(f =>
@@ -293,12 +387,9 @@ public sealed class PaperlessImporter(
         var original = document.Assets.SingleOrDefault(a => a.Kind == DocumentAssetKind.Original);
         var matches = document.OwnerId == job.OwnerId
             && document.Source == entry.Source.Namespace && document.SourceItemId == entry.Source.ItemId
-            && document.SourcePart == entry.Source.Part && document.Title == entry.Title
-            && document.DocumentDate == entry.Date
-            && document.CorrespondentId == (entry.Correspondent is { } correspondent
-                ? vocabulary[(PaperlessImportReport.SourceKind.Correspondent, correspondent)] : null)
-            && document.TypeId == (entry.DocumentType is { } type
-                ? vocabulary[(PaperlessImportReport.SourceKind.DocumentType, type)] : null)
+            && document.SourcePart == entry.Source.Part && document.Title == filing.Title
+            && document.Summary == filing.Summary && document.DocumentDate == filing.DocumentDate
+            && document.CorrespondentId == filing.CorrespondentId && document.TypeId == filing.TypeId
             && document.SourceMetadataJson is { } metadata
             && JsonSerializer.Deserialize<PaperlessDocument>(metadata) is { } storedSource
             && JsonNode.DeepEquals(JsonSerializer.SerializeToNode(CanonicalSource(storedSource)),
@@ -306,9 +397,45 @@ public sealed class PaperlessImporter(
             && document.Tags.Select(t => t.Id).Order().SequenceEqual(expectedTags)
             && document.Fields.Select(f => new DocumentFiling.Field(f.FieldId, f.Text, f.Date, f.WholeNumber,
                 f.Number, f.Boolean, f.Currency)).OrderBy(f => f.FieldId).SequenceEqual(expectedFields)
-            && document.Assets.Count == 1 && original?.Sha256 == entry.OriginalSha256;
+            && document.Pages.Count == filing.Pages.Count
+            && document.Pages.SelectMany(p => p.Texts.Select(t => (p.Number, p.SourceNumber, t.Engine, t.Text)))
+                .OrderBy(page => page.Number).ThenBy(page => page.Engine)
+                .SequenceEqual(filing.Pages.SelectMany(p =>
+                    p.Texts.Select(t => (p.Number, p.SourceNumber, t.Engine, t.Text)))
+                    .OrderBy(page => page.Number).ThenBy(page => page.Engine))
+            && document.Assets.Count == filing.Assets.Count && original?.Sha256 == entry.OriginalSha256;
         if (!matches)
             throw new InvalidDataException("The filed document does not reconcile with the source plan.");
+    }
+
+    async Task ReconcileSourceAsync(Guid documentId, PaperlessImportJob job, PaperlessImportPlan.DocumentEntry entry,
+        Dictionary<(PaperlessImportReport.SourceKind Kind, int Id), int> vocabulary,
+        CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        var document = await db.Documents.AsNoTracking()
+            .Include(d => d.Assets).Include(d => d.Tags).Include(d => d.Fields)
+            .Include(d => d.Pages).ThenInclude(page => page.Texts)
+            .SingleAsync(d => d.Id == documentId, cancellationToken);
+        var expectedTags = entry.Tags.Select(id => vocabulary[(PaperlessImportReport.SourceKind.Tag, id)]).Order().ToArray();
+        var expectedFields = entry.Fields.Select(f =>
+            new DocumentFiling.Field(vocabulary[(PaperlessImportReport.SourceKind.CustomField, f.Id)],
+                f.Text, f.Date, f.WholeNumber, f.Number, f.Boolean, f.Currency)).OrderBy(f => f.FieldId).ToArray();
+        var matches = document.OwnerId == job.OwnerId
+            && document.Source == entry.Source.Namespace && document.SourceItemId == entry.Source.ItemId
+            && document.SourcePart == entry.Source.Part
+            && document.SourceMetadataJson is { } metadata
+            && JsonNode.DeepEquals(
+                JsonSerializer.SerializeToNode(CanonicalSource(JsonSerializer.Deserialize<PaperlessDocument>(metadata)!)),
+                JsonSerializer.SerializeToNode(CanonicalSource(entry.SourceDocument)))
+            && document.Tags.Select(t => t.Id).Order().SequenceEqual(expectedTags)
+            && document.Fields.Select(f => new DocumentFiling.Field(f.FieldId, f.Text, f.Date, f.WholeNumber,
+                f.Number, f.Boolean, f.Currency)).OrderBy(f => f.FieldId).SequenceEqual(expectedFields)
+            && document.Assets.SingleOrDefault(a => a.Kind == DocumentAssetKind.Original)?.Sha256 == entry.OriginalSha256
+            && document.Assets.Any(a => a.Kind == DocumentAssetKind.ArchivePdf)
+            && document.Pages.Count > 0 && document.Pages.All(page => page.Texts.Count > 0);
+        if (!matches)
+            throw new InvalidDataException("The existing source document does not reconcile with the source plan.");
     }
 
     static bool IsBlocking(PaperlessImportReport.Issue issue) =>
@@ -322,13 +449,14 @@ public sealed class PaperlessImporter(
         Notes = document.Notes.Order(StringComparer.Ordinal).ToArray(),
     };
 
-    static string Fingerprint(PaperlessImportPlan plan)
+    static string Fingerprint(PaperlessImportPlan plan, PaperlessImportMode mode)
     {
         var canonical = plan with
         {
             Documents = plan.Documents.Select(entry => entry with { SourceDocument = CanonicalSource(entry.SourceDocument) }).ToArray(),
         };
-        return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonical)));
+        return Convert.ToHexStringLower(SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(new { Mode = mode, Plan = canonical })));
     }
 
     sealed class PairComparer : IEqualityComparer<(PaperlessImportReport.SourceKind Kind, string Name)>

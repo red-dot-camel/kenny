@@ -585,6 +585,9 @@
   <data name="DevSupport.ImportHeading" xml:space="preserve"><value>Paperless-Import</value></data>
   <data name="DevSupport.ImportIntro" xml:space="preserve"><value>Importiere das Entwicklungsarchiv von Paperless aus dem eingerichteten vollständigen Export. Kenny prüft zuerst, ob Export und Paperless-API übereinstimmen. Importierte Dokumente gehören deinem Konto.</value></data>
   <data name="DevSupport.ImportHint" xml:space="preserve"><value>Paperless-Text und -Notizen bleiben ohne Seitenzuordnung erhalten. Nicht unterstützte Metadaten bleiben Quellmetadaten und werden nicht in Kenny-Felder übernommen.</value></data>
+  <data name="DevSupport.AiRefresh" xml:space="preserve"><value>Kenny-OCR erneut ausführen und Metadaten per KI ersetzen</value></data>
+  <data name="DevSupport.AiRefreshHint" xml:space="preserve"><value>Importierte Tags bleiben unverändert. Titel, Kurzfassung, Datum, Korrespondent und Dokumenttyp werden automatisch neu erzeugt; unterstützte benutzerdefinierte Felder bleiben erhalten.</value></data>
+  <data name="DevSupport.AiRefreshCost" xml:space="preserve"><value>Dieser Modus kann für jedes Dokument kostenpflichtige OCR- und KI-Anfragen auslösen und dauert möglicherweise mehrere Stunden. Das Tagesbudget bleibt aktiv; nach einer Pause kann der Import an einem späteren Tag fortgesetzt werden.</value></data>
   <data name="DevSupport.ImportDocuments" xml:space="preserve"><value>Dokumente importieren</value></data>
   <data name="DevSupport.Refresh" xml:space="preserve"><value>Status aktualisieren</value></data>
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>{0} von {1} Dokumenten abgelegt; {2} fehlgeschlagen, {3} ausstehend.</value></data>
@@ -600,6 +603,7 @@
   <data name="DevSupport.ResetRefused" xml:space="preserve"><value>Das Zurücksetzen wurde abgelehnt. Prüfe deinen Administratorzugriff, die Bestätigung und ein eventuell ausstehendes Zurücksetzen.</value></data>
   <data name="DevSupport.Status.Ready" xml:space="preserve"><value>Bereit zum Import.</value></data>
   <data name="DevSupport.Status.Running" xml:space="preserve"><value>Der Import läuft auf dem Server.</value></data>
+  <data name="DevSupport.Status.Paused" xml:space="preserve"><value>Der Import ist pausiert ({0}). Mit demselben Modus fortsetzen.</value></data>
   <data name="DevSupport.Status.Completed" xml:space="preserve"><value>Import abgeschlossen und abgeglichen.</value></data>
   <data name="DevSupport.Status.InvalidTarget" xml:space="preserve"><value>Der Import ist auf die Entwicklungsinstanz von Paperless beschränkt.</value></data>
   <data name="DevSupport.Status.Unauthorized" xml:space="preserve"><value>Ein aktives Administratorkonto ist erforderlich.</value></data>

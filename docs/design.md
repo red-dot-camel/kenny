@@ -38,6 +38,7 @@ Kenny is a web app that scans documents with AirScan (eSCL), enhances them, runs
 | 27 | Deployment (2026-12-22) | Production on the NAS uses GitHub Actions for CI, GitHub Container Registry for images and Doco-CD for pull-based Compose deployments. Kenny runs as a non-root container; a one-shot migration step precedes it (see [Deployment on the NAS](#deployment-on-the-nas)). Only a published GitHub release publishes an image, privately. After successful publication and private-package verification, stable releases propose that exact digest in an infrastructure PR using a repository-scoped GitHub App; promotion never merges, downgrades or connects to the NAS. Only the owner's approved merge deploys it. Setup and retry safeguards are in [deployment.md](deployment.md#production-promotion-setup) |
 | 28 | AI tagging (2026-12-22) | Tags are Kenny's own: each has a rule, the subjects it covers, a reach and a mode, edited on *Settings → Tags* (see [Tags](#tags)). A new or wiped archive starts with general household tags in English or German (2026-12-23); OmNom's `tagregeln` is imported only on request and is no longer kept in step, which changes decision 22 for tags. Kenny proposes tax tags; `Bezahlt` and `ToDo` stay manual, which changes the ported OmNom rule. Tags will be decided in an AI request of their own after the metadata request, which changes decision 7 for tags and is not built yet (#142). Every document is still reviewed (decision 2) |
 | 29 | Trash and garbage collection (2026-12-23) | The owner of a document can move it to a trash and restore it; nobody else can, an administrator included. Only an administrator removes the trash permanently, for every account at once, with a typed confirmation on *Settings → Garbage collection* while Kenny holds its exclusive lock. A removed document's source key is never filed again. See [Trash and garbage collection](#trash-and-garbage-collection) |
+| 30 | Paperless AI refresh (2026-12-24) | The one-time Paperless import still defaults to exact mapping. Its separate opt-in AI mode reruns Kenny OCR and the metadata request, automatically files only locally valid title, summary, date, correspondent and document type proposals, and keeps imported tags and supported custom fields exactly. This import-only automatic filing is an explicit exception to interactive review in decision 2. It uses the shared spending limit, pauses at the daily limit and never runs the separate tag request. Scanned bytes and complete Paperless source metadata remain unchanged |
 
 ## Architecture
 
@@ -797,12 +798,23 @@ metadata and original hashes against the read-only Paperless API before filing a
 inconsistent export stops the run. The server continues independently of the browser, and a repeat with the same export
 and owner resumes checkpoints without duplicates.
 
-Supported metadata is mapped into Kenny; the covered source
-metadata, including document-wide text, notes and unsupported custom-field values, is also retained with each document.
-The text is searchable and shown with the notes without inventing page citations. Mapping issues are shown on the
-support page. Original Paperless permissions, versions, derivatives and relationships without a Kenny target are not
-recreated; keep the independent export. This implementation has been exercised against synthetic exports and a fake
-API, not the real development exporter. Setup, permissions and the private export folder are in
+Exact mode is the default: supported metadata is mapped into Kenny, and the covered source metadata, including
+document-wide text, notes and unsupported custom-field values, is also retained with each document. The optional AI
+mode first reruns Kenny OCR from each PDF, JPEG or PNG original. It then uses the normal metadata prompt and local
+checks to replace title, summary, date, correspondent and document type automatically. A reply that is not locally
+valid is not filed. Imported tags and supported custom fields are kept exactly; the separate AI tagging task does not
+run.
+
+AI mode keeps both the original and Kenny's OCR PDF, with page-attributed Tesseract/Mistral text, while the original
+Paperless text and notes remain in source metadata. OCR and chat use the shared daily budget. A budget pause leaves the
+current item pending without filing stale metadata; use the same mode and unchanged export to resume. Private OCR
+and model-reply artifacts are reused after interruption and removed after the checkpoint is committed. A checkpoint
+lost after filing reopens the existing source key and does not repeat paid requests.
+
+Text is searchable and shown with its notes without inventing page citations for retained Paperless text. Mapping
+issues are shown on the support page. Original Paperless permissions, versions, derivatives and relationships
+without a Kenny target are not recreated; keep the independent export. The exact and AI modes have synthetic
+coverage but not yet a real development-export rehearsal. Setup, permissions and the private export folder are in
 [development.md](development.md#development-paperless).
 
 ### Development document reset
@@ -903,8 +915,9 @@ Build on [classic archive search](#classic-archive-search) with saved searches, 
 **Status:** development support and synthetic/resumable import are implemented. The real export rehearsal and owner-operated NAS cutover remain open.
 
 The administrator support page combines the P1 coverage check, an unsplit exporter projection, P2 mapping and the
-resumable P3 filing run. The integration has synthetic coverage but still needs a real development-export rehearsal.
-It does not request AI enrichment. Keep optional quality assessment and AI enrichment separate.
+resumable P3 filing run. The default remains exact mapping; an explicit AI-refresh mode reruns OCR and regenerates
+the selected metadata before filing while retaining tags and custom fields. The integration has synthetic coverage
+but still needs a real development-export rehearsal. Optional quality assessment remains separate.
 
 **Exit check:** interrupt and repeat a development import, reconcile counts and file integrity, and account for unsupported data. Before production cutover, complete [NAS deployment](#deployment-on-the-nas), verify backup and restore of the database and files together, and obtain the owner's go-ahead. Do not retire Paperless until the migration is verified.
 

@@ -52,6 +52,7 @@ public sealed class DevSupportTests
 
         Assert.Contains("<p class=\"muted mt-1\">Development</p>", page, StringComparison.Ordinal);
         Assert.Contains("Import documents", page, StringComparison.Ordinal);
+        Assert.Contains("Rerun Kenny OCR and replace metadata with AI", page, StringComparison.Ordinal);
         Assert.Contains("Delete all data except accounts", page, StringComparison.Ordinal);
         Assert.Contains("href=\"settings/dev-support\"", settingsPage, StringComparison.Ordinal);
         Assert.DoesNotContain("Kenny sniffed everywhere", page, StringComparison.Ordinal);

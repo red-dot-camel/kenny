@@ -109,3 +109,14 @@ The result reconciles every projected source document and original reference, di
 The admin-only Settings → Development page connects this runner to an exporter projection and the REST coverage
 check. It has not yet been verified against a real export or used for a live development import. Unsupported
 relationships are not recreated in Kenny; see [design.md](design.md#development-paperless).
+
+The same page has a separate opt-in AI-refresh policy. Exact mapping remains the default. AI refresh supports PDF,
+JPEG and PNG originals, reruns Kenny's configured OCR, then uses the normal metadata prompt and local reviewer to
+replace title, summary, date, correspondent and document type automatically. Only a locally valid proposal is filed.
+Paperless tags and supported custom fields are preserved exactly; the separate tag task is not called. Generated page
+text and the OCR PDF are archived as Kenny derivatives, while the exact Paperless source metadata remains untouched.
+
+The policy is part of the prepared job fingerprint. Once started, it cannot be changed for that source namespace.
+OCR, provider replies and current-item progress are private and restart-safe. A daily-limit pause leaves the item
+pending; resume with the same unchanged export and policy. If a document commits before its checkpoint does, the
+replay reconciles the source key, original, tags, fields and source metadata without rerunning paid work.

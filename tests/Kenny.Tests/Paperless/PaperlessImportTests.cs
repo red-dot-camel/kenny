@@ -58,6 +58,131 @@ public sealed class PaperlessImportTests
     }
 
     [Fact]
+    public async Task Ai_refresh_files_generated_metadata_but_preserves_tags_and_custom_fields()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithRelationships();
+        var enricher = new SyntheticEnricher();
+        var importer = Importer(database, folder.Path, enricher);
+
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, PaperlessImportMode.AiMetadata, Ct);
+        var completed = await importer.RunAsync(prepared.JobId, source, Ct);
+
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(2, enricher.Calls);
+        await using var verify = database.CreateDbContext();
+        var documents = await verify.Documents.Include(d => d.Tags).Include(d => d.Fields).Include(d => d.Pages)
+            .ThenInclude(p => p.Texts).Include(d => d.Assets).OrderBy(d => d.SourceItemId).ToListAsync(Ct);
+        Assert.All(documents, document =>
+        {
+            Assert.StartsWith("Kenny title ", document.Title, StringComparison.Ordinal);
+            Assert.Equal("Kenny summary", document.Summary);
+            Assert.Equal(new DateOnly(2026, 12, 24), document.DocumentDate);
+            Assert.Single(document.Pages);
+            Assert.Single(document.Pages[0].Texts);
+            Assert.Equal(2, document.Assets.Count);
+        });
+        var first = documents.Single(d => d.SourceItemId
+            == source.Paperless.Documents[0].Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(["Synthetic tag"], first.Tags.Select(tag => tag.Name));
+        Assert.Equal("Synthetic mapped value", Assert.Single(first.Fields).Text);
+        Assert.DoesNotContain(await verify.Set<DocumentTag>().Select(tag => tag.Name).ToListAsync(Ct),
+            tag => tag.StartsWith("Kenny proposed tag", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Ai_refresh_does_not_repeat_paid_work_after_a_filing_before_checkpoint_loss()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var enricher = new SyntheticEnricher();
+        var importer = Importer(database, folder.Path, enricher);
+        var prepared = await importer.StartAsync(
+            owner, SourceNamespace, source, PaperlessImportMode.AiMetadata, Ct);
+
+        await importer.RunNextAsync(prepared.JobId, source, Ct);
+        Assert.Equal(1, enricher.Calls);
+        await using (var db = database.CreateDbContext())
+        {
+            var checkpoint = await db.Set<PaperlessImportCheckpoint>()
+                .SingleAsync(c => c.JobId == prepared.JobId && c.DocumentId != null, Ct);
+            checkpoint.State = PaperlessImportCheckpointState.Pending;
+            checkpoint.DocumentId = null;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var completed = await Importer(database, folder.Path, enricher)
+            .ResumeAsync(prepared.JobId, source, Ct);
+
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(2, enricher.Calls);
+        Assert.Equal(2, completed.FiledDocuments);
+    }
+
+    [Fact]
+    public async Task Ai_refresh_pauses_on_the_daily_limit_and_resumes_without_filing_stale_metadata()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var enricher = new SyntheticEnricher { Problem = "daily-limit" };
+        var importer = Importer(database, folder.Path, enricher);
+        var prepared = await importer.StartAsync(
+            owner, SourceNamespace, source, PaperlessImportMode.AiMetadata, Ct);
+
+        var paused = await importer.RunAsync(prepared.JobId, source, Ct);
+
+        Assert.Equal(PaperlessImportJobState.Paused, paused.State);
+        Assert.Equal(0, paused.FiledDocuments);
+        Assert.Contains(paused.Checkpoints, checkpoint => checkpoint.Problem == "daily-limit");
+        enricher.Problem = null;
+        var completed = await importer.ResumeAsync(prepared.JobId, source, Ct);
+        Assert.Equal(PaperlessImportJobState.Completed, completed.State);
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(3, enricher.Calls);
+    }
+
+    [Fact]
+    public async Task Exact_import_is_the_default_and_never_runs_enrichment()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var enricher = new SyntheticEnricher();
+        var importer = Importer(database, folder.Path, enricher);
+
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        var completed = await importer.RunAsync(prepared.JobId, source, Ct);
+
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(PaperlessImportMode.Exact, completed.Mode);
+        Assert.Equal(0, enricher.Calls);
+    }
+
+    [Fact]
+    public async Task A_prepared_import_refuses_a_different_mode()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var importer = Importer(database, folder.Path, new SyntheticEnricher());
+        await importer.StartAsync(owner, SourceNamespace, source, Ct);
+        var restarted = Importer(database, folder.Path);
+        Assert.Equal(PaperlessImportMode.Exact,
+            (await restarted.GetAsync(owner, SourceNamespace, Ct))?.Mode);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            importer.StartAsync(owner, SourceNamespace, source, PaperlessImportMode.AiMetadata, Ct));
+    }
+
+    [Fact]
     public async Task Resuming_reconciles_reordered_source_metadata_after_an_interrupted_checkpoint()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
@@ -308,10 +433,12 @@ public sealed class PaperlessImportTests
         Assert.Single(await verify.Documents.ToListAsync(Ct));
     }
 
-    static PaperlessImporter Importer(TestDatabase database, string root)
+    static PaperlessImporter Importer(
+        TestDatabase database, string root, IPaperlessImportEnricher? enricher = null)
     {
         var blobs = new ArchiveBlobStore(root);
-        return new PaperlessImporter(database, new DocumentWriter(database, blobs, TimeProvider.System), TimeProvider.System);
+        return new PaperlessImporter(
+            database, new DocumentWriter(database, blobs, TimeProvider.System), TimeProvider.System, enricher);
     }
 
     static SyntheticImportSource SourceWithDocuments()
@@ -379,6 +506,41 @@ public sealed class PaperlessImportTests
                 ? changed
                 : Paperless.Documents.Single(document => document.Id == sourceId).Original;
             return Task.FromResult(new PaperlessImportOriginal("application/pdf", new MemoryStream(bytes, writable: false)));
+        }
+    }
+
+    sealed class SyntheticEnricher : IPaperlessImportEnricher
+    {
+        public int Calls { get; private set; }
+        public string? Problem { get; set; }
+
+        public Task<PaperlessImportEnrichment> EnrichAsync(
+            PaperlessImportJob job,
+            PaperlessImportPlan.DocumentEntry entry,
+            PaperlessImportOriginal original,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Calls++;
+            if (Problem is { } problem)
+                return Task.FromResult(new PaperlessImportEnrichment { Problem = problem });
+            return Task.FromResult(new PaperlessImportEnrichment
+            {
+                Title = "Kenny title " + entry.Source.ItemId,
+                Summary = "Kenny summary",
+                Date = new DateOnly(2026, 12, 24),
+                Correspondent = "Kenny correspondent",
+                DocumentType = "Kenny document type",
+                Pages =
+                [
+                    new(1, 1, [new DocumentDetails.PageText(PageTextEngine.Tesseract, "Synthetic Kenny OCR")]),
+                ],
+                ArchivePdf = new MemoryStream("synthetic Kenny derivative"u8.ToArray(), writable: false),
+            });
+        }
+
+        public void Complete(PaperlessImportPlan.DocumentEntry entry)
+        {
         }
     }
 }

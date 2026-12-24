@@ -6,6 +6,7 @@ namespace Kenny.Core.Paperless;
 /// </summary>
 public sealed record PaperlessImportResult(
     Guid JobId,
+    PaperlessImportMode Mode,
     PaperlessImportJobState State,
     int ExpectedSourceRows,
     int ExpectedDocuments,

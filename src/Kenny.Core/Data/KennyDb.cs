@@ -119,6 +119,8 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         {
             cost.HasKey(c => c.Id);
             cost.Property(c => c.JobId).HasMaxLength(32);
+            cost.Property(c => c.Source).HasMaxLength(128);
+            cost.Property(c => c.SourceItemId).HasMaxLength(256);
             cost.Property(c => c.Provider).HasMaxLength(64);
             cost.Property(c => c.Model).HasMaxLength(256);
             // The daily limit sums the costs since local midnight.
