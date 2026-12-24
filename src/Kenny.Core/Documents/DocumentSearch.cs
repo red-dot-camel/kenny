@@ -123,9 +123,9 @@ public sealed partial class DocumentSearch(
             [text],
             new AiTaskSource(Source: "research", SourceItemId: "embedding-query", SourcePart: 1),
             cancellationToken).ConfigureAwait(false);
-        if (generated.Count == 0)
+        if (generated.Failure is not null)
             return [];
-        var query = new Vector(generated[0].ToArray());
+        var query = new Vector(generated.Vectors[0].ToArray());
         var sources =
             from embedding in db.DocumentEmbeddings
             join document in documents on embedding.DocumentId equals document.Id
