@@ -45,14 +45,43 @@ public sealed partial class DocumentEmbeddingWarmer(
         var indexed = 0;
         Guid? after = null;
         var started = time.GetUtcNow();
-        var deferred = _deferred.Where(item => item.Value.RetryAt > started).Select(item => item.Key).ToArray();
         while (true)
         {
-            var pending = await index.PendingAsync(BatchSize, deferred, after, cancellationToken).ConfigureAwait(false);
+            var deferred = _deferred.Where(item => item.Value.RetryAt > started).Select(item => item.Key).ToArray();
+            IReadOnlyList<Guid> pending;
+            using (var query = await operationGate.EnterBackgroundAsync(cancellationToken).ConfigureAwait(false))
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, query.CancellationToken))
+            {
+                try
+                {
+                    pending = await index.PendingAsync(BatchSize, deferred, after, linked.Token).ConfigureAwait(false);
+                    linked.Token.ThrowIfCancellationRequested();
+                }
+                catch (OperationCanceledException) when (query.CancellationToken.IsCancellationRequested
+                    && !cancellationToken.IsCancellationRequested)
+                {
+                    after = null;
+                    continue;
+                }
+            }
+
+            var interrupted = false;
             foreach (var id in pending)
             {
-                using var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
-                var result = await index.IndexAsync(id, cancellationToken).ConfigureAwait(false);
+                using var operation = await operationGate.EnterBackgroundAsync(cancellationToken).ConfigureAwait(false);
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, operation.CancellationToken);
+                (int Count, EmbeddingFailure? Failure) result;
+                try
+                {
+                    result = await index.IndexAsync(id, linked.Token).ConfigureAwait(false);
+                    linked.Token.ThrowIfCancellationRequested();
+                }
+                catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested
+                    && !cancellationToken.IsCancellationRequested)
+                {
+                    interrupted = true;
+                    break;
+                }
                 if (result.Failure == EmbeddingFailure.Unavailable)
                     return indexed;
                 if (result.Failure == EmbeddingFailure.Rejected)
@@ -68,6 +97,11 @@ public sealed partial class DocumentEmbeddingWarmer(
                     if (result.Count > 0)
                         indexed++;
                 }
+            }
+            if (interrupted)
+            {
+                after = null;
+                continue;
             }
             if (pending.Count < BatchSize)
                 return indexed;
