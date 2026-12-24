@@ -29,7 +29,7 @@ Prerequisites: .NET 10 SDK, `tesseract` (`deu`, `eng`), `ocrmypdf`, `ghostscript
 
 ```bash
 docker compose -f deploy/dev/compose.yml up -d --wait              # development database
-dotnet build && dotnet test
+dotnet build && dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-not-namespace Kenny.Tests.Data
 dotnet run --project src/Kenny.Web -- accounts add <username> --admin   # the first account
 dotnet run --project tools/Kenny.FakeScanner                        # a simulated scanner, http://localhost:5199
 dotnet watch --project src/Kenny.Web                                # Kenny, http://localhost:5080

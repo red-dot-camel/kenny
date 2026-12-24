@@ -8,9 +8,18 @@ on:
         description: Release version without the leading v. Empty for CI, which keeps no image.
         type: string
         default: ""
+      full:
+        description: Run every test, the OCR tools, and build and test the image. Otherwise only the tests the change needs.
+        type: boolean
+        default: true
+      pull-request:
+        description: Pull request number, to find the changed files in a fast run.
+        type: string
+        default: ""
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   test:
@@ -30,23 +39,49 @@ jobs:
           cache-dependency-path: |
             Directory.Packages.props
             **/*.csproj
-      - name: Install OCR and PDF tools
+      - name: Choose the tests
+        id: scope
+        env:
+          FULL: ${{ inputs.full }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pull-request }}
+        run: |
+          files=""
+          [[ "$FULL" == true || -z "$PR" ]] || files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')
+          flag() { [[ "$FULL" == true || -z "$PR" ]] || grep -Eq "$1" <<<"$files" && echo true || echo false; }
+          {
+            echo "database=$(flag '^(src/Kenny\.Core/(Data|Documents|Archive|Research|Maintenance)/|tests/Kenny\.Tests/(Data|Research|Maintenance)/|Directory\.Packages\.props|global\.json)')"
+            echo "promotion=$(flag '^(tools/(promote-release\.py|release-promotion-requirements\.txt)|tests/test_release_promotion\.py|\.github/workflows/)')"
+          } >> "$GITHUB_OUTPUT"
+      - name: Install OCR and PDF tools # also provide the fonts the synthetic-page tests render with
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ghostscript ocrmypdf poppler-utils tesseract-ocr-deu tesseract-ocr-eng
       - name: Verify Docker is available # without it the database tests would skip
+        if: steps.scope.outputs.database == 'true'
         run: docker info
       - name: Test release promotion without external services
+        if: steps.scope.outputs.promotion == 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/promotion-tools"
           "$RUNNER_TEMP/promotion-tools/bin/pip" install --disable-pip-version-check -r tools/release-promotion-requirements.txt
           "$RUNNER_TEMP/promotion-tools/bin/python" -m unittest discover -s tests -p test_release_promotion.py
       - run: dotnet build
-      - run: dotnet test --no-build
+      - name: Test
+        env:
+          DATABASE: ${{ steps.scope.outputs.database }}
+        run: |
+          # Database tests are skipped, not run against a missing Docker, when the change cannot affect them.
+          if [[ "$DATABASE" == true ]]; then
+            dotnet test --no-build
+          else
+            dotnet test --no-build -- --filter-not-namespace Kenny.Tests.Data --filter-not-class Kenny.Tests.Live.LiveMistralTests
+          fi
 
   image:
     name: Production image
+    if: ${{ inputs.full }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:

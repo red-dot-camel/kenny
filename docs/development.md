@@ -92,13 +92,28 @@ dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj
 dotnet format --verify-no-changes      # must pass before a commit
 ```
 
-`dotnet test` starts its own PostgreSQL container (Testcontainers) and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf`, `tesseract` or Poppler skip likewise when a tool is missing.
+`dotnet test` starts its own PostgreSQL container (Testcontainers) when the first test needs a database, so a run of tests that need none starts no container, and removes it afterwards; the development database is not touched. Without Docker, the database tests skip with a message and the rest run. Tests that need `ocrmypdf`, `tesseract` or Poppler skip likewise when a tool is missing.
+
+**Rootless Docker.** On a workstation with rootless Docker there is no `/var/run/docker.sock`, and Testcontainers' resource reaper (Ryuk, keep it enabled) would bind-mount that path and fail with `invalid mount config for type "bind": bind source path does not exist`. Point both variables at the rootless socket, in your shell profile or the agent's environment, and check that the socket exists first:
+
+```bash
+export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/user/$(id -u)/docker.sock
+test -S "/run/user/$(id -u)/docker.sock" && docker version --format '{{.Server.Version}}'
+```
 
 Release promotion has separate synthetic Python regression tests, also run by CI. Their pinned dependency and
 local commands are in [deployment.md](deployment.md#production-promotion-setup); they need no GitHub App credentials
 or live release, and Compose validation uses only the local CLI, not a NAS or running Docker service.
 
-For the faster daily development loop, run the reduced dev suite. It excludes the Docker-backed `Kenny.Tests.Data` namespace and the paid live Mistral test:
+Run only what a change needs. While developing, run the tests of the area you touched (a namespace under `tests/Kenny.Tests`, or one class); the whole solution is not run per commit:
+
+```bash
+dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-namespace "Kenny.Tests.Jobs*"
+dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-class Kenny.Tests.Tags.TagCatalogTests
+```
+
+Run the `Kenny.Tests.Data` namespace (Docker) only when you changed `Kenny.Core/Data`, a migration or a database query. For a broader check, run the reduced dev suite. It excludes the Docker-backed `Kenny.Tests.Data` namespace and the paid live Mistral test:
 
 ```bash
 dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
@@ -106,7 +121,7 @@ dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
   --filter-not-class Kenny.Tests.Live.LiveMistralTests
 ```
 
-GitHub Actions runs the full test project, with live Mistral requests disabled, on every pull request and on pushes to `main`, and builds and tests the production image; see [deployment.md](deployment.md#github-actions). Pushes to `dev` run nothing: their pull requests were already tested.
+GitHub Actions runs only what the change needs. A pull request into `dev` gets the fast suite (everything except the Docker-backed `Kenny.Tests.Data` namespace and the live test); the database tests and the release-promotion tests run when the changed files can affect them; Markdown, `docs/` and `.vscode/` changes run nothing. The full test project and the production image build and test run only for the release pull request into `main` and again at publishing; see [deployment.md](deployment.md#github-actions). Pushes to `dev` and `main` run nothing: their pull requests were already tested.
 
 ### Logging
 

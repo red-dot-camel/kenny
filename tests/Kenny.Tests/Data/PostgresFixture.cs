@@ -10,7 +10,7 @@ using Testcontainers.PostgreSql;
 namespace Kenny.Tests.Data;
 
 /// <summary>
-/// One PostgreSQL container per test run, with the image pinned in <c>deploy/dev/compose.yml</c>. The migrations are
+/// One PostgreSQL container per test run, started by the first test that needs a database, with the image pinned in <c>deploy/dev/compose.yml</c>. The migrations are
 /// applied once to a template database; each test gets its own copy (<see cref="CreateDatabase"/>), which is fast.
 /// Without Docker the database tests skip with a clear message.
 /// </summary>
@@ -46,9 +46,17 @@ public sealed partial class PostgresFixture : IAsyncLifetime
     {
         _instance = this;
         await File.WriteAllTextAsync(PasswordFile, Password);
+    }
+
+    // Started by the first test that needs a database, so a run of tests that need none never starts a container.
+    void EnsureStarted()
+    {
+        if (_container is not null || _unavailable is not null)
+            return;
+        PostgreSqlContainer container;
         try
         {
-            _container = new PostgreSqlBuilder(Image)
+            container = new PostgreSqlBuilder(Image)
                 .WithDatabase(Template)
                 .WithUsername(User)
                 .WithPassword(Password)
@@ -59,14 +67,15 @@ public sealed partial class PostgresFixture : IAsyncLifetime
             _unavailable = "Docker is not available, so the database tests are skipped (AGENTS.md, Tests): " + e.Message;
             return;
         }
-        await _container.StartAsync();
+        container.StartAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        _container = container;
 
         // Without pooling, no connection to the template stays open; CREATE DATABASE … TEMPLATE refuses a template in use.
-        var template = new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Pooling = false }.ConnectionString;
+        var template = new NpgsqlConnectionStringBuilder(container.GetConnectionString()) { Pooling = false }.ConnectionString;
         var builder = new DbContextOptionsBuilder<KennyDb>();
         KennyDb.Configure(builder, template);
-        await using var db = new KennyDb(builder.Options);
-        await db.Database.MigrateAsync();
+        using var db = new KennyDb(builder.Options);
+        db.Database.Migrate();
     }
 
     /// <summary>
@@ -75,12 +84,14 @@ public sealed partial class PostgresFixture : IAsyncLifetime
     /// </summary>
     public TestDatabase CreateDatabase(bool empty = false)
     {
-        Assert.SkipWhen(_unavailable is not null, _unavailable ?? "");
-        var container = _container ?? throw new InvalidOperationException("The PostgreSQL container did not start.");
-        var name = $"test_{Interlocked.Increment(ref _next)}";
         _create.Wait(TestContext.Current.CancellationToken);
+        PostgreSqlContainer? container;
+        var name = $"test_{Interlocked.Increment(ref _next)}";
         try
         {
+            EnsureStarted();
+            Assert.SkipWhen(_unavailable is not null, _unavailable ?? "");
+            container = _container ?? throw new InvalidOperationException("The PostgreSQL container did not start.");
             // Names are generated here, not input.
             Execute(empty ? $"CREATE DATABASE {name}" : $"CREATE DATABASE {name} TEMPLATE {Template}");
         }
