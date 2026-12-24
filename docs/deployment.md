@@ -64,14 +64,15 @@ tools/image-test/run.sh /tmp/kenny.tar local "$(git rev-parse HEAD)"
   infrastructure-only GitHub App token to write its dedicated branch and PR; see [setup](#production-promotion-setup).
 - Actions are pinned to full commit SHAs, with the version in a comment. To update one, take the SHA of the new release
   tag from the action's own repository: `gh api repos/actions/checkout/commits/<tag> --jq .sha`.
-- CI reuses the layer cache that `main` writes. Release images are built without a cache, with current packages.
+- Every image is built without a layer cache, with current packages.
 
 ## Publishing a release
 
 Kenny publishes only when the owner publishes a GitHub release. Its tag is a semantic version such as `v0.1.0` or
 `v0.2.0-rc.1`, on a commit that is on `main`; anything else fails before the build.
 
-1. Merge the release pull request from `dev` into `main` and wait for CI on `main` to pass.
+1. Wait for the full CI run on the release pull request from `dev` into `main` to pass, then merge it.
+   No CI runs on `main` after the merge.
 2. Publish the release:
 
    ```bash
