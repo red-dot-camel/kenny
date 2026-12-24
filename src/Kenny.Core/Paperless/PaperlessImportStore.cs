@@ -5,7 +5,8 @@ namespace Kenny.Core.Paperless;
 
 internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases, TimeProvider time)
 {
-    public async Task<Guid> PrepareAsync(int ownerId, string sourceNamespace, PaperlessImportPlan plan, string fingerprint,
+    public async Task<Guid> PrepareAsync(
+        int ownerId, string sourceNamespace, PaperlessImportPlan plan, PaperlessImportMode mode, string fingerprint,
         CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
@@ -16,6 +17,8 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
         {
             if (existing.PlanSha256 != fingerprint)
                 throw new InvalidOperationException("The import source no longer matches its prepared job.");
+            if (existing.Mode != mode)
+                throw new InvalidOperationException("The prepared import uses a different policy.");
             if (existing.OwnerId != ownerId)
                 throw new InvalidOperationException("The prepared import belongs to a different Kenny account.");
             return existing.Id;
@@ -31,6 +34,7 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
             OwnerId = ownerId,
             SourceNamespace = sourceNamespace,
             PlanSha256 = fingerprint,
+            Mode = mode,
             State = PaperlessImportJobState.Prepared,
             ExpectedSourceRows = source?.SourceRows ?? 0,
             ExpectedDocuments = plan.Documents.Count,
@@ -65,12 +69,37 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
             .SingleOrDefaultAsync(j => j.Id == jobId, cancellationToken);
     }
 
+    public Task<PaperlessImportJob?> GetAsync(
+        int ownerId, string sourceNamespace, CancellationToken cancellationToken) =>
+        GetSourceAsync(ownerId, sourceNamespace, cancellationToken);
+
+    async Task<PaperlessImportJob?> GetSourceAsync(
+        int ownerId, string sourceNamespace, CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        return await db.PaperlessImportJobs.AsNoTracking()
+            .SingleOrDefaultAsync(j => j.OwnerId == ownerId && j.SourceNamespace == sourceNamespace, cancellationToken);
+    }
+
     public async Task SetStateAsync(Guid jobId, PaperlessImportJobState state, CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
         var job = await db.PaperlessImportJobs.SingleAsync(j => j.Id == jobId, cancellationToken);
         job.State = state;
         job.Updated = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task PauseForAsync(
+        Guid jobId, string itemId, int part, string problem, CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        var job = await db.PaperlessImportJobs.SingleAsync(j => j.Id == jobId, cancellationToken);
+        job.State = PaperlessImportJobState.Paused;
+        job.Updated = time.GetUtcNow();
+        var checkpoint = await db.Set<PaperlessImportCheckpoint>()
+            .SingleAsync(c => c.JobId == jobId && c.SourceItemId == itemId && c.SourcePart == part, cancellationToken);
+        checkpoint.Problem = problem;
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -208,6 +237,7 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
                 or PaperlessImportCheckpointState.PermanentlyDeleted);
         return new(
             job.Id,
+            job.Mode,
             job.State,
             job.ExpectedSourceRows,
             job.ExpectedDocuments,

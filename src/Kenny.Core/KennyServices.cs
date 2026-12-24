@@ -143,6 +143,7 @@ public static class KennyServices
         services.AddSingleton<DevelopmentReset>();
         services.AddSingleton<CorrectionReuseService>();
         services.AddSingleton<MaintenanceSessionService>();
+        services.AddSingleton<IPaperlessImportEnricher, PaperlessImportEnricher>();
         services.AddSingleton<PaperlessImporter>();
         services.AddSingleton<DevPaperlessImport>();
         services.AddHostedService(provider => provider.GetRequiredService<DevPaperlessImport>());

@@ -585,6 +585,9 @@
   <data name="DevSupport.ImportHeading" xml:space="preserve"><value>Paperless import</value></data>
   <data name="DevSupport.ImportIntro" xml:space="preserve"><value>Import the development Paperless archive from the configured complete export. Kenny first checks that the export and the Paperless API agree. Imported documents belong to your account.</value></data>
   <data name="DevSupport.ImportHint" xml:space="preserve"><value>Paperless text and notes are retained without page attribution. Unsupported metadata is retained as source metadata, not mapped into Kenny fields.</value></data>
+  <data name="DevSupport.AiRefresh" xml:space="preserve"><value>Rerun Kenny OCR and replace metadata with AI</value></data>
+  <data name="DevSupport.AiRefreshHint" xml:space="preserve"><value>Keep imported tags exactly. Regenerate title, summary, date, correspondent and document type automatically; retain supported custom fields.</value></data>
+  <data name="DevSupport.AiRefreshCost" xml:space="preserve"><value>This mode can make paid OCR and AI requests for every document and can take hours. The daily spending limit remains in force; resume on a later day after a pause.</value></data>
   <data name="DevSupport.ImportDocuments" xml:space="preserve"><value>Import documents</value></data>
   <data name="DevSupport.Refresh" xml:space="preserve"><value>Refresh status</value></data>
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>Filed {0} of {1} documents; {2} failed, {3} pending.</value></data>
@@ -600,6 +603,7 @@
   <data name="DevSupport.ResetRefused" xml:space="preserve"><value>The reset was refused. Check your administrator access, confirmation and any pending reset.</value></data>
   <data name="DevSupport.Status.Ready" xml:space="preserve"><value>Ready to import.</value></data>
   <data name="DevSupport.Status.Running" xml:space="preserve"><value>Import is running on the server.</value></data>
+  <data name="DevSupport.Status.Paused" xml:space="preserve"><value>Import paused ({0}). Use the same mode to resume.</value></data>
   <data name="DevSupport.Status.Completed" xml:space="preserve"><value>Import completed and reconciled.</value></data>
   <data name="DevSupport.Status.InvalidTarget" xml:space="preserve"><value>Import is restricted to the development Paperless instance.</value></data>
   <data name="DevSupport.Status.Unauthorized" xml:space="preserve"><value>An active administrator account is required.</value></data>

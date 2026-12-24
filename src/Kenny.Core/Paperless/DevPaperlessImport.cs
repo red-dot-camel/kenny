@@ -31,9 +31,16 @@ public sealed partial class DevPaperlessImport(
     Guid? _jobId;
     Task _work = Task.CompletedTask;
 
-    /// <summary>Starts or resumes the import for a current administrator.</summary>
-    public async Task<DevPaperlessImportState> StartAsync(SignedInUser? caller, CancellationToken cancellationToken)
+    /// <summary>Starts or resumes the exact import for a current administrator.</summary>
+    public Task<DevPaperlessImportState> StartAsync(SignedInUser? caller, CancellationToken cancellationToken) =>
+        StartAsync(caller, PaperlessImportMode.Exact, cancellationToken);
+
+    /// <summary>Starts or resumes the import for a current administrator with one explicit policy.</summary>
+    public async Task<DevPaperlessImportState> StartAsync(
+        SignedInUser? caller, PaperlessImportMode mode, CancellationToken cancellationToken)
     {
+        if (!Enum.IsDefined(mode))
+            throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown Paperless import mode.");
         var operation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
         var transferred = false;
         try
@@ -62,7 +69,7 @@ public sealed partial class DevPaperlessImport(
                 _work = Task.Run(async () =>
                 {
                     using (operation)
-                        await RunAsync(caller.Id, lifetime.ApplicationStopping).ConfigureAwait(false);
+                        await RunAsync(caller.Id, mode, lifetime.ApplicationStopping).ConfigureAwait(false);
                 }, CancellationToken.None);
                 transferred = true;
                 return _state;
@@ -102,7 +109,7 @@ public sealed partial class DevPaperlessImport(
     /// <summary>Reads a progress snapshot without returning private source values.</summary>
     public async Task<DevPaperlessImportStatus> GetAsync(SignedInUser? caller, CancellationToken cancellationToken)
     {
-        if (!await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
+        if (caller is null || !await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
             return new(DevPaperlessImportState.Unauthorized);
         DevPaperlessImportState state;
         PaperlessProblem? problem;
@@ -117,11 +124,28 @@ public sealed partial class DevPaperlessImport(
             failure = _failure;
             issues = _issues;
         }
-        var result = id is { } jobId ? await importer.GetAsync(jobId, cancellationToken).ConfigureAwait(false) : null;
+        var result = id is { } jobId
+            ? await importer.GetAsync(jobId, cancellationToken).ConfigureAwait(false)
+            : await importer.GetAsync(caller.Id, SourceNamespace, cancellationToken).ConfigureAwait(false);
+        if (result is not null && id is null)
+        {
+            lock (_lock)
+            {
+                _jobId = result.JobId;
+                _state = result.State switch
+                {
+                    PaperlessImportJobState.Completed when result.IsReconciled => DevPaperlessImportState.Completed,
+                    PaperlessImportJobState.Failed => DevPaperlessImportState.Failed,
+                    _ => DevPaperlessImportState.Paused,
+                };
+                state = _state;
+                id = _jobId;
+            }
+        }
         return new(state, problem, result) { Failure = failure, Issues = issues };
     }
 
-    async Task RunAsync(int ownerId, CancellationToken cancellationToken)
+    async Task RunAsync(int ownerId, PaperlessImportMode mode, CancellationToken cancellationToken)
     {
         var readingExport = true;
         try
@@ -145,15 +169,19 @@ public sealed partial class DevPaperlessImport(
             var report = PaperlessImportDryRun.Map(source.Export(), SourceNamespace).Report;
             lock (_lock)
                 _issues = report.Issues;
-            var prepared = await importer.StartAsync(ownerId, SourceNamespace, source, cancellationToken).ConfigureAwait(false);
+            var prepared = await importer.StartAsync(ownerId, SourceNamespace, source, mode, cancellationToken).ConfigureAwait(false);
             lock (_lock)
                 _jobId = prepared.JobId;
             var result = prepared.State == PaperlessImportJobState.Failed
                 ? await importer.RetryAsync(prepared.JobId, source, cancellationToken).ConfigureAwait(false)
                 : await importer.ResumeAsync(prepared.JobId, source, cancellationToken).ConfigureAwait(false);
             lock (_lock)
-                _state = result.State == PaperlessImportJobState.Completed && result.IsReconciled
-                    ? DevPaperlessImportState.Completed : DevPaperlessImportState.Failed;
+                _state = result.State switch
+                {
+                    PaperlessImportJobState.Completed when result.IsReconciled => DevPaperlessImportState.Completed,
+                    PaperlessImportJobState.Paused => DevPaperlessImportState.Paused,
+                    _ => DevPaperlessImportState.Failed,
+                };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

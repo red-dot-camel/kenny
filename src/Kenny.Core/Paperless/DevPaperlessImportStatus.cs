@@ -20,6 +20,7 @@ public enum DevPaperlessImportState
 {
     Idle,
     Running,
+    Paused,
     Completed,
     Failed,
     Unauthorized,

@@ -6,6 +6,9 @@ public sealed class Cost
     public long Id { get; init; }
     public string? JobId { get; init; }
     public Guid? DocumentId { get; init; }
+    public string? Source { get; init; }
+    public string? SourceItemId { get; init; }
+    public int? SourcePart { get; init; }
     public long? TaskRunId { get; init; }
     public string Provider { get; init; } = "Mistral";
     public string Model { get; init; } = "unknown";
