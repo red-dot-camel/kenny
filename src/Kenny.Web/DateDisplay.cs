@@ -1,5 +1,6 @@
 using System.Globalization;
 using Kenny.Core.Configuration;
+using Kenny.Core.Rules;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Web;
@@ -17,6 +18,22 @@ public sealed class DateDisplay(IOptionsMonitor<KennyOptions> options, TimeProvi
     /// <summary>Date and time, such as 26.12.2026 14:05.</summary>
     public string DateTime(DateTimeOffset moment) =>
         Date(moment) + " " + Local(moment).ToString(Display.TimeFormat, CultureInfo.CurrentCulture);
+
+    /// <summary>The date format, such as dd.MM.yyyy.</summary>
+    public string DatePattern => Display.DateFormat;
+
+    /// <summary>A stored ISO date in the display format; anything else is returned unchanged.</summary>
+    public string FromIso(string value) =>
+        value.Length > 0 && Dates.ParseIso(value) is { } date ? date.ToString(Display.DateFormat, CultureInfo.CurrentCulture) : value;
+
+    /// <summary>A date typed in the display format (or ISO) as ISO; anything else is returned unchanged.</summary>
+    public string ToIso(string typed)
+    {
+        var text = typed.Trim();
+        if (DateOnly.TryParseExact(text, Display.DateFormat, CultureInfo.CurrentCulture, DateTimeStyles.None, out var date))
+            return Dates.ToIso(date);
+        return Dates.ParseIso(text) is { } iso ? Dates.ToIso(iso) : typed;
+    }
 
     DateTimeOffset Local(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, time.LocalTimeZone);
 }
