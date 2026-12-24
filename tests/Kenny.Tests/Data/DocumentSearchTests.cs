@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Data;
@@ -293,6 +294,59 @@ public sealed class DocumentSearchTests
         var semantic = hybrid.Single(hit => hit.DocumentId == answer.Id);
         AssertPassage(semantic, page);
         Assert.False(Assert.IsType<DocumentSearchHit.Passage>(semantic.Match).Spans.Single().Highlighted);
+    }
+
+    [Fact]
+    public async Task Embedding_warmer_indexes_new_and_corrected_documents_but_not_trashed_ones()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var filed = NewDocument(owner, "Synthetic energy evidence", "warm-filed");
+        AddPage(filed, "Photovoltaic modules were recorded on the south elevation.");
+        var trashed = NewDocument(owner, "Synthetic trash", "warm-trashed");
+        trashed.TrashedAt = DateTimeOffset.UtcNow;
+        db.Documents.AddRange(filed, trashed);
+        await db.SaveChangesAsync(Ct);
+        var options = new Monitor();
+        var tasks = new AiTaskEmbeddings(
+            new SyntheticEmbeddingGenerator(), new Spending(database, options, TimeProvider.System), options);
+        var index = new DocumentEmbeddingIndex(database, tasks, TimeProvider.System);
+        var warmer = new DocumentEmbeddingWarmer(index, TimeProvider.System, new(), NullLogger<DocumentEmbeddingWarmer>.Instance);
+        Assert.Equal(filed.Id, Assert.Single(await index.PendingAsync(10, Ct)));
+
+        Assert.Equal(1, await warmer.SweepAsync(Ct));
+        Assert.Empty(await index.PendingAsync(10, Ct));
+        Assert.Equal(2, await db.DocumentEmbeddings.CountAsync(e => e.DocumentId == filed.Id, Ct));
+        Assert.Equal(0, await warmer.SweepAsync(Ct));
+
+        await db.Documents.Where(d => d.Id == filed.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(d => d.Revision, d => d.Revision + 1), Ct);
+        Assert.Equal(filed.Id, Assert.Single(await index.PendingAsync(10, Ct)));
+        Assert.Equal(1, await warmer.SweepAsync(Ct));
+        Assert.Empty(await index.PendingAsync(10, Ct));
+        Assert.Equal(2, await db.DocumentEmbeddings.CountAsync(e => e.DocumentId == filed.Id, Ct));
+    }
+
+    [Fact]
+    public async Task Embedding_warmer_stops_quietly_while_the_provider_is_unavailable()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        db.Documents.AddRange(NewDocument(owner, "First", "unavailable-1"), NewDocument(owner, "Second", "unavailable-2"));
+        await db.SaveChangesAsync(Ct);
+        var options = new Monitor();
+        var generator = new SyntheticEmbeddingGenerator(false);
+        var tasks = new AiTaskEmbeddings(generator, new Spending(database, options, TimeProvider.System), options);
+        var index = new DocumentEmbeddingIndex(database, tasks, TimeProvider.System);
+        var warmer = new DocumentEmbeddingWarmer(index, TimeProvider.System, new(), NullLogger<DocumentEmbeddingWarmer>.Instance);
+
+        Assert.Equal(0, await warmer.SweepAsync(Ct));
+
+        Assert.Equal(1, generator.Calls);
+        Assert.Equal(2, (await index.PendingAsync(10, Ct)).Count);
+        Assert.Empty(await db.DocumentEmbeddings.ToListAsync(Ct));
     }
 
     [Fact]

@@ -1,10 +1,18 @@
+using Kenny.Core;
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
+using Kenny.Core.Data;
+using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
+using Kenny.Core.Research;
 using Kenny.Core.Settings;
 using Kenny.Core.Tags;
+using Kenny.Tests.Data;
 using Kenny.Tests.Jobs;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Kenny.Tests.Live;
 
@@ -68,6 +76,80 @@ public sealed class LiveMistralTests
             await File.WriteAllTextAsync(file, System.Text.Json.JsonSerializer.Serialize(report, Indented), Ct);
         Assert.Null(job.AnalysisProblem);
         Assert.NotNull(proposal);
+    }
+
+    [Fact]
+    public async Task Mistral_embeddings_feed_hybrid_search_and_ask_kenny_on_synthetic_documents()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("KENNY_LIVE_MISTRAL") == "1", "Paid; set KENNY_LIVE_MISTRAL=1 to run.");
+        Assert.SkipUnless(File.Exists(HomePath.Expand(KeyFile)), $"No key file at {KeyFile}.");
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(new MistralTimings());
+        services.AddOptions<KennyOptions>().Configure(o =>
+        {
+            o.Mistral.KeyFile = KeyFile;
+            o.Mistral.DailyLimitUsd = 1m;
+        });
+        services.AddSingleton(database.Connection);
+        services.AddKennyCore();
+        await using var provider = services.BuildServiceProvider();
+
+        await using var db = database.CreateDbContext();
+        var account = new Account
+        {
+            Username = "owner",
+            NormalizedUsername = "OWNER",
+            DisplayName = "owner",
+            SecurityStamp = Guid.NewGuid().ToString("N"),
+        };
+        db.Accounts.Add(account);
+        await db.SaveChangesAsync(Ct);
+        var caller = new SignedInUser(account.Id, account.Username, account.DisplayName, account.IsAdmin, account.SecurityStamp);
+        var energy = AddDocument(account, "Solar yield report", "energy",
+            "The photovoltaic modules on the south roof produced 4,200 kWh in 2026.");
+        db.Documents.AddRange(energy,
+            AddDocument(account, "Dental invoice", "dentist", "Crown on tooth 26, invoice total 845.20 EUR."),
+            AddDocument(account, "Car insurance", "car", "Annual premium for the compact car: 512.40 EUR."));
+        await db.SaveChangesAsync(Ct);
+        const string question = "How much electricity did the solar panels generate?";
+
+        var warmer = provider.GetRequiredService<DocumentEmbeddingWarmer>();
+        var index = provider.GetRequiredService<DocumentEmbeddingIndex>();
+        var indexed = await warmer.SweepAsync(Ct);
+        var vectors = await db.DocumentEmbeddings.CountAsync(Ct);
+        var output = TestContext.Current.TestOutputHelper;
+        output?.WriteLine($"Indexed {indexed} documents, {vectors} vectors, {(await index.PendingAsync(10, Ct)).Count} pending");
+        Assert.Equal(3, indexed);
+        Assert.Equal(6, vectors);
+        Assert.Empty(await index.PendingAsync(10, Ct));
+
+        var request = new DocumentSearchRequest { Text = question };
+        var classic = await new DocumentSearch(database).SearchAsync(request, caller, Ct);
+        var hybrid = await provider.GetRequiredService<DocumentSearch>().SearchAsync(request, caller, Ct);
+        output?.WriteLine($"Classic hits {classic.Count}, hybrid hits {hybrid.Count}");
+        Assert.DoesNotContain(classic, hit => hit.DocumentId == energy.Id);
+        Assert.Equal(energy.Id, hybrid[0].DocumentId);
+
+        var answer = await provider.GetRequiredService<AskKenny>().AskAsync(
+            new(Guid.NewGuid(), question, new(), []), caller, Ct);
+        output?.WriteLine($"Ask Kenny: {answer.Status}, {answer.Claims.Count} claims, {answer.Claims.Sum(c => c.Citations.Count)} citations");
+        Assert.Equal(ResearchAnswerStatus.Answered, answer.Status);
+        Assert.All(answer.Claims.SelectMany(c => c.Citations), c => Assert.Equal(energy.Id, c.DocumentId));
+        Assert.NotEmpty(answer.Claims);
+        var cost = await db.Costs.SumAsync(c => c.MicroUsd, Ct);
+        output?.WriteLine($"Cost {cost / 1_000_000m} USD");
+    }
+
+    static Document AddDocument(Account owner, string title, string item, string text)
+    {
+        var document = new Document { OwnerId = owner.Id, Source = "synthetic", SourceItemId = item, Title = title };
+        var page = new DocumentPage { Number = 1, SourceNumber = 1 };
+        page.Texts.Add(new() { Engine = PageTextEngine.Embedded, Text = text });
+        document.Pages.Add(page);
+        return document;
     }
 
     // Letters as households get them, all invented. Expected tags must be proposed; optional ones are a matter of taste;
