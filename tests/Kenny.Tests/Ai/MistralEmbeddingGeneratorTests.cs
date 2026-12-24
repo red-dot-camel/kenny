@@ -1,8 +1,12 @@
 using System.Text.Json;
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
+using Kenny.Core.Documents;
 using Kenny.Core.Ocr;
+using Kenny.Tests.Data;
 using Kenny.Tests.Ocr;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -55,7 +59,95 @@ public sealed class MistralEmbeddingGeneratorTests : IDisposable
         Assert.Empty(_mistral.Server.LogEntries);
     }
 
-    MistralEmbeddingGenerator Client(bool withKey)
+    [Theory]
+    [InlineData(400, "error", EmbeddingFailure.Rejected, false)]
+    [InlineData(401, "error", EmbeddingFailure.Unavailable, false)]
+    [InlineData(429, "error", EmbeddingFailure.Unavailable, false)]
+    [InlineData(500, "error", EmbeddingFailure.Unavailable, false)]
+    [InlineData(200, "not JSON", EmbeddingFailure.Rejected, true)]
+    [InlineData(200, """{"data":[{"index":1.5,"embedding":[0.2,0.3]}]}""", EmbeddingFailure.Rejected, true)]
+    public async Task Failed_requests_release_only_reservations_for_known_no_work(
+        int status, string body, EmbeddingFailure failure, bool reserved)
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        _mistral.Server.Given(Request.Create().WithPath("/v1/embeddings").UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(status).WithHeader("Content-Type", "application/json")
+                .WithBody(body));
+        using var client = Client(withKey: true, out var options);
+        var spending = new Spending(database, options, TimeProvider.System);
+        var tasks = new AiTaskEmbeddings(client, spending, options);
+
+        var result = await tasks.GenerateAsync(["Synthetic question"], QuerySource, Ct);
+
+        Assert.Equal(failure, result.Failure);
+        Assert.Empty(result.Vectors);
+        Assert.Single(_mistral.Server.LogEntries);
+        await using var db = database.CreateDbContext();
+        var costs = await db.Costs.ToListAsync(Ct);
+        if (reserved)
+            Assert.True(Assert.Single(costs).Reserved);
+        else
+            Assert.Empty(costs);
+    }
+
+    [Fact]
+    public async Task Timeout_is_unavailable_without_releasing_the_reservation()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        _mistral.Server.Given(Request.Create().WithPath("/v1/embeddings").UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(200).WithDelay(TimeSpan.FromSeconds(2)));
+        using var client = Client(withKey: true, out var options, TimeSpan.FromMilliseconds(100));
+        var tasks = new AiTaskEmbeddings(client, new Spending(database, options, TimeProvider.System), options);
+
+        var result = await tasks.GenerateAsync(["Synthetic question"], QuerySource, Ct);
+
+        Assert.Equal(EmbeddingFailure.Unavailable, result.Failure);
+        Assert.Empty(result.Vectors);
+        await using var db = database.CreateDbContext();
+        Assert.True(Assert.Single(await db.Costs.ToListAsync(Ct)).Reserved);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Missing_key_or_exhausted_budget_stops_the_sweep_after_one_attempt(bool exhausted)
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = new Account
+        {
+            Username = "synthetic",
+            NormalizedUsername = "SYNTHETIC",
+            DisplayName = "Synthetic",
+            SecurityStamp = "test",
+        };
+        db.Accounts.Add(owner);
+        await db.SaveChangesAsync(Ct);
+        db.Documents.AddRange(
+            new Document { OwnerId = owner.Id, Title = "First", Source = "synthetic", SourceItemId = "first" },
+            new Document { OwnerId = owner.Id, Title = "Second", Source = "synthetic", SourceItemId = "second" });
+        await db.SaveChangesAsync(Ct);
+        using var client = Client(withKey: exhausted, out var options);
+        options.CurrentValue.Mistral.DailyLimitUsd = exhausted ? 0 : 1;
+        var budgetOptions = new Monitor(options.CurrentValue);
+        var clock = TimeProvider.System;
+        var tasks = new AiTaskEmbeddings(client, new Spending(database, budgetOptions, clock), options);
+        var index = new DocumentEmbeddingIndex(database, tasks, clock);
+        var warmer = new DocumentEmbeddingWarmer(index, clock, new(), NullLogger<DocumentEmbeddingWarmer>.Instance);
+
+        Assert.Equal(0, await warmer.SweepAsync(Ct));
+
+        Assert.Equal(1, budgetOptions.Reads);
+        Assert.Empty(_mistral.Server.LogEntries);
+        Assert.Empty(await db.Costs.ToListAsync(Ct));
+        Assert.Equal(2, (await index.PendingAsync(10, Ct)).Count);
+    }
+
+    static AiTaskSource QuerySource => new(Source: "research", SourceItemId: "embedding-query", SourcePart: 1);
+
+    MistralEmbeddingGenerator Client(bool withKey) => Client(withKey, out _);
+
+    MistralEmbeddingGenerator Client(bool withKey, out Monitor monitor, TimeSpan? timeout = null)
     {
         var keyFile = Path.Combine(_temp.Path, "mistral_key");
         if (withKey)
@@ -64,13 +156,13 @@ public sealed class MistralEmbeddingGeneratorTests : IDisposable
         options.Mistral.KeyFile = keyFile;
         options.Mistral.EmbeddingModel = "embedding-default";
         options.Mistral.EmbeddingDimensions = 2;
-        var monitor = new Monitor(options);
+        monitor = new Monitor(options);
         var http = new HttpClient { BaseAddress = new Uri(_mistral.Url) };
         return new MistralEmbeddingGenerator(
             http,
             new MistralKey(monitor),
             monitor,
-            new MistralTimings { ChatTimeout = TimeSpan.FromSeconds(5) },
+            new MistralTimings { ChatTimeout = timeout ?? TimeSpan.FromSeconds(5) },
             NullLogger<MistralEmbeddingGenerator>.Instance);
     }
 
@@ -82,7 +174,16 @@ public sealed class MistralEmbeddingGeneratorTests : IDisposable
 
     sealed class Monitor(KennyOptions value) : IOptionsMonitor<KennyOptions>
     {
-        public KennyOptions CurrentValue => value;
+        public int Reads { get; private set; }
+
+        public KennyOptions CurrentValue
+        {
+            get
+            {
+                Reads++;
+                return value;
+            }
+        }
         public KennyOptions Get(string? name) => value;
         public IDisposable? OnChange(Action<KennyOptions, string?> listener) => null;
     }
