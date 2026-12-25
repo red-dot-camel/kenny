@@ -144,6 +144,29 @@ public sealed class ArchiveExportTests
     }
 
     [Fact]
+    public async Task A_damaged_copy_of_an_upload_that_is_still_open_fails_the_export()
+    {
+        await using var a = await SeededAsync();
+        await a.Jobs.WriteTextAsync(SyntheticArchive.ReviewJob, JobFolders.OriginalPdf, "damaged", Ct);
+
+        await a.Transfer.StartExportAsync(a.Admin, Ct);
+
+        Assert.Equal(new(TransferProblem.SourceFileDamaged, "jobs/" + SyntheticArchive.ReviewJob), (await a.FinishAsync()).ExportFailure);
+    }
+
+    [Fact]
+    public async Task Exports_within_one_second_get_names_of_their_own()
+    {
+        await using var a = await TransferInstance.CreateAsync();
+
+        var names = new List<string>();
+        for (var i = 0; i < 3; i++)
+            names.Add(Path.GetFileName(await a.ExportAsync()));
+
+        Assert.Equal(3, names.Distinct().Count());
+    }
+
+    [Fact]
     public async Task Without_enough_space_nothing_is_written()
     {
         await using var a = await SeededAsync();

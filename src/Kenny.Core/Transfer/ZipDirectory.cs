@@ -19,8 +19,9 @@ internal static class ZipDirectory
     const int Zip64LocatorSize = 20;
     const int Zip64EndSize = 56;
 
-    // Far more than any accepted name, so the names cannot fill the memory either.
+    // More than any accepted name. On average names are much shorter; together they may not fill the memory either.
     const int MaxNameLength = 1024;
+    const int AverageNameLength = 128;
 
     /// <summary>Refuses a file that is no ZIP file or has more entries than allowed.</summary>
     public static async Task CheckAsync(string path, TransferOptions limits, CancellationToken cancellationToken)
@@ -28,6 +29,7 @@ internal static class ZipDirectory
         await using var file = new FileStream(path, new FileStreamOptions { BufferSize = 128 * 1024, Options = FileOptions.Asynchronous });
         file.Position = await FindAsync(file, cancellationToken).ConfigureAwait(false);
         var header = new byte[EntrySize];
+        long names = 0;
         for (var entries = 0; await ReadAsync(file, header, cancellationToken).ConfigureAwait(false) && Signature(header) == EntrySignature; entries++)
         {
             if (entries == limits.MaxFiles)
@@ -35,6 +37,8 @@ internal static class ZipDirectory
             var name = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(28));
             if (name > MaxNameLength)
                 throw new TransferException(TransferProblem.Unsafe);
+            if ((names += name) > limits.MaxFiles * (long)AverageNameLength)
+                throw new TransferException(TransferProblem.TooLarge);
             var extra = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(30));
             var comment = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(32));
             file.Seek(name + extra + comment, SeekOrigin.Current);

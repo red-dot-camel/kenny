@@ -58,22 +58,30 @@ internal sealed class ArchiveUpload(TransferFolder folder, TimeProvider time)
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bytes);
         if (bytes > folder.Limits.MaxArchiveGb * (1L << 30))
             throw new TransferException(TransferProblem.TooLarge);
-        var name = Path.GetFileName(fileName.Replace('\\', '/'));
-        name = name.Length > 200 ? name[..200] : name;
-        if (Current is { } current && current.FileName == name && current.Bytes == bytes && current.LastModified == lastModified)
+        if (Find(fileName, bytes, lastModified) is { } current)
         {
             folder.RequireSpace(folder.Upload, bytes - current.Received);
             return current;
         }
         Discard();
         folder.RequireSpace(folder.Upload, bytes);
-        var info = new UploadInfo(Guid.NewGuid(), name, bytes, lastModified, time.GetUtcNow());
+        var info = new UploadInfo(Guid.NewGuid(), Name(fileName), bytes, lastModified, time.GetUtcNow());
         await TransferFolder.WriteAsync(InfoPath, JsonSerializer.Serialize(info), cancellationToken).ConfigureAwait(false);
         await using (Open(FileMode.CreateNew))
         {
         }
         Volatile.Write(ref _current, info);
         return info;
+    }
+
+    /// <summary>The upload, if it is of this file.</summary>
+    public UploadInfo? Find(string fileName, long bytes, long lastModified) =>
+        Current is { } current && current.FileName == Name(fileName) && current.Bytes == bytes && current.LastModified == lastModified ? current : null;
+
+    static string Name(string fileName)
+    {
+        var name = Path.GetFileName(fileName.Replace('\\', '/'));
+        return name.Length > 200 ? name[..200] : name;
     }
 
     /// <summary>

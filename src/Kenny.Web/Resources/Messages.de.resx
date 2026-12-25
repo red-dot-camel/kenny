@@ -961,7 +961,7 @@
   <data name="Transfer.Warnings" xml:space="preserve"><value>Gut zu wissen</value></data>
   <data name="Transfer.Blocked" xml:space="preserve"><value>Dieses Kenny kann die Datei nicht übernehmen</value></data>
   <data name="Transfer.BlockedHint" xml:space="preserve"><value>Ein Export lässt sich nur in einem leeren Kenny wiederherstellen. Installiere ein neues oder lösche unter „Entwicklung“ alle Daten in diesem, wenn du sie nicht mehr brauchst.</value></data>
-  <data name="Transfer.Understood" xml:space="preserve"><value>Diesen Export in diesem Kenny wiederherstellen. Seine Einstellungen und Tags ersetzen die hiesigen.</value></data>
+  <data name="Transfer.Understood" xml:space="preserve"><value>Diesen Export in diesem Kenny wiederherstellen. Seine Einstellungen, Tags und gespeicherten Recherche-Ansichten ersetzen die hiesigen.</value></data>
   <data name="Transfer.Restore" xml:space="preserve"><value>Wiederherstellen</value></data>
   <data name="Transfer.Restored" xml:space="preserve"><value>Alles ist wiederhergestellt</value></data>
   <data name="Transfer.RestoredCounts" xml:space="preserve"><value>{0} Dokumente, {1}, abgeschlossen {2}.</value></data>

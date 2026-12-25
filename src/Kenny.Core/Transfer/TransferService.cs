@@ -109,8 +109,9 @@ public sealed partial class TransferService : IHostedService, IDisposable
         await _uploading.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // The answer to the last piece can get lost. The browser then asks again while the check is already running.
             if (IsImporting())
-                return new(null, new(TransferProblem.Busy));
+                return _upload.Find(fileName, bytes, lastModified) is { IsComplete: true } done ? new(done) : new(null, new(TransferProblem.Busy));
             var previous = _upload.Current?.Id;
             var upload = await _upload.BeginAsync(fileName, bytes, lastModified, cancellationToken).ConfigureAwait(false);
             lock (_lock)
@@ -320,8 +321,16 @@ public sealed partial class TransferService : IHostedService, IDisposable
     async Task ExportAsync(CancellationToken cancellationToken)
     {
         // Whole seconds: the time is also the file name.
-        var created = DateTimeOffset.FromUnixTimeSeconds(_time.GetUtcNow().ToUnixTimeSeconds());
-        var name = $"kenny-export-{created.ToString("yyyy-MM-dd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}.zip";
+        DateTimeOffset Now() => DateTimeOffset.FromUnixTimeSeconds(_time.GetUtcNow().ToUnixTimeSeconds());
+        string NameAt(DateTimeOffset time) => $"kenny-export-{time.ToString("yyyy-MM-dd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}.zip";
+        var created = Now();
+        // A small instance exports twice in a second. No name may stand for two archives, or a download could mix them.
+        while (File.Exists(Path.Combine(_folder.Exports, NameAt(created))))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), _time, cancellationToken).ConfigureAwait(false);
+            created = Now();
+        }
+        var name = NameAt(created);
         var target = Path.Combine(_folder.Exports, name);
         var partial = target + ".partial";
         try
@@ -340,7 +349,7 @@ public sealed partial class TransferService : IHostedService, IDisposable
                 await written.CheckFilesAsync((done, total) => Report(new(TransferPhase.CheckingFiles, Bytes: done, TotalBytes: total)), cancellationToken).ConfigureAwait(false);
             // The description goes first. An archive without one never counts as an export.
             await TransferFolder.WriteAsync(target + ".json", JsonSerializer.Serialize(info), cancellationToken).ConfigureAwait(false);
-            File.Move(partial, target, overwrite: true);
+            File.Move(partial, target);
             lock (_lock)
             {
                 DeleteExports(except: name);
@@ -357,6 +366,8 @@ public sealed partial class TransferService : IHostedService, IDisposable
     async Task RestoreAsync(SignedInUser caller, ArchiveSummary summary, CancellationToken cancellationToken)
     {
         RestoreResult? result;
+        // The same archive may have been restored here before, and this Kenny emptied since.
+        var (_, previous) = await _restorer.ReadMarkerAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             result = await _restorer.RestoreAsync(_upload.ArchivePath, summary.Fingerprint, caller.Username, Report, cancellationToken).ConfigureAwait(false);
@@ -371,8 +382,9 @@ public sealed partial class TransferService : IHostedService, IDisposable
             await _restorer.CleanUpAsync(_stopping.Token).ConfigureAwait(false);
             // The connection can break after PostgreSQL committed. Its record of the restore says what really happened.
             (_, result) = await _restorer.ReadMarkerAsync(_stopping.Token).ConfigureAwait(false);
-            if (result?.ExportId != summary.ExportId)
+            if (result is null || result == previous)
                 throw;
+            await _restorer.RefreshAsync().ConfigureAwait(false);
             LogConfirmedLate(exception.GetType().Name);
         }
         // Nobody else changes the upload while a restore runs.

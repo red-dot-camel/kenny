@@ -32,6 +32,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     int _subject;
     int _evidence;
     long _check;
+    long _keys;
 
     /// <summary>The accounts, read first because everything else refers to them.</summary>
     public IReadOnlyList<AccountRecord> Accounts { get; private set; } = [];
@@ -55,6 +56,9 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     /// restore, by the same rules: outside the trash, without current vectors for the title and every text.
     /// </summary>
     public long DocumentsToIndex { get; private set; }
+
+    /// <summary>The size of the row that <see cref="ReadAsync"/> returned last, as it stands in the archive.</summary>
+    public long RowBytes => reader.RecordBytes;
 
     public bool HasJob(string jobId) => _jobs.TryGetValue(jobId, out var state) && state != JobState.Cancelled;
 
@@ -147,6 +151,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
             Require(row.Id != Guid.Empty && row.Revision > 0
                 && documents.TryAdd(row.Id, new Vectors { Revision = row.Revision, Trashed = row.TrashedAt is not null }), where);
             Require(IsSource(row.Source, row.SourceItemId, row.SourcePart) && sources.Add((row.Source, row.SourceItemId, row.SourcePart)), where);
+            Keep(row.Pages.Count + row.Assets.Count + row.Corrections.Count, DataFiles.Documents);
             Refer(accounts.ContainsKey(row.OwnerId) && row.Corrections.All(c => accounts.ContainsKey(c.ReviewedById)), where);
             Refer(row.CorrespondentId is not { } correspondent || correspondents.Contains(correspondent), where);
             Refer(row.TypeId is not { } type || types.Contains(type), where);
@@ -234,6 +239,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         await foreach (var row in reader.ReadRecordsAsync<MaintenanceSessionRecord>(DataFiles.MaintenanceSessions, cancellationToken).ConfigureAwait(false))
         {
             var where = Where(DataFiles.MaintenanceSessions, ++number);
+            Keep(row.Items.Sum(i => 1 + i.Changes.Count), DataFiles.MaintenanceSessions);
             Refer(accounts.ContainsKey(row.OwnerId), where);
             Require(ids.Add(row.Id) && row.Items.All(i => ids.Add(i.Id) && i.Changes.All(c => ids.Add(c.Id))
                 && AreDistinct(i.Changes.Select(c => c.DocumentId))) && AreDistinct(row.Items.Select(i => i.Rank)), where);
@@ -333,9 +339,17 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     /// <summary>Counts the row and checks its text against the column lengths, including its child rows.</summary>
     T Checked<T>(T entity, string path) where T : class
     {
+        Keep(1, path);
         _counts[typeof(T)] = _counts.GetValueOrDefault(typeof(T)) + 1;
         CheckLengths(entity, path);
         return entity;
+    }
+
+    /// <summary>Counts what stays in memory. Records are small and compress well, so the size of an archive does not limit them.</summary>
+    void Keep(long keys, string path)
+    {
+        if ((_keys += keys) > reader.MaxKeys)
+            throw new TransferException(TransferProblem.TooLarge, path);
     }
 
     void CheckLengths(object entity, string path)

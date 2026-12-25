@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -15,6 +16,7 @@ using Kenny.Core.Settings;
 using Kenny.Core.Transfer;
 using Kenny.Tests.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,6 +55,7 @@ internal sealed class TransferInstance : IAsyncDisposable
     public RefusingHandler Requests { get; } = new();
     public CountingEmbeddings Embeddings { get; } = new();
     public ConcurrentQueue<string> Log { get; } = new();
+    public LostConfirmation Commits { get; } = new();
     public TestDatabase Database => _database;
     public string Folder => _data.Path;
     public TransferService Transfer => Get<TransferService>();
@@ -124,6 +127,7 @@ internal sealed class TransferInstance : IAsyncDisposable
             File.Copy(Path.Combine(AppContext.BaseDirectory, "examples", "context.example.json"), Path.Combine(_data.Path, "context", "context.json"));
         services.AddSingleton(_database.Connection);
         services.AddKennyCore();
+        services.ConfigureDbContext<KennyDb>(db => db.AddInterceptors(Commits));
         services.AddHttpClient<MistralOcrClient>().ConfigurePrimaryHttpMessageHandler(() => Requests);
         services.AddHttpClient<MistralChatClient>().ConfigurePrimaryHttpMessageHandler(() => Requests);
         services.AddHttpClient<MistralEmbeddingGenerator>().ConfigurePrimaryHttpMessageHandler(() => Requests);
@@ -235,6 +239,21 @@ internal sealed class TransferInstance : IAsyncDisposable
         {
             Interlocked.Increment(ref _count);
             throw new HttpRequestException("No requests leave the tests.");
+        }
+    }
+
+    /// <summary>Breaks the connection right after PostgreSQL has committed the next transaction of a restore.</summary>
+    public sealed class LostConfirmation : DbTransactionInterceptor
+    {
+        public bool Armed { get; set; }
+
+        public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+        {
+            // Only the restore works with such a long timeout.
+            if (!Armed || eventData.Context?.Database.GetCommandTimeout() != 3600)
+                return Task.CompletedTask;
+            Armed = false;
+            throw new NpgsqlException("The connection broke.");
         }
     }
 

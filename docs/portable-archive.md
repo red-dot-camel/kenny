@@ -210,9 +210,10 @@ was checked.
 
 1. Record each file and job folder as a [pending removal](design.md#trash-and-garbage-collection), then write it. Nothing
    refers to these files yet, so nobody sees them.
-2. Insert all rows in one transaction. Rebuild the vector index once at its end.
-3. For the last seconds, exclude all other work: compare the row counts with the archive, forget the pending removals and
-   commit. The whole collection appears at once.
+2. Insert all rows in one transaction. Rebuild the vector index once at its end. People can sign in and look around
+   meanwhile; only the tag settings wait.
+3. For the last seconds, exclude all other work: compare the row counts with the archive, restore settings and saved views,
+   forget the pending removals and commit. The whole collection appears at once.
 
 A restore starts no OCR, no AI request and no Paperless access. While it builds the vector index, search finds words only,
 not meaning.
@@ -237,7 +238,8 @@ refuses the restore.
 ### Limits
 
 `Transfer:MaxArchiveGb` and `Transfer:MaxFiles` limit what an uploaded archive may contain ([configuration](design.md#configuration)).
-Memory grows with the number of documents and files, not with their size, so `MaxFiles` also protects the memory.
+Memory grows with the number of documents and files, not with their size, so `MaxFiles` also protects the memory: an
+archive may have ten times as many IDs and names to check as files.
 
 Measured once, on 25 December 2026, with synthetic data on a development VM (4 cores, SSD): 10,000 documents, 26,000 pages,
 50,000 files with 9.5 GB and 36,000 vectors. Kenny was limited to 2 GiB of memory and PostgreSQL to 1 GiB, as in production.

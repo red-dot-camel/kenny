@@ -1,8 +1,12 @@
+using Kenny.Core.Access;
+using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Maintenance;
+using Kenny.Core.Research;
 using Kenny.Core.Transfer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Transfer;
 
@@ -164,13 +168,117 @@ public sealed class ArchiveRestoreTests
         using var folder = new TempFolder();
         var archive = await ExportedAsync(folder);
         await using var b = await TransferInstance.CreateAsync();
-        var files = (await b.ImportAsync(archive)).Restored!.Files;
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        b.Commits.Armed = true;
 
-        // What the service does after any failure.
-        await b.Get<InstanceRestorer>().CleanUpAsync(Ct);
+        await b.Transfer.RestoreAsync(b.Admin, summary.Fingerprint, Ct);
+        var status = await b.FinishAsync();
 
-        Assert.Equal(files, b.ReadFiles().Count);
-        Assert.Equal(4, (await b.Get<InstanceRestorer>().ReadMarkerAsync(Ct)).Result?.Documents);
+        Assert.False(b.Commits.Armed);
+        Assert.Null(status.ImportFailure);
+        Assert.Equal(b.ReadFiles().Count, status.Restored?.Files);
+        Assert.Null(status.Upload);
+        // The restored settings are in effect all the same.
+        Assert.Equal("yyyy-MM-dd", b.Get<IOptionsMonitor<KennyOptions>>().CurrentValue.Display.DateFormat);
+    }
+
+    [Fact]
+    public async Task An_earlier_restore_of_the_same_archive_does_not_hide_a_failure()
+    {
+        await using var a = await TransferInstance.CreateAsync();
+        var archive = await a.ExportAsync();
+        await using var b = await TransferInstance.CreateAsync();
+        // An archive without documents leaves the instance empty, as deleting everything would.
+        await b.ImportAsync(archive);
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        Assert.Empty(summary.Blockers);
+        b.Space.FreeSpace = _ => 0;
+
+        await b.Transfer.RestoreAsync(b.Admin, summary.Fingerprint, Ct);
+
+        var status = await b.FinishAsync();
+        Assert.Equal(TransferProblem.NotEnoughSpace, status.ImportFailure?.Problem);
+        Assert.NotNull(status.Upload);
+    }
+
+    /// <summary>The rows go into one transaction that takes minutes, and what it changes is locked until it ends.</summary>
+    [Fact]
+    public async Task People_can_sign_in_and_look_around_while_the_rows_are_written()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        await b.Get<ResearchWorkspaceService>().GetAsync(b.Admin, Ct);
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        SignedInUser? signedIn = null;
+        ResearchWorkspaceSnapshot? research = null;
+
+        await b.Get<InstanceRestorer>().RestoreAsync(b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint, TransferInstance.AdminName, progress =>
+        {
+            if (progress.Phase != TransferPhase.Finishing)
+                return;
+            signedIn = b.Get<AccountService>().VerifyAsync(TransferInstance.AdminName, TransferInstance.Password, Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct).GetAwaiter().GetResult();
+            research = b.Get<ResearchWorkspaceService>().SaveAsync(new(), b.Admin, Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct).GetAwaiter().GetResult();
+        }, Ct);
+
+        Assert.NotNull(signedIn);
+        Assert.NotNull(research);
+        await using var db = b.Open();
+        Assert.Contains("Größe", (await db.ResearchWorkspaces.SingleAsync(Ct)).StateJson, StringComparison.Ordinal);
+        Assert.Equal("Flur", (await db.Accounts.SingleAsync(x => x.Id == b.Admin.Id, Ct)).LastScanner);
+    }
+
+    [Fact]
+    public async Task Two_names_for_the_same_file_restore_it_once()
+    {
+        using var folder = new TempFolder();
+        var file = await ArchiveFile.ReadAsync(await ExportedAsync(folder));
+        var pdf = file.Names.First(n => n.StartsWith(ArchiveFormat.Originals, StringComparison.Ordinal) && n.EndsWith(".pdf", StringComparison.Ordinal));
+        file[Path.ChangeExtension(pdf, ".bin")] = file[pdf];
+        await using var b = await TransferInstance.CreateAsync();
+
+        await b.ImportAsync(file.Seal().Write(Path.Combine(folder.Path, "twice.zip")));
+
+        await using var db = b.Open();
+        Assert.Equal(4, await db.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_volume_for_the_jobs_needs_room_too()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        b.Space.FreeSpace = path => path.EndsWith("jobs", StringComparison.Ordinal) ? TransferFolder.Reserve : 1L << 40;
+
+        var blocker = Assert.Single((await b.UploadAsync(archive)).Summary!.Blockers);
+
+        Assert.Equal(RestoreBlockerKind.NotEnoughSpace, blocker.Kind);
+    }
+
+    /// <summary>The answer to the last piece got lost, so the browser asks where to continue.</summary>
+    [Fact]
+    public async Task Asking_again_for_a_finished_upload_says_so_while_the_check_runs()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var bytes = new FileInfo(archive).Length;
+        var upload = (await b.Transfer.BeginUploadAsync(b.Admin, "a.zip", bytes, 1, Ct)).Upload!;
+        UploadResult? again = null, other = null;
+        var free = b.Space.FreeSpace;
+        b.Space.FreeSpace = path =>
+        {
+            again ??= b.Transfer.BeginUploadAsync(b.Admin, "a.zip", bytes, 1, Ct).GetAwaiter().GetResult();
+            other ??= b.Transfer.BeginUploadAsync(b.Admin, "b.zip", bytes, 1, Ct).GetAwaiter().GetResult();
+            return free(path);
+        };
+        await using (var file = File.OpenRead(archive))
+            await b.Transfer.AppendAsync(b.Admin, upload.Id, 0, file, Ct);
+        Assert.NotNull((await b.FinishAsync()).Summary);
+
+        Assert.Equal((upload.Id, true), (again?.Upload?.Id, again?.Upload?.IsComplete));
+        Assert.Equal(TransferProblem.Busy, other?.Failure?.Problem);
     }
 
     [Fact]

@@ -82,9 +82,16 @@ async function request(url, options) {
     // An ended session leads to the sign-in page.
     if (response.redirected || response.status === 400 || response.status === 401 || response.status === 403)
         return { problem: 'Refused' };
-    if (response.ok || response.status === 409)
-        return response.json();
-    return { retry: true };
+    if (!response.ok && response.status !== 409)
+        return { retry: true };
+    try {
+        return await response.json();
+    } catch (error) {
+        if (error.name === 'AbortError')
+            throw error;
+        // The connection broke in the middle of the answer.
+        return { retry: true };
+    }
 }
 
 function pause(seconds, signal) {

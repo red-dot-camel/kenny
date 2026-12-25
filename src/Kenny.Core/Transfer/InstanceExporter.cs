@@ -1,6 +1,7 @@
 using System.Data;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Kenny.Core.Archive;
@@ -117,7 +118,7 @@ internal sealed partial class InstanceExporter(
                     .ToListAsync(cancellationToken).ConfigureAwait(false);
                 var unchanged = await CopyOpenJobsAsync(open, work, cancellationToken).ConfigureAwait(false);
                 // Files and row change one after the other, so only a job that stays like this has lost something.
-                incomplete = unchanged ? open.FirstOrDefault(job => LacksSource(job, Path.Combine(work, job.Id)))?.Id : null;
+                incomplete = unchanged ? await FindIncompleteAsync(open, work, cancellationToken).ConfigureAwait(false) : null;
                 coherent = unchanged && incomplete is null;
                 if (coherent)
                     return db;
@@ -134,10 +135,25 @@ internal sealed partial class InstanceExporter(
             : new TransferException(TransferProblem.SourceFileDamaged, $"jobs/{incomplete}");
     }
 
-    /// <summary>Whether the copy lacks a scanned page or the uploaded PDF. Kenny can make everything else again.</summary>
-    static bool LacksSource(Job job, string copy) => !InFlight(job)
-        && ((Directory.Exists(copy) ? Directory.EnumerateFiles(copy, "page-*").Count() : 0) < job.Pages
-            || job.Source == JobSource.Pdf && !File.Exists(Path.Combine(copy, JobFolders.OriginalPdf)));
+    /// <summary>A job whose copy lacks a scanned page or the intact uploaded PDF. Kenny can make everything else again.</summary>
+    static async Task<string?> FindIncompleteAsync(List<Job> open, string work, CancellationToken cancellationToken)
+    {
+        foreach (var job in open.Where(j => !InFlight(j)))
+        {
+            var copy = Path.Combine(work, job.Id);
+            if ((Directory.Exists(copy) ? Directory.EnumerateFiles(copy, "page-*").Count() : 0) < job.Pages)
+                return job.Id;
+            if (job.Source != JobSource.Pdf)
+                continue;
+            var upload = Path.Combine(copy, JobFolders.OriginalPdf);
+            if (!File.Exists(upload))
+                return job.Id;
+            await using var file = ArchiveBlobStore.ReadFile(upload);
+            if (job.OriginalSha256 is { } sha256 && Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken).ConfigureAwait(false)) != sha256)
+                return job.Id;
+        }
+        return null;
+    }
 
     /// <summary>
     /// Copies the files of open jobs and returns whether they still match their rows. Each file is replaced atomically,

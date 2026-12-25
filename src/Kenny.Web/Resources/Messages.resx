@@ -961,7 +961,7 @@
   <data name="Transfer.Warnings" xml:space="preserve"><value>Good to know</value></data>
   <data name="Transfer.Blocked" xml:space="preserve"><value>This Kenny cannot take the file</value></data>
   <data name="Transfer.BlockedHint" xml:space="preserve"><value>An export can only be restored into an empty Kenny. Install a new one, or delete all data in this one under Development if you no longer need it.</value></data>
-  <data name="Transfer.Understood" xml:space="preserve"><value>Restore this export into this Kenny. Its settings and tags replace the ones here.</value></data>
+  <data name="Transfer.Understood" xml:space="preserve"><value>Restore this export into this Kenny. Its settings, tags and saved research views replace the ones here.</value></data>
   <data name="Transfer.Restore" xml:space="preserve"><value>Restore</value></data>
   <data name="Transfer.Restored" xml:space="preserve"><value>Everything is restored</value></data>
   <data name="Transfer.RestoredCounts" xml:space="preserve"><value>{0} documents, {1}, completed {2}.</value></data>

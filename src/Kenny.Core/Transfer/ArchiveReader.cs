@@ -23,11 +23,24 @@ internal sealed class ArchiveReader : IAsyncDisposable
     const int RegularFile = 0x8000;
     const int Folder = 0x4000;
 
+    // A document has a few files, and a few keys for each: pages, texts, assets, vectors, costs.
+    const int KeysPerFile = 10;
+
     readonly ZipArchive _zip;
     readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     readonly SortedSet<string> _unknown = new(StringComparer.Ordinal);
 
-    ArchiveReader(ZipArchive zip) => _zip = zip;
+    ArchiveReader(ZipArchive zip, TransferOptions limits)
+    {
+        _zip = zip;
+        MaxKeys = limits.MaxFiles * (long)KeysPerFile;
+    }
+
+    /// <summary>How many IDs and names a reader may keep to check references and uniqueness.</summary>
+    public long MaxKeys { get; }
+
+    /// <summary>The size of the record that <see cref="ReadRecordsAsync"/> returned last.</summary>
+    public long RecordBytes { get; private set; }
 
     /// <summary>The manifest in the current shape.</summary>
     public Manifest Manifest { get; private set; } = null!; // Set by OpenAsync before the reader is returned.
@@ -53,7 +66,7 @@ internal sealed class ArchiveReader : IAsyncDisposable
         {
             throw new TransferException(TransferProblem.Damaged, innerException: exception);
         }
-        var reader = new ArchiveReader(zip);
+        var reader = new ArchiveReader(zip, limits);
         try
         {
             try
@@ -147,6 +160,7 @@ internal sealed class ArchiveReader : IAsyncDisposable
                     buffer = buffer.Slice(buffer.GetPosition(1, end));
                     searched = 0;
                     records++;
+                    RecordBytes = line.Length;
                     yield return Parse<T>(line, path, records, ref options);
                 }
                 // A long line arrives in pieces; do not search the same bytes again.

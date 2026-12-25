@@ -161,8 +161,9 @@ public sealed partial class ExportImportTests
         await UploadOwnExportAsync("first.zip");
         using var context = Context(app);
         var page = Render(context, admin);
-        page.WaitForElement("#restore-understood").Change(true);
-        Assert.True(page.Find("#restore-understood").HasAttribute("checked"));
+        await page.WaitForElement("#restore-understood").ChangeAsync(new() { Value = true });
+        page.WaitForAssertion(() => Assert.True(page.Find("#restore-understood").HasAttribute("checked")));
+        Assert.False(page.Find("[data-restore-start]").HasAttribute("disabled"));
 
         await UploadOwnExportAsync("second.zip");
         page.WaitForAssertion(() => Assert.Contains("second.zip", page.Find("[data-archive-summary]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(20));

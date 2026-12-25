@@ -248,6 +248,19 @@ public sealed class ArchiveCheckTests(ArchiveCheckTests.Instances instances) : I
     }
 
     [Fact]
+    public async Task Too_many_small_records_are_refused()
+    {
+        using var folder = new TempFolder();
+        var file = await ArchiveFile.ReadAsync(instances.Archive);
+        file.SetLines(DataFiles.Correspondents, Enumerable.Range(1, 1_001).Select(i => $$"""{"id":{{i}},"name":"{{i}}"}"""));
+        await using var target = await TransferInstance.CreateAsync(o => o.Transfer.MaxFiles = 100);
+
+        var failure = (await target.UploadAsync(file.Seal().Write(Path.Combine(folder.Path, "a.zip")))).ImportFailure;
+
+        Assert.Equal(new(TransferProblem.TooLarge, DataFiles.Correspondents), failure);
+    }
+
+    [Fact]
     public async Task An_entry_cannot_expand_beyond_the_limit_or_the_size_it_declares()
     {
         using var folder = new TempFolder();
