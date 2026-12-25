@@ -32,7 +32,8 @@ For a feature, redesign, migration or non-trivial fix:
 
 `main` is for releases only. Opening the PR from `dev` and merging into `main` both require the owner.
 This is a working rule, not enforced branch protection. Never push directly to `main` on GitHub,
-force-push it or delete it. Verify the combined release, then use `gh pr merge <pr> --merge` **without**
+force-push it or delete it. Set the [release version](../operations/releases.md#publishing-a-release)
+in the PR and verify the combined release locally, then use `gh pr merge <pr> --merge` **without**
 `--delete-branch`. Squashing or rebasing loses the shared history and caused conflicts in later releases.
 
 After a release merge, fast-forward the local branch and mirror it to the owner's Forgejo backup:
@@ -41,7 +42,7 @@ After a release merge, fast-forward the local branch and mirror it to the owner'
 git switch main && git pull --ff-only origin main && git push local-backup main
 ```
 
-`local-backup` is a mirror, not a PR target. Merging into `main` does not publish or deploy anything.
+`local-backup` is a mirror, not a PR target. Merging into `main` runs CI but does not publish or deploy anything.
 The owner separately controls [release publication and production promotion](../operations/releases.md#publishing-a-release).
 
 ## Agent collaboration

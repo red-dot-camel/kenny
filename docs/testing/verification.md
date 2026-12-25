@@ -30,7 +30,8 @@ dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
 
 This is a namespace exclusion, **not** a guarantee of no Docker use. The VS Code task
 *test (fast, no Docker)* uses these filters; *test (namespace)* selects the changed area.
-[CI selection and release checks](../operations/releases.md#github-actions) are separate.
+Run the relevant checks locally for PRs; [GitHub CI](../operations/releases.md#github-actions)
+runs only after a merge to `main`.
 Report skipped prerequisites rather than counting skipped tests as evidence.
 
 ### Rootless Docker

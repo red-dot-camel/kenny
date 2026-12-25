@@ -4,14 +4,11 @@
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| [ci.yml](../../.github/workflows/ci.yml) | Pull requests, except changes confined to `**/*.md`, `docs/**` and `.vscode/**` | Calls `build.yml`: full for `main`, fast otherwise. Publishes nothing. |
-| [publish.yml](../../.github/workflows/publish.yml) | Published GitHub release | Checks tag and commit, calls `build.yml`, publishes the tested image, then proposes stable releases in an infrastructure PR. |
-| [build.yml](../../.github/workflows/build.yml) | Called by the two above | Builds the solution, installs OCR/PDF tools and runs .NET tests with `KENNY_LIVE_MISTRAL=0`. A full run also builds and [tests the image](../deployment.md#testing-the-image). |
+| [build.yml](../../.github/workflows/build.yml) | Push to `main` after a release PR is merged | Builds the solution, runs the full .NET suite with `KENNY_LIVE_MISTRAL=0` and the Python promotion tests, then keeps the [tested image](../deployment.md#testing-the-image) as an artifact for seven days. Does not publish to GHCR. |
+| [publish.yml](../../.github/workflows/publish.yml) | Published GitHub release | Publishes the existing tested image from the successful `main` run for the tagged commit, then proposes stable releases in an infrastructure PR. Does not build an image or run tests. |
 
-Pushes alone do not trigger CI. Fast runs normally exclude the `Kenny.Tests.Data` namespace and
-live class. Changed paths can enable the full .NET test project and Docker availability check,
-and separately the Python release-promotion tests. Full runs enable both. The exact selectors
-live in `build.yml`; [local verification](../testing/verification.md) targets the area changed.
+Pull requests and development branch pushes do not trigger CI. Run the
+[affected checks locally](../testing/verification.md) before merging into `dev` or `main`.
 
 Only GitHub-hosted runners are used. The built-in `GITHUB_TOKEN` reads Kenny; only the publishing
 job has `packages: write`. Promotion uses `packages: read` and a short-lived infrastructure-only
@@ -21,20 +18,21 @@ Release images are built without a layer cache, with current packages.
 
 ## Publishing a release
 
-The owner publishes a GitHub release with a semantic version tag such as `v0.1.0` or `v0.2.0-rc.1`
-on a commit on `main`. The workflow checks both before building.
+Set [VERSION](../../VERSION) in the release PR to the intended new version, without `v`,
+such as `0.4.1` or `0.5.0-rc.1`. The main build bakes it into the image; the GitHub release tag
+must match it with a leading `v`. Publication cannot substitute an image from another commit or version.
 
-1. Wait for the release PR checks and follow the [owner-controlled merge and backup](../engineering/working-agreements.md#releases).
-   There is no post-merge CI run.
-2. Publish the new version (replace the example version and title), then watch the corresponding run:
+1. Follow the [owner-controlled merge and backup](../engineering/working-agreements.md#releases).
+   Wait for *Build and test* to succeed for the exact merge commit on `main`.
+2. Within seven days of that build, publish the version from the merge commit. Replace the example
+   version, title and full merge SHA, and add `--prerelease` for a pre-release:
 
    ```bash
-   gh release create v0.1.0 --target main --title "Kenny 0.1.0" --generate-notes
-   sleep 10    # until the run exists
-   gh run watch "$(gh run list --workflow publish.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   merge_sha=REPLACE_WITH_FULL_MERGE_SHA
+   gh release create v0.4.1 --target "$merge_sha" --title "Kenny 0.4.1" --generate-notes
    ```
 
-3. Check the image digest in the run summary. After the private-package check, stable releases
+3. Check the image digest in the corresponding *Publish image* run summary. After the private-package check, stable releases
    can propose that digest in an infrastructure PR. A GitHub pre-release flag **or** a version
    suffix excludes promotion, not publication.
 4. Review the infrastructure PR's **current head**, [back up production](nas.md#backup-and-restore),
@@ -42,13 +40,13 @@ on a commit on `main`. The workflow checks both before building.
    default branch changes. Kenny's workflow never merges that PR or connects to the NAS.
 
 The image is tagged with the version (`0.1.0`) and commit (`sha-<full SHA>`); there is no `latest`.
-The publisher refuses to overwrite a version. Fix a bad release with a new version. The commit
-tag can move if the same commit is released again. Only the digest is immutable.
+The publisher refuses to overwrite a version. Fix a bad release with a new version. Only the digest is immutable.
 
-If publishing fails, use *Re-run failed jobs* within a day to reuse the tested image artifact.
-After expiry a rebuild is necessary. *Re-run all jobs* also rebuilds and can produce a different
-digest that cannot replace an existing version. If only promotion fails, *Re-run failed jobs*
-reuses the successful publisher's digest without rebuilding or resolving a mutable tag.
+If publishing fails, use *Re-run failed jobs* while the main build's artifact is available.
+If it expired and that version was not published, the owner can re-run the original *Build and test*
+run on `main` before retrying publication. A rebuild may produce a different digest and cannot
+replace a published version. If only promotion fails, *Re-run failed jobs* reuses the successful
+publisher's digest without downloading the artifact or resolving a mutable tag.
 
 The workflow copies the image tested on Docker Engine 24.0.2 byte for byte to GHCR.
 To check the published manifest after signing in to GHCR, replace `<digest>` with the hex digest:
