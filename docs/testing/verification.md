@@ -30,9 +30,18 @@ dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
 
 This is a namespace exclusion, **not** a guarantee of no Docker use. The VS Code task
 *test (fast, no Docker)* uses these filters; *test (namespace)* selects the changed area.
-Run the relevant checks locally for PRs; [GitHub CI](../operations/releases.md#github-actions)
+Run the relevant checks locally for PRs; the [GitHub build and test workflow](../operations/releases.md#github-actions)
 runs only after a merge to `main`.
 Report skipped prerequisites rather than counting skipped tests as evidence.
+
+### Self-hosted runner smoke test
+
+After the workflow lands on `dev`, open **Actions → Self-hosted runner smoke test → Run workflow** and
+select `dev`. This manual check targets `omnombuild` and reports results in its job summary. It checks
+SDK provisioning, package restore, container building, disposable PostgreSQL, OCR/PDF tools and the
+Python promotion tests. It does not build Kenny, publish anything or contact Mistral.
+Only trusted workflows should target this persistent, Docker-capable runner; the branch condition
+guards this workflow, not access to the runner itself.
 
 ### Rootless Docker
 
