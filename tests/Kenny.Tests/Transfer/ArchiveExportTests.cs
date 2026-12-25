@@ -145,6 +145,27 @@ public sealed class ArchiveExportTests
         Assert.Equal(new(TransferProblem.SourceFileDamaged, "jobs/" + job), (await a.FinishAsync()).ExportFailure);
     }
 
+    /// <summary>Processing a job again deletes its results first and saves its row afterwards.</summary>
+    [Fact]
+    public async Task An_export_waits_for_a_job_that_is_just_changing()
+    {
+        await using var a = await SeededAsync();
+        await using var db = a.Open();
+        await using var change = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM jobs WHERE id = {SyntheticArchive.ReviewJob} FOR UPDATE", Ct);
+        a.Jobs.Remove(SyntheticArchive.ReviewJob, JobFolders.AiReply);
+
+        await a.Transfer.StartExportAsync(a.Admin, Ct);
+        await Task.WhenAny(a.Transfer.WaitAsync(), Task.Delay(TimeSpan.FromSeconds(2), Ct));
+        await db.Database.ExecuteSqlAsync($"UPDATE jobs SET state = 'Failed', updated = now() WHERE id = {SyntheticArchive.ReviewJob}", Ct);
+        await change.CommitAsync(Ct);
+
+        var export = (await a.FinishAsync()).Export!;
+        var archive = await ArchiveFile.ReadAsync((await a.Transfer.OpenExportAsync(a.Admin, export.Id, Ct))!.Value.Path);
+        var job = archive.Text(DataFiles.Jobs).Split('\n').Single(l => l.Contains(SyntheticArchive.ReviewJob, StringComparison.Ordinal));
+        Assert.Equal("Failed", JsonNode.Parse(job)!["state"]!.GetValue<string>());
+    }
+
     [Fact]
     public async Task A_damaged_copy_of_an_upload_that_is_still_open_fails_the_export()
     {

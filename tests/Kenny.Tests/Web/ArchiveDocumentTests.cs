@@ -64,7 +64,8 @@ public sealed class ArchiveDocumentTests
 
     /// <summary>An imported or restored original can be a web page. It must not run as a part of Kenny.</summary>
     [Theory]
-    [InlineData("application/pdf", false)]
+    [InlineData("Application/PDF", false)]
+    [InlineData("text/plain; charset=utf-8", false)]
     [InlineData("text/html", true)]
     [InlineData("image/svg+xml", true)]
     [InlineData("application/xhtml+xml; charset=utf-8", true)]

@@ -183,7 +183,8 @@ internal sealed partial class InstanceExporter(
 
         var ids = open.Select(j => j.Id).ToArray();
         await using var now = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var current = await now.Jobs.AsNoTracking().Where(j => ids.Contains(j.Id))
+        // A job deletes files while it holds its row, before the change is visible. The shared lock waits for that.
+        var current = await now.Jobs.FromSql($"SELECT * FROM jobs WHERE id = ANY({ids}) FOR SHARE").AsNoTracking()
             .Select(j => new { j.Id, j.State, j.Updated }).ToDictionaryAsync(j => j.Id, cancellationToken).ConfigureAwait(false);
         return open.All(job => current.TryGetValue(job.Id, out var row)
             && (InFlight(job) ? row.State != JobState.Cancelled : row.State == job.State && row.Updated == job.Updated));

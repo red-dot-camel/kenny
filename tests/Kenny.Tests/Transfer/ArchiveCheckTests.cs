@@ -248,6 +248,24 @@ public sealed class ArchiveCheckTests(ArchiveCheckTests.Instances instances) : I
     }
 
     [Fact]
+    public async Task Tags_cannot_fill_the_memory()
+    {
+        var failure = await RefusedAsync(TransferProblem.TooLarge, file =>
+        {
+            var tag = JsonNode.Parse(file.Text(DataFiles.Tags).Split('\n')[0])!.AsObject();
+            tag["rule"] = new string('a', 30_000_000);
+            file.SetLines(DataFiles.Tags, Enumerable.Range(1, 3).Select(i =>
+            {
+                tag["id"] = i;
+                tag["name"] = $"Tag {i}";
+                return tag.ToJsonString();
+            }));
+        });
+
+        Assert.Equal(DataFiles.Tags, failure.Detail);
+    }
+
+    [Fact]
     public async Task Too_many_small_records_are_refused()
     {
         using var folder = new TempFolder();

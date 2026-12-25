@@ -25,8 +25,8 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     const int MaxAccounts = 1_000;
     const int VectorDimensions = 1024;
 
-    // Saved views stay in memory until the end of a restore. One is a few kilobytes, or 600 with everything selected.
-    const long MaxWorkspaceBytes = 64 * 1024 * 1024;
+    // Accounts, settings, tags and saved views stay in memory as a whole. Together they are a few kilobytes for a person.
+    const long MaxWholeBytes = 64 * 1024 * 1024;
 
     readonly HashSet<ArchiveBlob> _blobs = [];
     readonly Dictionary<string, JobState> _jobs = new(StringComparer.Ordinal);
@@ -36,6 +36,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     int _evidence;
     long _check;
     long _keys;
+    long _wholeBytes;
 
     /// <summary>The accounts, read first because everything else refers to them.</summary>
     public IReadOnlyList<AccountRecord> Accounts { get; private set; } = [];
@@ -75,6 +76,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         {
             var where = Where(DataFiles.Accounts, accounts.Count + 1);
             Require(accounts.Count < MaxAccounts, where);
+            KeepWhole(DataFiles.Accounts);
             Require(IsId(account.Id) && ids.Add(account.Id), where);
             Require(AccountService.IsUsername(account.Username) && !account.Username.Contains('\n')
                 && names.Add(AccountService.Normalize(account.Username)) && AccountService.IsDisplayName(account.DisplayName), where);
@@ -86,6 +88,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         await foreach (var section in reader.ReadRecordsAsync<SettingsRecord>(DataFiles.Settings, cancellationToken).ConfigureAwait(false))
         {
             var where = Where(DataFiles.Settings, settings.Count + 1);
+            KeepWhole(DataFiles.Settings);
             var kinds = (section.General is null ? 0 : 1) + (section.Scanners is null ? 0 : 1) + (section.ArchiveContext is null ? 0 : 1)
                 + (section.ContextTagsAdded is null ? 0 : 1);
             // A newer Kenny's extra section has none of the known ones and was reported as unknown content.
@@ -128,6 +131,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         var tags = new Dictionary<int, DocumentTag>();
         await foreach (var row in reader.ReadRecordsAsync<TagRecord>(DataFiles.Tags, cancellationToken).ConfigureAwait(false))
         {
+            KeepWhole(DataFiles.Tags);
             var tag = RecordMapping.ToEntity(row, () => ++_subject);
             Require(IsId(row.Id) && IsText(row.Name) && names.Add(row.Name) && tags.TryAdd(row.Id, tag), Where(DataFiles.Tags, tags.Count));
             yield return Checked(tag, DataFiles.Tags);
@@ -230,13 +234,11 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         }
 
         number = 0;
-        long workspaceBytes = 0;
         var owners = new HashSet<int>();
         await foreach (var row in reader.ReadRecordsAsync<ResearchWorkspaceRecord>(DataFiles.ResearchWorkspaces, cancellationToken).ConfigureAwait(false))
         {
             var where = Where(DataFiles.ResearchWorkspaces, ++number);
-            if ((workspaceBytes += reader.RecordBytes) > MaxWorkspaceBytes)
-                throw new TransferException(TransferProblem.TooLarge, DataFiles.ResearchWorkspaces);
+            KeepWhole(DataFiles.ResearchWorkspaces);
             Refer(accounts.ContainsKey(row.AccountId), where);
             Require(owners.Add(row.AccountId) && ResearchWorkspaceService.IsReadable(row.State.GetRawText()), where);
             yield return Checked(RecordMapping.ToEntity(row, accounts), DataFiles.ResearchWorkspaces);
@@ -357,6 +359,13 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     void Keep(long keys, string path)
     {
         if ((_keys += keys) > reader.MaxKeys)
+            throw new TransferException(TransferProblem.TooLarge, path);
+    }
+
+    /// <summary>Counts a record that stays in memory with its content.</summary>
+    void KeepWhole(string path)
+    {
+        if ((_wholeBytes += reader.RecordBytes) > MaxWholeBytes)
             throw new TransferException(TransferProblem.TooLarge, path);
     }
 
