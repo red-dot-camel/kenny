@@ -131,9 +131,9 @@ public sealed partial class DevPaperlessImport(
         {
             lock (_lock)
             {
-                // A run that is still checking its source has no job yet. The row is an earlier run's and must not end
-                // this one, which would also allow a second run beside it.
-                if (_state != DevPaperlessImportState.Running)
+                // A run that is still checking its source, or that failed there, has no job. The row is an earlier run's: it
+                // must neither end this run, which would allow a second one beside it, nor hide its failure.
+                if (_state == DevPaperlessImportState.Idle)
                 {
                     _jobId = result.JobId;
                     _state = result.State switch

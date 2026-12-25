@@ -212,6 +212,29 @@ public sealed class DevPaperlessImportTests
         Assert.Equal(DevPaperlessImportState.Completed, (await FinishedAsync(runner, admin)).State);
     }
 
+    [Fact]
+    public async Task A_failure_before_the_job_is_not_hidden_by_an_earlier_run()
+    {
+        using var folder = new TempFolder();
+        using var fake = new FakePaperless();
+        fake.AddDocument("Synthetic");
+        await WriteExportAsync(folder.Path, fake);
+        await using var factory = Factory(folder.Path, fake);
+        var admin = (await factory.Services.GetRequiredService<AccountService>()
+            .CreateAsync("importer", null, "synthetic-password-1", true, null, Ct)).Account;
+        Assert.NotNull(admin);
+        var runner = factory.Services.GetRequiredService<DevPaperlessImport>();
+        await runner.StartAsync(admin, Ct);
+        Assert.Equal(DevPaperlessImportState.Completed, (await FinishedAsync(runner, admin)).State);
+        File.Delete(Path.Combine(folder.Path, "manifest.json"));
+
+        await runner.StartAsync(admin, Ct);
+        await FinishedAsync(runner, admin);
+
+        var status = await runner.GetAsync(admin, Ct);
+        Assert.Equal((DevPaperlessImportState.Failed, DevPaperlessImportFailure.ExportUnavailable), (status.State, status.Failure));
+    }
+
     static async Task<DevPaperlessImportStatus> FinishedAsync(DevPaperlessImport runner, SignedInUser admin)
     {
         for (var attempt = 0; attempt < 400; attempt++)
