@@ -64,6 +64,7 @@ Update the source of the changed fact and link to it elsewhere:
   [decision record](../architecture/decisions/owner-decisions.md). Component boundaries: [overview](../architecture/overview.md).
 - Workstation setup: [development](../development.md). Test selection, fixtures and checks:
   [verification](../testing/verification.md). Access, data handling or external calls: [security](../security/access-and-data.md).
+- Export, import and the archive format: [portable archive](../portable-archive.md).
 - Image and schema contract: [deployment](../deployment.md). Delivery and operation:
   [releases](../operations/releases.md) and [NAS runbook](../operations/nas.md).
   Keep [README](../../README.md) current for status, deployment pointers and repository layout.

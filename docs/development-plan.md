@@ -18,7 +18,7 @@ or turn [open choices][choices] into approvals.
 | Maintenance | M1–M3: deterministic suggestions, [resumable sessions](design.md#resumable-maintenance-sessions) and reuse of accepted corrections. |
 | Paperless migration | P1–P3 have [development import support](design.md#development-paperless) with synthetic coverage. P4 has a [local synthetic rehearsal](testing/verification.md#local-recovery-rehearsal). The real export and NAS restore rehearsals and P5 cutover decision remain open. |
 | Deployment | The owner confirmed [version 0.2.0 on the NAS through Doco-CD](operations/nas.md) on 2026-12-23. This is independent of the Paperless cutover. |
-| Backup | The manifest/package foundation is implemented. Consistent database/job/archive export, administrator actions and alternate destinations remain future work. |
+| Export and backup | The [portable export and import](portable-archive.md) is implemented (#214). It is not a backup of one installation: the `Backup` package foundation, schedules and other destinations remain future work. |
 
 ## Reading the dependencies
 
@@ -87,7 +87,10 @@ transport-neutral write contract with an atomic local/NAS folder destination. Sy
 publication, abort, unsafe paths and tampered inventories. This foundation is not registered in the
 application, collects no Kenny data and has no UI yet.
 
-Next work must build a consistent exporter around that boundary: quiesce writes, run `pg_dump`, copy the job
+The [portable export](portable-archive.md) (#214) has its own open format, because it must outlive the schema and exclude
+credentials, which a full backup needs. Its consistency, checks and recovery can be reused here.
+
+Next work on a full backup must build a consistent exporter around that boundary: quiesce writes, run `pg_dump`, copy the job
 folders, archive blobs, sign-in keys and context export, persist resumable checkpoints and then publish.
 After that, add an administrator-only manual action and adapt P4's synthetic rehearsal to verify this real
 package format. One-step restore and an S3-compatible Hetzner destination should reuse the manifest and

@@ -60,6 +60,9 @@ before ranking. *Ask Kenny* scopes evidence to the saved workspace, checks page 
 arithmetic locally. Maintenance ranks suggestions and applies confirmed corrections through the same
 revision checks as the document editor, without rewriting originals.
 
+A [portable export](../portable-archive.md) is the third form of this state, next to the database and the files: explicit,
+versioned records and the original files in one ZIP, independent of the schema. Export and restore run in the same process.
+
 ## Deployment
 
 On the NAS, the DSM reverse proxy terminates HTTPS and forwards WebSockets to the loopback-bound

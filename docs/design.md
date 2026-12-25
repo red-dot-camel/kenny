@@ -198,6 +198,16 @@ Decision 29. Deleting a document is two steps: its owner moves it to a trash, an
 
 The operation gate keeps out work in this process, including uploads, the job runner, filing, import and web requests. Active foreground work makes collection report Busy immediately without interrupting background work. Otherwise the gate blocks new work, asks the thumbnail and embedding warmers to stop their current work and waits up to 10 seconds for them to leave. If they do not leave in time, collection reports Busy and reopens the gate. Interrupted thumbnail work is picked up by a fresh sweep. Every Kenny process holds a shared database lease, so the exclusive database lock also keeps out other current Kenny processes. Older Kenny versions and external tools do not take the lock; stop them first. Never collect between a database dump and the matching [file backup](operations/nas.md#backup-and-restore).
 
+## Export and import
+
+Decision 31. *Settings → Export & import* is for administrators only; the route, the endpoints and the service each check it.
+[Export and import](portable-archive.md) owns the behaviour, the archive format, its coverage and its compatibility rules.
+
+An export holds the operation gate as foreground work, so garbage collection and reset report Busy meanwhile. A restore does
+the same while it writes files and rows, and takes the gate exclusively only for the final comparison and commit. It records
+its files in `pending_removals` before writing them; the collection above removes what an unfinished restore leaves behind.
+A download is exempt from the gate, because it reads only the finished file.
+
 ## Hybrid archive retrieval
 
 Q1 keeps classic search as the no-embedding and provider-unavailable fallback. `DocumentEmbeddingIndex` may index one visible
@@ -765,6 +775,8 @@ secret values. See [Compose configuration](operations/nas.md#configuration) for 
 | `Presets` | list as in [Presets](#presets) | |
 | `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Empty-job retention and idle temporary file cleanup: 1 to 365 days, editable on the settings page. Captured work and accepted jobs do not expire |
 | `Archive:Folder` | `/data/archive` | Private immutable originals and derivatives, separate from job folders and the web root (development: `data/archive`) |
+| `Transfer:Folder` / `Transfer:RetentionHours` | `/data/transfer` / `72` | Private folder for [exports and uploaded archives](portable-archive.md), separate from the job and archive folders, and when they are deleted: 1 to 8,760 hours (development: `data/transfer`) |
+| `Transfer:MaxArchiveGb` / `Transfer:MaxFiles` | `2048` / `5000000` | Largest accepted archive, as a file and unpacked, in GiB, and most files in it |
 | `Jobs:PdfMaxFiles` / `Jobs:PdfMaxBytes` / `Jobs:PdfMaxPages` | `25` / `104857600` / `500` | Per-request file count, per-file byte limit and per-file page count. Limits are enforced independently for each result |
 
 **Context check.** Initial import requires a readable, valid file; startup errors name the
@@ -821,8 +833,8 @@ tables, including settings, correction rules, AI provenance and spending history
 originals, derivatives and thumbnails. Accounts and migration history remain; account sign-in and scanner selection
 history are cleared. Database extensions and their own tables are not removed.
 
-The configured context file, credentials, operational configuration, external Paperless exports and backups are not
-deleted. The configured context remains available in memory and its vocabulary is imported again when needed for new
+The configured context file, credentials, operational configuration, external Paperless exports, backups and a finished
+[export or uploaded archive](portable-archive.md) are not deleted. The configured context remains available in memory and its vocabulary is imported again when needed for new
 work. Other open browser circuits reload after a successful wipe so they do not retain the old displayed state.
 Erasing the `costs` rows also erases request history, but the amount spent on the current local day survives as one
 aggregate guard on every account. Paid requests cannot use the reset to exceed the configured daily limit. The floor has
