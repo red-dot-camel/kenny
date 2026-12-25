@@ -56,6 +56,7 @@ internal sealed class TransferInstance : IAsyncDisposable
     public CountingEmbeddings Embeddings { get; } = new();
     public ConcurrentQueue<string> Log { get; } = new();
     public LostConfirmation Commits { get; } = new();
+    public CommandHook Commands { get; } = new();
     public TestDatabase Database => _database;
     public string Folder => _data.Path;
     public TransferService Transfer => Get<TransferService>();
@@ -127,7 +128,7 @@ internal sealed class TransferInstance : IAsyncDisposable
             File.Copy(Path.Combine(AppContext.BaseDirectory, "examples", "context.example.json"), Path.Combine(_data.Path, "context", "context.json"));
         services.AddSingleton(_database.Connection);
         services.AddKennyCore();
-        services.ConfigureDbContext<KennyDb>(db => db.AddInterceptors(Commits));
+        services.ConfigureDbContext<KennyDb>(db => db.AddInterceptors(Commits, Commands));
         services.AddHttpClient<MistralOcrClient>().ConfigurePrimaryHttpMessageHandler(() => Requests);
         services.AddHttpClient<MistralChatClient>().ConfigurePrimaryHttpMessageHandler(() => Requests);
         services.AddHttpClient<MistralEmbeddingGenerator>().ConfigurePrimaryHttpMessageHandler(() => Requests);
@@ -254,6 +255,25 @@ internal sealed class TransferInstance : IAsyncDisposable
                 return Task.CompletedTask;
             Armed = false;
             throw new NpgsqlException("The connection broke.");
+        }
+    }
+
+    /// <summary>Does something right before the first command that starts with a text, as another person could.</summary>
+    public sealed class CommandHook : DbCommandInterceptor
+    {
+        (string Start, Func<Task> Action)? _next;
+
+        public void Before(string start, Func<Task> action) => _next = (start, action);
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (_next is { } next && command.CommandText.StartsWith(next.Start, StringComparison.Ordinal))
+            {
+                _next = null;
+                await next.Action();
+            }
+            return result;
         }
     }
 

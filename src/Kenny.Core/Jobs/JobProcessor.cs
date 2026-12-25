@@ -381,16 +381,28 @@ public sealed partial class JobProcessor(
         var started = Stopwatch.GetTimestamp();
         var result = await tagAnalyzer.AnalyseAsync(jobId, text, ModelReply.Parse(metadata), cancellationToken).ConfigureAwait(false);
         var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        if (result.ReplyJson is { } reply)
-            await folders.WriteTextAsync(jobId, JobFolders.AiTagReply, reply, cancellationToken).ConfigureAwait(false);
-        await store.UpdateAsync(jobId, j =>
+        var written = folders.TemporaryFile(jobId, ".json");
+        try
         {
-            j.TagProblem = result.Problem;
-            j.ChatPromptTokens += result.Usage.PromptTokens;
-            j.ChatCompletionTokens += result.Usage.CompletionTokens;
-            j.ChatMs += elapsed;
-            j.CostMicroUsd += (long)Math.Ceiling(result.CostUsd * 1_000_000m);
-        }, cancellationToken).ConfigureAwait(false);
+            if (result.ReplyJson is { } reply)
+                await File.WriteAllTextAsync(written, reply, cancellationToken).ConfigureAwait(false);
+            await store.UpdateAsync(jobId, j =>
+            {
+                // While the row is locked, so that an export never takes the new reply for a part of the unchanged job.
+                if (result.ReplyJson is not null)
+                    folders.MoveInto(jobId, written, JobFolders.AiTagReply);
+                j.TagProblem = result.Problem;
+                j.ChatPromptTokens += result.Usage.PromptTokens;
+                j.ChatCompletionTokens += result.Usage.CompletionTokens;
+                j.ChatMs += elapsed;
+                j.CostMicroUsd += (long)Math.Ceiling(result.CostUsd * 1_000_000m);
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (File.Exists(written))
+                File.Delete(written);
+        }
         return result;
     }
 

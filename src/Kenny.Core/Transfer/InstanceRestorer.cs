@@ -386,6 +386,9 @@ internal sealed partial class InstanceRestorer(
     async Task<(ArchiveContents Contents, Preferences Preferences)> RestoreRecordsAsync(KennyDb db, ArchiveReader reader,
         Action<TransferProgress> report, CancellationToken cancellationToken)
     {
+        // A tag saved between the check and the deletion would be lost. This mode also waits for an edit that so far only
+        // locked its row; with a weaker one, the edit and the deletion would wait for each other. Reading goes on.
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE document_tags IN EXCLUSIVE MODE", cancellationToken).ConfigureAwait(false);
         await RequireFreshAsync(db, cancellationToken).ConfigureAwait(false);
         // What a fresh Kenny starts with gives way to the archive's own vocabulary.
         await db.Set<DocumentTag>().ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);

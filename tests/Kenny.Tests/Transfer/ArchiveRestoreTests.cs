@@ -4,6 +4,7 @@ using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Maintenance;
 using Kenny.Core.Research;
+using Kenny.Core.Tags;
 using Kenny.Core.Transfer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -101,6 +102,34 @@ public sealed class ArchiveRestoreTests
         Assert.Empty(b.ReadFiles());
         await using var after = b.Open();
         Assert.Equal((1, 0), (await after.Jobs.CountAsync(Ct), await after.Documents.CountAsync(Ct)));
+    }
+
+    /// <summary>The restore replaces the tags a new Kenny starts with, after it checked that nobody changed them.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_tag_saved_right_before_the_tags_are_replaced_is_never_lost_silently(bool existing)
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        var tags = b.Get<TagStore>();
+        var old = existing ? (await tags.ListAsync(Ct))[0] : null;
+        var definition = (old?.Definition ?? new TagDefinition("Synthetic")) with { Rule = "Saved during the restore." };
+        Task<TagSaveResult>? saving = null;
+        b.Commands.Before("DELETE FROM document_tags", async () =>
+        {
+            saving = tags.SaveAsync(new TagDraft(old?.Id, old?.Snapshot, definition), Ct);
+            await Task.WhenAny(saving, Task.Delay(TimeSpan.FromSeconds(2), Ct));
+        });
+
+        await b.Get<InstanceRestorer>().RestoreAsync(b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint, TransferInstance.AdminName, _ => { }, Ct);
+        var saved = await saving!;
+
+        // A new tag is added once the restore is done; an edit is refused, because its tag has given way to the archive's.
+        Assert.Equal(!existing, saved.Saved);
+        Assert.Equal(!existing, (await tags.ListAsync(Ct)).Any(t => t.Definition.Rule == definition.Rule));
     }
 
     [Fact]
