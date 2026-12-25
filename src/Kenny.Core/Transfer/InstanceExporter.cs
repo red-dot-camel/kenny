@@ -138,7 +138,8 @@ internal sealed partial class InstanceExporter(
     /// <summary>A job whose copy lacks a scanned page or the intact uploaded PDF. Kenny can make everything else again.</summary>
     static async Task<string?> FindIncompleteAsync(List<Job> open, string work, CancellationToken cancellationToken)
     {
-        foreach (var job in open.Where(j => !InFlight(j)))
+        // The pages of a running scan are still arriving. All other open jobs have theirs, also while they are processed.
+        foreach (var job in open.Where(j => !j.Scanning))
         {
             var copy = Path.Combine(work, job.Id);
             if ((Directory.Exists(copy) ? Directory.EnumerateFiles(copy, "page-*").Count() : 0) < job.Pages)

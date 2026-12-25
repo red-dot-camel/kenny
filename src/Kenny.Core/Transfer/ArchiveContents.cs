@@ -25,6 +25,9 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     const int MaxAccounts = 1_000;
     const int VectorDimensions = 1024;
 
+    // Saved views stay in memory until the end of a restore. One is a few kilobytes, or 600 with everything selected.
+    const long MaxWorkspaceBytes = 64 * 1024 * 1024;
+
     readonly HashSet<ArchiveBlob> _blobs = [];
     readonly Dictionary<string, JobState> _jobs = new(StringComparer.Ordinal);
     readonly Dictionary<Type, long> _counts = [];
@@ -227,10 +230,13 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         }
 
         number = 0;
+        long workspaceBytes = 0;
         var owners = new HashSet<int>();
         await foreach (var row in reader.ReadRecordsAsync<ResearchWorkspaceRecord>(DataFiles.ResearchWorkspaces, cancellationToken).ConfigureAwait(false))
         {
             var where = Where(DataFiles.ResearchWorkspaces, ++number);
+            if ((workspaceBytes += reader.RecordBytes) > MaxWorkspaceBytes)
+                throw new TransferException(TransferProblem.TooLarge, DataFiles.ResearchWorkspaces);
             Refer(accounts.ContainsKey(row.AccountId), where);
             Require(owners.Add(row.AccountId) && ResearchWorkspaceService.IsReadable(row.State.GetRawText()), where);
             yield return Checked(RecordMapping.ToEntity(row, accounts), DataFiles.ResearchWorkspaces);
@@ -265,6 +271,8 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
                 keys.Clear();
                 last = row.DocumentId;
             }
+            Keep(1, DataFiles.Embeddings);
+            CheckLengths(RecordMapping.ToEntity(row with { Vector = [] }, number), DataFiles.Embeddings);
             Require(keys.Add((row.Model, row.SourceId)), where);
             // Vectors of another size belong to an index this Kenny does not have. They are derived, so it makes its own.
             if (row.Vector.Length != VectorDimensions * sizeof(float))
