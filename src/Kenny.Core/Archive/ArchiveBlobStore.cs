@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Threading.Channels;
 using Kenny.Core.Data;
+using Kenny.Core.Documents;
 
 namespace Kenny.Core.Archive;
 
@@ -35,6 +36,30 @@ public sealed class ArchiveBlobStore(string root)
     /// <summary>Verifies the stored derivative and returns a read-only stream positioned at the beginning. The caller owns the stream.</summary>
     public Task<Stream> OpenDerivativeAsync(string sha256, CancellationToken cancellationToken) =>
         OpenAsync(Derivatives, sha256, cancellationToken);
+
+    /// <summary>
+    /// Opens a blob without checking it first. Only for a caller that hashes what it reads and compares, such as the
+    /// export, which would otherwise read every file twice.
+    /// </summary>
+    internal FileStream OpenUnverified(DocumentAssetKind kind, string sha256) =>
+        ReadFile(Path.Combine(UseFolder(FolderFor(kind), create: false), Digest(sha256)));
+
+    internal bool Exists(DocumentAssetKind kind, string sha256) => File.Exists(PathOf(kind, sha256));
+
+    /// <summary>
+    /// Stores bytes that must have a known digest; bytes with another digest are never published. The file is not forced
+    /// to the disk yet: before a row refers to it, the caller flushes <see cref="PathOf"/>. For thousands of files that is
+    /// many times faster than waiting for the disk after each one.
+    /// </summary>
+    internal Task StoreExpectedAsync(DocumentAssetKind kind, string sha256, Stream source, CancellationToken cancellationToken) =>
+        StoreAsync(FolderFor(kind), source, cancellationToken, Digest(sha256));
+
+    internal string PathOf(DocumentAssetKind kind, string sha256) => Path.Combine(_root, FolderFor(kind), Digest(sha256));
+
+    static string FolderFor(DocumentAssetKind kind) => kind == DocumentAssetKind.Original ? Originals : Derivatives;
+
+    static string Digest(string sha256) => sha256.Length == SHA256.HashSizeInBytes * 2 && sha256.All(char.IsAsciiHexDigitLower)
+        ? sha256 : throw new ArgumentException("Expected a lowercase SHA-256.", nameof(sha256));
 
     internal string ThumbnailFolder() => UseFolder(Thumbnails, create: true);
 
@@ -86,7 +111,7 @@ public sealed class ArchiveBlobStore(string root)
 
     internal readonly record struct PendingThumbnail(Guid AssetId, string Digest);
 
-    async Task<string> StoreAsync(string kind, Stream source, CancellationToken cancellationToken)
+    async Task<string> StoreAsync(string kind, Stream source, CancellationToken cancellationToken, string? expected = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
@@ -108,8 +133,10 @@ public sealed class ArchiveBlobStore(string root)
             await using (output.ConfigureAwait(false))
             {
                 sha256 = await CopyAndHashAsync(source, output, cancellationToken).ConfigureAwait(false);
+                if (expected is not null && sha256 != expected)
+                    throw new InvalidDataException("The bytes do not have the expected SHA-256.");
                 cancellationToken.ThrowIfCancellationRequested();
-                output.Flush(flushToDisk: true);
+                output.Flush(flushToDisk: expected is null);
                 await VerifyAsync(output, sha256, cancellationToken).ConfigureAwait(false);
             }
 

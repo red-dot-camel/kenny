@@ -32,7 +32,7 @@ public sealed partial class DevelopmentReset(
     TimeProvider time,
     ILogger<DevelopmentReset> logger)
 {
-    const string Key = "development-document-reset";
+    internal const string Key = "development-document-reset";
     const string Confirmation = "DELETE DOCUMENTS";
 
     sealed record Request(string State, string? Jobs, string? Archive, int Version = 0, string? Language = null);

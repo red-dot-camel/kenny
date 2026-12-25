@@ -2,6 +2,7 @@
 *
 !.editorconfig
 !global.json
+!VERSION
 !Directory.Build.props
 !Directory.Packages.props
 !src/Kenny.Core

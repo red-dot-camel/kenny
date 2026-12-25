@@ -11,6 +11,7 @@ public sealed partial class OperationGate(ILogger<OperationGate>? logger = null)
     BackgroundWork? _backgroundWork;
     TaskCompletionSource? _drained;
     TaskCompletionSource? _released;
+    TaskCompletionSource? _resumed;
 
     /// <summary>Enters ordinary work, or returns null while maintenance is pending or running.</summary>
     public IDisposable? TryEnter()
@@ -52,14 +53,14 @@ public sealed partial class OperationGate(ILogger<OperationGate>? logger = null)
             Task wait;
             lock (_sync)
             {
-                if (_released is null)
+                if (_released is null && _resumed is null)
                 {
                     var work = _backgroundWork ??= new();
                     work.Active++;
                     _background++;
                     return new BackgroundLease(() => LeaveBackground(work), work.Stop.Token);
                 }
-                wait = _released.Task;
+                wait = (_released ?? _resumed)!.Task; // One of the two is set, or the work would have entered.
             }
             await wait.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -120,6 +121,64 @@ public sealed partial class OperationGate(ILogger<OperationGate>? logger = null)
             if (!acquired)
                 Leave(maintenance: true);
         }
+    }
+
+    /// <summary>
+    /// Keeps background work out while ordinary work goes on, for an operation that locks tables the background reads.
+    /// Running background work is asked to leave first; null when it does not within <paramref name="timeout"/>, or
+    /// while maintenance or another pause is active.
+    /// </summary>
+    public async ValueTask<IDisposable?> PauseBackgroundAsync(TimeSpan timeout, TimeProvider time, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
+        cancellationToken.ThrowIfCancellationRequested();
+        Task drained = Task.CompletedTask;
+        BackgroundWork? work = null;
+        lock (_sync)
+        {
+            if (_released is not null || _resumed is not null)
+                return null;
+            _resumed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (_background > 0)
+            {
+                _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                drained = _drained.Task;
+                work = _backgroundWork;
+                _backgroundWork = null;
+                if (work is not null)
+                    work.Cancelling = true;
+            }
+        }
+
+        var paused = false;
+        try
+        {
+            if (work is not null)
+                _ = CancelBackgroundAsync(work);
+            await drained.WaitAsync(timeout, time, cancellationToken).ConfigureAwait(false);
+            paused = true;
+            return new Pause(this);
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (!paused)
+                Resume();
+        }
+    }
+
+    void Resume()
+    {
+        TaskCompletionSource? resumed;
+        lock (_sync)
+        {
+            resumed = _resumed;
+            _resumed = null;
+        }
+        resumed?.TrySetResult();
     }
 
     async Task CancelBackgroundAsync(BackgroundWork work)
@@ -200,6 +259,17 @@ public sealed partial class OperationGate(ILogger<OperationGate>? logger = null)
         public CancellationTokenSource Stop { get; } = new();
         public int Active { get; set; }
         public bool Cancelling { get; set; }
+    }
+
+    sealed class Pause(OperationGate owner) : IDisposable
+    {
+        int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+                owner.Resume();
+        }
     }
 
     sealed class Lease(OperationGate owner, bool maintenance) : IDisposable

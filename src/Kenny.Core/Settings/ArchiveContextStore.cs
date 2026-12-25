@@ -83,6 +83,35 @@ public sealed partial class ArchiveContextStore(
     }
 
     /// <summary>
+    /// Loads the context that a restore stored and exports it like any other change. The database is what counts, so a
+    /// file that cannot be written is only logged.
+    /// </summary>
+    internal async Task ReloadAfterRestoreAsync(CancellationToken cancellationToken)
+    {
+        ForgetStoredContext();
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var export = await ArchiveContextExport.WriteAsync(
+                options.CurrentValue.Context.File, Json + Environment.NewLine, cancellationToken).ConfigureAwait(false);
+            export.Commit();
+        }
+        catch (Exception e) when (e is ArchiveContextExportException or IOException or UnauthorizedAccessException)
+        {
+            LogRestoredNotExported(e.GetType().Name);
+        }
+    }
+
+    /// <summary>Adds fields and document types that this Kenny expects but the restored vocabulary does not have.</summary>
+    internal static async Task AddMissingVocabularyAsync(KennyDb db, ArchiveContext context, CancellationToken cancellationToken)
+    {
+        var fields = await db.Set<DocumentField>().Select(f => f.Name).ToHashSetAsync(StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
+        db.Set<DocumentField>().AddRange(context.CustomFields.Where(f => !fields.Contains(f.Name))
+            .Select(f => new DocumentField { Name = f.Name, Kind = Kind(f.Kind) }));
+        await AddMissingTypesAsync(db, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Loads the database copy. Only an empty database imports the configured file; later external file changes are ignored.
     /// </summary>
     public async Task InitializeAsync(CancellationToken cancellationToken)
@@ -247,11 +276,16 @@ public sealed partial class ArchiveContextStore(
             .Where(f => !existingFields.Contains(f.Key))
             .Select(f => new DocumentField { Name = f.Key, Kind = f.Value }));
 
+        await AddMissingTypesAsync(db, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    static async Task AddMissingTypesAsync(KennyDb db, CancellationToken cancellationToken)
+    {
         var existingTypes = await db.Set<DocumentType>().Select(t => t.Name).ToHashSetAsync(StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
         db.Set<DocumentType>().AddRange(DocumentTypes.All
             .Where(n => !existingTypes.Contains(n))
             .Select(n => new DocumentType { Name = n }));
-        return true;
     }
 
     static DocumentFieldKind Kind(string type) => type switch
@@ -274,6 +308,9 @@ public sealed partial class ArchiveContextStore(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Archive context export to {Path} failed ({Problem}); the database change was rolled back")]
     partial void LogExportFailed(string path, ArchiveContextExportProblem problem);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The restored archive context was not written to its file ({ErrorType})")]
+    partial void LogRestoredNotExported(string errorType);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Archive context changed and exported")]
     partial void LogSaved();

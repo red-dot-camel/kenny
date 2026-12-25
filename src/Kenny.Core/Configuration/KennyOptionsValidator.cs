@@ -106,6 +106,17 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
             && (IsSameOrChild(options.Archive.Folder, options.Jobs.Folder)
                 || IsSameOrChild(options.Jobs.Folder, options.Archive.Folder)))
             errors.Add("Kenny:Archive:Folder must be separate from Kenny:Jobs:Folder.");
+        if (string.IsNullOrWhiteSpace(options.Transfer.Folder))
+            errors.Add("Kenny:Transfer:Folder is required.");
+        else if (new[] { options.Jobs.Folder, options.Archive.Folder }.Any(folder => !string.IsNullOrWhiteSpace(folder)
+            && (IsSameOrChild(options.Transfer.Folder, folder) || IsSameOrChild(folder, options.Transfer.Folder))))
+            errors.Add("Kenny:Transfer:Folder must be separate from Kenny:Jobs:Folder and Kenny:Archive:Folder.");
+        if (options.Transfer.RetentionHours is < 1 or > 8760)
+            errors.Add("Kenny:Transfer:RetentionHours must be between 1 and 8760.");
+        if (options.Transfer.MaxArchiveGb is < 1 or > 1_000_000)
+            errors.Add("Kenny:Transfer:MaxArchiveGb must be between 1 and 1000000.");
+        if (options.Transfer.MaxFiles < 1)
+            errors.Add("Kenny:Transfer:MaxFiles must be positive.");
         errors.AddRange(CheckDatabase(options.Database));
 
         return errors;

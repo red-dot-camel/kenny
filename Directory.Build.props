@@ -10,5 +10,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Missing XML comments are not errors: only public types and non-obvious members need them (AGENTS.md). -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Exports record the Kenny release they came from. -->
+    <Version Condition="Exists('$(MSBuildThisFileDirectory)VERSION')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
   </PropertyGroup>
 </Project>

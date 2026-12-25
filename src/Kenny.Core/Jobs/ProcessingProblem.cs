@@ -14,4 +14,7 @@ public enum ProcessingProblem
 
     /// <summary>An unexpected error in kenny; the log has the details.</summary>
     Error,
+
+    /// <summary>The job was still being processed when its archive was exported; restoring does not continue it.</summary>
+    Interrupted,
 }

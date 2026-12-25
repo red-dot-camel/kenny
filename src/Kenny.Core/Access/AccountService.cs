@@ -271,11 +271,11 @@ public sealed partial class AccountService(
 
     public static bool IsUsername(string username) => UsernamePattern().IsMatch(username);
 
-    static bool IsDisplayName(string name) => name.Length is > 0 and <= 100;
+    internal static bool IsDisplayName(string name) => name.Length is > 0 and <= 100;
 
-    static string Normalize(string username) => username.ToUpperInvariant();
+    internal static string Normalize(string username) => username.ToUpperInvariant();
 
-    static string NewStamp() => RandomNumberGenerator.GetHexString(32, lowercase: true);
+    internal static string NewStamp() => RandomNumberGenerator.GetHexString(32, lowercase: true);
 
     void SetPassword(Account account, string password)
     {

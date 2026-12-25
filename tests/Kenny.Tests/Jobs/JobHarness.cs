@@ -62,6 +62,7 @@ public sealed class JobHarness : IAsyncDisposable
             o.Presets.Add(new PresetOptions { Id = Duplex, Label = "Duplex", Mode = ScanMode.Duplex });
             o.Jobs.Folder = System.IO.Path.Combine(_data.Path, "jobs");
             o.Archive.Folder = ArchiveFolder;
+            o.Transfer.Folder = System.IO.Path.Combine(_data.Path, "transfer");
             o.Mistral.KeyFile = System.IO.Path.Combine(_data.Path, "mistral_key");
             o.Paperless.Url = "http://paperless.test/";
             o.Paperless.TokenFile = System.IO.Path.Combine(_data.Path, "paperless_token");

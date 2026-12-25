@@ -1,0 +1,310 @@
+using Kenny.Core.Documents;
+using Kenny.Core.Jobs;
+using Kenny.Core.Maintenance;
+using Kenny.Core.Transfer;
+using Microsoft.EntityFrameworkCore;
+
+namespace Kenny.Tests.Transfer;
+
+/// <summary>Whatever interrupts a restore, the instance is either complete or as fresh as before, and can try again.</summary>
+public sealed class ArchiveRestoreTests
+{
+    static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(TransferPhase.RestoringFiles)]
+    [InlineData(TransferPhase.RestoringRecords)]
+    [InlineData(TransferPhase.Finishing)]
+    public async Task A_killed_restore_is_cleaned_up_at_the_next_start_and_can_be_repeated(TransferPhase phase)
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+
+        // Called without the service, nobody cleans up after the exception, as in a process that was killed.
+        await Assert.ThrowsAsync<KilledException>(() => b.Get<InstanceRestorer>().RestoreAsync(b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint,
+            TransferInstance.AdminName, progress => _ = progress.Phase == phase ? throw new KilledException() : 0, Ct));
+        Assert.NotEmpty(b.ReadFiles());
+        await b.CrashAsync();
+
+        await using var restarted = await b.RestartAsync();
+        var status = await restarted.FinishAsync();
+        Assert.Equal(TransferProblem.Interrupted, status.ImportFailure?.Problem);
+        Assert.Null(status.Restored);
+        await AssertFreshAsync(restarted);
+
+        // The upload is still there; only the check has to run again.
+        Assert.True(status.Upload!.IsComplete);
+        Assert.Equal(TransferCommandResult.Accepted, await restarted.Transfer.CheckAsync(restarted.Admin, Ct));
+        summary = (await restarted.FinishAsync()).Summary!;
+        Assert.Equal(TransferCommandResult.Accepted, await restarted.Transfer.RestoreAsync(restarted.Admin, summary.Fingerprint, Ct));
+        status = await restarted.FinishAsync();
+        Assert.Null(status.ImportFailure);
+        Assert.Equal(4, status.Restored!.Documents);
+        Assert.Null(status.Upload);
+        await using var db = restarted.Open();
+        Assert.Equal(0, await db.PendingRemovals.CountAsync(Ct));
+        Assert.Equal(4, await db.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_cancelled_restore_leaves_a_fresh_instance_and_the_checked_archive()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        var free = b.Space.FreeSpace;
+        b.Space.FreeSpace = path =>
+        {
+            b.Transfer.CancelAsync(b.Admin, Ct).GetAwaiter().GetResult();
+            return free(path);
+        };
+
+        await b.Transfer.RestoreAsync(b.Admin, summary.Fingerprint, Ct);
+        var status = await b.FinishAsync();
+
+        Assert.Equal((null, null), (status.ImportFailure, status.Restored));
+        await AssertFreshAsync(b);
+        b.Space.FreeSpace = free;
+        Assert.Equal(TransferCommandResult.Accepted, await b.Transfer.RestoreAsync(b.Admin, status.Summary!.Fingerprint, Ct));
+        Assert.Equal(4, (await b.FinishAsync()).Restored?.Documents);
+    }
+
+    [Fact]
+    public async Task Something_added_during_the_restore_wins_and_stays()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        var added = false;
+
+        var error = await Assert.ThrowsAsync<TransferException>(() => b.Get<InstanceRestorer>().RestoreAsync(b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint,
+            TransferInstance.AdminName, progress =>
+            {
+                if (progress.Phase != TransferPhase.RestoringRecords || added)
+                    return;
+                added = true;
+                using var db = b.Open();
+                db.Jobs.Add(new Job { Id = JobFolders.NewId(), User = "tester", Scanner = "Flur", Preset = "simplex" });
+                db.SaveChanges();
+            }, Ct));
+        await b.Get<InstanceRestorer>().CleanUpAsync(Ct);
+
+        Assert.Equal(TransferProblem.ChangedMeanwhile, error.Failure.Problem);
+        Assert.Empty(b.ReadFiles());
+        await using var after = b.Open();
+        Assert.Equal((1, 0), (await after.Jobs.CountAsync(Ct), await after.Documents.CountAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task An_instance_with_content_is_refused_and_keeps_it()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        await using (var db = b.Open())
+        {
+            db.Add(new Correspondent { Name = "Schon da" });
+            var tag = await db.Set<DocumentTag>().OrderBy(t => t.Id).FirstAsync(Ct);
+            tag.Rule += " angepasst";
+            await db.SaveChangesAsync(Ct);
+        }
+
+        // Even with a check from before the change.
+        await b.Transfer.RestoreAsync(b.Admin, summary.Fingerprint, Ct);
+        Assert.Equal(TransferProblem.NotEmpty, (await b.FinishAsync()).ImportFailure?.Problem);
+
+        await b.Transfer.CheckAsync(b.Admin, Ct);
+        summary = (await b.FinishAsync()).Summary!;
+        Assert.Equal([new(RestoreBlockerKind.Correspondents, 1), new(RestoreBlockerKind.Tags, 1)], summary.Blockers);
+        Assert.Equal(TransferCommandResult.Refused, await b.Transfer.RestoreAsync(b.Admin, summary.Fingerprint, Ct));
+        await using var after = b.Open();
+        Assert.Equal("Schon da", (await after.Set<Correspondent>().SingleAsync(Ct)).Name);
+        Assert.Empty(b.ReadFiles());
+    }
+
+    [Fact]
+    public async Task A_restored_instance_refuses_a_second_restore()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        await b.ImportAsync(archive);
+
+        var status = await b.UploadAsync(archive);
+
+        Assert.Contains(new RestoreBlocker(RestoreBlockerKind.Documents, 4), status.Summary!.Blockers);
+        Assert.NotNull(status.Restored);
+    }
+
+    [Fact]
+    public async Task Another_archive_than_the_checked_one_is_refused()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        var file = await ArchiveFile.ReadAsync(archive);
+        file.EditRecord(Core.Transfer.V1.DataFiles.Documents, 0, d => d["title"] = "Ausgetauscht");
+        file.Seal().Write(b.Get<ArchiveUpload>().ArchivePath);
+
+        await b.Transfer.RestoreAsync(b.Admin, summary.Fingerprint, Ct);
+
+        Assert.Equal(TransferProblem.ArchiveChanged, (await b.FinishAsync()).ImportFailure?.Problem);
+        await AssertFreshAsync(b);
+    }
+
+    [Fact]
+    public async Task A_lost_confirmation_of_the_commit_does_not_undo_the_restore()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var files = (await b.ImportAsync(archive)).Restored!.Files;
+
+        // What the service does after any failure.
+        await b.Get<InstanceRestorer>().CleanUpAsync(Ct);
+
+        Assert.Equal(files, b.ReadFiles().Count);
+        Assert.Equal(4, (await b.Get<InstanceRestorer>().ReadMarkerAsync(Ct)).Result?.Documents);
+    }
+
+    [Fact]
+    public async Task Cleaning_up_keeps_files_that_were_there_before()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        using var original = new MemoryStream("synthetic invoice original"u8.ToArray());
+        var sha256 = await b.Blobs.StoreOriginalAsync(original, Ct);
+        var summary = (await b.UploadAsync(archive)).Summary!;
+
+        await Assert.ThrowsAsync<KilledException>(() => b.Get<InstanceRestorer>().RestoreAsync(b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint,
+            TransferInstance.AdminName, progress => _ = progress.Phase == TransferPhase.Finishing ? throw new KilledException() : 0, Ct));
+        await b.Get<InstanceRestorer>().CleanUpAsync(Ct);
+
+        Assert.Equal([$"archive/originals/{sha256}"], b.ReadFiles().Keys);
+    }
+
+    [Fact]
+    public async Task Garbage_collection_waits_while_files_without_rows_are_there()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        TrashCollectionStatus? collected = null;
+
+        await b.Get<InstanceRestorer>().RestoreAsync(b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint, TransferInstance.AdminName, progress =>
+        {
+            if (progress.Phase == TransferPhase.RestoringRecords)
+                collected ??= b.Get<TrashCollector>().RunAsync(b.Admin, TrashCollector.Confirmation, 0, null, Ct).GetAwaiter().GetResult().Status;
+        }, Ct);
+
+        Assert.Equal(TrashCollectionStatus.Busy, collected);
+    }
+
+    /// <summary>
+    /// The restore locks the embeddings table for as long as it rebuilds the vector index. The background indexer once
+    /// waited for that lock until its query timed out, which stopped Kenny.
+    /// </summary>
+    [Fact]
+    public async Task Background_work_waits_until_the_restored_rows_are_committed_while_people_continue()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        var gate = b.Get<OperationGate>();
+        Task<OperationGate.BackgroundLease>? background = null;
+        var startedDuringRestore = true;
+
+        await b.Get<InstanceRestorer>().RestoreAsync(b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint, TransferInstance.AdminName, progress =>
+        {
+            // By now the index is rebuilt and the commit is next.
+            if (progress.Phase != TransferPhase.Finishing)
+                return;
+            background = gate.EnterBackgroundAsync(Ct).AsTask();
+            startedDuringRestore = background.IsCompleted;
+            using var person = gate.TryEnter();
+            Assert.NotNull(person);
+        }, Ct);
+
+        Assert.False(startedDuringRestore);
+        using var lease = await background!.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+    }
+
+    [Fact]
+    public async Task An_upload_continues_after_a_break_and_a_restart()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        var bytes = await File.ReadAllBytesAsync(archive, Ct);
+        await using var b = await TransferInstance.CreateAsync();
+        var upload = (await b.Transfer.BeginUploadAsync(b.Admin, @"C:\Users\me\export.zip", bytes.Length, 5, Ct)).Upload;
+        Assert.Equal("export.zip", upload!.FileName);
+
+        await Assert.ThrowsAsync<IOException>(() => b.Transfer.AppendAsync(b.Admin, upload.Id, 0, new BreakingStream(bytes, 3000), Ct));
+        // A repeated or skipped piece changes nothing; the answer says where to continue.
+        using (var repeated = new MemoryStream(bytes))
+            Assert.Equal(3000, (await b.Transfer.AppendAsync(b.Admin, upload.Id, 0, repeated, Ct)).Upload!.Received);
+        Assert.Equal(new(null), await b.Transfer.AppendAsync(b.Admin, Guid.NewGuid(), 3000, Stream.Null, Ct));
+        await b.CrashAsync();
+
+        await using var restarted = await b.RestartAsync();
+        var continued = (await restarted.Transfer.BeginUploadAsync(restarted.Admin, "export.zip", bytes.Length, 5, Ct)).Upload;
+        Assert.Equal((upload.Id, 3000), (continued!.Id, continued.Received));
+        using (var rest = new MemoryStream(bytes, 3000, bytes.Length - 3000))
+            Assert.True((await restarted.Transfer.AppendAsync(restarted.Admin, upload.Id, 3000, rest, Ct)).Upload!.IsComplete);
+        Assert.Equal(4, (await restarted.FinishAsync()).Summary?.Documents);
+
+        // Another file takes its place.
+        var other = (await restarted.Transfer.BeginUploadAsync(restarted.Admin, "other.zip", 100, 6, Ct)).Upload;
+        Assert.Equal(0, other!.Received);
+        Assert.Null((await restarted.FinishAsync()).Summary);
+        using var tooMuch = new MemoryStream(new byte[101]);
+        Assert.Equal(TransferProblem.TooLarge, (await restarted.Transfer.AppendAsync(restarted.Admin, other.Id, 0, tooMuch, Ct)).Failure?.Problem);
+    }
+
+    [Fact]
+    public async Task An_upload_that_does_not_fit_is_refused_at_once()
+    {
+        await using var b = await TransferInstance.CreateAsync(o => o.Transfer.MaxArchiveGb = 1);
+        b.Space.FreeSpace = _ => TransferFolder.Reserve + 1000;
+
+        Assert.Equal(TransferProblem.NotEnoughSpace, (await b.Transfer.BeginUploadAsync(b.Admin, "a.zip", 1001, 1, Ct)).Failure?.Problem);
+        Assert.Equal(TransferProblem.TooLarge, (await b.Transfer.BeginUploadAsync(b.Admin, "a.zip", (1L << 30) + 1, 1, Ct)).Failure?.Problem);
+    }
+
+    static async Task<string> ExportedAsync(TempFolder folder)
+    {
+        await using var a = await TransferInstance.CreateAsync();
+        await SyntheticArchive.SeedAsync(a);
+        var copy = Path.Combine(folder.Path, "archive.zip");
+        File.Copy(await a.ExportAsync(), copy);
+        return copy;
+    }
+
+    static async Task AssertFreshAsync(TransferInstance instance)
+    {
+        Assert.Empty(instance.ReadFiles());
+        await using var db = instance.Open();
+        Assert.Empty(await InstanceState.FindContentAsync(db, Ct));
+        Assert.Equal(0, await db.PendingRemovals.CountAsync(Ct));
+        Assert.Equal(1, await db.Accounts.CountAsync(Ct));
+        Assert.False((await instance.Get<InstanceRestorer>().ReadMarkerAsync(Ct)).Interrupted);
+    }
+
+    sealed class KilledException : Exception;
+
+    /// <summary>A connection that drops after some bytes.</summary>
+    sealed class BreakingStream(byte[] content, int limit) : MemoryStream(content, 0, limit)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            await base.ReadAsync(buffer, cancellationToken) is > 0 and var read ? read : throw new IOException("The connection broke.");
+    }
+}
