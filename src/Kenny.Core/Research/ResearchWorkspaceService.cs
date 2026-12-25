@@ -217,6 +217,20 @@ public sealed class ResearchWorkspaceService(
         return state;
     }
 
+    /// <summary>Whether a stored state from elsewhere can be read back here.</summary>
+    internal static bool IsReadable(string json)
+    {
+        try
+        {
+            Validate(ReadState(json));
+            return true;
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidDataException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
     static void Validate(ResearchWorkspaceState state)
     {
         if (!Enum.IsDefined(state.GroupBy) || !Enum.IsDefined(state.View) || state.SelectedIds.Count > MaximumSelection

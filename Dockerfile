@@ -3,7 +3,7 @@
 
 FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY global.json VERSION Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/Kenny.Core/Kenny.Core.csproj src/Kenny.Core/
 COPY src/Kenny.Web/Kenny.Web.csproj src/Kenny.Web/
 RUN dotnet restore src/Kenny.Web/Kenny.Web.csproj -r linux-x64
@@ -30,6 +30,7 @@ RUN chmod 755 /app/smoke-test.sh /app/healthcheck.sh /app/kenny \
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     Kenny__Jobs__Folder=/data/jobs \
     Kenny__Archive__Folder=/data/archive \
+    Kenny__Transfer__Folder=/data/transfer \
     Kenny__SignIn__KeyFolder=/data/keys
 VOLUME /data
 EXPOSE 8080

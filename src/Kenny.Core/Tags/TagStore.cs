@@ -27,7 +27,8 @@ public sealed class TagStore(
     public const int MaxTerms = 40;
 
     // Marks an archive whose context names have become tags, so that a removed one stays removed.
-    const string ContextTagsKey = "context-entity-tags";
+    /// <summary>The settings row that says that the tags of the archive context were added, so that a removed one stays removed.</summary>
+    internal const string ContextTagsKey = "context-entity-tags";
 
     /// <summary>The definitions for the metadata request and the review checks, ordered by name.</summary>
     public async Task<TagCatalog> CatalogAsync(CancellationToken cancellationToken)

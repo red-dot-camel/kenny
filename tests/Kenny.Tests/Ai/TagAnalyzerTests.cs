@@ -102,19 +102,7 @@ public sealed class TagAnalyzerTests : IDisposable
         await using var kenny = await HarnessAsync();
         var id = await kenny.SeedReviewAsync(new Kenny.Core.Jobs.ReviewDraft(), Ocr);
         await kenny.Folders.WriteTextAsync(id, JobFolders.AiReply, MistralMock.ValidReply, Ct);
-        var catalog = await kenny.GetRequired<TagStore>().CatalogAsync(Ct);
-        var reply = JsonSerializer.Serialize(new
-        {
-            tags = TaggingPrompt.Candidates(catalog).Select(candidate => new
-            {
-                name = candidate.Name,
-                tag = candidate.IsYearly ? candidate.Name.Replace(TagDefinition.YearPlaceholder, "2026") : candidate.Name,
-                urteil = "nein",
-                grund = "No evidence.",
-                beleg = "",
-            }),
-        });
-        _mistral.Chat(Ok(reply));
+        _mistral.Chat(Ok(await RejectingReplyAsync(kenny)));
 
         var result = await kenny.Processor.RetagAsync(id, Ct);
         var proposal = await kenny.Processor.ProposalAsync(id, Ct);
@@ -123,6 +111,33 @@ public sealed class TagAnalyzerTests : IDisposable
         Assert.Single(_mistral.ChatRequests);
         Assert.True(kenny.Folders.Exists(id, JobFolders.AiTagReply));
         Assert.Empty(proposal!.Review!.Proposed.Tags);
+    }
+
+    /// <summary>An export compares the job's row to know whether its files belong together.</summary>
+    [Fact]
+    public async Task Retag_shows_the_new_reply_only_together_with_the_changed_job()
+    {
+        await using var kenny = await HarnessAsync();
+        var id = await kenny.SeedReviewAsync(new Kenny.Core.Jobs.ReviewDraft(), Ocr);
+        await kenny.Folders.WriteTextAsync(id, JobFolders.AiReply, MistralMock.ValidReply, Ct);
+        _mistral.Chat(Ok(await RejectingReplyAsync(kenny)));
+        await using var db = kenny.Database();
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM jobs WHERE id = {id} FOR UPDATE", Ct);
+
+        var retag = kenny.Processor.RetagAsync(id, Ct);
+        await using var watcher = kenny.Database();
+        while (!retag.IsCompleted && await watcher.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+            """).SingleAsync(Ct) == 0)
+            await Task.Delay(20, Ct);
+        var early = kenny.Folders.Exists(id, JobFolders.AiTagReply);
+        await transaction.CommitAsync(Ct);
+        var result = await retag;
+
+        Assert.False(early);
+        Assert.NotNull(result.ReplyJson);
+        Assert.Equal(result.ReplyJson, await kenny.Folders.ReadTextAsync(id, JobFolders.AiTagReply, Ct));
     }
 
     [Fact]
@@ -140,6 +155,23 @@ public sealed class TagAnalyzerTests : IDisposable
         Assert.True(kenny.Folders.Exists(id, JobFolders.AiTagReply));
         Assert.True(proposal!.TagsChecked);
         Assert.Equal(AnalysisProblem.DailyLimit, (await kenny.Store.GetAsync(id, Ct))!.TagProblem);
+    }
+
+    /// <summary>A complete answer that proposes no tag.</summary>
+    static async Task<string> RejectingReplyAsync(JobHarness kenny)
+    {
+        var catalog = await kenny.GetRequired<TagStore>().CatalogAsync(Ct);
+        return JsonSerializer.Serialize(new
+        {
+            tags = TaggingPrompt.Candidates(catalog).Select(candidate => new
+            {
+                name = candidate.Name,
+                tag = candidate.IsYearly ? candidate.Name.Replace(TagDefinition.YearPlaceholder, "2026") : candidate.Name,
+                urteil = "nein",
+                grund = "No evidence.",
+                beleg = "",
+            }),
+        });
     }
 
     async Task<JobHarness> HarnessAsync(decimal limit = 5m)

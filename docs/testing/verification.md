@@ -87,6 +87,10 @@ Tests requiring missing Tesseract, OCRmyPDF or Poppler tools also report skips.
   Check archive permissions separately from job access. After building, open the offline
   [PDF intake fixture](../../tests/Kenny.Tests/Web/Fixtures/pdf-intake.html) in a browser;
   it reports `PASS` or a failure and is not part of `dotnet test`.
+- **Export and import:** [Kenny.Tests.Transfer](../../tests/Kenny.Tests/Transfer) runs complete instances with their own
+  database and folders. A round trip compares every column and file; other tests tamper with archives, kill, cancel and
+  repeat restores, fill the disk and add data meanwhile. The version 1 archive and member list in `Fixtures` are
+  [permanent](../portable-archive.md#changing-the-format): never regenerate them.
 - **Filing and research:** PostgreSQL and private temporary files exercise retry-safe filing,
   tampering, metadata history, scoped search, saved selections, citations, local arithmetic and
   maintenance checkpoints. Include interruption or concurrency cases when the change affects them.

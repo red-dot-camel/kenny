@@ -41,7 +41,7 @@ Supply passwords twice through the hidden prompt or redirected input, never as a
 
 *Settings → Accounts* checks the admin role on the page and in the service. Admins can create accounts,
 reset passwords and change other users' roles or enabled state, not disable or demote themselves.
-General, scanner, tag and archive-context settings are shared. **Garbage collection and Development
+General, scanner, tag and archive-context settings are shared. **Export & import, Garbage collection and Development
 are admin-only**, including the [irreversible reset](../design.md#development-document-reset).
 The name *Development* does not restrict that reset to a development environment.
 
@@ -50,9 +50,10 @@ The name *Development* does not restrict that reset to a development environment
 The inbox and job files require sign-in but are shared. For filed content,
 [DocumentReader](../../src/Kenny.Core/Documents/DocumentReader.cs) checks the current enabled
 account, security stamp and owner or household visibility. Documents default to private.
-Being an administrator grants no read override. Missing, inaccessible and trashed documents
-are indistinguishable to the reader. Apply this scope to assets, search, exports, research
-evidence and maintenance. Knowing an ID or SHA-256 is not authorization.
+Being an administrator grants no read override in Kenny, with one deliberate exception:
+an [export](#exports) contains the documents of every account. Missing, inaccessible and trashed documents
+are indistinguishable to the reader. Apply this scope to assets, search, research selections
+and evidence, and maintenance. Knowing an ID or SHA-256 is not authorization.
 
 Private job folders contain source pages, working text, provider replies and review drafts.
 Acceptance retains the job and stores reviewed metadata, text and evidence in PostgreSQL with
@@ -60,6 +61,20 @@ references to [immutable archive assets](../design.md#archive-blob-storage). Dis
 does not delete an uploaded original from the blob store. Only document owners can trash or
 restore; [permanent collection](../design.md#trash-and-garbage-collection) is separate.
 Copies may remain in other jobs, shared blobs, exports and backups.
+
+## Exports
+
+A [portable export](../portable-archive.md) holds every private document, its text and its history, **unencrypted**. Like the
+[NAS backup](../operations/nas.md#backup-and-restore), it is therefore as sensitive as the whole archive. Only administrators
+can create, download, upload or restore one; every step checks the current account, not only the session. The page says what
+the file contains. Kenny keeps it in a private folder outside the web root, logs the account ID and export ID of each
+download, and deletes the file after three days.
+
+An export never contains password hashes, security stamps, keys or tokens. A restore creates missing accounts without a
+usable password and never grants the administrator role, so an archive cannot give anyone access. Uploaded archives are
+[untrusted input](../portable-archive.md#how-it-works). Matching checksums show that an archive is undamaged, not who made it:
+restore only files you trust, because their documents, rules and settings take effect. An original that could run scripts,
+such as a web page, is offered as a download and never opened inside Kenny.
 
 ## External requests
 

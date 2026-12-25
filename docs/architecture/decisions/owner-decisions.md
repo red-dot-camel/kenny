@@ -42,6 +42,7 @@ Initial decisions: 2026-12-19. Later dates indicate additions or amendments.
 | 28 | AI tags · 2026-12-22 | Kenny owns [tag definitions](../../design.md#tags) and decides tags in a [separate request](../../design.md#tagging-task) after metadata (#142). Propose tax tags; `Bezahlt` and `ToDo` stay manual. Since 2026-12-23 new or wiped archives start with English or German household tags. Import OmNom `tagregeln` on request, not on each context edit (changes 7 and 22). |
 | 29 | Trash · 2026-12-23 | Only the owner can trash or restore a document. Only an administrator can [empty everyone's trash](../../design.md#trash-and-garbage-collection), with typed confirmation and an exclusive lock. Never refile a permanently removed source key. |
 | 30 | Paperless AI refresh · 2026-12-24 | Exact migration by default. Opt-in refresh runs OCR and can file locally valid title, summary, date, correspondent and type automatically, an import-only exception to 2. Preserve original bytes, source metadata, tags and supported fields. No tag request; pause at the shared daily limit. |
+| 31 | Portable export · 2026-12-25 | One documented, versioned ZIP with every account's data, readable without Kenny and importable by every later release ([format and rules](../../portable-archive.md), #214). Independent of the schema, so not a `pg_dump`. Administrators only, unencrypted, an explicit exception to "no admin read override". Restore only into an empty Kenny; never transfer credentials or grant the administrator role. |
 
 ## Archive decisions
 

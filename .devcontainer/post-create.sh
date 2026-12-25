@@ -14,6 +14,7 @@ chmod 600 "$HOME/.config/kenny/postgres_password"
 sudo install -d -o "$CURRENT_USER" -g "$CURRENT_GROUP" -m 700 \
   /workspaces/kenny/src/Kenny.Web/data/jobs \
   /workspaces/kenny/src/Kenny.Web/data/archive \
+  /workspaces/kenny/src/Kenny.Web/data/transfer \
   /workspaces/kenny/src/Kenny.Web/data/keys
 
 sudo mkdir -p "$HOME/.nuget/packages" "$HOME/.dotnet/tools"

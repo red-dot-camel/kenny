@@ -13,10 +13,12 @@ using Kenny.Core.Paperless;
 using Kenny.Core.Research;
 using Kenny.Core.Settings;
 using Kenny.Core.Tags;
+using Kenny.Core.Transfer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Core;
@@ -147,6 +149,17 @@ public static class KennyServices
         services.AddSingleton<PaperlessImporter>();
         services.AddSingleton<DevPaperlessImport>();
         services.AddHostedService(provider => provider.GetRequiredService<DevPaperlessImport>());
+        services.AddSingleton<TransferFolder>();
+        services.AddSingleton<ArchiveUpload>();
+        services.AddSingleton<InstanceExporter>();
+        services.AddSingleton<InstanceRestorer>();
+        // Its constructor is internal, like the parts it is made of.
+        services.AddSingleton(provider => new TransferService(
+            provider.GetRequiredService<InstanceExporter>(), provider.GetRequiredService<InstanceRestorer>(),
+            provider.GetRequiredService<ArchiveUpload>(), provider.GetRequiredService<TransferFolder>(),
+            provider.GetRequiredService<AccountService>(), provider.GetRequiredService<OperationGate>(),
+            provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<TransferService>>()));
+        services.AddHostedService(provider => provider.GetRequiredService<TransferService>());
         services.AddSingleton<DoneJobBackfill>();
         services.AddSingleton<JobInbox>();
         services.AddSingleton<JobFolders>();

@@ -62,6 +62,30 @@ public sealed class ArchiveDocumentTests
         using var direct = await blobs.OpenOriginalAsync(asset.Sha256, Ct);
     }
 
+    /// <summary>An imported or restored original can be a web page. It must not run as a part of Kenny.</summary>
+    [Theory]
+    [InlineData("Application/PDF", false)]
+    [InlineData("text/plain; charset=utf-8", false)]
+    [InlineData("text/html", true)]
+    [InlineData("image/svg+xml", true)]
+    [InlineData("application/xhtml+xml; charset=utf-8", true)]
+    public async Task An_original_that_could_run_scripts_is_only_downloaded(string mediaType, bool downloaded)
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await AddTestAccountsAsync(databases);
+        using var original = new MemoryStream(Bytes.ToArray());
+        var id = await app.Services.GetRequiredService<DocumentWriter>().FileAsync(new DocumentFiling(
+            new("synthetic-import", "active", 1), 42, "Synthetic title", [], [new(DocumentAssetKind.Original, mediaType, original, [])]), Ct);
+
+        using var client = app.CreateClient();
+        using var response = await client.GetAsync(new Uri($"/archive/{id}/assets/{await GetAssetIdAsync(databases, id)}", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(downloaded, response.Content.Headers.ContentDisposition?.DispositionType == "attachment");
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+    }
+
     [Fact]
     public async Task Archive_editor_tracks_reverted_changes_discards_and_saves_pending_tags()
     {

@@ -13,8 +13,8 @@ namespace Kenny.Core.Settings;
 /// </summary>
 public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, TimeProvider time, ILogger<SettingsStore> logger) : IDisposable
 {
-    const string GeneralKey = "general";
-    const string ScannersKey = "scanners";
+    internal const string GeneralKey = "general";
+    internal const string ScannersKey = "scanners";
 
     static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
@@ -69,6 +69,12 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
 
     internal Task SaveScannersAsync(IReadOnlyList<ScannerOptions> scanners, string? oldName, string? newName, string changedBy, CancellationToken cancellationToken) =>
         SaveAsync(ScannersKey, new ScannerSection(Guid.NewGuid(), [.. scanners]), changedBy, cancellationToken, oldName, newName);
+
+    // The export and restore know the sections as values, not by how they are stored.
+    internal static GeneralSettings? ReadGeneral(string json) => JsonSerializer.Deserialize<GeneralSettings>(json, Json);
+    internal static IReadOnlyList<ScannerOptions>? ReadScanners(string json) => JsonSerializer.Deserialize<ScannerSection>(json, Json)?.Scanners;
+    internal static string Write(GeneralSettings settings) => JsonSerializer.Serialize(settings, Json);
+    internal static string Write(IReadOnlyList<ScannerOptions> scanners) => JsonSerializer.Serialize(new ScannerSection(Guid.NewGuid(), [.. scanners]), Json);
 
     T? Read<T>(string key) where T : class
     {

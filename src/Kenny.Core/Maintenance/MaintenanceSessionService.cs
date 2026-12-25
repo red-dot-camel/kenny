@@ -386,6 +386,20 @@ public sealed class MaintenanceSessionService(
             _ => throw new JsonException("Unknown maintenance evidence type."),
         }), Json);
 
+    /// <summary>Whether stored evidence and drafts from elsewhere can be read back here.</summary>
+    internal static bool IsReadable(MaintenanceSessionItem item)
+    {
+        try
+        {
+            DecodeEvidence(item.EvidenceJson);
+            return item.Changes.All(change => JsonSerializer.Deserialize<ReviewDraft>(change.DraftJson, Json) is not null);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
     static MaintenanceEvidence[] DecodeEvidence(string json)
     {
         var envelopes = JsonSerializer.Deserialize<IReadOnlyList<EvidenceEnvelope>>(json, Json)

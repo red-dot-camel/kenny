@@ -9,6 +9,7 @@ using Kenny.Core.Ocr;
 using Kenny.Core.Rules;
 using Kenny.Core.Settings;
 using Kenny.Core.Tags;
+using Kenny.Core.Transfer;
 using Microsoft.Extensions.Localization;
 
 namespace Kenny.Web;
@@ -105,6 +106,40 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
         format.CurrencySymbol = "$";
         var precision = amount is > 0 and < 0.01m ? "C3" : "C2";
         return amount.ToString(precision, format);
+    }
+
+    /// <summary>A file size in the unit people expect, such as 1.4 GB.</summary>
+    public static string Size(long bytes)
+    {
+        string[] units = ["B", "kB", "MB", "GB", "TB"];
+        double value = bytes;
+        var unit = 0;
+        for (; value >= 1000 && unit < units.Length - 1; unit++)
+            value /= 1000;
+        return value.ToString(unit == 0 || value >= 100 ? "N0" : "N1", CultureInfo.CurrentCulture) + " " + units[unit];
+    }
+
+    public string For(TransferPhase phase) => Get(phase);
+
+    /// <summary>What went wrong, with the place in the archive or the ID of the document it is about.</summary>
+    public string For(TransferFailure failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return failure is { Problem: TransferProblem.NewerVersion or TransferProblem.UnknownCapability, Detail: { } needed }
+            ? Format($"{nameof(TransferProblem)}.{failure.Problem}", needed) : Get(failure.Problem);
+    }
+
+    public string For(ArchiveWarning warning)
+    {
+        ArgumentNullException.ThrowIfNull(warning);
+        return Format($"{nameof(ArchiveWarningKind)}.{warning.Kind}", warning.Detail ?? "", warning.Count);
+    }
+
+    public string For(RestoreBlocker blocker)
+    {
+        ArgumentNullException.ThrowIfNull(blocker);
+        return Format($"{nameof(RestoreBlockerKind)}.{blocker.Kind}",
+            blocker.Kind == RestoreBlockerKind.NotEnoughSpace ? Size(blocker.Count) : blocker.Count);
     }
 
     public string For(AnalysisProblem problem) => Get(problem);

@@ -17,6 +17,7 @@ on 23 December 2026. The features below describe development, not a particular r
 - **Archive:** *Accept* files the document in Kenny's own archive, with a viewer and a correction history.
 - **Research:** search with filters and saved selections, which can be exported. *Ask Kenny* answers questions about the selected or filtered documents, cites document and page, does the arithmetic locally and says when evidence is missing.
 - **Maintenance:** ranked suggestions for improving the archive, in sessions that can be interrupted and resumed.
+- **Move and keep:** exports everything into one documented ZIP file and restores it into a new Kenny, also years later ([export and import](docs/portable-archive.md)).
 
 The web interface is in English and German. Users sign in with Kenny accounts, which admins manage on *Settings → Accounts*.
 
@@ -33,6 +34,7 @@ A real development-export rehearsal and an owner-run NAS restore are still neede
 | Contribute | [Agent instructions and coding conventions](AGENTS.md), [working agreements](docs/engineering/working-agreements.md), [definition of done](docs/engineering/definition-of-done.md) |
 | Explore AI-assisted engineering | [Incremental HVE adoption](docs/engineering/hve-adoption.md) |
 | Check access or data handling | [Accounts, archive visibility, provider requests and diagnostics](docs/security/access-and-data.md) |
+| Move to another Kenny or read an export | [Export, restore, archive format and compatibility](docs/portable-archive.md) |
 | Ship and operate | [Image and schema](docs/deployment.md), [CI and releases](docs/operations/releases.md), [NAS runbook](docs/operations/nas.md) |
 | Understand product direction | [Vision](docs/vision.md), [roadmap and acceptance checks](docs/development-plan.md), [UI plan](docs/ui-plan.md) |
 | Trace migration history | [Paperless import contracts](docs/paperless-import-notes.md), [architecture comparison](docs/history/paperless-architecture-review.md) and [earlier handovers](docs/history/) |
@@ -68,7 +70,7 @@ it does not replace the [NAS restore rehearsal](docs/operations/nas.md#restore-r
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server): pages, sign-in, endpoints, hosting. No business logic |
-| `src/Kenny.Core` | Domain services and workers by namespace: capture and jobs, OCR, AI, OmNom rules, tags, archive storage, research, maintenance, read-only Paperless import, settings and accounts. `Data` holds `KennyDb` and migrations; `Backup` is a package foundation, not an application backup workflow |
+| `src/Kenny.Core` | Domain services and workers by namespace: capture and jobs, OCR, AI, OmNom rules, tags, archive storage, research, maintenance, read-only Paperless import, settings and accounts, portable export and import (`Transfer`). `Data` holds `KennyDb` and migrations; `Backup` is a package foundation, not an application backup workflow |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
 | `tools/Kenny.RecoveryRehearsal` | Synthetic database, job and archive restore verifier; used by `tools/recovery-rehearsal.sh` |
 | `tools/image-test`, `tools/publish-image.sh` | Test the production image on Docker Engine 24.0.2 and publish it; used by GitHub Actions |

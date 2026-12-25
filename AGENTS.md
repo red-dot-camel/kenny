@@ -74,3 +74,5 @@ dotnet format --verify-no-changes
   with argument lists, timeout and cancellation, never a shell string. Write private files by temp file and rename; job directories use mode 700.
 - Validate `KennyOptions` at startup; monitor editable settings. Access PostgreSQL through `IDbContextFactory<KennyDb>`,
   store UTC times and change the schema only by [committed EF migrations](docs/development.md#database), never `EnsureCreated`.
+- New, changed or removed persistent user data needs a decision about the [portable export](docs/portable-archive.md#changing-the-format):
+  map it in `Transfer/V1` or list it as excluded. Archives people already have must stay importable; never regenerate their fixtures.

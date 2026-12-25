@@ -82,10 +82,16 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     }
 
     /// <summary>Writes a job file from a stream by temporary file and rename.</summary>
-    public async Task WriteStreamAsync(string jobId, string name, Stream source, CancellationToken cancellationToken)
+    public Task WriteStreamAsync(string jobId, string name, Stream source, CancellationToken cancellationToken) =>
+        WriteToAsync(File(jobId, name), source, cancellationToken);
+
+    /// <summary>Writes any file for which <see cref="IsJobFile"/> holds, including a scanned page.</summary>
+    internal Task RestoreAsync(string jobId, string name, Stream source, CancellationToken cancellationToken) =>
+        WriteToAsync(PathOf(jobId, name), source, cancellationToken);
+
+    static async Task WriteToAsync(string target, Stream source, CancellationToken cancellationToken)
     {
-        var target = File(jobId, name);
-        var folder = Path.GetDirectoryName(target) ?? PathOf(jobId);
+        var folder = Path.GetDirectoryName(target) ?? throw new ArgumentException("A job file is inside a folder.", nameof(target));
         CreatePrivate(folder);
         var temp = Path.Combine(folder, $".tmp-{Guid.NewGuid():N}");
         try
@@ -203,6 +209,30 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
         }
     }
 
+    /// <summary>
+    /// The finished files of a job, by their name relative to its folder and with <c>/</c> as separator. Leaves out
+    /// temporary files and anything Kenny did not write, such as the index folders a NAS adds. A link fails the call.
+    /// </summary>
+    internal IReadOnlyList<string> Files(string jobId)
+    {
+        var folder = PathOf(jobId);
+        if (!Directory.Exists(folder))
+            return [];
+        StoragePathSafety.CheckDirectoryTree(folder);
+        var enhanced = Path.Combine(folder, EnhancedFolder);
+        return Directory.EnumerateFiles(folder).Select(file => Path.GetFileName(file))
+            .Concat(Directory.Exists(enhanced)
+                ? Directory.EnumerateFiles(enhanced).Select(file => $"{EnhancedFolder}/{Path.GetFileName(file)}") : [])
+            .Where(IsJobFile).Order(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Whether <paramref name="name"/> is a scanned page or another file Kenny keeps with a job.</summary>
+    internal static bool IsJobFile(string name) => FileName().IsMatch(name) || PageName().IsMatch(name);
+
+    /// <summary>The path of a file for which <see cref="IsJobFile"/> holds.</summary>
+    internal string PathOf(string jobId, string name) => IsJobFile(name)
+        ? Path.Combine(PathOf(jobId), name) : throw new ArgumentException("Not a job file name.", nameof(name));
+
     /// <summary>Removes leftovers of writes that a crash interrupted.</summary>
     public void RemoveTemporaryFiles(string jobId)
     {
@@ -219,7 +249,7 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     public static bool IsValidId(string? jobId) => jobId is not null && IdPattern().IsMatch(jobId);
 
     // The ID becomes a path, so only IDs of the form kenny creates are accepted.
-    string PathOf(string jobId)
+    internal string PathOf(string jobId)
     {
         if (!IsValidId(jobId))
             throw new ArgumentException("Not a job ID.", nameof(jobId));
@@ -251,12 +281,12 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
             Directory.CreateDirectory(folder, Private);
     }
 
-    [GeneratedRegex("^[0-9a-f]{32}$")]
+    [GeneratedRegex(@"^[0-9a-f]{32}\z")]
     private static partial Regex IdPattern();
 
-    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|original\.pdf|import-original\.bin|import-source\.sha256|ocr-mistral-state\.txt|ai-(reply|tags-reply)\.json|review\.json|ocr-(tesseract|mistral|embedded)(-pages\.json|\.txt))$")]
+    [GeneratedRegex(@"^(enhanced/page-\d{3,}\.jpg|pages\.json|document\.pdf|original\.pdf|import-original\.bin|import-source\.sha256|ocr-mistral-state\.txt|ai-(reply|tags-reply)\.json|review\.json|ocr-(tesseract|mistral|embedded)(-pages\.json|\.txt))\z")]
     private static partial Regex FileName();
 
-    [GeneratedRegex(@"^page-(\d{3,})\.(jpg|png|pdf|bin)$")]
+    [GeneratedRegex(@"^page-(\d{3,})\.(jpg|png|pdf|bin)\z")]
     private static partial Regex PageName();
 }

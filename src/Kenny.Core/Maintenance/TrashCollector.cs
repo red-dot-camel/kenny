@@ -28,6 +28,7 @@ public sealed partial class TrashCollector(
 {
     public const string Confirmation = "EMPTY TRASH";
     const string ScanSource = "scan";
+    const int RemovalBatch = 100;
 
     /// <summary>Counts what a run would remove, for a current administrator only; otherwise null.</summary>
     public async Task<TrashCollectionPreview?> PreviewAsync(SignedInUser? caller, CancellationToken cancellationToken)
@@ -204,12 +205,14 @@ public sealed partial class TrashCollector(
     /// cannot be deleted stays for the next run. Nothing outside the records is ever deleted: after a restore of an
     /// older database, unreferenced files may well be newer originals.
     /// </summary>
-    async Task<int> RemoveRecordedAsync(HashSet<long> failed, CancellationToken cancellationToken)
+    async Task<int> RemoveRecordedAsync(HashSet<long> failed, CancellationToken cancellationToken, int limit = int.MaxValue)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var pending = await db.PendingRemovals.OrderBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var pending = await db.PendingRemovals.Where(r => !failed.Contains(r.Id)).OrderBy(r => r.Id).Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
         var removed = 0;
-        foreach (var item in pending.Where(item => !failed.Contains(item.Id)))
+        var unsaved = 0;
+        foreach (var item in pending)
         {
             if (!await ReferencedAsync(db, item, cancellationToken).ConfigureAwait(false))
             {
@@ -226,9 +229,50 @@ public sealed partial class TrashCollector(
                 }
             }
             db.PendingRemovals.Remove(item);
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            // After a crash in between, the records are still there and their missing files count as deleted.
+            if (++unsaved == RemovalBatch)
+            {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                unsaved = 0;
+            }
         }
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return removed;
+    }
+
+    /// <summary>
+    /// Finishes recorded removals without collecting anything, after a restore that did not complete. It takes the
+    /// exclusive lock for a few files at a time, so Kenny stays usable. Returns whether nothing is left over; whatever
+    /// remains is recorded and goes with the next run.
+    /// </summary>
+    internal async Task<bool> RemoveLeftoversAsync(TimeSpan patience, CancellationToken cancellationToken)
+    {
+        var failed = new HashSet<long>();
+        var waiting = time.GetTimestamp();
+        while (true)
+        {
+            using (var operation = await operationGate.BeginMaintenanceAsync(TimeSpan.FromSeconds(10), time, cancellationToken).ConfigureAwait(false))
+            {
+                if (operation is not null && await leaseAccessor.Current.TryResetLockAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    try
+                    {
+                        await RemoveRecordedAsync(failed, cancellationToken, RemovalBatch).ConfigureAwait(false);
+                        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+                        if (!await db.PendingRemovals.AnyAsync(r => !failed.Contains(r.Id), cancellationToken).ConfigureAwait(false))
+                            return failed.Count == 0;
+                    }
+                    finally
+                    {
+                        await leaseAccessor.Current.ReleaseResetLockAsync(CancellationToken.None).ConfigureAwait(false);
+                    }
+                    waiting = time.GetTimestamp();
+                }
+            }
+            if (time.GetElapsedTime(waiting) > patience)
+                return false;
+            await Task.Delay(TimeSpan.FromMilliseconds(20), time, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     void Delete(PendingRemoval item)

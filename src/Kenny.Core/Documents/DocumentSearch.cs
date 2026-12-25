@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Data;
+using Kenny.Core.Maintenance;
 using Microsoft.EntityFrameworkCore;
 using Pgvector;
 using Pgvector.EntityFrameworkCore;
@@ -11,7 +12,8 @@ namespace Kenny.Core.Documents;
 /// <summary>Queries the archive with classic search and, when vectors exist, scoped reciprocal-rank fusion.</summary>
 public sealed partial class DocumentSearch(
     IDbContextFactory<KennyDb> databases,
-    AiTaskEmbeddings? embeddings = null)
+    AiTaskEmbeddings? embeddings = null,
+    OperationGate? gate = null)
 {
     const int RankFusionConstant = 60;
     const int MinimumCandidatePool = 400;
@@ -108,7 +110,8 @@ public sealed partial class DocumentSearch(
         int limit,
         CancellationToken cancellationToken)
     {
-        if (embeddings is null)
+        // A restore locks the vectors for minutes while it builds their index; the words are searched all the same.
+        if (embeddings is null || gate is { IsBackgroundPaused: true })
             return [];
         var model = embeddings.Model;
         var hasVectors =

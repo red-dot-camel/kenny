@@ -47,7 +47,7 @@ deployment instead of creating a root-owned one.
 
 | Path | Contents | Owner, mode |
 | --- | --- | --- |
-| `data/` | Job folders, immutable archive blobs, sign-in keys (`/data`) | 1654, 700 |
+| `data/` | Job folders, immutable archive blobs, sign-in keys, exports and uploaded archives for up to three days (`/data`) | 1654, 700 |
 | `context/` | The private `context.json`; the folder is writable for atomic exports (`/config`) | 1654, directory 700, exported file 600 |
 | `postgres/` | The database bind directory | UID:GID 999:999, 700 |
 | `secrets/postgres_password` | Database password | 1654, 400 |
@@ -128,6 +128,7 @@ instead of DSM's default. Clients must trust the issuing root CA.
   `kenny.session` cookie is `Secure`.
 - Kenny trusts forwarded headers from whoever can reach its port. Keep the port on loopback; if the proxy is on
   another host, bind to an address only that host can reach.
+- Uploading an [export](../portable-archive.md) sends requests of 16 MiB; a stricter body limit in the proxy stops it.
 - Large PDF uploads may exceed a proxy's body size limit.
 
 ## Upgrades and rollback
@@ -183,7 +184,8 @@ remain in effect unless explicitly changed there. See [private diagnostics](../s
 ## Backup and restore
 
 The PostgreSQL dump, `data/` (job folders, original and derivative blobs, sign-in keys) and `context/`
-are **one private recovery set**. Protect the backup directory from broader DSM ACLs. Keep `secrets/`
+are **one private recovery set** for this installation. To move to another one, or to keep a copy that later versions and
+people without Kenny can read, use an [export](../portable-archive.md) as well. `data/transfer` can be left out of a backup. Protect the backup directory from broader DSM ACLs. Keep `secrets/`
 separately. A database-only dump is not sufficient, even for a scheduled nightly backup. Do not
 allow writes or garbage collection between the dump and file copy. The example uses one directory
 per day; do not overwrite an earlier backup. Stop Kenny while copying:
