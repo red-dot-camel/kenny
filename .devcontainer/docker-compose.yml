@@ -13,6 +13,7 @@ services:
       - dotnet-tools:/home/vscode/.dotnet/tools
       - kenny-jobs:/workspaces/kenny/src/Kenny.Web/data/jobs
       - kenny-archive:/workspaces/kenny/src/Kenny.Web/data/archive
+      - kenny-transfer:/workspaces/kenny/src/Kenny.Web/data/transfer
       - kenny-keys:/workspaces/kenny/src/Kenny.Web/data/keys
     environment:
       ASPNETCORE_ENVIRONMENT: Development
@@ -24,6 +25,7 @@ services:
       Kenny__Database__PasswordFile: /home/vscode/.config/kenny/postgres_password
       Kenny__Jobs__Folder: /workspaces/kenny/src/Kenny.Web/data/jobs
       Kenny__Archive__Folder: /workspaces/kenny/src/Kenny.Web/data/archive
+      Kenny__Transfer__Folder: /workspaces/kenny/src/Kenny.Web/data/transfer
       Kenny__SignIn__KeyFolder: /workspaces/kenny/src/Kenny.Web/data/keys
       Kenny__Context__File: /workspaces/kenny/examples/context.example.json
       Kenny__Scanners__0__Name: Fake scanner
@@ -56,4 +58,5 @@ volumes:
   dotnet-tools:
   kenny-jobs:
   kenny-archive:
+  kenny-transfer:
   kenny-keys:

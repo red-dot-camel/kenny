@@ -909,4 +909,110 @@
   <data name="GarbageCollection.Refused" xml:space="preserve"><value>Das Leeren wurde abgelehnt. Prüfe deine Administratorrechte und die Bestätigung. Nichts wurde geändert.</value></data>
   <data name="GarbageCollection.Changed" xml:space="preserve"><value>Der Papierkorb hat sich seit der Anzeige geändert. Nichts wurde geändert. Prüfe die neuen Zahlen und versuche es erneut.</value></data>
   <data name="GarbageCollection.Failed" xml:space="preserve"><value>Das Leeren ist fehlgeschlagen. Prüfe die Serverprotokolle und starte es erneut; ein unterbrochener Lauf wird zuerst abgeschlossen.</value></data>
+  <data name="ProcessingProblem.Interrupted" xml:space="preserve"><value>Die Verarbeitung war noch nicht fertig, als dieses Archiv exportiert wurde. Verarbeite den Auftrag erneut; seine Seiten sind da.</value></data>
+  <data name="Transfer.Title" xml:space="preserve"><value>Export &amp; Import</value></data>
+  <data name="Transfer.Export" xml:space="preserve"><value>Export</value></data>
+  <data name="Transfer.ExportIntro" xml:space="preserve"><value>Speichere alle Dokumente dieses Kenny mit allem, was dazugehört, in einer ZIP-Datei: Originale, erkannten Text, Tags, Korrekturen, offene Scans und Einstellungen. Du kannst sie in einem neuen Kenny wiederherstellen oder jahrelang aufbewahren. Kenny arbeitet während des Exports weiter.</value></data>
+  <data name="Transfer.Confidential" xml:space="preserve"><value>Die Datei enthält die privaten Dokumente aller Konten und ist nicht verschlüsselt. Wer sie hat, kann alles lesen. Bewahre sie sicher auf.</value></data>
+  <data name="Transfer.ExportStart" xml:space="preserve"><value>Alles exportieren</value></data>
+  <data name="Transfer.Exporting" xml:space="preserve"><value>Export läuft …</value></data>
+  <data name="Transfer.LeavePage" xml:space="preserve"><value>Du kannst diese Seite verlassen und später zurückkommen.</value></data>
+  <data name="Transfer.ExportFailed" xml:space="preserve"><value>Der Export wurde beendet. Es wurde keine Datei erstellt.</value></data>
+  <data name="Transfer.ExportReady" xml:space="preserve"><value>Dein Export ist fertig</value></data>
+  <data name="Transfer.Created" xml:space="preserve"><value>Erstellt</value></data>
+  <data name="Transfer.Documents" xml:space="preserve"><value>Dokumente</value></data>
+  <data name="Transfer.DocumentsWithTrash" xml:space="preserve"><value>{0}, davon {1} im Papierkorb</value></data>
+  <data name="Transfer.Pages" xml:space="preserve"><value>Seiten</value></data>
+  <data name="Transfer.Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Transfer.Correspondents" xml:space="preserve"><value>Korrespondenten</value></data>
+  <data name="Transfer.OpenJobs" xml:space="preserve"><value>Noch nicht abgelegte Scans und Uploads</value></data>
+  <data name="Transfer.People" xml:space="preserve"><value>Personen</value></data>
+  <data name="Transfer.Size" xml:space="preserve"><value>Größe</value></data>
+  <data name="Transfer.Expires" xml:space="preserve"><value>Wird vom Server gelöscht</value></data>
+  <data name="Transfer.Download" xml:space="preserve"><value>Herunterladen</value></data>
+  <data name="Transfer.DeleteExport" xml:space="preserve"><value>Vom Server löschen</value></data>
+  <data name="Transfer.Import" xml:space="preserve"><value>Import</value></data>
+  <data name="Transfer.ImportIntro" xml:space="preserve"><value>Stelle einen Export in diesem Kenny wieder her. Das geht nur, solange Kenny noch leer ist; nichts wird zusammengeführt oder ersetzt.</value></data>
+  <data name="Transfer.ImportHint" xml:space="preserve"><value>Kenny prüft zuerst die ganze Datei und zeigt, was sie enthält. Bis du bestätigst, ändert sich nichts.</value></data>
+  <data name="Transfer.Choose" xml:space="preserve"><value>Exportdatei auswählen</value></data>
+  <data name="Transfer.ChooseOther" xml:space="preserve"><value>Andere Datei auswählen</value></data>
+  <data name="Transfer.ChooseAgain" xml:space="preserve"><value>Datei erneut auswählen</value></data>
+  <data name="Transfer.Uploading" xml:space="preserve"><value>{0} wird hochgeladen</value></data>
+  <data name="Transfer.UploadStopped" xml:space="preserve"><value>{0} ist noch nicht vollständig hochgeladen</value></data>
+  <data name="Transfer.KeepPageOpen" xml:space="preserve"><value>Lass diese Seite geöffnet, bis alles hochgeladen ist. Nach einer unterbrochenen Verbindung geht es von selbst weiter.</value></data>
+  <data name="Transfer.UploadContinue" xml:space="preserve"><value>Wähle dieselbe Datei erneut aus, um dort weiterzumachen, wo es aufgehört hat.</value></data>
+  <data name="Transfer.StopUpload" xml:space="preserve"><value>Hochladen beenden</value></data>
+  <data name="Transfer.Uploaded" xml:space="preserve"><value>{0} ({1}) ist hochgeladen.</value></data>
+  <data name="Transfer.Check" xml:space="preserve"><value>Datei prüfen</value></data>
+  <data name="Transfer.CheckAgain" xml:space="preserve"><value>Erneut prüfen</value></data>
+  <data name="Transfer.Discard" xml:space="preserve"><value>Hochgeladene Datei entfernen</value></data>
+  <data name="Transfer.Checking" xml:space="preserve"><value>Datei wird geprüft …</value></data>
+  <data name="Transfer.Restoring" xml:space="preserve"><value>Wiederherstellung läuft …</value></data>
+  <data name="Transfer.RestoringHint" xml:space="preserve"><value>Du kannst diese Seite verlassen. Scanne nichts und lade nichts hoch, bis alles wiederhergestellt ist; sonst bricht die Wiederherstellung ab.</value></data>
+  <data name="Transfer.CleaningUp" xml:space="preserve"><value>Kenny entfernt die Dateien einer nicht abgeschlossenen Wiederherstellung …</value></data>
+  <data name="Transfer.ImportFailed" xml:space="preserve"><value>Der Import wurde beendet. Es wurde nichts geändert.</value></data>
+  <data name="Transfer.UploadConnection" xml:space="preserve"><value>Die Verbindung wurde unterbrochen. Was angekommen ist, bleibt erhalten: Wähle dieselbe Datei erneut aus, um weiterzumachen.</value></data>
+  <data name="Transfer.UploadUnreadable" xml:space="preserve"><value>Dein Browser konnte die Datei nicht lesen. Prüfe, ob sie noch da ist, und wähle sie erneut aus.</value></data>
+  <data name="Transfer.UploadRefused" xml:space="preserve"><value>Das Hochladen wurde abgelehnt. Lade die Seite neu und prüfe, ob du als Administrator angemeldet bist.</value></data>
+  <data name="Transfer.Summary" xml:space="preserve"><value>Diese Datei enthält</value></data>
+  <data name="Transfer.KennyVersion" xml:space="preserve"><value>Exportiert von</value></data>
+  <data name="Transfer.Versions" xml:space="preserve"><value>Kenny {0}, Format {1}</value></data>
+  <data name="Transfer.RequiredSpace" xml:space="preserve"><value>Benötigter Platz</value></data>
+  <data name="Transfer.Warnings" xml:space="preserve"><value>Gut zu wissen</value></data>
+  <data name="Transfer.Blocked" xml:space="preserve"><value>Dieses Kenny kann die Datei nicht übernehmen</value></data>
+  <data name="Transfer.BlockedHint" xml:space="preserve"><value>Ein Export lässt sich nur in einem leeren Kenny wiederherstellen. Installiere ein neues oder lösche unter „Entwicklung“ alle Daten in diesem, wenn du sie nicht mehr brauchst.</value></data>
+  <data name="Transfer.Understood" xml:space="preserve"><value>Diesen Export in diesem Kenny wiederherstellen. Seine Einstellungen und Tags ersetzen die hiesigen.</value></data>
+  <data name="Transfer.Restore" xml:space="preserve"><value>Wiederherstellen</value></data>
+  <data name="Transfer.Restored" xml:space="preserve"><value>Alles ist wiederhergestellt</value></data>
+  <data name="Transfer.RestoredCounts" xml:space="preserve"><value>{0} Dokumente, {1}, abgeschlossen {2}.</value></data>
+  <data name="Transfer.RestoredNext" xml:space="preserve"><value>Andere Personen brauchen ein neues Passwort, bevor sie sich anmelden können. Lege es fest unter</value></data>
+  <data name="Transfer.Cancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="Transfer.ProgressLabel" xml:space="preserve"><value>Fortschritt</value></data>
+  <data name="Transfer.Amount" xml:space="preserve"><value>{0} von {1}</value></data>
+  <data name="Transfer.DocumentAmount" xml:space="preserve"><value>{0} von {1} Dokumenten</value></data>
+  <data name="TransferPhase.Preparing" xml:space="preserve"><value>Vorbereitung</value></data>
+  <data name="TransferPhase.WritingRecords" xml:space="preserve"><value>Dokumentdaten werden gespeichert</value></data>
+  <data name="TransferPhase.WritingFiles" xml:space="preserve"><value>Dateien werden gespeichert</value></data>
+  <data name="TransferPhase.CheckingFiles" xml:space="preserve"><value>Dateien werden geprüft</value></data>
+  <data name="TransferPhase.CheckingRecords" xml:space="preserve"><value>Dokumentdaten werden geprüft</value></data>
+  <data name="TransferPhase.RestoringFiles" xml:space="preserve"><value>Dateien werden wiederhergestellt</value></data>
+  <data name="TransferPhase.RestoringRecords" xml:space="preserve"><value>Dokumentdaten werden wiederhergestellt</value></data>
+  <data name="TransferPhase.Finishing" xml:space="preserve"><value>Abschluss</value></data>
+  <data name="TransferProblem.NotEnoughSpace" xml:space="preserve"><value>Auf dem Server ist nicht genug Platz frei. Schaffe Platz, zum Beispiel durch Löschen eines alten Exports, und versuche es erneut.</value></data>
+  <data name="TransferProblem.SourceFileDamaged" xml:space="preserve"><value>Eine gespeicherte Datei fehlt oder ist beschädigt, der Export wäre also unvollständig. Stelle sie aus einer Sicherung wieder her oder lösche dieses Dokument und leere den Papierkorb:</value></data>
+  <data name="TransferProblem.JobsKeepChanging" xml:space="preserve"><value>Offene Scans oder Uploads haben sich ständig geändert. Warte, bis sie verarbeitet sind, und versuche es erneut.</value></data>
+  <data name="TransferProblem.NotAnArchive" xml:space="preserve"><value>Das ist kein Kenny-Export.</value></data>
+  <data name="TransferProblem.Damaged" xml:space="preserve"><value>Die Datei ist beschädigt oder unvollständig. Kopiere oder lade sie erneut herunter.</value></data>
+  <data name="TransferProblem.Incomplete" xml:space="preserve"><value>Ein Teil des Exports fehlt. Kopiere oder lade die Datei erneut herunter und entpacke oder ändere sie nicht.</value></data>
+  <data name="TransferProblem.Unsafe" xml:space="preserve"><value>Die Datei enthält Einträge, die Kenny nie schreibt. Verwende sie nicht.</value></data>
+  <data name="TransferProblem.TooLarge" xml:space="preserve"><value>Die Datei ist größer, als dieses Kenny annimmt. Die Grenzen stehen in seiner Konfiguration (Kenny:Transfer).</value></data>
+  <data name="TransferProblem.NewerVersion" xml:space="preserve"><value>Dieser Export braucht ein neueres Kenny (Format {0}). Aktualisiere Kenny und versuche es erneut.</value></data>
+  <data name="TransferProblem.UnknownCapability" xml:space="preserve"><value>Dieser Export verwendet etwas, das dieses Kenny nicht kennt ({0}). Aktualisiere Kenny und versuche es erneut.</value></data>
+  <data name="TransferProblem.InvalidRecord" xml:space="preserve"><value>Der Export enthält Daten, die Kenny nicht speichern kann:</value></data>
+  <data name="TransferProblem.BrokenReference" xml:space="preserve"><value>Der Export verweist auf etwas, das er nicht enthält:</value></data>
+  <data name="TransferProblem.NotEmpty" xml:space="preserve"><value>Dieses Kenny ist nicht mehr leer. Ein Export lässt sich nur in einem leeren wiederherstellen.</value></data>
+  <data name="TransferProblem.ChangedMeanwhile" xml:space="preserve"><value>Während der Wiederherstellung kam in diesem Kenny etwas hinzu, etwa ein Scan oder Upload. Es wurde behalten und die Wiederherstellung beendet.</value></data>
+  <data name="TransferProblem.ArchiveChanged" xml:space="preserve"><value>Die Datei ist nicht die geprüfte. Prüfe sie erneut.</value></data>
+  <data name="TransferProblem.Busy" xml:space="preserve"><value>Es läuft gerade etwas anderes. Warte, bis es fertig ist, und versuche es erneut.</value></data>
+  <data name="TransferProblem.StorageFailed" xml:space="preserve"><value>Kenny konnte seine Ordner nicht lesen oder beschreiben. Prüfe die Serverprotokolle.</value></data>
+  <data name="TransferProblem.DatabaseFailed" xml:space="preserve"><value>Die Datenbank hat die Arbeit nicht abgeschlossen. Prüfe die Serverprotokolle und versuche es erneut.</value></data>
+  <data name="TransferProblem.Interrupted" xml:space="preserve"><value>Kenny wurde währenddessen beendet. Versuche es erneut.</value></data>
+  <data name="TransferProblem.Error" xml:space="preserve"><value>In Kenny ist etwas schiefgegangen. Das Protokoll enthält die Einzelheiten.</value></data>
+  <data name="ArchiveWarningKind.UnknownContent" xml:space="preserve"><value>Ein neueres Kenny hat Angaben ergänzt, die dieses auslässt: {0}. Aktualisiere Kenny zuerst, wenn du sie behalten willst.</value></data>
+  <data name="ArchiveWarningKind.YouOwnNothing" xml:space="preserve"><value>Niemand in der Datei hat deinen Benutzernamen ({0}). Du siehst nur Dokumente, die für den Haushalt freigegeben sind.</value></data>
+  <data name="ArchiveWarningKind.AccountsNeedPassword" xml:space="preserve"><value>Diese Konten werden ohne Passwort angelegt: {0}. Niemand kann sich damit anmelden, bis du eines festlegst.</value></data>
+  <data name="ArchiveWarningKind.AdministratorsLoseRole" xml:space="preserve"><value>Diese Personen waren Administratoren und sind es danach nicht mehr: {0}. Du kannst ihnen die Rolle wieder geben.</value></data>
+  <data name="ArchiveWarningKind.EmbeddingsRebuilt" xml:space="preserve"><value>Die Datei hat keine Suchvektoren für {0}. Kenny erstellt sie für {1} Dokumente; das sendet deren Text an Mistral und kostet Geld, wenn ein Schlüssel eingerichtet ist.</value></data>
+  <data name="ArchiveWarningKind.SettingsNotAccepted" xml:space="preserve"><value>Die Einstellungen „{0}“ sind hier nicht gültig und bleiben, wie sie sind.</value></data>
+  <data name="ArchiveWarningKind.InterruptedJobs" xml:space="preserve"><value>Noch laufende Scans oder Uploads: {1}. Sie kommen angehalten zurück und du kannst sie fortsetzen.</value></data>
+  <data name="RestoreBlockerKind.NotEnoughSpace" xml:space="preserve"><value>Es fehlt freier Platz: {0}</value></data>
+  <data name="RestoreBlockerKind.Documents" xml:space="preserve"><value>Dokumente: {0}</value></data>
+  <data name="RestoreBlockerKind.Jobs" xml:space="preserve"><value>Scans und Uploads, auch verworfene: {0}</value></data>
+  <data name="RestoreBlockerKind.Correspondents" xml:space="preserve"><value>Korrespondenten: {0}</value></data>
+  <data name="RestoreBlockerKind.Tags" xml:space="preserve"><value>Hinzugefügte oder geänderte Tags: {0}</value></data>
+  <data name="RestoreBlockerKind.CorrectionRules" xml:space="preserve"><value>Korrekturregeln: {0}</value></data>
+  <data name="RestoreBlockerKind.DeletedDocuments" xml:space="preserve"><value>Vermerke über gelöschte Dokumente: {0}</value></data>
+  <data name="RestoreBlockerKind.PaperlessImports" xml:space="preserve"><value>Paperless-Importe: {0}</value></data>
+  <data name="RestoreBlockerKind.MaintenanceReviews" xml:space="preserve"><value>Pflegevorschläge: {0}</value></data>
+  <data name="RestoreBlockerKind.AiHistory" xml:space="preserve"><value>KI-Anfragen: {0}</value></data>
 </root>
