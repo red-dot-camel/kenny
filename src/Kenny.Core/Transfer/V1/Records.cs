@@ -42,6 +42,12 @@ internal sealed record SettingsRecord
 
     /// <summary>The household's archive context, in the documented <c>context.json</c> shape.</summary>
     public JsonElement? ArchiveContext { get; init; }
+
+    /// <summary>
+    /// Always true: Kenny has added its tags for the people and things in the archive context. It does so once, so a tag
+    /// that somebody removed since must not come back.
+    /// </summary>
+    public bool? ContextTagsAdded { get; init; }
 }
 
 internal sealed record GeneralSettingsRecord

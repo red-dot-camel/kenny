@@ -776,7 +776,7 @@ secret values. See [Compose configuration](operations/nas.md#configuration) for 
 | `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Empty-job retention and idle temporary file cleanup: 1 to 365 days, editable on the settings page. Captured work and accepted jobs do not expire |
 | `Archive:Folder` | `/data/archive` | Private immutable originals and derivatives, separate from job folders and the web root (development: `data/archive`) |
 | `Transfer:Folder` / `Transfer:RetentionHours` | `/data/transfer` / `72` | Private folder for [exports and uploaded archives](portable-archive.md), separate from the job and archive folders, and when they are deleted: 1 to 8,760 hours (development: `data/transfer`) |
-| `Transfer:MaxArchiveGb` / `Transfer:MaxFiles` | `2048` / `5000000` | Largest accepted archive, as a file and unpacked, in GiB, and most files in it |
+| `Transfer:MaxArchiveGb` / `Transfer:MaxFiles` | `2048` / `1000000` | Largest accepted archive, as a file and unpacked, in GiB, and most files in it. The list of files is kept in memory |
 | `Jobs:PdfMaxFiles` / `Jobs:PdfMaxBytes` / `Jobs:PdfMaxPages` | `25` / `104857600` / `500` | Per-request file count, per-file byte limit and per-file page count. Limits are enforced independently for each result |
 
 **Context check.** Initial import requires a readable, valid file; startup errors name the

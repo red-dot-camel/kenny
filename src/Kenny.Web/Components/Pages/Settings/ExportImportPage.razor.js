@@ -17,21 +17,19 @@ export async function upload(input) {
     try {
         let state = await begin(file, abort.signal);
         let failures = 0;
-        while (!state.problem && state.received < state.bytes) {
-            const next = await send(file, state, abort.signal);
+        while (!state.problem && (state.retry || state.received < state.bytes)) {
+            const next = state.retry ? state : await send(file, state, abort.signal);
             if (next.retry) {
                 if (failures === pauses.length)
                     return 'Connection';
                 await pause(pauses[failures++], abort.signal);
-                const continued = await begin(file, abort.signal);
-                if (!continued.retry)
-                    state = continued;
+                state = await begin(file, abort.signal);
                 continue;
             }
             failures = 0;
             state = next;
         }
-        return state.problem ?? (state.retry ? 'Connection' : 'Complete');
+        return state.problem ?? 'Complete';
     } catch (error) {
         if (error.name === 'AbortError')
             return 'Cancelled';

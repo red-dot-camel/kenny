@@ -54,7 +54,7 @@ public enum ArchiveWarningKind
     /// <summary>Accounts that were administrators will not be.</summary>
     AdministratorsLoseRole,
 
-    /// <summary>Kenny will compute vectors again, because the archive has none for the configured model.</summary>
+    /// <summary>Kenny will compute vectors for these documents, because the archive lacks some for the configured model.</summary>
     EmbeddingsRebuilt,
 
     /// <summary>A settings section is not valid here and stays as it is.</summary>
@@ -80,4 +80,7 @@ public enum RestoreBlockerKind
     PaperlessImports,
     MaintenanceReviews,
     AiHistory,
+
+    /// <summary>Folders with files of the archive's jobs are already here, although the database does not know them.</summary>
+    JobFiles,
 }

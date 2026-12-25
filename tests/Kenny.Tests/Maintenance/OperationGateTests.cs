@@ -195,6 +195,22 @@ public sealed class OperationGateTests
     }
 
     [Fact]
+    public async Task A_pause_and_maintenance_that_wait_for_the_same_background_work_both_begin()
+    {
+        var gate = new OperationGate();
+        var running = await gate.EnterBackgroundAsync(Ct);
+        var pausing = gate.PauseBackgroundAsync(s_timeout, TimeProvider.System, Ct).AsTask();
+        var maintaining = gate.BeginMaintenanceAsync(s_timeout, TimeProvider.System, Ct).AsTask();
+
+        running.Dispose();
+
+        using var pause = await pausing;
+        using var maintenance = await maintaining;
+        Assert.NotNull(pause);
+        Assert.NotNull(maintenance);
+    }
+
+    [Fact]
     public async Task A_pause_that_background_work_ignores_is_given_up()
     {
         var gate = new OperationGate();

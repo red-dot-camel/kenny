@@ -16,6 +16,8 @@ public sealed class ArchiveBlobStore(string root)
     const UnixFileMode PrivateDirectory = PrivateFile | UnixFileMode.UserExecute;
     static readonly Lock s_publish = new();
 
+    internal string Root => _root;
+
     readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
     readonly Channel<PendingThumbnail> _pendingThumbnails = Channel.CreateBounded<PendingThumbnail>(
         new BoundedChannelOptions(256) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });

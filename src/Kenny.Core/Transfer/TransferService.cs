@@ -30,6 +30,9 @@ public sealed partial class TransferService : IHostedService, IDisposable
     readonly ILogger<TransferService> _logger;
 
     readonly Lock _lock = new();
+
+    // Held for every change of the upload and for starting to read it, so that nothing replaces a file that is being read.
+    readonly SemaphoreSlim _uploading = new(1, 1);
     readonly CancellationTokenSource _stopping = new();
     TransferStatus _status = new();
     CancellationTokenSource? _cancel;
@@ -103,26 +106,30 @@ public sealed partial class TransferService : IHostedService, IDisposable
     {
         if (!await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false) || string.IsNullOrWhiteSpace(fileName) || bytes < 1)
             return new(null);
-        if (IsImporting())
-            return new(null, new(TransferProblem.Busy));
-        var previous = _upload.Current?.Id;
-        UploadInfo upload;
+        await _uploading.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            upload = await _upload.BeginAsync(fileName, bytes, lastModified, cancellationToken).ConfigureAwait(false);
+            if (IsImporting())
+                return new(null, new(TransferProblem.Busy));
+            var previous = _upload.Current?.Id;
+            var upload = await _upload.BeginAsync(fileName, bytes, lastModified, cancellationToken).ConfigureAwait(false);
+            lock (_lock)
+            {
+                if (upload.Id != previous)
+                    _status = _status with { Summary = null, ImportFailure = null };
+            }
+            if (upload.IsComplete)
+                StartCheck(caller!);
+            return new(upload);
         }
         catch (Exception exception) when (exception is TransferException or IOException or UnauthorizedAccessException)
         {
             return new(null, Explain(exception));
         }
-        lock (_lock)
+        finally
         {
-            if (upload.Id != previous)
-                _status = _status with { Summary = null, ImportFailure = null };
+            _uploading.Release();
         }
-        if (upload.IsComplete)
-            StartCheck(caller!);
-        return new(upload);
     }
 
     /// <summary>
@@ -133,10 +140,11 @@ public sealed partial class TransferService : IHostedService, IDisposable
     {
         if (!await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
             return new(null);
-        if (IsImporting())
-            return new(null, new(TransferProblem.Busy));
+        await _uploading.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (IsImporting())
+                return new(null, new(TransferProblem.Busy));
             var upload = await _upload.AppendAsync(id, offset, piece, cancellationToken).ConfigureAwait(false);
             if (upload is { IsComplete: true })
                 StartCheck(caller!);
@@ -147,23 +155,31 @@ public sealed partial class TransferService : IHostedService, IDisposable
         {
             return new(null, Explain(exception));
         }
+        finally
+        {
+            _uploading.Release();
+        }
     }
 
     /// <summary>Checks the uploaded archive again, for example after a restart or a change here.</summary>
     public async Task<TransferCommandResult> CheckAsync(SignedInUser? caller, CancellationToken cancellationToken) =>
-        await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false) && _upload.Current is { IsComplete: true }
-            ? StartCheck(caller!) : TransferCommandResult.Refused;
+        await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false)
+            ? await WithUploadAsync(() => _upload.Current is { IsComplete: true } ? StartCheck(caller!) : TransferCommandResult.Refused, cancellationToken).ConfigureAwait(false)
+            : TransferCommandResult.Refused;
 
     public async Task<TransferCommandResult> DiscardUploadAsync(SignedInUser? caller, CancellationToken cancellationToken)
     {
         if (!await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
             return TransferCommandResult.Refused;
-        if (IsImporting())
-            return TransferCommandResult.Busy;
-        await _upload.DiscardAsync(cancellationToken).ConfigureAwait(false);
-        lock (_lock)
-            _status = _status with { Summary = null, ImportFailure = null };
-        return TransferCommandResult.Accepted;
+        return await WithUploadAsync(() =>
+        {
+            if (IsImporting())
+                return TransferCommandResult.Busy;
+            _upload.Discard();
+            lock (_lock)
+                _status = _status with { Summary = null, ImportFailure = null };
+            return TransferCommandResult.Accepted;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Restores the archive whose check produced <paramref name="fingerprint"/>.</summary>
@@ -171,13 +187,16 @@ public sealed partial class TransferService : IHostedService, IDisposable
     {
         if (!await IsAdminAsync(caller, cancellationToken).ConfigureAwait(false))
             return TransferCommandResult.Refused;
-        ArchiveSummary? summary;
-        lock (_lock)
-            summary = _status.Summary;
-        if (summary is null || summary.Fingerprint != fingerprint || summary.Blockers.Count > 0)
-            return TransferCommandResult.Refused;
-        return Start(TransferActivity.Restoring, caller!.Id, status => status with { ImportFailure = null, Restored = null },
-            token => RestoreAsync(caller, summary, token), (status, failure) => status with { ImportFailure = failure });
+        return await WithUploadAsync(() =>
+        {
+            ArchiveSummary? summary;
+            lock (_lock)
+                summary = _status.Summary;
+            if (summary is null || summary.Fingerprint != fingerprint || summary.Blockers.Count > 0)
+                return TransferCommandResult.Refused;
+            return Start(TransferActivity.Restoring, caller!.Id, status => status with { ImportFailure = null, Restored = null },
+                token => RestoreAsync(caller, summary, token), (status, failure) => status with { ImportFailure = failure });
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Stops the running operation. An export or restore that stops leaves nothing behind.</summary>
@@ -316,10 +335,9 @@ public sealed partial class TransferService : IHostedService, IDisposable
                     manifest.Data.First(d => d.Path == V1.DataFiles.Documents).Records,
                     manifest.Originals.Files + manifest.Derivatives.Files + manifest.JobFiles.Files, new FileInfo(partial).Length);
             }
-            // Reads the finished file back from its end: a truncated archive fails here, not years later.
-            await using (await ArchiveReader.OpenAsync(partial, s_noLimits, cancellationToken).ConfigureAwait(false))
-            {
-            }
+            // Reads the finished file back in full: an archive that does not pass its own check is never offered.
+            await using (var written = await ArchiveReader.OpenAsync(partial, s_noLimits, cancellationToken).ConfigureAwait(false))
+                await written.CheckFilesAsync((done, total) => Report(new(TransferPhase.CheckingFiles, Bytes: done, TotalBytes: total)), cancellationToken).ConfigureAwait(false);
             // The description goes first. An archive without one never counts as an export.
             await TransferFolder.WriteAsync(target + ".json", JsonSerializer.Serialize(info), cancellationToken).ConfigureAwait(false);
             File.Move(partial, target, overwrite: true);
@@ -357,7 +375,8 @@ public sealed partial class TransferService : IHostedService, IDisposable
                 throw;
             LogConfirmedLate(exception.GetType().Name);
         }
-        await _upload.DiscardAsync(CancellationToken.None).ConfigureAwait(false);
+        // Nobody else changes the upload while a restore runs.
+        _upload.Discard();
         lock (_lock)
             _status = _status with { Restored = result, Summary = null };
     }
@@ -440,12 +459,29 @@ public sealed partial class TransferService : IHostedService, IDisposable
                 LogExpired("export");
             }
         }
-        if (_upload.Current is not null && _upload.LastActivity.AddHours(_folder.Limits.RetentionHours) <= _time.GetUtcNow())
+        await WithUploadAsync(() =>
         {
-            await _upload.DiscardAsync(cancellationToken).ConfigureAwait(false);
-            lock (_lock)
-                _status = _status with { Summary = null };
-            LogExpired("upload");
+            if (!IsImporting() && _upload.Current is not null && _upload.LastActivity.AddHours(_folder.Limits.RetentionHours) <= _time.GetUtcNow())
+            {
+                _upload.Discard();
+                lock (_lock)
+                    _status = _status with { Summary = null };
+                LogExpired("upload");
+            }
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    async Task<T> WithUploadAsync<T>(Func<T> change, CancellationToken cancellationToken)
+    {
+        await _uploading.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return change();
+        }
+        finally
+        {
+            _uploading.Release();
         }
     }
 
@@ -468,6 +504,7 @@ public sealed partial class TransferService : IHostedService, IDisposable
             _disposed = true;
             _stopping.Cancel();
             _stopping.Dispose();
+            _uploading.Dispose();
         }
     }
 

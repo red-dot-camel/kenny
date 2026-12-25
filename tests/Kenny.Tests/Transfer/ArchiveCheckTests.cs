@@ -274,7 +274,45 @@ public sealed class ArchiveCheckTests(ArchiveCheckTests.Instances instances) : I
                 file.EditRecord(DataFiles.Embeddings, i, e => e["vector"] = Convert.ToBase64String(new byte[512 * 4]));
         });
 
-        Assert.Contains(summary.Warnings, w => w is { Kind: ArchiveWarningKind.EmbeddingsRebuilt, Count: 4 });
+        Assert.Contains(summary.Warnings, w => w is { Kind: ArchiveWarningKind.EmbeddingsRebuilt, Count: 3 });
+    }
+
+    [Fact]
+    public async Task Documents_that_lack_a_current_vector_are_counted()
+    {
+        var summary = await CheckAsync(file =>
+        {
+            var lines = file.Text(DataFiles.Embeddings).Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(l => !l.Contains("/Mistral", StringComparison.Ordinal)).ToList();
+            file.SetLines(DataFiles.Embeddings, lines);
+            var letter = lines.FindIndex(l => l.Contains(SyntheticArchive.Letter.ToString(), StringComparison.Ordinal) && l.Contains("\"metadata\"", StringComparison.Ordinal));
+            file.EditRecord(DataFiles.Embeddings, letter, e => e["documentRevision"] = 99);
+        });
+
+        Assert.Contains(summary.Warnings, w => w is { Kind: ArchiveWarningKind.EmbeddingsRebuilt, Count: 2 });
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(7)]
+    public async Task A_repeated_vector_is_found_wherever_it_stands(int position)
+    {
+        var failure = await RefusedAsync(TransferProblem.InvalidRecord, file =>
+        {
+            var lines = file.Text(DataFiles.Embeddings).Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+            lines.Insert(position, lines[0]);
+            file.SetLines(DataFiles.Embeddings, lines);
+        });
+
+        Assert.Equal($"{DataFiles.Embeddings}, record {position + 1}", failure.Detail);
+    }
+
+    [Fact]
+    public async Task A_record_beyond_the_limit_is_refused_even_when_it_is_complete()
+    {
+        var failure = await RefusedAsync(TransferProblem.TooLarge, file =>
+            file.EditRecord(DataFiles.PageTexts, 0, t => t["text"] = new string('a', ArchiveFormat.MaxRecordBytes)));
+
+        Assert.Equal($"{DataFiles.PageTexts}, record 1", failure.Detail);
     }
 
     [Fact]

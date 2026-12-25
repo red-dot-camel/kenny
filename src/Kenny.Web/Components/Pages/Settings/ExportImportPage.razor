@@ -139,7 +139,7 @@
     IJSObjectReference? _module;
     ElementReference _file;
     bool _uploading;
-    bool _understood;
+    string? _understood; // The archive that the box was checked for. Another one can take its place at any time.
     string? _uploadProblem;
 
     bool IsBusy => _status.Activity != TransferActivity.None;
@@ -211,14 +211,14 @@
     async Task DiscardAsync()
     {
         _uploadProblem = null;
-        _understood = false;
+        _understood = null;
         await Transfer.DiscardUploadAsync(await UserAsync(), CancellationToken.None);
         await RefreshAsync();
     }
 
     async Task RestoreAsync(ArchiveSummary summary)
     {
-        _understood = false;
+        _understood = null;
         await Transfer.RestoreAsync(await UserAsync(), summary.Fingerprint, CancellationToken.None);
         await RefreshAsync();
     }
@@ -228,7 +228,7 @@
         if (_module is null || _uploading)
             return;
         _uploading = true;
-        _understood = false;
+        _understood = null;
         _uploadProblem = null;
         try
         {
@@ -357,10 +357,11 @@
             else
             {
                 <label class="mt-4 flex items-start gap-2" for="restore-understood">
-                    <input id="restore-understood" class="mt-1" type="checkbox" @bind="_understood" />
+                    <input id="restore-understood" class="mt-1" type="checkbox" checked="@(_understood == summary.Fingerprint)"
+                           @onchange="change => _understood = change.Value is true ? summary.Fingerprint : null" />
                     <span>@Text["Transfer.Understood"]</span>
                 </label>
-                <button type="button" class="btn btn-primary mt-4" data-restore-start @onclick="() => RestoreAsync(summary)" disabled="@(!_understood || IsBusy)">@Text["Transfer.Restore"]</button>
+                <button type="button" class="btn btn-primary mt-4" data-restore-start @onclick="() => RestoreAsync(summary)" disabled="@(_understood != summary.Fingerprint || IsBusy)">@Text["Transfer.Restore"]</button>
             }
         </div>
     };

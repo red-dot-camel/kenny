@@ -1002,7 +1002,7 @@
   <data name="ArchiveWarningKind.YouOwnNothing" xml:space="preserve"><value>Niemand in der Datei hat deinen Benutzernamen ({0}). Du siehst nur Dokumente, die für den Haushalt freigegeben sind.</value></data>
   <data name="ArchiveWarningKind.AccountsNeedPassword" xml:space="preserve"><value>Diese Konten werden ohne Passwort angelegt: {0}. Niemand kann sich damit anmelden, bis du eines festlegst.</value></data>
   <data name="ArchiveWarningKind.AdministratorsLoseRole" xml:space="preserve"><value>Diese Personen waren Administratoren und sind es danach nicht mehr: {0}. Du kannst ihnen die Rolle wieder geben.</value></data>
-  <data name="ArchiveWarningKind.EmbeddingsRebuilt" xml:space="preserve"><value>Die Datei hat keine Suchvektoren für {0}. Kenny erstellt sie für {1} Dokumente; das sendet deren Text an Mistral und kostet Geld, wenn ein Schlüssel eingerichtet ist.</value></data>
+  <data name="ArchiveWarningKind.EmbeddingsRebuilt" xml:space="preserve"><value>Für {1} Dokumente fehlen Suchvektoren für {0}. Kenny erstellt sie; das sendet deren Text an Mistral und kostet Geld, wenn ein Schlüssel eingerichtet ist.</value></data>
   <data name="ArchiveWarningKind.SettingsNotAccepted" xml:space="preserve"><value>Die Einstellungen „{0}“ sind hier nicht gültig und bleiben, wie sie sind.</value></data>
   <data name="ArchiveWarningKind.InterruptedJobs" xml:space="preserve"><value>Noch laufende Scans oder Uploads: {1}. Sie kommen angehalten zurück und du kannst sie fortsetzen.</value></data>
   <data name="RestoreBlockerKind.NotEnoughSpace" xml:space="preserve"><value>Es fehlt freier Platz: {0}</value></data>
@@ -1015,4 +1015,5 @@
   <data name="RestoreBlockerKind.PaperlessImports" xml:space="preserve"><value>Paperless-Importe: {0}</value></data>
   <data name="RestoreBlockerKind.MaintenanceReviews" xml:space="preserve"><value>Pflegevorschläge: {0}</value></data>
   <data name="RestoreBlockerKind.AiHistory" xml:space="preserve"><value>KI-Anfragen: {0}</value></data>
+  <data name="RestoreBlockerKind.JobFiles" xml:space="preserve"><value>Scans oder Uploads aus dieser Datei, deren Dateien schon in Kennys Datenordner liegen: {0}</value></data>
 </root>

@@ -141,6 +141,36 @@ public sealed partial class ExportImportTests
         Assert.Empty(page.FindAll("[data-archive-summary]"));
     }
 
+    /// <summary>Another administrator can replace the upload between the confirmation and the click.</summary>
+    [Fact]
+    public async Task The_confirmation_counts_only_for_the_archive_it_was_given_for()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>());
+        var admin = (await app.Services.GetRequiredService<AccountService>().CreateAsync("admin", null, Password, true, null, Ct)).Account!;
+        var service = app.Services.GetRequiredService<TransferService>();
+        async Task UploadOwnExportAsync(string name)
+        {
+            await service.StartExportAsync(admin, Ct);
+            await service.WaitAsync();
+            var export = (await service.GetAsync(admin, Ct))!.Export!;
+            var upload = (await service.BeginUploadAsync(admin, name, export.Bytes, 1, Ct)).Upload!;
+            await using (var file = File.OpenRead((await service.OpenExportAsync(admin, export.Id, Ct))!.Value.Path))
+                await service.AppendAsync(admin, upload.Id, 0, file, Ct);
+            await service.WaitAsync();
+        }
+        await UploadOwnExportAsync("first.zip");
+        using var context = Context(app);
+        var page = Render(context, admin);
+        page.WaitForElement("#restore-understood").Change(true);
+        Assert.True(page.Find("#restore-understood").HasAttribute("checked"));
+
+        await UploadOwnExportAsync("second.zip");
+        page.WaitForAssertion(() => Assert.Contains("second.zip", page.Find("[data-archive-summary]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(20));
+
+        Assert.False(page.Find("#restore-understood").HasAttribute("checked"));
+        Assert.True(page.Find("[data-restore-start]").HasAttribute("disabled"));
+    }
+
     [Fact]
     public async Task The_page_says_why_this_instance_cannot_take_an_archive()
     {

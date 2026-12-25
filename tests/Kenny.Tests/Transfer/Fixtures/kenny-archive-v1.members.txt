@@ -434,6 +434,7 @@ ScannerRecord.url: String required
 SettingsRecord.archiveContext: JsonElement
 SettingsRecord.changed: DateTimeOffset required
 SettingsRecord.changedBy: String required
+SettingsRecord.contextTagsAdded: Boolean
 SettingsRecord.general: GeneralSettingsRecord
 SettingsRecord.scanners: list of ScannerRecord
 SourceApplication.name: String required

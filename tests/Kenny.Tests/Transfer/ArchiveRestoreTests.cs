@@ -191,6 +191,26 @@ public sealed class ArchiveRestoreTests
     }
 
     [Fact]
+    public async Task A_job_folder_that_is_already_here_is_neither_overwritten_nor_deleted()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        // As when only the database was replaced.
+        b.Jobs.Create(SyntheticArchive.ReviewJob);
+        await b.Jobs.WritePageAsync(SyntheticArchive.ReviewJob, 1, [7], "image/jpeg", Ct);
+        var before = b.ReadFiles();
+
+        await b.Transfer.RestoreAsync(b.Admin, summary.Fingerprint, Ct);
+        Assert.Equal(new(TransferProblem.NotEmpty, "JobFiles: 1"), (await b.FinishAsync()).ImportFailure);
+        await b.Transfer.CheckAsync(b.Admin, Ct);
+        Assert.Equal([new(RestoreBlockerKind.JobFiles, 1)], (await b.FinishAsync()).Summary!.Blockers);
+
+        Assert.Equal(before, b.ReadFiles());
+    }
+
+    [Fact]
     public async Task Garbage_collection_waits_while_files_without_rows_are_there()
     {
         using var folder = new TempFolder();
@@ -236,6 +256,78 @@ public sealed class ArchiveRestoreTests
 
         Assert.False(startedDuringRestore);
         using var lease = await background!.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+    }
+
+    /// <summary>While the vector index is rebuilt, nobody can read the vectors.</summary>
+    [Fact]
+    public async Task People_can_search_by_words_while_the_vectors_are_locked()
+    {
+        await using var a = await TransferInstance.CreateAsync();
+        await SyntheticArchive.SeedAsync(a);
+        await using var db = a.Open();
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE document_embeddings IN ACCESS EXCLUSIVE MODE", Ct);
+        using var pause = await a.Get<OperationGate>().PauseBackgroundAsync(TimeSpan.FromSeconds(10), TimeProvider.System, Ct);
+
+        var hits = await a.Get<DocumentSearch>().SearchAsync(new() { Text = SyntheticArchive.UniqueWord }, a.Admin, Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+        Assert.Equal(SyntheticArchive.Invoice, Assert.Single(hits).DocumentId);
+    }
+
+    [Fact]
+    public async Task An_upload_is_not_replaced_once_its_last_piece_started_the_check()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        var bytes = await File.ReadAllBytesAsync(archive, Ct);
+        await using var b = await TransferInstance.CreateAsync();
+        var upload = (await b.Transfer.BeginUploadAsync(b.Admin, "a.zip", bytes.Length, 1, Ct)).Upload!;
+        await using var piece = new WaitingStream(bytes);
+
+        var last = b.Transfer.AppendAsync(b.Admin, upload.Id, 0, piece, Ct);
+        await piece.Reading.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        // Another administrator, while the last piece is still arriving. The check holds the gate until this is answered.
+        var discarded = b.Transfer.DiscardUploadAsync(b.Admin, Ct);
+        var free = b.Space.FreeSpace;
+        b.Space.FreeSpace = path =>
+        {
+            discarded.Wait(TimeSpan.FromSeconds(10), Ct);
+            return free(path);
+        };
+        // Without waiting for the piece, it would be done long before this.
+        await Task.WhenAny(discarded, Task.Delay(TimeSpan.FromSeconds(1), Ct));
+        piece.Continue();
+
+        Assert.True((await last).Upload!.IsComplete);
+        Assert.Equal(TransferCommandResult.Busy, await discarded);
+        Assert.Equal(4, (await b.FinishAsync()).Summary?.Documents);
+    }
+
+    [Fact]
+    public async Task An_upload_survives_a_stop_and_a_failed_write_at_its_worst_moment()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        var bytes = await File.ReadAllBytesAsync(archive, Ct);
+        await using var b = await TransferInstance.CreateAsync();
+        var upload = (await b.Transfer.BeginUploadAsync(b.Admin, "a.zip", bytes.Length, 1, Ct)).Upload!;
+        using (var first = new MemoryStream(bytes, 0, 3000))
+            await b.Transfer.AppendAsync(b.Admin, upload.Id, 0, first, Ct);
+        // A write that failed left bytes that nobody confirmed.
+        var partial = Path.Combine(b.Space.Upload, "archive.part");
+        await File.AppendAllTextAsync(partial, "not confirmed", Ct);
+        using (var second = new MemoryStream(bytes, 3000, 2000))
+            Assert.Equal(5000, (await b.Transfer.AppendAsync(b.Admin, upload.Id, 3000, second, Ct)).Upload!.Received);
+        Assert.Equal(bytes[..5000], await File.ReadAllBytesAsync(partial, Ct));
+        // Everything has arrived, and Kenny stops before it says so.
+        await File.WriteAllBytesAsync(partial, bytes, Ct);
+        await b.CrashAsync();
+
+        await using var restarted = await b.RestartAsync();
+
+        Assert.True((await restarted.Transfer.GetAsync(restarted.Admin, Ct))!.Upload!.IsComplete);
+        Assert.Equal(TransferCommandResult.Accepted, await restarted.Transfer.CheckAsync(restarted.Admin, Ct));
+        Assert.Equal(4, (await restarted.FinishAsync()).Summary?.Documents);
     }
 
     [Fact]
@@ -300,6 +392,23 @@ public sealed class ArchiveRestoreTests
     }
 
     sealed class KilledException : Exception;
+
+    /// <summary>A piece whose end takes a while to arrive.</summary>
+    sealed class WaitingStream(byte[] content) : MemoryStream(content)
+    {
+        readonly TaskCompletionSource _reading = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly TaskCompletionSource _continue = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Reading => _reading.Task;
+        public void Continue() => _continue.TrySetResult();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            _reading.TrySetResult();
+            await _continue.Task.WaitAsync(cancellationToken);
+            return await base.ReadAsync(buffer, cancellationToken);
+        }
+    }
 
     /// <summary>A connection that drops after some bytes.</summary>
     sealed class BreakingStream(byte[] content, int limit) : MemoryStream(content, 0, limit)

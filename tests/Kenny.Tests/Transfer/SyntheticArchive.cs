@@ -44,6 +44,8 @@ internal static class SyntheticArchive
         var other = (await instance.Get<AccountService>().CreateAsync(OtherUser, "Jörg Müller", TransferInstance.Password,
             isAdmin: true, instance.Admin.Id, UiLanguage.German, Ct)).Account!;
         var owner = instance.Admin.Id;
+        // The first look at the tags, or the first analysis, adds those of the archive context and remembers it.
+        await instance.Get<TagStore>().ListAsync(Ct);
         await using var db = instance.Open();
         await db.Accounts.ExecuteUpdateAsync(a => a.SetProperty(x => x.LastSignIn, s_time).SetProperty(x => x.LastScanner, "Flur")
             .SetProperty(x => x.LastPreset, "simplex").SetProperty(x => x.DailySpendFloorDate, new DateOnly(2024, 2, 29))
@@ -243,6 +245,7 @@ internal static class SyntheticArchive
         }
         await instance.Jobs.WriteAsync(DoneJob, JobFolders.EnhancedPage(1), [4, 5, 6], Ct);
         await instance.Jobs.WriteTextAsync(DoneJob, JobFolders.TesseractText, "Erkannter Text", Ct);
+        await instance.Jobs.WriteTextAsync(ReviewJob, JobFolders.OriginalPdf, "synthetic uploaded pdf", Ct);
         await instance.Jobs.WriteTextAsync(ReviewJob, JobFolders.ReviewDraft, """{"Revision": 3, "Title": "Vom Menschen korrigiert"}""", Ct);
         await instance.Jobs.WriteTextAsync(ReviewJob, JobFolders.AiReply, """{"titel": "Vorschlag"}""", Ct);
     }

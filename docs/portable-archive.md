@@ -135,7 +135,7 @@ content. The checksums find damage. **They do not prove who made an archive**: a
 | File in `data/` | Records | References |
 | --- | --- | --- |
 | `accounts` | People | |
-| `settings` | One settings section each: `general`, `scanners` or `archiveContext` | |
+| `settings` | One settings section each: `general`, `scanners` or `archiveContext`. `contextTagsAdded` says that the tags of the context are in `tags`, so a missing one was removed on purpose | |
 | `correspondents`, `document-types` | `id`, `name` | |
 | `fields` | Custom fields with `kind`: `Text`, `Date`, `WholeNumber`, `Number`, `Boolean`, `Money` | |
 | `tags` | Tags with rule, reach, mode and ordered subjects | |
@@ -147,7 +147,7 @@ content. The checksums find damage. **They do not prove who made an archive**: a
 | `paperless-imports`, `-import-items`, `-import-issues` | Paperless migration | `ownerId`, `importId`, `documentId` |
 | `ai-tasks`, `costs` | AI history and cost ledger | `taskId`, `jobId`, `documentId` |
 | `research-workspaces`, `maintenance-sessions` | Saved views and sessions. `state`, `evidence` and `draft` are in Kenny's own shape | `accountId`, `ownerId`, `documentId` |
-| `embeddings` | Vectors: Base64 of 32-bit little-endian floats | `documentId`, `pageId` |
+| `embeddings` | Vectors: Base64 of 32-bit little-endian floats. Those of one document stand together | `documentId`, `pageId` |
 
 An asset's `kind` is `Original`, `ArchivePdf` or `Preview`; `pages` maps document pages to pages in that file. A page's
 `number` is its place in the document, `sourceNumber` its place in the original. `documentId` in jobs, AI tasks and
@@ -163,7 +163,7 @@ useless, and nobody has to export again to stay compatible.
 | Older archive, supported version | Restores it |
 | Unknown optional member, file or data file | Restores the rest and names the unknown part before the confirmation |
 | Unknown required capability, newer format version | Refuses it before any change and says that Kenny needs an update |
-| Vectors of another size | Leaves them out and says that Kenny will compute new ones |
+| Vectors of another size, or missing ones | Leaves them out and says for how many documents Kenny will compute new ones |
 | Settings that are not valid here | Keeps the current ones and says so |
 
 ### Changing the format
@@ -193,8 +193,9 @@ has no dependency on the page, so a command or a schedule can use it later.
 the [operation gate](design.md#trash-and-garbage-collection), so garbage collection and reset report *Busy* until it is done.
 Everything else goes on; what is added meanwhile belongs to the next export. Only open scans and uploads have files that
 change. Kenny copies those aside in the first moments and takes a new snapshot if one of them changed. Every file is
-hashed while it is written. A missing or damaged file stops the export and names the document: Kenny never writes an
-archive with a gap. The finished file is read back before it can be downloaded.
+hashed while it is written. A missing or damaged file, also a page or PDF of an open scan or upload, stops the export and
+names the document or job: Kenny never writes an archive with a gap. The finished file is read back and checked in full
+before it can be downloaded.
 
 **Upload.** The browser sends pieces of 16 MiB, so no request is large or long. The proxy must accept bodies of that size.
 A download supports range requests, so browsers can resume it.
@@ -213,7 +214,8 @@ was checked.
 3. For the last seconds, exclude all other work: compare the row counts with the archive, forget the pending removals and
    commit. The whole collection appears at once.
 
-A restore starts no OCR, no AI request and no Paperless access.
+A restore starts no OCR, no AI request and no Paperless access. While it builds the vector index, search finds words only,
+not meaning.
 
 ### When something fails
 
@@ -228,25 +230,26 @@ A restore starts no OCR, no AI request and no Paperless access.
 | Connection lost during the commit | PostgreSQL's own record decides whether the restore is complete |
 
 So a Kenny is always either as empty as before or completely restored. Files that cannot be removed stay recorded; the
-next restore or garbage collection removes them. Files that were there before the restore are never removed.
+next restore or garbage collection removes them. Files that were there before the restore are never removed. If the data
+folder already has files of a scan or upload in the archive, for example because only the database was replaced, Kenny
+refuses the restore.
 
 ### Limits
 
 `Transfer:MaxArchiveGb` and `Transfer:MaxFiles` limit what an uploaded archive may contain ([configuration](design.md#configuration)).
-Memory grows with the number of documents and files, not with their size.
+Memory grows with the number of documents and files, not with their size, so `MaxFiles` also protects the memory.
 
-Measured once, on 25 December 2026, with synthetic data on a development VM (4 cores, SSD): 10,000 documents, 25,500 pages,
-45,500 files with 9.4 GB and 35,500 vectors. Kenny was limited to 2 GiB of memory and PostgreSQL to 1 GiB, as in production.
+Measured once, on 25 December 2026, with synthetic data on a development VM (4 cores, SSD): 10,000 documents, 26,000 pages,
+50,000 files with 9.5 GB and 36,000 vectors. Kenny was limited to 2 GiB of memory and PostgreSQL to 1 GiB, as in production.
 
-| Step | Time | Kenny's peak memory |
-| --- | --- | --- |
-| Export to a 9.7 GB archive | 1 min 28 s | 183 MiB |
-| Upload from a browser on the same machine | 1 min 25 s | 201 MiB, with the check |
-| Check | 57 s | |
-| Restore | 6 min 5 s | 204 MiB |
+| Step | Time |
+| --- | --- |
+| Export to a 9.7 GB archive, with reading it back | 2 min 26 s |
+| Check | 41 s |
+| Restore | 4 min 38 s |
 
-All rows and files were identical afterwards. The NAS has slower disks and processors; nothing has been measured there.
-Building the vector index at the end of the restore took 1¼ minutes in a separate test; its memory (256 MB) belongs to
-PostgreSQL.
+All rows and files were identical afterwards. No step needed more than 110 MB on top of what the process used before. The
+list of files takes about 0.8 KB for each file: 0.8 GB for the default `MaxFiles`. The NAS has slower disks and processors;
+nothing has been measured there.
 
 Not supported: merging, partial or incremental exports, schedules, cloud storage and encryption.

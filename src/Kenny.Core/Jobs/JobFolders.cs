@@ -249,7 +249,7 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     public static bool IsValidId(string? jobId) => jobId is not null && IdPattern().IsMatch(jobId);
 
     // The ID becomes a path, so only IDs of the form kenny creates are accepted.
-    string PathOf(string jobId)
+    internal string PathOf(string jobId)
     {
         if (!IsValidId(jobId))
             throw new ArgumentException("Not a job ID.", nameof(jobId));

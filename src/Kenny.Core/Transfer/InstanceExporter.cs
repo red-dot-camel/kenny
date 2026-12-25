@@ -11,6 +11,7 @@ using Kenny.Core.Jobs;
 using Kenny.Core.Maintenance;
 using Kenny.Core.Paperless;
 using Kenny.Core.Settings;
+using Kenny.Core.Tags;
 using Kenny.Core.Transfer.V1;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -101,6 +102,7 @@ internal sealed partial class InstanceExporter(
 
     async Task<KennyDb> OpenSnapshotAsync(string work, CancellationToken cancellationToken)
     {
+        string? incomplete = null;
         for (var attempt = 1; attempt <= SnapshotAttempts; attempt++)
         {
             var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -113,7 +115,10 @@ internal sealed partial class InstanceExporter(
                 // The first query fixes what every later one sees.
                 var open = await db.Jobs.AsNoTracking().Where(j => j.State != JobState.Done && j.State != JobState.Cancelled)
                     .ToListAsync(cancellationToken).ConfigureAwait(false);
-                coherent = await CopyOpenJobsAsync(open, work, cancellationToken).ConfigureAwait(false);
+                var unchanged = await CopyOpenJobsAsync(open, work, cancellationToken).ConfigureAwait(false);
+                // Files and row change one after the other, so only a job that stays like this has lost something.
+                incomplete = unchanged ? open.FirstOrDefault(job => LacksSource(job, Path.Combine(work, job.Id)))?.Id : null;
+                coherent = unchanged && incomplete is null;
                 if (coherent)
                     return db;
             }
@@ -125,8 +130,14 @@ internal sealed partial class InstanceExporter(
             LogSnapshotRetried(attempt);
             await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt), time, cancellationToken).ConfigureAwait(false);
         }
-        throw new TransferException(TransferProblem.JobsKeepChanging);
+        throw incomplete is null ? new TransferException(TransferProblem.JobsKeepChanging)
+            : new TransferException(TransferProblem.SourceFileDamaged, $"jobs/{incomplete}");
     }
+
+    /// <summary>Whether the copy lacks a scanned page or the uploaded PDF. Kenny can make everything else again.</summary>
+    static bool LacksSource(Job job, string copy) => !InFlight(job)
+        && ((Directory.Exists(copy) ? Directory.EnumerateFiles(copy, "page-*").Count() : 0) < job.Pages
+            || job.Source == JobSource.Pdf && !File.Exists(Path.Combine(copy, JobFolders.OriginalPdf)));
 
     /// <summary>
     /// Copies the files of open jobs and returns whether they still match their rows. Each file is replaced atomically,
@@ -331,6 +342,9 @@ internal sealed partial class InstanceExporter(
                     break;
                 case ArchiveContextStore.Key:
                     yield return record with { ArchiveContext = JsonElement.Parse(row.Json) };
+                    break;
+                case TagStore.ContextTagsKey:
+                    yield return record with { ContextTagsAdded = true };
                     break;
                 case DevelopmentReset.Key or InstanceRestorer.MarkerKey:
                     // How this installation got here, not a setting.

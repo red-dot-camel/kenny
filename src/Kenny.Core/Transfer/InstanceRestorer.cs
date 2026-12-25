@@ -12,6 +12,7 @@ using Kenny.Core.Paperless;
 using Kenny.Core.Research;
 using Kenny.Core.Rules;
 using Kenny.Core.Settings;
+using Kenny.Core.Tags;
 using Kenny.Core.Transfer.V1;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -49,7 +50,6 @@ internal sealed partial class InstanceRestorer(
     const string Running = "running";
     const string Completed = "completed";
     const int RecordBatch = 5_000;
-    const int CopyBuffer = 128 * 1024;
     static readonly TimeSpan s_cleanUpPatience = TimeSpan.FromMinutes(10);
     static readonly TimeSpan s_exclusivePatience = TimeSpan.FromMinutes(1);
 
@@ -60,7 +60,7 @@ internal sealed partial class InstanceRestorer(
         await using var reader = await ArchiveReader.OpenAsync(path, transfer.Limits, cancellationToken).ConfigureAwait(false);
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         // Checksums first: a flipped bit in a record must read as damage, not as a mistake in the archive.
-        await CheckFilesAsync(reader, report, cancellationToken).ConfigureAwait(false);
+        await reader.CheckFilesAsync((done, total) => report(new(TransferPhase.CheckingFiles, Bytes: done, TotalBytes: total)), cancellationToken).ConfigureAwait(false);
         var contents = await ReadAllAsync(reader, db, TransferPhase.CheckingRecords, report, cancellationToken).ConfigureAwait(false);
         foreach (var file in reader.Files.Where(f => f != ArchiveFormat.Readme && !DataFiles.All.Contains(f) && !IsRestored(f, contents)))
             reader.AddUnknown(file);
@@ -71,6 +71,8 @@ internal sealed partial class InstanceRestorer(
         var accounts = contents.Accounts.Select(a => new ArchiveAccount(a.Username, here.Contains(AccountService.Normalize(a.Username)), a.IsAdmin)).ToList();
         var required = Required(reader);
         var blockers = await InstanceState.FindContentAsync(db, cancellationToken).ConfigureAwait(false);
+        if (await CountJobFoldersAsync(reader, contents, db, cancellationToken).ConfigureAwait(false) is > 0 and var foreign)
+            blockers.Add(new(RestoreBlockerKind.JobFiles, foreign));
         if (transfer.FreeSpace(options.CurrentValue.Archive.Folder) - TransferFolder.Reserve - required is < 0 and var missing)
             blockers.Insert(0, new(RestoreBlockerKind.NotEnoughSpace, -missing));
         return new ArchiveSummary
@@ -121,6 +123,8 @@ internal sealed partial class InstanceRestorer(
             {
                 contents = await ReadAllAsync(reader, db, TransferPhase.Preparing, _ => { }, cancellationToken).ConfigureAwait(false);
                 await RequireFreshAsync(db, cancellationToken).ConfigureAwait(false);
+                if (await CountJobFoldersAsync(reader, contents, db, cancellationToken).ConfigureAwait(false) is > 0 and var foreign)
+                    throw new TransferException(TransferProblem.NotEmpty, $"{RestoreBlockerKind.JobFiles}: {foreign}");
                 transfer.RequireSpace(options.CurrentValue.Archive.Folder, Required(reader));
                 await SaveMarkerAsync(db, new Marker(Running, started, null), username, cancellationToken).ConfigureAwait(false);
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -152,6 +156,7 @@ internal sealed partial class InstanceRestorer(
                     if (await db.PendingRemovals.Where(r => r.Recorded == started).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) != recorded)
                         throw new TransferException(TransferProblem.ChangedMeanwhile);
                     await VerifyAsync(db, restored, cancellationToken).ConfigureAwait(false);
+                    await AdvanceIdentitiesAsync(db, cancellationToken).ConfigureAwait(false);
                     await AddMissingVocabularyAsync(db, cancellationToken).ConfigureAwait(false);
                     result = result with { Completed = time.GetUtcNow() };
                     await SaveMarkerAsync(db, new Marker(Completed, started, result), username, cancellationToken).ConfigureAwait(false);
@@ -202,10 +207,10 @@ internal sealed partial class InstanceRestorer(
         }
     }
 
-    static async Task<ArchiveContents> ReadAllAsync(ArchiveReader reader, KennyDb db, TransferPhase phase, Action<TransferProgress> report,
+    async Task<ArchiveContents> ReadAllAsync(ArchiveReader reader, KennyDb db, TransferPhase phase, Action<TransferProgress> report,
         CancellationToken cancellationToken)
     {
-        var contents = new ArchiveContents(reader, db.Model);
+        var contents = new ArchiveContents(reader, db.Model, embeddings.Model);
         await contents.ReadPeopleAsync(cancellationToken).ConfigureAwait(false);
         var total = reader.Manifest.Data.First(d => d.Path == DataFiles.Documents).Records;
         // The accounts here do not matter while checking, so each stands for itself.
@@ -214,20 +219,6 @@ internal sealed partial class InstanceRestorer(
         {
         }
         return contents;
-    }
-
-    static async Task CheckFilesAsync(ArchiveReader reader, Action<TransferProgress> report, CancellationToken cancellationToken)
-    {
-        var total = reader.Files.Sum(reader.Length);
-        long done = 0;
-        foreach (var file in reader.Files)
-        {
-            await reader.ReadFileAsync(file, input => input.CopyToAsync(Stream.Null, CopyBuffer, cancellationToken), cancellationToken).ConfigureAwait(false);
-            if (ArchiveFormat.TryBlob(file, out _, out var sha256) && sha256 != reader.Sha256(file))
-                throw new TransferException(TransferProblem.Damaged, file);
-            done += reader.Length(file);
-            report(new(TransferPhase.CheckingFiles, Bytes: done, TotalBytes: total));
-        }
     }
 
     static bool IsRestored(string file, ArchiveContents contents) =>
@@ -254,8 +245,8 @@ internal sealed partial class InstanceRestorer(
             if (created.Where(a => a.WasAdmin).ToList() is { Count: > 0 } administrators)
                 warnings.Add(new(ArchiveWarningKind.AdministratorsLoseRole, string.Join(", ", administrators.Select(a => a.Username)), administrators.Count));
         }
-        if (contents.Count<Document>() > 0 && contents.EmbeddingModels.GetValueOrDefault(embeddings.Model) == 0)
-            warnings.Add(new(ArchiveWarningKind.EmbeddingsRebuilt, embeddings.Model, contents.Count<Document>()));
+        if (contents.DocumentsToIndex > 0)
+            warnings.Add(new(ArchiveWarningKind.EmbeddingsRebuilt, embeddings.Model, contents.DocumentsToIndex));
         foreach (var section in contents.Settings.Where(s => Accept(s) is null))
             warnings.Add(new(ArchiveWarningKind.SettingsNotAccepted, SectionKey(section)));
         if (contents.InterruptedJobs > 0)
@@ -269,12 +260,26 @@ internal sealed partial class InstanceRestorer(
             throw new TransferException(TransferProblem.NotEmpty, $"{found.Kind}: {found.Count}");
     }
 
+    /// <summary>
+    /// Counts the job folders of the archive that are already on the disk, for example because only the database was
+    /// replaced. Restoring would overwrite them and cleaning up would delete them. Leftovers of an earlier restore are
+    /// recorded and do not count.
+    /// </summary>
+    async Task<int> CountJobFoldersAsync(ArchiveReader reader, ArchiveContents contents, KennyDb db, CancellationToken cancellationToken)
+    {
+        var here = reader.Files.Where(f => IsRestored(f, contents)).Select(f => ArchiveFormat.TryJobFile(f, out var jobId, out _) ? jobId : null)
+            .OfType<string>().Distinct(StringComparer.Ordinal).Where(jobId => Directory.Exists(folders.PathOf(jobId))).ToList();
+        return here.Count == 0 ? 0 : here.Count - await db.PendingRemovals
+            .CountAsync(r => r.Kind == PendingRemovalKind.JobFolder && here.Contains(r.Key), cancellationToken).ConfigureAwait(false);
+    }
+
     async Task<(long Files, long Recorded)> RestoreFilesAsync(ArchiveReader reader, ArchiveContents contents, DateTimeOffset started,
         Action<TransferProgress> report, CancellationToken cancellationToken)
     {
         var files = reader.Files.Where(f => IsRestored(f, contents)).ToList();
         var recorded = await RecordAsync(files, started, cancellationToken).ConfigureAwait(false);
         folders.EnsureRoot();
+        string[] roots = [Path.TrimEndingDirectorySeparator(folders.Root), blobs.Root];
         var total = files.Sum(reader.Length);
         long done = 0;
         foreach (var file in files)
@@ -288,6 +293,7 @@ internal sealed partial class InstanceRestorer(
         }
         // Everything must be on the disk before the commit makes it visible, but not one file after the other: by now the
         // system has written most of it, so this only waits for the rest.
+        var written = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -296,7 +302,12 @@ internal sealed partial class InstanceRestorer(
                 : throw new InvalidOperationException("Only stored files are restored.");
             using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.ReadWrite);
             RandomAccess.FlushToDisk(handle);
+            for (var folder = Path.GetDirectoryName(path); folder is not null && written.Add(folder) && !roots.Contains(folder); folder = Path.GetDirectoryName(folder))
+            {
+            }
         }
+        foreach (var folder in written)
+            DirectoryFlush.Flush(folder);
         return (files.Count, recorded);
     }
 
@@ -358,8 +369,9 @@ internal sealed partial class InstanceRestorer(
         await db.Set<DocumentField>().ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.ResearchWorkspaces.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.MaintenanceSessions.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await db.Settings.Where(r => r.Key == TagStore.ContextTagsKey).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 
-        var contents = new ArchiveContents(reader, db.Model);
+        var contents = new ArchiveContents(reader, db.Model, embeddings.Model);
         await contents.ReadPeopleAsync(cancellationToken).ConfigureAwait(false);
         var accounts = await RestoreAccountsAsync(db, contents.Accounts, cancellationToken).ConfigureAwait(false);
         await RestoreSettingsAsync(db, contents.Settings, cancellationToken).ConfigureAwait(false);
@@ -378,7 +390,6 @@ internal sealed partial class InstanceRestorer(
         await SaveAsync(db, batch, cancellationToken).ConfigureAwait(false);
         if (vectorIndex is not null)
             await CreateVectorIndexAsync(db, vectorIndex, cancellationToken).ConfigureAwait(false);
-        await ResetIdentitiesAsync(db, cancellationToken).ConfigureAwait(false);
         return contents;
     }
 
@@ -493,7 +504,8 @@ internal sealed partial class InstanceRestorer(
     }
 
     static string SectionKey(SettingsRecord section) => section.General is not null ? SettingsStore.GeneralKey
-        : section.Scanners is not null ? SettingsStore.ScannersKey : ArchiveContextStore.Key;
+        : section.Scanners is not null ? SettingsStore.ScannersKey
+        : section.ContextTagsAdded is not null ? TagStore.ContextTagsKey : ArchiveContextStore.Key;
 
     /// <summary>The stored form of a section, or null when Kenny could not run with it.</summary>
     string? Accept(SettingsRecord section)
@@ -519,9 +531,11 @@ internal sealed partial class InstanceRestorer(
                 candidate.Scanners.Add(new ScannerOptions { Name = scanner.Name, Url = scanner.Url, EsclRoot = scanner.EsclRoot });
             return KennyOptionsValidator.Check(candidate).Count == 0 ? SettingsStore.Write([.. candidate.Scanners]) : null;
         }
+        if (section.ContextTagsAdded is not null)
+            return "{}";
         try
         {
-            var json = section.ArchiveContext!.Value.GetRawText(); // One of the three is set; ArchiveContents checked it.
+            var json = section.ArchiveContext!.Value.GetRawText(); // One of the four is set; ArchiveContents checked it.
             ArchiveContext.Parse(json);
             return json;
         }
@@ -531,17 +545,22 @@ internal sealed partial class InstanceRestorer(
         }
     }
 
-    /// <summary>Restored rows bring their IDs; new ones must continue after them.</summary>
-    static async Task ResetIdentitiesAsync(KennyDb db, CancellationToken cancellationToken) =>
+    /// <summary>
+    /// Restored rows bring their IDs; new ones must continue after them. Never goes back, because someone may have taken a
+    /// number since. Unlike <c>setval</c>, RESTART is undone with the transaction.
+    /// </summary>
+    static async Task AdvanceIdentitiesAsync(KennyDb db, CancellationToken cancellationToken) =>
         await db.Database.ExecuteSqlRawAsync("""
             DO $$
-            DECLARE c record;
+            DECLARE c record; next bigint;
             BEGIN
-                FOR c IN SELECT table_name, column_name FROM information_schema.columns
+                FOR c IN SELECT table_name, column_name, pg_get_serial_sequence(quote_ident(table_name), column_name) AS sequence
+                         FROM information_schema.columns
                          WHERE table_schema = current_schema() AND is_identity = 'YES'
                 LOOP
-                    EXECUTE format('SELECT setval(pg_get_serial_sequence(%L, %L), (SELECT coalesce(max(%I), 0) + 1 FROM %I), false)',
-                        quote_ident(c.table_name), c.column_name, c.column_name, c.table_name);
+                    EXECUTE format('SELECT greatest((SELECT max(%I) + 1 FROM %I), (SELECT last_value + is_called::int FROM %s))',
+                        c.column_name, c.table_name, c.sequence) INTO next;
+                    EXECUTE format('ALTER SEQUENCE %s RESTART WITH %s', c.sequence, next);
                 END LOOP;
             END $$;
             """, cancellationToken).ConfigureAwait(false);

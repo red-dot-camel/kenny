@@ -17,7 +17,7 @@ namespace Kenny.Core.Transfer;
 /// and every reference. The check before a restore and the restore itself both read through here, so what passed the
 /// check is what gets restored. Memory grows with the number of records (IDs), not with their content.
 /// </summary>
-internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model)
+internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model, string embeddingModel)
 {
     // Leaves room for new rows above the restored IDs.
     const int MaxId = 2_000_000_000;
@@ -50,11 +50,11 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     /// <summary>Jobs that were being scanned or processed during the export.</summary>
     public long InterruptedJobs { get; private set; }
 
-    /// <summary>Embeddings left out because their size does not fit this Kenny's index.</summary>
-    public long UnusableEmbeddings { get; private set; }
-
-    /// <summary>Embeddings by model, to tell which documents Kenny would index again.</summary>
-    public Dictionary<string, long> EmbeddingModels { get; } = new(StringComparer.Ordinal);
+    /// <summary>
+    /// Documents that <see cref="DocumentEmbeddingIndex.PendingAsync(int, CancellationToken)"/> would index again after a
+    /// restore, by the same rules: outside the trash, without current vectors for the title and every text.
+    /// </summary>
+    public long DocumentsToIndex { get; private set; }
 
     public bool HasJob(string jobId) => _jobs.TryGetValue(jobId, out var state) && state != JobState.Cancelled;
 
@@ -79,15 +79,17 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         await foreach (var section in reader.ReadRecordsAsync<SettingsRecord>(DataFiles.Settings, cancellationToken).ConfigureAwait(false))
         {
             var where = Where(DataFiles.Settings, settings.Count + 1);
-            var kinds = (section.General is null ? 0 : 1) + (section.Scanners is null ? 0 : 1) + (section.ArchiveContext is null ? 0 : 1);
+            var kinds = (section.General is null ? 0 : 1) + (section.Scanners is null ? 0 : 1) + (section.ArchiveContext is null ? 0 : 1)
+                + (section.ContextTagsAdded is null ? 0 : 1);
             // A newer Kenny's extra section has none of the known ones and was reported as unknown content.
             if (kinds == 0 && reader.Unknown.Contains(DataFiles.Settings))
                 continue;
-            Require(kinds == 1, where);
+            Require(kinds == 1 && section.ContextTagsAdded is not false, where);
             settings.Add(section);
             Require((section.General is null || settings.Count(s => s.General is not null) == 1)
                 && (section.Scanners is null || settings.Count(s => s.Scanners is not null) == 1)
-                && (section.ArchiveContext is null || settings.Count(s => s.ArchiveContext is not null) == 1), where);
+                && (section.ArchiveContext is null || settings.Count(s => s.ArchiveContext is not null) == 1)
+                && (section.ContextTagsAdded is null || settings.Count(s => s.ContextTagsAdded is not null) == 1), where);
         }
         Settings = settings;
     }
@@ -135,14 +137,15 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
             yield return Checked(RecordMapping.ToEntity(row, row.OriginalFile is { } file ? Blob(file, original: true, where) : null), DataFiles.Jobs);
         }
 
-        var documents = new HashSet<Guid>();
+        var documents = new Dictionary<Guid, Vectors>();
         var pages = new Dictionary<Guid, Guid>();
         var sources = new HashSet<(string, string, int)>();
         var ids = new HashSet<Guid>();
         await foreach (var row in reader.ReadRecordsAsync<DocumentRecord>(DataFiles.Documents, cancellationToken).ConfigureAwait(false))
         {
             var where = Where(DataFiles.Documents, documents.Count + 1);
-            Require(row.Id != Guid.Empty && documents.Add(row.Id) && row.Revision > 0, where);
+            Require(row.Id != Guid.Empty && row.Revision > 0
+                && documents.TryAdd(row.Id, new Vectors { Revision = row.Revision, Trashed = row.TrashedAt is not null }), where);
             Require(IsSource(row.Source, row.SourceItemId, row.SourcePart) && sources.Add((row.Source, row.SourceItemId, row.SourcePart)), where);
             Refer(accounts.ContainsKey(row.OwnerId) && row.Corrections.All(c => accounts.ContainsKey(c.ReviewedById)), where);
             Refer(row.CorrespondentId is not { } correspondent || correspondents.Contains(correspondent), where);
@@ -172,6 +175,8 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
             var where = Where(DataFiles.PageTexts, texts.Count + 1);
             Refer(pages.TryGetValue(row.PageId, out var document) && document == row.DocumentId, where);
             Require(texts.Add((row.PageId, row.Engine)), where);
+            if (!string.IsNullOrWhiteSpace(row.Text))
+                documents[row.DocumentId].Texts++;
             yield return Checked(new DocumentPageText { PageId = row.PageId, Engine = row.Engine, Text = row.Text }, DataFiles.PageTexts);
         }
 
@@ -239,26 +244,44 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
 
         // Last, because the restore has to rebuild their index.
         number = 0;
-        (Guid, string, string) previous = default;
+        // The vectors of a document stand together, so repeated ones are found without keeping every key.
+        var indexed = new HashSet<Guid>();
+        var keys = new HashSet<(string Model, string SourceId)>();
+        Guid? last = null;
         await foreach (var row in reader.ReadRecordsAsync<EmbeddingRecord>(DataFiles.Embeddings, cancellationToken).ConfigureAwait(false))
         {
             var where = Where(DataFiles.Embeddings, ++number);
-            Refer(documents.Contains(row.DocumentId) && (row.PageId is not { } page || pages.TryGetValue(page, out var document) && document == row.DocumentId), where);
+            Refer(documents.TryGetValue(row.DocumentId, out var vectors) && (row.PageId is not { } page || pages.TryGetValue(page, out var document) && document == row.DocumentId), where);
             Require((row.PageId is null) == (row.Engine is null) && (row.PageId is null) == (row.SourceId == "metadata") && IsText(row.Model), where);
-            var key = (row.DocumentId, row.Model, row.SourceId);
-            Require(key != previous, where);
-            previous = key;
+            if (row.DocumentId != last)
+            {
+                Require(indexed.Add(row.DocumentId), where);
+                keys.Clear();
+                last = row.DocumentId;
+            }
+            Require(keys.Add((row.Model, row.SourceId)), where);
             // Vectors of another size belong to an index this Kenny does not have. They are derived, so it makes its own.
             if (row.Vector.Length != VectorDimensions * sizeof(float))
-            {
-                UnusableEmbeddings++;
                 continue;
-            }
-            EmbeddingModels[row.Model] = EmbeddingModels.GetValueOrDefault(row.Model) + 1;
+            if (row.Model == embeddingModel && row.PageId is not null)
+                vectors!.Indexed++;
+            else if (row.Model == embeddingModel && row.DocumentRevision == vectors!.Revision)
+                vectors.Title = true;
             var embedding = RecordMapping.ToEntity(row, number);
             Require(IsFinite(embedding.Vector.Memory.Span), where);
             yield return Checked(embedding, DataFiles.Embeddings);
         }
+        DocumentsToIndex = documents.Values.Count(d => !d.Trashed && (!d.Title || d.Texts != d.Indexed));
+    }
+
+    /// <summary>What a document needs to be found by meaning, and what the archive has of it.</summary>
+    sealed class Vectors
+    {
+        public required int Revision { get; init; }
+        public required bool Trashed { get; init; }
+        public bool Title { get; set; }
+        public int Texts { get; set; }
+        public int Indexed { get; set; }
     }
 
     async IAsyncEnumerable<object> PaperlessAsync(IReadOnlyDictionary<int, int> accounts, [EnumeratorCancellation] CancellationToken cancellationToken)

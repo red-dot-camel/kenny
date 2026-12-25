@@ -5,6 +5,7 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Settings;
+using Kenny.Core.Tags;
 using Kenny.Core.Transfer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -61,6 +62,24 @@ public sealed class ArchiveRoundTripTests
         Assert.Equal(expected["jobs"], Normalize(await b.ReadRowsAsync())["jobs"]);
         Assert.Equal(0, b.Embeddings.Calls);
         Assert.Equal(0, a.Requests.Count + b.Requests.Count);
+    }
+
+    /// <summary>Kenny adds the tags of the archive context once. The new instance has done so too, just by showing them.</summary>
+    [Fact]
+    public async Task Tags_of_the_context_come_back_as_they_were_and_a_removed_one_stays_removed()
+    {
+        await using var a = await TransferInstance.CreateAsync();
+        var tags = await a.Get<TagStore>().ListAsync(Ct);
+        var removed = tags.First(t => t.Definition.Subjects.Count > 0);
+        Assert.True((await a.Get<TagStore>().RemoveAsync(removed.Id, removed.Snapshot, Ct)).Saved);
+        var archive = await a.ExportAsync();
+        await using var b = await TransferInstance.CreateAsync();
+        Assert.Contains(await b.Get<TagStore>().ListAsync(Ct), t => t.Definition.Name == removed.Definition.Name);
+
+        await b.ImportAsync(archive);
+
+        Assert.Equal(tags.Select(t => t.Definition.Name).Except([removed.Definition.Name]).Order(StringComparer.Ordinal),
+            (await b.Get<TagStore>().ListAsync(Ct)).Select(t => t.Definition.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -160,11 +179,14 @@ public sealed class ArchiveRoundTripTests
         await using var a = await TransferInstance.CreateAsync();
         var archive = await a.ExportAsync();
         await using var b = await TransferInstance.CreateAsync(language: UiLanguage.German);
+        await b.Get<TagStore>().ListAsync(Ct);
 
         var status = await b.ImportAsync(archive);
 
         Assert.Equal(0, status.Restored!.Documents);
         Assert.Equal(Normalize(await a.ReadRowsAsync())["document_tags"], Normalize(await b.ReadRowsAsync())["document_tags"]);
+        // Nobody has looked at the tags of the first instance yet, so those of the context are still to come in both.
+        Assert.Equal((await a.Get<TagStore>().ListAsync(Ct)).Select(t => t.Definition.Name), (await b.Get<TagStore>().ListAsync(Ct)).Select(t => t.Definition.Name));
     }
 
     [Fact]
@@ -174,14 +196,16 @@ public sealed class ArchiveRoundTripTests
         await SyntheticArchive.SeedAsync(a);
         var archive = await a.ExportAsync();
         await using var b = await TransferInstance.CreateAsync();
+        await using var db = b.Open();
+        // Somebody took numbers here before, for example for rows that are gone.
+        await db.Database.ExecuteSqlRawAsync("SELECT setval(pg_get_serial_sequence('correspondents', 'id'), 5000)", Ct);
         await b.ImportAsync(archive);
 
-        await using var db = b.Open();
         db.AddRange(new Correspondent { Name = "Neu" }, new DocumentTag { Name = "Neu" }, new DocumentType { Name = "Neu" });
         db.Costs.Add(new() { Kind = Core.Ai.CostKind.Chat, Time = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync(Ct);
 
-        Assert.True(await db.Set<Correspondent>().AnyAsync(c => c.Name == "Neu", Ct));
+        Assert.Equal(5001, (await db.Set<Correspondent>().SingleAsync(c => c.Name == "Neu", Ct)).Id);
     }
 
     [Fact]

@@ -43,6 +43,7 @@ internal sealed class ArchiveReader : IAsyncDisposable
 
     public static async Task<ArchiveReader> OpenAsync(string path, TransferOptions limits, CancellationToken cancellationToken)
     {
+        await ZipDirectory.CheckAsync(path, limits, cancellationToken).ConfigureAwait(false);
         ZipArchive zip;
         try
         {
@@ -104,6 +105,20 @@ internal sealed class ArchiveReader : IAsyncDisposable
         Verify(path, entry, hashed);
     }
 
+    /// <summary>Reads every listed file once and checks it. <paramref name="report"/> gets the bytes read and their total.</summary>
+    public async Task CheckFilesAsync(Action<long, long> report, CancellationToken cancellationToken)
+    {
+        var total = Files.Sum(Length);
+        long done = 0;
+        foreach (var file in Files)
+        {
+            await ReadFileAsync(file, input => input.CopyToAsync(Stream.Null, BufferSize, cancellationToken), cancellationToken).ConfigureAwait(false);
+            if (ArchiveFormat.TryBlob(file, out _, out var sha256) && sha256 != Sha256(file))
+                throw new TransferException(TransferProblem.Damaged, file);
+            report(done += Length(file), total);
+        }
+    }
+
     /// <summary>
     /// Reads a data file record by record and checks its checksum at the end. Records older than the current format
     /// version would be brought up to date here, so that everything after this point knows only the current shape.
@@ -127,6 +142,8 @@ internal sealed class ArchiveReader : IAsyncDisposable
                 while (buffer.Slice(searched).PositionOf((byte)'\n') is { } end)
                 {
                     var line = buffer.Slice(0, end);
+                    if (line.Length > ArchiveFormat.MaxRecordBytes)
+                        throw new TransferException(TransferProblem.TooLarge, $"{path}, record {records + 1}");
                     buffer = buffer.Slice(buffer.GetPosition(1, end));
                     searched = 0;
                     records++;
@@ -201,8 +218,6 @@ internal sealed class ArchiveReader : IAsyncDisposable
 
     void ReadEntries(TransferOptions limits)
     {
-        if (_zip.Entries.Count > limits.MaxFiles)
-            throw new TransferException(TransferProblem.TooLarge, _zip.Entries.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
         var remaining = limits.MaxArchiveGb * (1L << 30);
         var ignoringCase = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in _zip.Entries)
@@ -293,7 +308,7 @@ internal sealed class ArchiveReader : IAsyncDisposable
         try
         {
             using var lines = new StreamReader(hashed, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, BufferSize, leaveOpen: true);
-            while (await ReadLineAsync(lines, cancellationToken).ConfigureAwait(false) is { } line)
+            await foreach (var line in ReadLinesAsync(lines, cancellationToken).ConfigureAwait(false))
             {
                 if (line.Length < 67 || line[64] != ' ' || line[65] != ' ' || !Sha256Digest.TryParse(line.AsSpan(0, 64), out var digest))
                     throw new TransferException(TransferProblem.Damaged, ArchiveFormat.Checksums);
@@ -316,11 +331,28 @@ internal sealed class ArchiveReader : IAsyncDisposable
             throw new TransferException(TransferProblem.Damaged, extra);
     }
 
-    // A line holds a digest and a name of limited length, so a longer one is not a checksum list.
-    static async Task<string?> ReadLineAsync(StreamReader lines, CancellationToken cancellationToken)
+    // A line holds a digest and a name of limited length. StreamReader.ReadLineAsync would collect one of any length first.
+    static async IAsyncEnumerable<string> ReadLinesAsync(StreamReader reader, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var line = await lines.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-        return line?.Length > 1024 ? throw new TransferException(TransferProblem.Damaged, ArchiveFormat.Checksums) : line;
+        var buffer = new char[16 * 1024];
+        var filled = 0;
+        int read;
+        while ((read = await reader.ReadAsync(buffer.AsMemory(filled), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            filled += read;
+            var start = 0;
+            while (Array.IndexOf(buffer, '\n', start, filled - start) is >= 0 and var end)
+            {
+                yield return new string(buffer, start, end - start);
+                start = end + 1;
+            }
+            filled -= start;
+            Array.Copy(buffer, start, buffer, 0, filled);
+            if (filled == buffer.Length)
+                throw new TransferException(TransferProblem.Damaged, ArchiveFormat.Checksums);
+        }
+        if (filled > 0)
+            yield return new string(buffer, 0, filled);
     }
 
     void CheckParts()

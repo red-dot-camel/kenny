@@ -129,6 +129,20 @@ public sealed class ArchiveExportTests
         AssertNoExportFiles(a);
     }
 
+    [Theory]
+    [InlineData(SyntheticArchive.ReviewJob, JobFolders.OriginalPdf)]
+    [InlineData(SyntheticArchive.FailedJob, "page-001.jpg")]
+    public async Task An_open_job_without_its_source_fails_the_export_and_is_named(string job, string file)
+    {
+        await using var a = await TransferInstance.CreateAsync();
+        await SyntheticArchive.SeedAsync(a);
+        File.Delete(Path.Combine(a.Folder, "jobs", job, file));
+
+        await a.Transfer.StartExportAsync(a.Admin, Ct);
+
+        Assert.Equal(new(TransferProblem.SourceFileDamaged, "jobs/" + job), (await a.FinishAsync()).ExportFailure);
+    }
+
     [Fact]
     public async Task Without_enough_space_nothing_is_written()
     {

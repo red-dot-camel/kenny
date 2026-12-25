@@ -9,9 +9,19 @@ public sealed partial class OperationGate(ILogger<OperationGate>? logger = null)
     int _active;
     int _background;
     BackgroundWork? _backgroundWork;
-    TaskCompletionSource? _drained;
+    TaskCompletionSource? _drained; // Shared by everyone who waits for the background, until the last of it has left.
     TaskCompletionSource? _released;
     TaskCompletionSource? _resumed;
+
+    /// <summary>Whether an operation keeps the background out, and may be locking the tables it reads.</summary>
+    public bool IsBackgroundPaused
+    {
+        get
+        {
+            lock (_sync)
+                return _resumed is not null;
+        }
+    }
 
     /// <summary>Enters ordinary work, or returns null while maintenance is pending or running.</summary>
     public IDisposable? TryEnter()
@@ -93,7 +103,7 @@ public sealed partial class OperationGate(ILogger<OperationGate>? logger = null)
             _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
             if (_background == 0)
                 return new Lease(this, maintenance: true);
-            _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _drained ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
             drained = _drained.Task;
             work = _backgroundWork;
             _backgroundWork = null;
@@ -141,7 +151,7 @@ public sealed partial class OperationGate(ILogger<OperationGate>? logger = null)
             _resumed = new(TaskCreationOptions.RunContinuationsAsynchronously);
             if (_background > 0)
             {
-                _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                _drained ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
                 drained = _drained.Task;
                 work = _backgroundWork;
                 _backgroundWork = null;
@@ -214,7 +224,10 @@ public sealed partial class OperationGate(ILogger<OperationGate>? logger = null)
                 _backgroundWork = null;
             dispose = work.Active == 0 && !work.Cancelling;
             if (--_background == 0)
+            {
                 _drained?.TrySetResult();
+                _drained = null;
+            }
         }
         if (dispose)
             work.Stop.Dispose();
@@ -229,7 +242,6 @@ public sealed partial class OperationGate(ILogger<OperationGate>? logger = null)
             {
                 released = _released;
                 _released = null;
-                _drained = null;
             }
             else
                 _active--;

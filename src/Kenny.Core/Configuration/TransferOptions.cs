@@ -12,6 +12,6 @@ public sealed class TransferOptions
     /// <summary>Largest accepted archive, both as a file and with everything unpacked, in GiB.</summary>
     public int MaxArchiveGb { get; set; } = 2048;
 
-    /// <summary>Most files accepted in one archive.</summary>
-    public int MaxFiles { get; set; } = 5_000_000;
+    /// <summary>Most files accepted in one archive. Kenny keeps the list of them in memory while it reads the archive.</summary>
+    public int MaxFiles { get; set; } = 1_000_000;
 }
