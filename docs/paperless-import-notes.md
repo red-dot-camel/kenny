@@ -1,14 +1,21 @@
 # Paperless: import notes
 
-Kenny uploaded reviewed documents to Paperless-ngx until 2026-12-20, when the owner removed the upload (decision 24 in [design.md](design.md), reversing A1 of [paperless-architecture-review.md](paperless-architecture-review.md)): Kenny keeps its documents itself, and there is no parallel upload to Kenny and Paperless. The Paperless archive comes into Kenny later through a one-time import (see the [roadmap](design.md#roadmap)).
+For current import behaviour see [Development Paperless](design.md#development-paperless);
+for the P1–P3 contracts go to [For the import](#for-the-import). The upload below is **history**,
+not a setup procedure. Kenny stopped uploading on 2026-12-20 ([decision 24 reversed A1](architecture/decisions/owner-decisions.md)).
+The [cutover](development-plan.md#4-maintenance-bring-the-paperless-archive-home) is separate.
 
 This note keeps what the upload taught, so the import and any later export do not have to find it out again. The code is in Git history: the last version with the upload is the merge of pull request #18 (`97022a8`), with `src/Kenny.Core/Paperless/DocumentUploader.cs`, `src/Kenny.Core/Jobs/UploadStep.cs`, `tests/Kenny.Tests/Paperless/UploadTests.cs` and `tests/Kenny.Tests/Live/LivePaperlessTests.cs`.
 
-What stays in Kenny: the read side of `PaperlessClient` (correspondents, document types, tags, custom fields, a document with or without its content) and the fake Paperless in the tests. The sign-in through Paperless went the same day (decision 25); it checked the password with Basic authentication against `GET /api/profile/` (wrong credentials answer 401 on 3.5.1) and the group with `GET /api/users/?username__iexact=…` and `GET /api/groups/?name__iexact=…`, which need `view_user` and `view_group`, because a user's own profile lists no groups.
+The read side of `PaperlessClient` and the fake Paperless remain. Sign-in through Paperless
+went the same day (decision 25); it checked the password with Basic authentication against
+`GET /api/profile/` (wrong credentials answer 401 on 3.5.1) and the group with
+`GET /api/users/?username__iexact=…` and `GET /api/groups/?name__iexact=…`, which needed
+`view_user` and `view_group`, because a user's own profile lists no groups.
 
 ## The API as Kenny used it
 
-- **Version.** Every request sends `Accept: application/json; version=10`, as OmNom does. The development instance runs Paperless 3.5.1, whose API version is 10.
+- **Version.** Requests used `Accept: application/json; version=10`, as in OmNom. The development instance ran Paperless 3.5.1, API version 10.
 - **Token.** `Authorization: Token …` with the token of the dedicated user `kenny` (decision 6), read from a file. The user's own credentials were only ever used for the sign-in check.
 - **Host header.** Inside the Docker network Paperless is `http://webserver:8000`, and Kenny sends `Host: localhost`, which Paperless accepts even when `PAPERLESS_URL` limits host names (`Paperless:HostHeader`). Leave it empty for an HTTPS address such as `https://dev.paperless.home.arpa`.
 - **Pages.** Lists come as pages (`count`, `next`, `results`); Kenny asks for `page_size=1000`.
@@ -16,7 +23,11 @@ What stays in Kenny: the read side of `PaperlessClient` (correspondents, documen
 
 ### Permissions of the user `kenny`
 
-Neither superuser nor staff. Documents view, add and change; correspondents, document types, tags and custom fields view and add; notes as in OmNom; its own consumption tasks; users and groups view only, for the sign-in group check. No permissions on existing documents. On the development instance `tools/paperless-dev/kenny_user.py` sets this up (it also created the marker field and the sign-in group). An import needs only the view permissions, but on every document, which `kenny` does not have.
+Neither superuser nor staff. Documents view, add and change; correspondents, document types,
+tags and custom fields view and add; notes as in OmNom; its own consumption tasks; users and
+groups view only for the old sign-in group check. No permissions on existing documents.
+The [legacy setup](development.md#legacy-development-account) also created the marker field
+and sign-in group. These permissions do not establish [complete read access](development.md#import-the-development-archive).
 
 ## The upload, step by step
 
@@ -72,7 +83,7 @@ The job row kept only IDs, the step, the problem and field names; titles, values
 
 - Read with `GET /api/documents/<id>/` (Kenny's `DocumentAsync`); `content` only when asked for with `fields=…,content`, since it is large. Notes come with the document.
 - Correspondents, document types, tags and custom fields come as ID and name; map them by ID, not name, since names are not unique across kinds.
-- Documents uploaded by Kenny before 2026-12-20 went only to the development instance and carry the marker `Quelle` = `Scan-App`. The live test left one synthetic document *kenny Testupload …*, the correspondent `kenny Testfirma` and the tag `kenny-Test` there; they can be deleted.
+- Documents uploaded by Kenny before 2026-12-20 went only to the development instance and carry the marker `Quelle` = `Scan-App`. The former live test left one synthetic document, correspondent and tag there.
 - The token of `kenny` has no permission on documents it did not upload; the import needs a token that can read the whole archive.
 
 ### Source read coverage (P1)
@@ -98,25 +109,34 @@ The dry run does not contact REST, prove coverage, parse the real export, read o
 
 ### Resumable execution and reconciliation (P3)
 
-`PaperlessImporter` combines the P2 plan with a source that can open the supplied original bytes. The P3 interface is read-only and has no Paperless HTTP client. Tests use the in-process fake export and in-memory originals, make no Paperless requests and never invoke Mistral.
+[`PaperlessImporter`](../src/Kenny.Core/Paperless/PaperlessImporter.cs) combines the P2 plan with a
+read-only original-byte source, not a Paperless HTTP client. The administrator's
+[development import](design.md#development-paperless) runs the REST coverage check first.
 
-One PostgreSQL job is prepared per stable source namespace and P2 plan fingerprint. It stores counts and one checkpoint for every mapped `(namespace, Paperless document ID, part 1)` source key. Checkpoints contain the expected lowercase SHA-256 and diagnostic state; titles, full text, notes, values and original bytes stay out of job rows. Pause, cancellation, failed reads and retries leave completed checkpoints untouched. A fresh importer instance can resume the job after process restart. Replaying a completed job returns the same document IDs and does not increase archive or vocabulary counts.
+PostgreSQL keeps one job per source namespace. Reopening requires the same Kenny owner, mode
+and plan fingerprint. Ordering of tags, custom fields and notes does not change the fingerprint
+or reconciliation; the recorded source metadata preserves source order. A continuous run uses
+one validated plan; a new run, resume, retry or individual checkpoint validates the source again.
 
-Before D3 filing, the importer verifies the source stream's complete digest against the independent export and rewinds it for the writer. The media type must come from the source. P3 does not infer page identity; it retains the projected Paperless metadata, including document-wide text and notes, with the filed document. After the writer commits, P3 checks the source key, owner, mapped metadata, retained source metadata, native fields, tags and the one original reference. A retry after a lost answer is still resolved by D3's source-key idempotency.
+Each mapped `(namespace, Paperless document ID, part 1)` has a checkpoint with the expected
+SHA-256, attempts, state, document ID and diagnostic code. No private values or original bytes
+go into progress rows. Pause is durable; cancellation leaves pending work. A failed read or
+reconciliation fails that checkpoint, not completed ones. Retry opens fresh streams. Restart
+and replay do not duplicate documents or vocabulary.
+
+Before [filing](design.md#retry-safe-archive-filing), the importer verifies the seekable stream's
+complete digest against the export and rewinds it. The source supplies the media type. Retained
+document-wide text and notes never become invented page citations. After commit, P3 checks
+the source key, owner, metadata, native fields, tags and original reference before recording
+`Filed`. A retry after a lost answer uses the same key.
 
 The result reconciles every projected source document and original reference, distinct blobs, tag and field assignments, and P2's count of checked relationships. Correspondents, document types, custom fields, tags, document links, tag parents and storage paths are all checked against source inventories. Discrepancies, unresolved links and repeated or invalid source IDs stop filing; unsupported target shapes are retained as explicit issues. A resolved document link, tag parent or storage-path link is not falsely presented as a Kenny relationship. Vocabulary is created or reused by kind and exact name, never merged after a collision.
 
-The admin-only Settings → Development page connects this runner to an exporter projection and the REST coverage
-check. It has not yet been verified against a real export or used for a live development import. Unsupported
-relationships are not recreated in Kenny; see [design.md](design.md#development-paperless).
+In opt-in AI-refresh mode, private OCR and reply files are reused after interruption and removed
+after the checkpoint commits. If filing committed first, replay checks the retained source,
+original, tags and fields without repeating paid requests.
 
-The same page has a separate opt-in AI-refresh policy. Exact mapping remains the default. AI refresh supports PDF,
-JPEG and PNG originals, reruns Kenny's configured OCR, then uses the normal metadata prompt and local reviewer to
-replace title, summary, date, correspondent and document type automatically. Only a locally valid proposal is filed.
-Paperless tags and supported custom fields are preserved exactly; the separate tag task is not called. Generated page
-text and the OCR PDF are archived as Kenny derivatives, while the exact Paperless source metadata remains untouched.
-
-The policy is part of the prepared job fingerprint. Once started, it cannot be changed for that source namespace.
-OCR, provider replies and current-item progress are private and restart-safe. A daily-limit pause leaves the item
-pending; resume with the same unchanged export and policy. If a document commits before its checkpoint does, the
-replay reconciles the source key, original, tags, fields and source metadata without rerunning paid work.
+A trashed document keeps its source key. [Garbage collection](design.md#trash-and-garbage-collection)
+marks removed keys `PermanentlyDeleted`; replay never refiles them. The
+[result](../src/Kenny.Core/Paperless/PaperlessImportResult.cs) counts them separately from filed
+and pending items. Such a run no longer reconciles.
