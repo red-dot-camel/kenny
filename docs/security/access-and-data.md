@@ -73,7 +73,8 @@ download, and deletes the file after three days.
 An export never contains password hashes, security stamps, keys or tokens. A restore creates missing accounts without a
 usable password and never grants the administrator role, so an archive cannot give anyone access. Uploaded archives are
 [untrusted input](../portable-archive.md#how-it-works). Matching checksums show that an archive is undamaged, not who made it:
-restore only files you trust, because their documents, rules and settings take effect.
+restore only files you trust, because their documents, rules and settings take effect. An original that could run scripts,
+such as a web page, is offered as a download and never opened inside Kenny.
 
 ## External requests
 

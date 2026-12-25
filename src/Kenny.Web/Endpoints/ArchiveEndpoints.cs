@@ -29,7 +29,8 @@ public static class ArchiveEndpoints
                     _ => throw new InvalidDataException("Unknown archive asset kind."),
                 };
                 context.Response.Headers.CacheControl = "private, no-store";
-                return Results.Stream(stream, asset.MediaType, enableRangeProcessing: true);
+                context.Response.Headers.XContentTypeOptions = "nosniff";
+                return Results.Stream(stream, asset.MediaType, IsInert(asset.MediaType) ? null : $"{assetId:N}", enableRangeProcessing: true);
             });
         app.MapGet("/archive/{id:guid}/assets/{assetId:guid}/thumbnail",
             async Task<IResult> (Guid id, Guid assetId, HttpContext context, DocumentReader reader,
@@ -45,4 +46,9 @@ public static class ArchiveEndpoints
             });
         return app;
     }
+
+    // An imported or restored original can be anything, also a web page with scripts. Opened here, it would act as the person
+    // who looks at it, so the browser shows only what cannot run and downloads the rest.
+    static bool IsInert(string mediaType) => mediaType is "application/pdf" or "image/jpeg" or "image/png" or "image/webp" or "image/gif"
+        or "image/tiff" or "image/bmp" or "text/plain";
 }
