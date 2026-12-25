@@ -131,13 +131,18 @@ public sealed partial class DevPaperlessImport(
         {
             lock (_lock)
             {
-                _jobId = result.JobId;
-                _state = result.State switch
+                // A run that is still checking its source has no job yet. The row is an earlier run's and must not end
+                // this one, which would also allow a second run beside it.
+                if (_state != DevPaperlessImportState.Running)
                 {
-                    PaperlessImportJobState.Completed when result.IsReconciled => DevPaperlessImportState.Completed,
-                    PaperlessImportJobState.Failed => DevPaperlessImportState.Failed,
-                    _ => DevPaperlessImportState.Paused,
-                };
+                    _jobId = result.JobId;
+                    _state = result.State switch
+                    {
+                        PaperlessImportJobState.Completed when result.IsReconciled => DevPaperlessImportState.Completed,
+                        PaperlessImportJobState.Failed => DevPaperlessImportState.Failed,
+                        _ => DevPaperlessImportState.Paused,
+                    };
+                }
                 state = _state;
                 id = _jobId;
             }
