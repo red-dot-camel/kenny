@@ -42,7 +42,7 @@ After a release merge, fast-forward the local branch and mirror it to the owner'
 git switch main && git pull --ff-only origin main && git push local-backup main
 ```
 
-`local-backup` is a mirror, not a PR target. Merging into `main` runs CI but does not publish or deploy anything.
+`local-backup` is a mirror, not a PR target. Pull requests run the [CI gates](../operations/releases.md#pull-request-gates); merging into `main` rebuilds and tests the commit but does not publish or deploy anything.
 The owner separately controls [release publication and production promotion](../operations/releases.md#publishing-a-release).
 
 ## Agent collaboration

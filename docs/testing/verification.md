@@ -30,8 +30,14 @@ dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
 
 This is a namespace exclusion, **not** a guarantee of no Docker use. The VS Code task
 *test (fast, no Docker)* uses these filters; *test (namespace)* selects the changed area.
-Run the relevant checks locally for PRs; the [GitHub build and test workflow](../operations/releases.md#github-actions)
-runs only after a merge to `main`.
+Run the relevant checks locally before opening a PR; the [pull request gates](../operations/releases.md#pull-request-gates)
+then repeat them on the self-hosted runner, and the same build runs again after a merge to `main`. The CI-only extras reproduce with:
+
+```bash
+tools/check-workflows.sh                                   # actionlint in a pinned container
+dotnet format --verify-no-changes --no-restore             # after dotnet build
+python3 -m unittest discover -s tests -p 'test_*.py'       # dev database and release promotion tooling
+```
 Report skipped prerequisites rather than counting skipped tests as evidence.
 
 ### Self-hosted runner smoke test

@@ -4,13 +4,43 @@
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| [build.yml](../../.github/workflows/build.yml) | Push to `main` after a release PR is merged | Builds the solution, runs the full .NET suite with `KENNY_LIVE_MISTRAL=0` and the Python promotion tests, then keeps the [tested image](../deployment.md#testing-the-image) as an artifact for seven days. Does not publish to GHCR. |
+| [ci.yml](../../.github/workflows/ci.yml) | Pull requests into `dev` or `main` | Chooses the validation for the change, calls `build.yml` and ends in one gate check. Uploads and publishes nothing. |
+| [build.yml](../../.github/workflows/build.yml) | Push to `main` after a release PR is merged; called by `ci.yml`; manual on `dev` | The single implementation of build and test: workflow lint, Python tests, build, `dotnet format --verify-no-changes`, the full .NET suite with `KENNY_LIVE_MISTRAL=0`, then the production image and its [image tests](../deployment.md#testing-the-image). Only a push to `main` keeps the image as an artifact for seven days. Does not publish to GHCR. |
 | [publish.yml](../../.github/workflows/publish.yml) | Published GitHub release | Publishes the existing tested image from the successful `main` run for the tagged commit, then proposes stable releases in an infrastructure PR. Does not build an image or run tests. |
 
-Pull requests and development branch pushes do not trigger CI. Run the
-[affected checks locally](../testing/verification.md) before merging into `dev` or `main`.
+### Pull request gates
 
-Only GitHub-hosted runners are used. The built-in `GITHUB_TOKEN` reads Kenny; only the publishing
+Feature branch pushes run nothing; validate locally while developing, and CI runs once the pull request exists.
+Both build jobs run on the self-hosted `omnombuild` runner, one at a time, and newer pushes cancel superseded PR runs.
+
+| Pull request | Validation | Required check |
+| --- | --- | --- |
+| Into `dev`, documentation or agent instructions only | None; the gate passes in seconds | `Dev gate` |
+| Into `dev`, other changes | Workflow lint, Python tests, build, formatting, full .NET suite including PostgreSQL migrations and OCR/PDF tests | `Dev gate` |
+| Into `dev`, changes to Dockerfile, `.dockerignore`, props, projects, `deploy/`, image tooling, migrations, web assets or the build workflows | The above plus production image build, compatibility tests and private-file canary | `Dev gate` |
+| Into `main` | Everything, always, including the image | `Release gate` |
+
+The gate fails when the needed validation failed, was cancelled, never ran, or the pull request comes from a fork.
+A skipped job is never a pass. Unknown changes, an unreadable file list and workflow edits get the full validation.
+Ordinary C# changes reach the image tests at the release PR; the `main` build still validates the exact merged commit.
+Branch protection should require `Dev gate` for `dev` and `Release gate` for `main`. GitHub Copilot code review
+remains a separate, advisory ruleset review and must not be a required approval.
+
+Intentionally deferred until the runner is profiled, as scheduled or on-demand workflows: dependency vulnerability
+audit (restore already audits and fails on advisories), large synthetic document batches and extended OCR,
+browser regression (there is no automated browser suite yet), performance and search benchmarks, and live-API tests
+(never in CI).
+
+### Runner trust
+
+`omnombuild` is trusted infrastructure: Docker access is administrative control of the runner VM, and pull request
+code from this repository runs as the same account that builds `main`. Workflows therefore skip forks, avoid
+`pull_request_target`, keep separate NuGet caches for PR and `main` builds and remove job leftovers on every run.
+YAML cannot enforce the rest, because a pull request can edit the workflow. In the repository settings, require approval
+for workflow runs from forks and outside collaborators, keep approval for Copilot-agent workflow runs, and limit the
+runner group to this repository. Untrusted code needs a separate runner or VM.
+
+The built-in `GITHUB_TOKEN` reads Kenny; only the publishing
 job has `packages: write`. Promotion uses `packages: read` and a short-lived infrastructure-only
 GitHub App token. Actions are pinned to full commit SHAs with a version comment. To update a pin,
 take the SHA from the action's repository: `gh api repos/actions/checkout/commits/<tag> --jq .sha`.

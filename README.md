@@ -72,6 +72,7 @@ it does not replace the [NAS restore rehearsal](docs/operations/nas.md#restore-r
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
 | `tools/Kenny.RecoveryRehearsal` | Synthetic database, job and archive restore verifier; used by `tools/recovery-rehearsal.sh` |
 | `tools/image-test`, `tools/publish-image.sh` | Test the production image on Docker Engine 24.0.2 and publish it; used by GitHub Actions |
+| `tools/check-workflows.sh` | Lints the GitHub Actions workflows with a pinned actionlint container |
 | `tools/promote-release.py` | Proposes a release for production in the infrastructure repository; used by GitHub Actions |
 | `tools/dev-database.sh` | Starts and stops the development database; used by the VS Code tasks |
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
