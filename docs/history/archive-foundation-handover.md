@@ -1,6 +1,10 @@
 # Handover: foundations for the Kenny archive
 
-**Status: completed, kept as history (2026-12-20).** Phases 0 to 2 are done (`feature/dev-database`, `feature/postgres`, decision 23) and roadmap item 7 as well (decision 25); the roadmap now lives in [design.md](../design.md#roadmap). Paths and links below are as they were when the handover was written.
+**Completed handover, 2026-12-20. Not current instructions.** Phases 0 to 2
+(`feature/dev-database`, `feature/postgres`, decision 23) and roadmap item 7 (decision 25)
+are done. The prompt and permissions below applied only to that migration. See the current
+[roadmap](../development-plan.md), [decisions](../architecture/decisions/owner-decisions.md)
+and [working agreements](../engineering/working-agreements.md). Document paths have been updated.
 
 Originally: ready for a new session, 2026-12-20. For a coding agent (or a person) starting cold. Covers the local environment with PostgreSQL and the move of Kenny's persistence from SQLite to PostgreSQL. Later phases are listed as a roadmap and get their own handovers.
 
@@ -10,11 +14,11 @@ Originally: ready for a new session, 2026-12-20. For a coding agent (or a person
 
 Paste this into a new session in `/home/uweb/git/kenny`:
 
-> Read `AGENTS.md`, then `docs/archive-foundation-handover.md`, then the parts of `docs/paperless-architecture-review.md` and `docs/design.md` it points to. Carry out the handover phase by phase: check phase 0, then do phase 1, then phase 2. Each phase is its own branch and pull request. Stop and ask at every point marked **Ask the owner**, and before every commit, push, pull request and merge.
+> Read `AGENTS.md`, then `docs/history/archive-foundation-handover.md`, then the parts of `docs/history/paperless-architecture-review.md` and `docs/design.md` it points to. Carry out the handover phase by phase: check phase 0, then do phase 1, then phase 2. Each phase is its own branch and pull request. Stop and ask at every point marked **Ask the owner**, and before every commit, push, pull request and merge.
 
 ## Background
 
-Kenny today is a scan app: it scans with eSCL, enhances, runs OCR, asks Mistral for metadata, lets a person review the proposal and, until 2026-12-20, uploaded to Paperless-ngx ([design.md](../design.md); the upload is gone since decision 24). The owner has decided to grow it into a document archive of its own, built around AI, that replaces Paperless after a one-time import. The reasoning and the decisions are in [paperless-architecture-review.md](../paperless-architecture-review.md); the decisions that matter here:
+Kenny today is a scan app: it scans with eSCL, enhances, runs OCR, asks Mistral for metadata, lets a person review the proposal and, until 2026-12-20, uploaded to Paperless-ngx ([design.md](../design.md); the upload is gone since decision 24). The owner has decided to grow it into a document archive of its own, built around AI, that replaces Paperless after a one-time import. See the [architecture review](paperless-architecture-review.md) for the reasoning; the decisions that matter here:
 
 | # | Decision | Consequence for this handover |
 | --- | --- | --- |

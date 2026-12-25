@@ -1,6 +1,10 @@
 # Handover: scan app (new project)
 
-**Status: completed, kept as history (2026-12-20).** This is the handover that started Kenny, as written in OmNom Intelligence on 2026-12-19. Its rules went into [AGENTS.md](../../AGENTS.md), its scope and decisions into [design.md](../design.md), which has been updated since (the upload to Paperless is gone, decision 24). It stays here because it holds the OmNom background, the format of `context.json` and the Mistral prompts verbatim.
+**Completed handover, 2026-12-20. Not current instructions.** This is the original OmNom
+Intelligence brief of 2026-12-19, retained for its background, `context.json` format and prompts.
+Use [AGENTS.md](../../AGENTS.md) for current rules, the [design](../design.md) for behaviour and
+the [owner decisions](../architecture/decisions/owner-decisions.md) for amendments. In particular,
+the repository moved to GitHub and Kenny no longer uploads to Paperless.
 
 The original text: paste this into a new coding-agent session in the new repository, or point the session to this file. It holds the decisions and lessons from OmNom Intelligence as of 2026-12-19.
 

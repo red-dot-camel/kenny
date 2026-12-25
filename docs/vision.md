@@ -11,9 +11,8 @@ people actually want to do. The archive is the infrastructure, not the user
 experience.
 
 This is the direction agreed on 2026-12-20, not a list of shipped features.
-See the [current status](../README.md), [design and decisions](design.md),
-[development roadmap](design.md#roadmap), [parallel development plan](development-plan.md)
-and [archive architecture review](paperless-architecture-review.md).
+See the [current status](../README.md), [design](design.md), [owner decisions](architecture/decisions/owner-decisions.md),
+[development roadmap](development-plan.md) and [historical architecture comparison](history/paperless-architecture-review.md).
 
 ## 1. Design principles
 
@@ -155,7 +154,7 @@ More              Skip            Save for later    [ Accept & next ]
 - Preload the next document. Support keyboard review and undoing the last acceptance.
 
 For a correct proposal the ideal is a quick visual check and **one keystroke**.
-Every newly ingested document still requires human acceptance (decision A5).
+Every new scan or upload requires human acceptance (decision A5).
 AI-first does not mean automatic filing.
 
 ## 4. Research: find information, not just documents
@@ -259,10 +258,10 @@ relationships. Report unsupported fields and unresolved mappings. Detect
 duplicates, resume safely and make repeated runs safe. Reconcile counts and
 verify file integrity before considering cutover.
 
-**Migration and improvement are separate operations.** Make the existing
-archive searchable before asking anyone to improve it. Do not start a paid
-AI analysis of the whole archive as a side effect of importing it. The
-proposed treatment of previously reviewed documents is listed below.
+**Migration and improvement are separate by default.** Make the existing
+archive searchable without requiring paid re-analysis. Decision 30 later
+added an explicit [AI-refresh option](design.md#development-paperless)
+for import, not for ordinary intake.
 
 ## 6. Jobs: the common foundation
 
@@ -297,12 +296,11 @@ The application follows the user across devices.
 
 ### The trust boundary
 
-After successful capture the user may shred the paper. A review queue is
-not temporary storage. Processing artefacts and empty or explicitly discarded
-jobs can be cleaned up. Captured documents awaiting review must not silently
-disappear. Archived documents should require explicit deletion, ideally with
-recoverable trash. This requires revisiting the current open-job expiry
-policy in [decision 16](design.md#owner-decisions-2026-12-19).
+The user may no longer have the paper after capture. A review queue is
+not temporary storage. Captured documents awaiting review must not silently
+disappear. Decision 16 now protects [captured work](design.md#job-lifecycle)
+from expiry. Decision 29 introduced [recoverable trash](design.md#trash-and-garbage-collection)
+and separate permanent deletion.
 
 ## 7. AI as a shared capability
 
@@ -361,12 +359,14 @@ review and visual identity. Evolve open jobs into workflow inboxes. Move
 from retained accepted jobs to independent archive documents with immutable
 originals. Keep Paperless as a one-time migration source.
 
-The [development roadmap](design.md#roadmap) sequences these experiences.
+The [development roadmap](development-plan.md) tracks these experiences.
 The [UI plan](ui-plan.md) describes detailed screen improvements.
 
 ## 10. Product choices to confirm before implementation
 
-These are recommended defaults, not amendments to existing owner decisions.
+These were the original recommendations, not approvals. Some are now implemented;
+see the [decision record](architecture/decisions/owner-decisions.md) and
+[current behaviour](design.md) before treating a choice as open.
 
 | Choice | Recommendation |
 | --- | --- |
