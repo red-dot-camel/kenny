@@ -1,25 +1,12 @@
-# Builds and tests Kenny and its production image. Shared by ci.yml and publish.yml; publishes nothing itself.
+# Builds and tests the commit that landed on main. Publishes nothing to GHCR.
 name: Build and test
 
 on:
-  workflow_call:
-    inputs:
-      version:
-        description: Release version without the leading v. Empty for CI, which keeps no image.
-        type: string
-        default: ""
-      full:
-        description: Run every test, the OCR tools, and build and test the image. Otherwise only the tests the change needs.
-        type: boolean
-        default: true
-      pull-request:
-        description: Pull request number, to find the changed files in a fast run.
-        type: string
-        default: ""
+  push:
+    branches: [main]
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
   test:
@@ -39,57 +26,38 @@ jobs:
           cache-dependency-path: |
             Directory.Packages.props
             **/*.csproj
-      - name: Choose the tests
-        id: scope
-        env:
-          FULL: ${{ inputs.full }}
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ inputs.pull-request }}
-        run: |
-          files=""
-          [[ "$FULL" == true || -z "$PR" ]] || files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')
-          flag() { [[ "$FULL" == true || -z "$PR" ]] || grep -Eq "$1" <<<"$files" && echo true || echo false; }
-          {
-            echo "database=$(flag '^(src/Kenny\.Core/(Data|Documents|Archive|Research|Maintenance)/|tests/Kenny\.Tests/(Data|Research|Maintenance)/|Directory\.Packages\.props|global\.json)')"
-            echo "promotion=$(flag '^(tools/(promote-release\.py|release-promotion-requirements\.txt)|tests/test_release_promotion\.py|\.github/workflows/)')"
-          } >> "$GITHUB_OUTPUT"
       - name: Install OCR and PDF tools # also provide the fonts the synthetic-page tests render with
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ghostscript ocrmypdf poppler-utils tesseract-ocr-deu tesseract-ocr-eng
       - name: Verify Docker is available # without it the database tests would skip
-        if: steps.scope.outputs.database == 'true'
         run: docker info
       - name: Test release promotion without external services
-        if: steps.scope.outputs.promotion == 'true'
         run: |
           python3 -m venv "$RUNNER_TEMP/promotion-tools"
           "$RUNNER_TEMP/promotion-tools/bin/pip" install --disable-pip-version-check -r tools/release-promotion-requirements.txt
           "$RUNNER_TEMP/promotion-tools/bin/python" -m unittest discover -s tests -p test_release_promotion.py
       - run: dotnet build
-      - name: Test
-        env:
-          DATABASE: ${{ steps.scope.outputs.database }}
-        run: |
-          # Database tests are skipped, not run against a missing Docker, when the change cannot affect them.
-          if [[ "$DATABASE" == true ]]; then
-            dotnet test --no-build
-          else
-            dotnet test --no-build -- --filter-not-namespace Kenny.Tests.Data --filter-not-class Kenny.Tests.Live.LiveMistralTests
-          fi
+      - run: dotnet test --no-build
 
   image:
     name: Production image
-    if: ${{ inputs.full }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      VERSION: ${{ inputs.version || 'ci' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the release version
+        run: |
+          version=$(cat VERSION)
+          number='(0|[1-9][0-9]*)'
+          if [[ ! "$version" =~ ^$number\.$number\.$number(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error::VERSION must contain a release version such as 0.4.1"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       # A checkout has no private files, so the image test could not notice a leak. These stand in for the ones on a workstation.
       - name: Plant synthetic private files
         run: |
@@ -122,11 +90,11 @@ jobs:
       - name: Test the image in Docker Engine 24.0.2
         run: tools/image-test/run.sh "$RUNNER_TEMP/kenny.tar" "$VERSION" "$GITHUB_SHA"
       - name: Keep the tested image for publishing
-        if: inputs.version != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: image
+          name: image-v${{ env.VERSION }}
           path: ${{ runner.temp }}/kenny.tar
           compression-level: 0
-          retention-days: 1
+          retention-days: 7
+          overwrite: true
           if-no-files-found: error
