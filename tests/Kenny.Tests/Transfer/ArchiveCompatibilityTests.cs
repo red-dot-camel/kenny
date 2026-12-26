@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Transfer;
@@ -146,7 +148,8 @@ public sealed class ArchiveCompatibilityTests
     {
         var types = typeof(Manifest).Assembly.GetTypes().Where(t => t.Namespace == typeof(Manifest).Namespace && t.IsClass && t.GetProperty("EqualityContract",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance) is not null).ToList();
-        var members = types.SelectMany(t => ArchiveFormat.Strict.GetTypeInfo(t).Properties.Select(p => (Type: t, Member: p))).ToList();
+        var options = new JsonSerializerOptions(ArchiveFormat.Strict) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+        var members = types.SelectMany(t => options.GetTypeInfo(t).Properties.Select(p => (Type: t, Member: p))).ToList();
         return members.Select(m => $"{m.Type.Name}.{m.Member.Name}: {Name(m.Member.PropertyType)}{(m.Member.IsRequired ? " required" : "")}")
             .Concat(members.Select(m => Nullable.GetUnderlyingType(m.Member.PropertyType) ?? m.Member.PropertyType).Where(t => t.IsEnum).Distinct()
                 .SelectMany(t => Enum.GetNames(t).Select(n => $"{t.Name} = {n}")))
