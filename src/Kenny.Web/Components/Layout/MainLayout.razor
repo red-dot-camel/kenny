@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Navigation
+@inject IOptions<KennyOptions> Options
 
 <header class="bg-ink-950 text-white shadow-md">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-3 md:px-8">
@@ -34,8 +35,11 @@
                     <div class="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-cream-200 bg-white p-2 text-ink-900 shadow-lg">
                         <a href="account" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.MyAccount"]</a>
                         <a href="settings" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Settings"]</a>
-                        <a href="settings#usage" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.UsageCosts"]</a>
-                        <a href="maintenance" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Maintenance"]</a>
+                        @if (AiEnabled)
+                        {
+                            <a href="settings#usage" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.UsageCosts"]</a>
+                            <a href="maintenance" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Maintenance"]</a>
+                        }
                         <a href="help" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Help"]</a>
                         <form method="post" action="sign-out">
                             <AntiforgeryToken />
@@ -62,6 +66,8 @@
 <PwaInstall />
 
 @code {
+    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+
     static string Initial(string name) => name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
 
     bool IsResearchExplorer() => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0]

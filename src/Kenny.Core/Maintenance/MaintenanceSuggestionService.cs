@@ -207,6 +207,6 @@ public sealed class MaintenanceSuggestionService(IDbContextFactory<KennyDb> data
     sealed record Vocabulary(int Id, string Name);
     sealed record Field(int Id, string Name);
     sealed record Page(Guid Id, IReadOnlyList<PageText> Texts);
-    sealed record PageText(PageTextEngine Engine, string Text);
+    sealed record PageText(string Engine, string Text);
     sealed record Quality(int Characters, int Alphanumeric, int Percent);
 }

@@ -176,8 +176,8 @@ public sealed class TagTrialService(
     decimal Estimate(TagDefinition definition, ModelReply proposal, string ocr)
     {
         var chars = TaggingPrompt.System([definition]).Length + TaggingPrompt.User(proposal, ocr).Length;
-        return (chars / 3m * options.CurrentValue.Mistral.ChatInputPricePerMillionUsd
-            + TagAnalyzer.TrialTokenLimit * options.CurrentValue.Mistral.ChatOutputPricePerMillionUsd) / Micro;
+        return (chars / 3m * options.CurrentValue.Ai.ChatInputPricePerMillionUsd
+            + TagAnalyzer.TrialTokenLimit * options.CurrentValue.Ai.ChatOutputPricePerMillionUsd) / Micro;
     }
 
     static string Ocr(Document document)

@@ -46,6 +46,31 @@ public sealed class JobProcessingTests
     }
 
     [Fact]
+    public async Task No_ai_mode_reaches_manual_review_without_a_proposal_or_key()
+    {
+        Tools.SkipUnlessOcrToolsAreInstalled();
+        await using var kenny = await new JobHarness(null, options =>
+        {
+            options.Ai.Provider = AiProvider.None;
+            options.Ai.KeyFile = "";
+        }).StartAsync();
+        kenny.RemoveMistralKey();
+
+        var job = await kenny.ScanAndProcessAsync();
+
+        Assert.Equal(JobState.Review, job.State);
+        Assert.Equal(AnalysisProblem.Disabled, job.AnalysisProblem);
+        Assert.Null(job.PromptVersion);
+        Assert.False(kenny.Folders.Exists(job.Id, JobFolders.AiReply));
+        Assert.False(kenny.Folders.Exists(job.Id, JobFolders.AiTagReply));
+        Assert.Null(await kenny.Processor.ProposalAsync(job.Id, Ct));
+        var draft = await kenny.Drafts.GetOrCreateAsync(job.Id, Ct);
+        Assert.Equal("", draft.Title);
+        Assert.Empty(draft.Tags);
+        Assert.Empty(draft.OfferedTags ?? []);
+    }
+
+    [Fact]
     public async Task Compare_feeds_mistral_text_to_the_ai_and_records_the_cost()
     {
         Tools.SkipUnlessOcrToolsAreInstalled();

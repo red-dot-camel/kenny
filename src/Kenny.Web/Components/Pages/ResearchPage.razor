@@ -3,6 +3,7 @@
 @inject ResearchWorkspaceService Workspace
 @inject DocumentDeletionService Deletions
 @inject TimeProvider Time
+@inject IOptions<KennyOptions> Options
 
 <PageTitle>@Text["Navigation.Research"] – Kenny</PageTitle>
 
@@ -37,7 +38,10 @@ else
                     }
                 </div>
                 <button class="btn btn-primary" type="submit" disabled="@(_busy || InvalidDates)">@Text["Research.Search"]</button>
-                <a class="btn no-underline hover:no-underline" href="research/ask">✧ @Text["AskKenny.Title"]</a>
+                @if (AiEnabled)
+                {
+                    <a class="btn no-underline hover:no-underline" href="research/ask">✧ @Text["AskKenny.Title"]</a>
+                }
                 <a class="btn no-underline hover:no-underline" href="trash">@Text["Navigation.Trash"]</a>
                 <span class="ml-auto text-sm text-ink-500" role="status">@(FiltersChanged ? Text["Research.UnsavedChanges"] : Text["Research.Saved"])</span>
             </form>
@@ -332,6 +336,8 @@ else
         || _typeId != s.State.Filters.TypeId || !_tagIds.SetEquals(s.State.Filters.TagIds)
         || _fromDate != s.State.Filters.FromDate || _throughDate != s.State.Filters.ThroughDate
         || _sort != s.State.Filters.Sort || !_numericRanges.SequenceEqual(s.State.Filters.NumericRanges));
+
+    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
 
     protected override async Task OnInitializedAsync()
     {

@@ -116,6 +116,7 @@ internal sealed record JobRecord
     public ProcessingProblem? ProcessingProblem { get; init; }
     public required int BlankPages { get; init; }
     public PageTextEngine? TextSource { get; init; }
+    public string? TextSourceKey { get; init; }
     public string? OriginalFileName { get; init; }
 
     /// <summary>The archive path of the exact uploaded file, if the job was an upload.</summary>
@@ -257,6 +258,7 @@ internal sealed record PageTextRecord
     public required Guid DocumentId { get; init; }
     public required Guid PageId { get; init; }
     public required PageTextEngine Engine { get; init; }
+    public string? EngineKey { get; init; }
     public required string Text { get; init; }
 }
 
@@ -265,6 +267,7 @@ internal sealed record EmbeddingRecord
     public required Guid DocumentId { get; init; }
     public Guid? PageId { get; init; }
     public PageTextEngine? Engine { get; init; }
+    public string? EngineKey { get; init; }
     public required string SourceId { get; init; }
     public required string Model { get; init; }
     public required int DocumentRevision { get; init; }

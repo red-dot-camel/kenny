@@ -29,6 +29,8 @@ public sealed class ArchiveExportTests
         var manifest = JsonNode.Parse(file.Text(ArchiveFormat.Manifest))!;
         Assert.Equal(ArchiveFormat.Name, manifest["format"]!.GetValue<string>());
         Assert.False(manifest["encrypted"]!.GetValue<bool>());
+        Assert.Contains(ArchiveFormat.OcrEngineKeysCapability,
+            manifest["compatibility"]!["requiredCapabilities"]!.AsArray().Select(value => value!.GetValue<string>()));
         Assert.Contains("Überlandwerk Größe 日本語", file.Text(DataFiles.Documents), StringComparison.Ordinal);
         Assert.DoesNotContain("password", file.Text(DataFiles.Accounts), StringComparison.OrdinalIgnoreCase);
         var first = JsonNode.Parse(file.Text(DataFiles.Documents).Split('\n')[0])!;

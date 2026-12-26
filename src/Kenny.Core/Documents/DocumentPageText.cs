@@ -4,6 +4,6 @@ namespace Kenny.Core.Documents;
 public sealed class DocumentPageText
 {
     public Guid PageId { get; init; }
-    public required PageTextEngine Engine { get; init; }
+    public required string Engine { get; init; }
     public required string Text { get; init; }
 }

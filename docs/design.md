@@ -377,7 +377,8 @@ These can come from different sources.
 - **Local OCR:** when there is no usable layer, Magick.NET builds a PDF from the included pages.
   `ocrmypdf` runs Tesseract locally (`-l deu+eng --rotate-pages --output-type pdfa --optimize 1 --sidecar …`,
   ten-minute limit). This supplies the text layer and sidecar even when Mistral is selected.
-- **Optional Mistral OCR:** `Mistral` and `Compare` submit that upright PDF as a base64 data URI to
+- **Optional remote OCR:** registered remote engines implement `IOcrEngine`. The Mistral preset and `Compare`
+  submit that upright PDF as a base64 data URI to
   `POST /v1/ocr`. The Markdown is joined in page order. Rate limits, server errors and timeouts get
   up to three attempts of three minutes each, with doubling waits from two seconds plus jitter or
   `Retry-After` up to 30 seconds. The client reads the key file at use. For intake, missing access,
@@ -388,9 +389,10 @@ These can come from different sources.
 the shipped default. [Base settings](../src/Kenny.Web/appsettings.json) use `Tesseract`;
 [development](../src/Kenny.Web/appsettings.Development.json) uses `Compare` on test documents.
 The [startup validator](../src/Kenny.Core/Configuration/KennyOptionsValidator.cs) requires
-`Ocr:MistralRetentionConfirmed=true` for `Mistral`. `Compare` requires that confirmation **or**
+`Ocr:RetentionConfirmed=true` for a remote provider. `Compare` requires that confirmation **or**
 `Ocr:TestDocumentsOnly=true`. The latter is an operator declaration, not document inspection
-or an environment check. Invalid settings stop startup rather than changing the selected engine.
+or an environment check. A loopback or `.local` endpoint is local and exempt. Invalid settings stop
+startup rather than changing the selected provider.
 
 The owner's retention confirmation for stateless chat does not cover OCR. Confirmation for
 `/v1/ocr` and the choice of engine after comparison remain open. Use only test documents for
@@ -398,8 +400,15 @@ the prototype. Local OCR alone does not disable [other provider requests](securi
 
 ## Shared AI tasks
 
-Chat is a reusable task capability behind `Microsoft.Extensions.AI.IChatClient`. The Mistral adapter is registered first, but another
-provider or a local client can replace it through dependency injection. `AiTaskChat` is the only application entry point: a task starts
+Chat is a reusable task capability behind `Microsoft.Extensions.AI.IChatClient`. `Kenny:Ai:Provider` selects the
+registered adapter. `Mistral` keeps the existing preset; `OpenAiCompatible` uses the official
+Microsoft.Extensions.AI OpenAI adapter with OpenAI itself or a local Ollama, llama.cpp, LM Studio or vLLM
+chat-completions endpoint.
+`None` disables chat, embedding and AI-only product features without requiring an API key. Intake still runs its
+configured OCR pipeline and reaches review with a `Disabled` analysis state, no proposal and an empty manual draft.
+Ask Kenny, tag proposals and trials, similarity search, embedding maintenance, AI maintenance suggestions and
+usage/cost controls are hidden; classic full-text search continues to use the stored OCR text.
+`AiTaskChat` is the only application entry point: a task starts
 with a job, document or external source identity, sends one or more provider attempts, and completes with an outcome and non-content
 checks. OCR is deliberately not part of that interface: `MistralOcrClient` remains a separate PDF/page capability, and Tesseract remains
 the local fallback.
@@ -422,6 +431,12 @@ It reads usable embedded PDF text first, otherwise Mistral OCR when available, t
 - `max_tokens` 32,768; one extra attempt with 65,536 when `finish_reason` is `length`, independent of the ordinary attempts. Timeout 900 s.
 - **System message:** OmNom's first-pass prompt, followed by the rules as JSON (`kontext`, `partner`, `titel`, `typen` and `felder` from the archive context, and an empty `tags` object), then the single-pass additions. Eligible [corrections](#reusing-corrections) can supply additional context.
 - **User message:** `{"OCR": "<complete text>"}`, up to 600,000 characters. There is no previous title for a new scan, so `Titel bisher` is left out.
+
+The capability flags `SupportsTemperature`, `SupportsJsonObject` and `SupportsReasoningEffort` remove unsupported
+fields from any provider request. For `OpenAiCompatible`, loopback and `.local` endpoints are local:
+the key file may be empty and successful chat requests skip reservations and the daily ledger. Other endpoints
+use the configured prices and shared limit. A model without `json_object` receives a normal prompt and the existing
+format-error feedback retries parse failures; fences and a leading think block are removed before validation.
 
 The versioned [first-pass](../src/Kenny.Core/Ai/Prompts/first-pass.txt) and
 [single-pass](../src/Kenny.Core/Ai/Prompts/single-pass.txt) resources are the prompt source.
@@ -611,7 +626,7 @@ document ID and safe task checks only; no plan or reply enters archive metadata.
 
 ### Costs
 
-Tokens and estimated cost are logged per task: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), embeddings at 0.10 USD per million input tokens, and Mistral OCR per page at `Mistral:OcrPricePerPageUsd` (0.004 USD, Mistral's list price of 4 USD per 1000 pages in December 2026). Every paid request goes into the spending ledger (task, job/document/source IDs, kind, provider/model, time, pages or tokens, estimated cost; no content). A PostgreSQL advisory transaction lock makes the check-and-reserve step atomic, including across concurrent OCR, chat and embedding tasks. The estimate counts while the request is in flight and is then replaced with actual reported usage. A crash or an unknown transport outcome leaves the conservative reservation counted; a response that proves no paid work occurred releases it.
+Tokens and estimated cost are logged per task: chat at 0.70 USD per million input and 2.10 USD per million output tokens (OmNom's estimate), embeddings at 0.10 USD per million input tokens, and the configured OCR provider per page at `Ocr:PricePerPageUsd` (0.004 USD for the Mistral preset, its list price of 4 USD per 1000 pages in December 2026). Prices and the daily limit are provider options rather than hard-coded to Mistral. Every paid request goes into the spending ledger (task, job/document/source IDs, kind, provider/model, time, pages or tokens, estimated cost; no content). A PostgreSQL advisory transaction lock makes the check-and-reserve step atomic, including across concurrent OCR, chat and embedding tasks. The estimate counts while the request is in flight and is then replaced with actual reported usage. A crash or an unknown transport outcome leaves the conservative reservation counted; a response that proves no paid work occurred releases it.
 
 One shared **daily limit** covers all paid capabilities per local day. See the
 [configured defaults](#configuration) and *Settings → Usage & costs* for the effective limit
@@ -782,18 +797,19 @@ secret values. See [Compose configuration](operations/nas.md#configuration) for 
 | `Database:Name` / `Database:User` | `kenny` / `kenny` | |
 | `Database:MigrateOnStartup` | `true` (production Compose: `false`) | Off: Kenny starts only against a database that matches its migrations, which `kenny database migrate` applies first ([deployment.md](deployment.md#database-migrations)) |
 | `Database:PasswordFile` | `/run/secrets/postgres_password` | Password only; never log it. See [NAS permissions](operations/nas.md#storage-and-secrets) and [workstation setup](development.md#database) |
-| `Mistral:KeyFile` | `/run/secrets/mistral_key` | A leading `~/` means the home folder (development: `~/.config/kenny/mistral_key`) |
-| `Mistral:Model` | `mistral-large-4-0` | |
-| `Mistral:OcrModel` | `mistral-ocr-latest` | Separate from the chat model |
-| `Mistral:EmbeddingModel` / `Mistral:EmbeddingDimensions` | `mistral-embed` / `1024` | The first embedding model and the fixed pgvector column width; provider implementations can otherwise be replaced through dependency injection |
-| `Mistral:DailyLimitUsd` | `2` (development: `5`) | All paid requests, per local day (decisions 16 and 20); 0 to 1,000. Editable on the settings page |
-| `Mistral:OcrPricePerPageUsd` | `0.004` | |
-| `Mistral:Url` | `https://api.mistral.ai/` | Changed only for tests |
+| `Ai:Provider` / `Ai:Embeddings:Provider` | `Mistral` / `Mistral` | `None`, `Mistral` or chat provider `OpenAiCompatible`; embeddings may remain `Mistral` or be `None`. `Ai:Provider=None` disables AI without a key |
+| `Ai:KeyFile` / `Ai:Url` | `/run/secrets/mistral_key` / `https://api.mistral.ai/` | Provider credential and endpoint; a leading `~/` in the key path means the home folder. The OpenAI-compatible URL is the `/v1/` API base; loopback and `.local` URLs need no key |
+| `Ai:Model` | `mistral-large-4-0` | Chat model |
+| `Ai:SupportsTemperature` / `Ai:SupportsJsonObject` / `Ai:SupportsReasoningEffort` | `true` / `true` / `true` | Capability flags for provider models. Disable a field rather than letting an unsupported OpenAI-compatible endpoint reject it |
+| `Ai:Embeddings:Model` / `Ai:Embeddings:Dimensions` | `mistral-embed` / `1024` | The fixed pgvector column width remains 1024 in phase one |
+| `Ai:DailyLimitUsd` | `2` (development: `5`) | All paid requests, per local day (decisions 16 and 20); 0 to 1,000. Editable on the settings page |
+| `Ocr:KeyFile` / `Ocr:Url` | `/run/secrets/mistral_key` / `https://api.mistral.ai/` | OCR credential and endpoint, independently selectable from chat |
+| `Ocr:Model` / `Ocr:PricePerPageUsd` | `mistral-ocr-latest` / `0.004` | Mistral preset OCR model and estimate |
 | `Enhancement:BlankDarkShare` | `0.005` | Below this share of dark pixels a page is blank |
-| `Ocr:Engine` | `Tesseract` (development: `Compare`) | `Tesseract`, `Mistral` or `Compare`; see the [OCR gate](#ocr) |
-| `Ocr:TestDocumentsOnly` / `Ocr:MistralRetentionConfirmed` | `false` / `false` | Development sets the first to `true`. Not editable in the UI |
+| `Ocr:Provider` | `Tesseract` (development: `Compare`) | `Tesseract`, `Mistral` or `Compare`; see the [OCR gate](#ocr) |
+| `Ocr:TestDocumentsOnly` / `Ocr:RetentionConfirmed` | `false` / `false` | Development sets the first to `true`. Not editable in the UI |
 | `Context:File` | `/config/context.json` | `Kenny__Context__File`, not the historical `Context__Path`. A leading `~/` is the home folder. See [workstation setup](development.md#archive-context) and [production mounts](operations/nas.md#storage-and-secrets) |
-| `Mistral:ChatInputPricePerMillionUsd` / `Mistral:ChatOutputPricePerMillionUsd` / `Mistral:EmbeddingPricePerMillionUsd` | `0.70` / `2.10` / `0.10` | OmNom/Mistral estimates; compare with the current provider billing before live use |
+| `Ai:ChatInputPricePerMillionUsd` / `Ai:ChatOutputPricePerMillionUsd` / `Ai:Embeddings:PricePerMillionUsd` | `0.70` / `2.10` / `0.10` | Estimates for the Mistral preset; compare with the current provider billing before live use |
 | `Scanners` | list of `{ name, url, esclRoot? }` | Initial list; after a settings-page change the saved list takes precedence |
 | `Presets` | list as in [Presets](#presets) | |
 | `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Empty-job retention and idle temporary file cleanup: 1 to 365 days, editable on the settings page. Captured work and accepted jobs do not expire |
@@ -801,6 +817,9 @@ secret values. See [Compose configuration](operations/nas.md#configuration) for 
 | `Transfer:Folder` / `Transfer:RetentionHours` | `/data/transfer` / `72` | Private folder for [exports and uploaded archives](portable-archive.md), separate from the job and archive folders, and when they are deleted: 1 to 8,760 hours (development: `data/transfer`) |
 | `Transfer:MaxArchiveGb` / `Transfer:MaxFiles` | `2048` / `1000000` | Largest accepted archive, as a file and unpacked, in GiB, and most files in it. The list of files is kept in memory |
 | `Jobs:PdfMaxFiles` / `Jobs:PdfMaxBytes` / `Jobs:PdfMaxPages` | `25` / `104857600` / `500` | Per-request file count, per-file byte limit and per-file page count. Limits are enforced independently for each result |
+
+The legacy `Mistral:*` and `Ocr:Engine` keys are migrated into these provider settings at options startup,
+so existing deployments keep their values. New configuration should use the generic keys.
 
 **Context check.** Initial import requires a readable, valid file; startup errors name the
 path and keys, not values. Context saves use a temporary file and rename, so mount the **parent

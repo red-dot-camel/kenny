@@ -345,7 +345,7 @@ internal static class SyntheticArchive
         return asset;
     }
 
-    static DocumentEmbedding Embedding(Guid document, Guid? page, PageTextEngine? engine, string source, int revision, float value) => new()
+    static DocumentEmbedding Embedding(Guid document, Guid? page, string? engine, string source, int revision, float value) => new()
     {
         DocumentId = document,
         PageId = page,

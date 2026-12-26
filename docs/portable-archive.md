@@ -117,7 +117,7 @@ jq -r 'select(.documentId == "<id>") | .text' data/page-texts.ndjson
 | `format`, `formatVersion` | `kenny-portable-archive`, `1`. These two keep their place and meaning in every version |
 | `exportId`, `createdAt`, `source` | This export, when it was made, and the Kenny release that made it |
 | `compatibility.minimumReaderVersion` | The oldest format version whose readers can restore the archive |
-| `compatibility.requiredCapabilities` | Features a reader must know. Empty in version 1 |
+| `compatibility.requiredCapabilities` | Features a reader must know. Current exports require `ocr-engine-keys` |
 | `encrypted` | Always `false` in version 1 |
 | `data[]` | Path, number of records, size and SHA-256 of each data file |
 | `originals`, `derivatives`, `jobFiles` | Number and size of the files |
@@ -141,7 +141,7 @@ content. The checksums find damage. **They do not prove who made an archive**: a
 | `tags` | Tags with rule, reach, mode and ordered subjects | |
 | `jobs` | Scans and uploads. Files are in `files/jobs/<id>/` | `originalFile`, `documentId` |
 | `documents` | Documents with `fields`, `pages`, `assets`, `reviewEvidence` and `corrections` inside | `ownerId`, `correspondentId`, `typeId`, `tagIds`, `jobIds`, `assets[].file` |
-| `page-texts` | Text of one page by one engine: `Tesseract`, `Mistral` or `Embedded` | `documentId`, `pageId` |
+| `page-texts` | Text of one page by one engine. Legacy values are `Tesseract`, `Mistral` or `Embedded`; new readers accept additional keys from `engineKey` | `documentId`, `pageId` |
 | `deleted-sources` | Source keys that must not be filed again | |
 | `correction-rules` | Rules made from corrections | `ownerId` |
 | `paperless-imports`, `-import-items`, `-import-issues` | Paperless migration | `ownerId`, `importId`, `documentId` |

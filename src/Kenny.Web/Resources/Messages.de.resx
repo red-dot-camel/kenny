@@ -95,6 +95,7 @@
   <data name="OcrEngine.Tesseract" xml:space="preserve"><value>Tesseract</value></data>
   <data name="OcrEngine.Mistral" xml:space="preserve"><value>Mistral OCR</value></data>
   <data name="OcrEngine.Compare" xml:space="preserve"><value>beide Erkennungsprogramme</value></data>
+  <data name="AnalysisProblem.Disabled" xml:space="preserve"><value>Die KI ist für dieses Kenny deaktiviert.</value></data>
   <data name="AnalysisProblem.NoText" xml:space="preserve"><value>Die Texterkennung hat keinen Text gefunden; daher gibt es keinen KI-Vorschlag.</value></data>
   <data name="AnalysisProblem.NoContext" xml:space="preserve"><value>context.json fehlt oder ist ungültig; der KI-Schritt wurde übersprungen.</value></data>
   <data name="AnalysisProblem.NoKey" xml:space="preserve"><value>Kein Mistral-API-Schlüssel: Die Schlüsseldatei fehlt oder ist leer.</value></data>
@@ -107,7 +108,7 @@
   <data name="AnalysisProblem.Unreachable" xml:space="preserve"><value>Mistral konnte nicht erreicht werden.</value></data>
   <data name="AnalysisProblem.InvalidReply" xml:space="preserve"><value>Die Antwort der KI hat das Format dreimal verletzt.</value></data>
   <data name="AnalysisProblem.TokenLimit" xml:space="preserve"><value>Die KI-Antwort wurde auch mit dem höheren Limit abgeschnitten.</value></data>
-  <data name="AnalysisProblem.DailyLimit" xml:space="preserve"><value>Das heutige Ausgabenlimit für Mistral ist erreicht.</value></data>
+  <data name="AnalysisProblem.DailyLimit" xml:space="preserve"><value>Das heutige KI-Ausgabenlimit ist erreicht.</value></data>
   <data name="ReviewStatus.Proposal" xml:space="preserve"><value>Keine Hinweise</value></data>
   <data name="ReviewStatus.QuickReview" xml:space="preserve"><value>Kurz prüfen</value></data>
   <data name="ReviewStatus.NeedsReview" xml:space="preserve"><value>Prüfen</value></data>
@@ -161,7 +162,7 @@
   <data name="DocumentCorrectionProblem.FieldInvalidWithDetail" xml:space="preserve"><value>Der Wert ist ungültig: {0}.</value></data>
   <data name="SettingsProblem.DateFormat" xml:space="preserve"><value>Das Datumsformat muss Tag, Monat und Jahr enthalten, zum Beispiel dd.MM.yyyy.</value></data>
   <data name="SettingsProblem.TimeFormat" xml:space="preserve"><value>Das Zeitformat ist kein gültiges .NET-Format, zum Beispiel HH:mm.</value></data>
-  <data name="SettingsProblem.DailyLimit" xml:space="preserve"><value>Das tägliche Mistral-Limit muss zwischen 0 $ und 1.000 $ liegen.</value></data>
+  <data name="SettingsProblem.DailyLimit" xml:space="preserve"><value>Das tägliche KI-Limit muss zwischen 0 $ und 1.000 $ liegen.</value></data>
   <data name="SettingsProblem.RetentionDays" xml:space="preserve"><value>Die Aufbewahrung leerer Aufträge muss zwischen 1 und 365 Tagen liegen.</value></data>
   <data name="SettingsProblem.SessionDays" xml:space="preserve"><value>Die Sitzungsdauer muss zwischen 1 und 365 Tagen liegen.</value></data>
   <data name="SettingsProblem.InvalidConfiguration" xml:space="preserve"><value>Diese Einstellungen würden Kennys Konfiguration ungültig machen. Das Protokoll nennt die Einstellung.</value></data>
@@ -531,8 +532,8 @@
   <data name="GeneralSettings.TimeFormat" xml:space="preserve"><value>Zeitformat</value></data>
   <data name="GeneralSettings.Today" xml:space="preserve"><value>Heute:</value></data>
   <data name="GeneralSettings.Now" xml:space="preserve"><value>Jetzt:</value></data>
-  <data name="GeneralSettings.MistralLimit" xml:space="preserve"><value>Tägliches Mistral-Limit</value></data>
-  <data name="GeneralSettings.MistralLimitHint" xml:space="preserve"><value>Geschätzte Kosten für Mistral OCR und den KI-Schritt. Eine Anfrage, die das Limit überschreiten würde, wird nicht gesendet.</value></data>
+  <data name="GeneralSettings.MistralLimit" xml:space="preserve"><value>Tägliches KI-Limit</value></data>
+  <data name="GeneralSettings.MistralLimitHint" xml:space="preserve"><value>Geschätzte Kosten für entferntes OCR und KI-Anfragen. Eine Anfrage, die das Limit überschreiten würde, wird nicht gesendet.</value></data>
   <data name="GeneralSettings.Retention" xml:space="preserve"><value>Aufgegebene leere Aufträge behalten</value></data>
   <data name="GeneralSettings.RetentionHint" xml:space="preserve"><value>Erfasste Seiten und gespeicherte Entwürfe laufen nicht ab.</value></data>
   <data name="GeneralSettings.SessionLength" xml:space="preserve"><value>Angemeldet bleiben</value></data>

@@ -42,7 +42,20 @@ internal static class PageMappings
         return Link(chunks.Select((text, index) => new OcrPageText(index + 1, text.Trim())), pages);
     }
 
-    public static IReadOnlyList<OcrPage> Mistral(
+    public static IReadOnlyList<OcrPage> Tesseract(
+        IEnumerable<OcrPageText> enginePages,
+        IReadOnlyList<EnhancedPage> pages)
+    {
+        var expected = pages.Count(p => !p.Blank);
+        var values = enginePages.OrderBy(page => page.Number).ToList();
+        if (values.Count > expected)
+            throw new InvalidOperationException("Tesseract returned more page separators than source pages.");
+        while (values.Count < expected)
+            values.Add(new OcrPageText(values.Count + 1, ""));
+        return Link(values, pages);
+    }
+
+    public static IReadOnlyList<OcrPage> Engine(
         IEnumerable<OcrPageText> enginePages,
         IReadOnlyList<EnhancedPage> pages) =>
         Link(enginePages, pages);

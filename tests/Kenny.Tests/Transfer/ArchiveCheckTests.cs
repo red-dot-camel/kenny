@@ -125,6 +125,8 @@ public sealed class ArchiveCheckTests(ArchiveCheckTests.Instances instances) : I
         Assert.Equal("3", (await RefusedAsync(TransferProblem.NewerVersion, f => f.EditManifest(m => m["compatibility"]!["minimumReaderVersion"] = 3))).Detail);
         Assert.Equal("page-regions", (await RefusedAsync(TransferProblem.UnknownCapability,
             f => f.EditManifest(m => m["compatibility"]!["requiredCapabilities"] = new JsonArray("page-regions")))).Detail);
+        await CheckAsync(file => file.EditManifest(m =>
+            m["compatibility"]!["requiredCapabilities"] = new JsonArray(ArchiveFormat.OcrEngineKeysCapability)));
         await RefusedAsync(TransferProblem.UnknownCapability, f => f.EditManifest(m => m["encrypted"] = true));
         await RefusedAsync(TransferProblem.NotAnArchive, f => f.EditManifest(m => m["format"] = "something-else"));
         await RefusedAsync(TransferProblem.InvalidRecord, f => f.EditManifest(m => m.Remove("source")));

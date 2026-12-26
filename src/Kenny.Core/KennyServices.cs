@@ -52,9 +52,12 @@ public static class KennyServices
         // The request timeout is per attempt in MistralOcrClient; this is only a backstop.
         services.AddHttpClient<MistralOcrClient>((provider, http) =>
         {
-            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Mistral.Url);
+            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ocr.Url);
             http.Timeout = TimeSpan.FromMinutes(10);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.AddSingleton<IOcrEngine>(provider => provider.GetRequiredService<OcrMyPdf>());
+        services.AddSingleton<IOcrEngine>(provider => provider.GetRequiredService<MistralOcrClient>());
+        services.AddSingleton<OcrEngines>();
         services.AddSingleton<Spending>();
         services.AddSingleton<ArchiveContextStore>();
         services.AddSingleton<ArchiveContextProvider>();
@@ -64,18 +67,42 @@ public static class KennyServices
         services.AddHostedService<ArchiveContextCheck>();
         services.AddHttpClient<MistralChatClient>((provider, http) =>
         {
-            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Mistral.Url);
+            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Url);
             // The timeout is per request in MistralChatClient (900 s); this is only a backstop.
             http.Timeout = TimeSpan.FromMinutes(20);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
-        services.AddSingleton<IChatClient>(provider => provider.GetRequiredService<MistralChatClient>());
-        services.AddHttpClient<MistralEmbeddingGenerator>((provider, http) =>
+        services.AddHttpClient<OpenAiCompatibleChatClient>((provider, http) =>
         {
-            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Mistral.Url);
+            // The OpenAI SDK uses the configured endpoint; this timeout is only a transport backstop.
             http.Timeout = TimeSpan.FromMinutes(20);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
-        services.TryAddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(
-            provider => provider.GetRequiredService<MistralEmbeddingGenerator>());
+        services.TryAddSingleton<IChatClient>(provider => (IChatClient)provider.GetRequiredService(
+            provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Provider switch
+            {
+                AiProvider.Mistral => typeof(MistralChatClient),
+                AiProvider.OpenAiCompatible => typeof(OpenAiCompatibleChatClient),
+                AiProvider.None => typeof(DisabledChatClient),
+                var unsupported => throw new InvalidOperationException($"Chat provider '{unsupported}' is not registered."),
+            }));
+        services.AddSingleton<DisabledChatClient>();
+        services.AddHttpClient<MistralEmbeddingGenerator>((provider, http) =>
+        {
+            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Url);
+            http.Timeout = TimeSpan.FromMinutes(20);
+        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.TryAddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(provider =>
+        {
+            var ai = provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai;
+            var embeddingProvider = AiProvider.Enabled(ai.Provider) ? ai.Embeddings.Provider : AiProvider.None;
+            return (IEmbeddingGenerator<string, Embedding<float>>)provider.GetRequiredService(
+                embeddingProvider switch
+                {
+                    AiProvider.Mistral => typeof(MistralEmbeddingGenerator),
+                    AiProvider.None => typeof(DisabledEmbeddingGenerator),
+                    var unsupported => throw new InvalidOperationException($"Embedding provider '{unsupported}' is not registered."),
+                });
+        });
+        services.AddSingleton<DisabledEmbeddingGenerator>();
         services.AddSingleton<AiTaskEmbeddings>();
         services.AddSingleton<AiTaskChat>();
         services.AddSingleton<MetadataAnalyzer>();
@@ -110,6 +137,7 @@ public static class KennyServices
 
         // Settings changed in the UI override the configuration files; a save rebuilds the options (docs/design.md, "Settings").
         services.AddSingleton<SettingsStore>();
+        services.AddSingleton<IPostConfigureOptions<KennyOptions>, KennyOptionsMigration>();
         services.AddSingleton<SettingsOverlay>();
         services.AddSingleton<IPostConfigureOptions<KennyOptions>>(provider => provider.GetRequiredService<SettingsOverlay>());
         services.AddSingleton<IOptionsChangeTokenSource<KennyOptions>>(provider =>

@@ -111,7 +111,7 @@ public sealed partial class DocumentSearch(
         CancellationToken cancellationToken)
     {
         // A restore locks the vectors for minutes while it builds their index; the words are searched all the same.
-        if (embeddings is null || gate is { IsBackgroundPaused: true })
+        if (embeddings is not { Enabled: true } || gate is { IsBackgroundPaused: true })
             return [];
         var model = embeddings.Model;
         var hasVectors =

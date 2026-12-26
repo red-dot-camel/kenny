@@ -10,12 +10,15 @@ public sealed class AiTaskEmbeddings(
     Spending spending,
     IOptionsMonitor<KennyOptions> options)
 {
-    const string Mistral = "Mistral";
+    /// <summary>Whether embedding requests are enabled for the current top-level AI provider.</summary>
+    public bool Enabled =>
+        AiProvider.Enabled(options.CurrentValue.Ai.Provider)
+        && AiProvider.Enabled(options.CurrentValue.Ai.Embeddings.Provider);
 
     /// <summary>The active generator's default model, used to keep stored and query embeddings compatible.</summary>
     public string Model =>
         generator.GetService<EmbeddingGeneratorMetadata>()?.DefaultModelId
-        ?? options.CurrentValue.Mistral.EmbeddingModel;
+        ?? options.CurrentValue.Ai.Embeddings.Model;
 
     /// <summary>Returns vectors in input order, or the reason generation did not complete.</summary>
     public async Task<EmbeddingResult> GenerateAsync(
@@ -25,17 +28,20 @@ public sealed class AiTaskEmbeddings(
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(source);
+        if (!Enabled)
+            return new([], EmbeddingFailure.Unavailable);
         if (values.Count == 0)
             return new([], EmbeddingFailure.Unavailable);
 
         var metadata = generator.GetService<EmbeddingGeneratorMetadata>();
-        var mistral = options.CurrentValue.Mistral;
-        var model = metadata?.DefaultModelId ?? mistral.EmbeddingModel;
-        var dimensions = metadata?.DefaultModelDimensions ?? mistral.EmbeddingDimensions;
+        var embeddings = options.CurrentValue.Ai.Embeddings;
+        var model = metadata?.DefaultModelId ?? embeddings.Model;
+        var dimensions = metadata?.DefaultModelDimensions ?? embeddings.Dimensions;
         var provider = metadata?.ProviderName ?? "local";
         var units = Math.Max(1, values.Sum(value => value.Length) / 3);
-        var estimated = provider == Mistral
-            ? units * mistral.EmbeddingPricePerMillionUsd / 1_000_000m
+        var estimated = string.Equals(provider, embeddings.Provider, StringComparison.OrdinalIgnoreCase)
+            && !AiProvider.IsLocal(provider, options.CurrentValue.Ai.Url)
+            ? units * embeddings.PricePerMillionUsd / 1_000_000m
             : 0;
         SpendingReservation? reservation = null;
         if (estimated > 0)
@@ -59,13 +65,13 @@ public sealed class AiTaskEmbeddings(
         }
         if (generated.Count == 0)
             return new([], EmbeddingFailure.Unavailable);
-        if (generated.Count != values.Count || generated.Any(embedding => !IsValid(embedding.Vector, mistral.EmbeddingDimensions)))
+        if (generated.Count != values.Count || generated.Any(embedding => !IsValid(embedding.Vector, embeddings.Dimensions)))
             return new([], EmbeddingFailure.Rejected);
 
         if (reservation is not null && generated.Usage?.InputTokenCount is > 0 and <= int.MaxValue)
         {
             var actualUnits = (int)generated.Usage.InputTokenCount.Value;
-            var cost = actualUnits * mistral.EmbeddingPricePerMillionUsd / 1_000_000m;
+            var cost = actualUnits * embeddings.PricePerMillionUsd / 1_000_000m;
             await spending.SettleAsync(reservation, actualUnits, cost, cancellationToken).ConfigureAwait(false);
         }
         return new(generated.Select(embedding => embedding.Vector).ToArray());

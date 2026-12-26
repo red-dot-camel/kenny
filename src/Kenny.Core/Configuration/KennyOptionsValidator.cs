@@ -33,25 +33,45 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         if (!IsHttpUrl(paperless.Url))
             errors.Add("Kenny:Paperless:Url must be an absolute http or https address.");
 
-        if (ocr.Engine == OcrEngine.Mistral && !ocr.MistralRetentionConfirmed)
-            errors.Add("Kenny:Ocr:Engine 'Mistral' needs Kenny:Ocr:MistralRetentionConfirmed=true. Use 'Compare' with test documents until Mistral has confirmed retention for OCR.");
+        if (ocr.Provider is not (OcrEngine.Tesseract or OcrEngine.Mistral or OcrEngine.Compare))
+            errors.Add($"Kenny:Ocr:Provider '{ocr.Provider}' is not registered.");
+        var remoteOcr = ocr.Provider != OcrEngine.Tesseract && !IsLocalUrl(ocr.Url);
+        if (remoteOcr && ocr.Provider != OcrEngine.Compare && !ocr.RetentionConfirmed)
+            errors.Add($"Kenny:Ocr:Provider '{ocr.Provider}' needs Kenny:Ocr:RetentionConfirmed=true. Use 'Compare' with test documents until the provider has confirmed retention for OCR.");
 
-        if (ocr.Engine == OcrEngine.Compare && !ocr.MistralRetentionConfirmed && !ocr.TestDocumentsOnly)
-            errors.Add("Kenny:Ocr:Engine 'Compare' without confirmed retention needs Kenny:Ocr:TestDocumentsOnly=true.");
+        if (remoteOcr && ocr.Provider == OcrEngine.Compare && !ocr.RetentionConfirmed && !ocr.TestDocumentsOnly)
+            errors.Add("Kenny:Ocr:Provider 'Compare' without confirmed retention needs Kenny:Ocr:TestDocumentsOnly=true.");
 
-
-        if (options.Mistral.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
-            errors.Add($"Kenny:Mistral:DailyLimitUsd must be between 0 and {MaxDailyLimitUsd}.");
-        if (options.Mistral.OcrPricePerPageUsd <= 0)
-            errors.Add("Kenny:Mistral:OcrPricePerPageUsd must be positive, so the spending limits work.");
-        if (string.IsNullOrWhiteSpace(options.Mistral.EmbeddingModel))
-            errors.Add("Kenny:Mistral:EmbeddingModel is required.");
-        if (options.Mistral.EmbeddingDimensions != 1024)
-            errors.Add("Kenny:Mistral:EmbeddingDimensions must be 1024.");
-        if (options.Mistral.EmbeddingPricePerMillionUsd <= 0)
-            errors.Add("Kenny:Mistral:EmbeddingPricePerMillionUsd must be positive, so the spending limits work.");
-        if (!IsHttpUrl(options.Mistral.Url))
-            errors.Add("Kenny:Mistral:Url must be an absolute http or https address.");
+        var ai = options.Ai;
+        var aiEnabled = AiProvider.Enabled(ai.Provider);
+        var localAi = aiEnabled && AiProvider.IsLocal(ai.Provider, ai.Url);
+        if (ai.Provider is not (AiProvider.None or AiProvider.Mistral or AiProvider.OpenAiCompatible))
+            errors.Add($"Kenny:Ai:Provider '{options.Ai.Provider}' is not registered.");
+        if (aiEnabled && ai.Embeddings.Provider is not (AiProvider.None or AiProvider.Mistral))
+            errors.Add($"Kenny:Ai:Embeddings:Provider '{options.Ai.Embeddings.Provider}' is not registered.");
+        if (aiEnabled && !localAi && ai.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
+            errors.Add($"Kenny:Ai:DailyLimitUsd must be between 0 and {MaxDailyLimitUsd}.");
+        if (ocr.PricePerPageUsd <= 0 && remoteOcr)
+            errors.Add("Kenny:Ocr:PricePerPageUsd must be positive, so the spending limits work.");
+        var embeddingsEnabled = aiEnabled && AiProvider.Enabled(ai.Embeddings.Provider);
+        if (embeddingsEnabled && string.IsNullOrWhiteSpace(ai.Embeddings.Model))
+            errors.Add("Kenny:Ai:Embeddings:Model is required.");
+        if (embeddingsEnabled && ai.Embeddings.Dimensions != 1024)
+            errors.Add("Kenny:Ai:Embeddings:Dimensions must be 1024.");
+        if (embeddingsEnabled && !localAi && ai.Embeddings.PricePerMillionUsd <= 0)
+            errors.Add("Kenny:Ai:Embeddings:PricePerMillionUsd must be positive, so the spending limits work.");
+        if (aiEnabled && !IsHttpUrl(ai.Url))
+            errors.Add("Kenny:Ai:Url must be an absolute http or https address.");
+        if (aiEnabled && string.IsNullOrWhiteSpace(ai.Model))
+            errors.Add("Kenny:Ai:Model is required.");
+        if (aiEnabled && !localAi && ai.ChatInputPricePerMillionUsd <= 0)
+            errors.Add("Kenny:Ai:ChatInputPricePerMillionUsd must be positive for remote providers.");
+        if (aiEnabled && !localAi && ai.ChatOutputPricePerMillionUsd <= 0)
+            errors.Add("Kenny:Ai:ChatOutputPricePerMillionUsd must be positive for remote providers.");
+        if (aiEnabled && ai.SupportsTemperature && ai.Temperature is < 0 or > 2)
+            errors.Add("Kenny:Ai:Temperature must be between 0 and 2 when temperature is supported.");
+        if (remoteOcr && !IsHttpUrl(ocr.Url))
+            errors.Add("Kenny:Ocr:Url must be an absolute http or https address.");
         if (options.Enhancement.BlankDarkShare is < 0 or >= 1)
             errors.Add("Kenny:Enhancement:BlankDarkShare must be at least 0 and below 1.");
 
@@ -174,6 +194,9 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
 
     static bool IsHttpUrl(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    static bool IsLocalUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.IsLoopback || uri.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase));
 
     static bool IsSameOrChild(string path, string parent)
     {

@@ -21,8 +21,8 @@ public sealed class MistralOcrClientTests : IDisposable
         if (withKey)
             File.WriteAllText(keyFile, "test-key\n");
         var options = new KennyOptions();
-        options.Mistral.KeyFile = keyFile;
-        options.Mistral.OcrModel = "mistral-ocr-test";
+        options.Ocr.KeyFile = keyFile;
+        options.Ocr.Model = "mistral-ocr-test";
         var monitor = new StaticMonitor(options);
         var http = new HttpClient { BaseAddress = new Uri(_mistral.Url) };
         return new MistralOcrClient(http, new MistralKey(monitor), monitor, Fast, new Random(1), TimeProvider.System, NullLogger<MistralOcrClient>.Instance);

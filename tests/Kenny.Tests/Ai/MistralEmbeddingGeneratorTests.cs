@@ -128,7 +128,7 @@ public sealed class MistralEmbeddingGeneratorTests : IDisposable
             new Document { OwnerId = owner.Id, Title = "Second", Source = "synthetic", SourceItemId = "second" });
         await db.SaveChangesAsync(Ct);
         using var client = Client(withKey: exhausted, out var options);
-        options.CurrentValue.Mistral.DailyLimitUsd = exhausted ? 0 : 1;
+        options.CurrentValue.Ai.DailyLimitUsd = exhausted ? 0 : 1;
         var budgetOptions = new Monitor(options.CurrentValue);
         var clock = TimeProvider.System;
         var tasks = new AiTaskEmbeddings(client, new Spending(database, budgetOptions, clock), options);
@@ -153,9 +153,9 @@ public sealed class MistralEmbeddingGeneratorTests : IDisposable
         if (withKey)
             File.WriteAllText(keyFile, "test-key\n");
         var options = new KennyOptions();
-        options.Mistral.KeyFile = keyFile;
-        options.Mistral.EmbeddingModel = "embedding-default";
-        options.Mistral.EmbeddingDimensions = 2;
+        options.Ai.KeyFile = keyFile;
+        options.Ai.Embeddings.Model = "embedding-default";
+        options.Ai.Embeddings.Dimensions = 2;
         monitor = new Monitor(options);
         var http = new HttpClient { BaseAddress = new Uri(_mistral.Url) };
         return new MistralEmbeddingGenerator(

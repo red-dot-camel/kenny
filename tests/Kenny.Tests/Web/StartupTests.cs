@@ -13,7 +13,7 @@ public sealed class StartupTests
     static readonly Dictionary<string, string?> Prototype = new()
     {
         ["Kenny:Paperless:Url"] = "http://paperless-dev-webserver-1:8000",
-        ["Kenny:Ocr:Engine"] = "Compare",
+        ["Kenny:Ocr:Provider"] = "Compare",
         ["Kenny:Ocr:TestDocumentsOnly"] = "true",
     };
 
@@ -54,12 +54,12 @@ public sealed class StartupTests
     [Fact]
     public void Kenny_refuses_to_start_with_mistral_ocr_before_retention_is_confirmed()
     {
-        var settings = new Dictionary<string, string?>(Prototype) { ["Kenny:Ocr:Engine"] = "Mistral" };
+        var settings = new Dictionary<string, string?>(Prototype) { ["Kenny:Ocr:Provider"] = "Mistral" };
         using var app = new KennyWebFactory(settings);
 
         var ex = Assert.Throws<OptionsValidationException>(() => app.CreateClient());
 
-        Assert.Contains(ex.Failures, f => f.Contains("MistralRetentionConfirmed", StringComparison.Ordinal));
+        Assert.Contains(ex.Failures, f => f.Contains("RetentionConfirmed", StringComparison.Ordinal));
     }
 
     [Fact]

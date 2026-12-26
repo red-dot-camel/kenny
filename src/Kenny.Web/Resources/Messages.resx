@@ -95,6 +95,7 @@
   <data name="OcrEngine.Tesseract" xml:space="preserve"><value>Tesseract</value></data>
   <data name="OcrEngine.Mistral" xml:space="preserve"><value>Mistral OCR</value></data>
   <data name="OcrEngine.Compare" xml:space="preserve"><value>both engines</value></data>
+  <data name="AnalysisProblem.Disabled" xml:space="preserve"><value>AI is disabled for this Kenny.</value></data>
   <data name="AnalysisProblem.NoText" xml:space="preserve"><value>The OCR found no text, so there is no AI proposal.</value></data>
   <data name="AnalysisProblem.NoContext" xml:space="preserve"><value>context.json is missing or invalid, so the AI step was skipped.</value></data>
   <data name="AnalysisProblem.NoKey" xml:space="preserve"><value>No Mistral API key: the key file is missing or empty.</value></data>
@@ -107,7 +108,7 @@
   <data name="AnalysisProblem.Unreachable" xml:space="preserve"><value>Mistral could not be reached.</value></data>
   <data name="AnalysisProblem.InvalidReply" xml:space="preserve"><value>The AI's reply broke the format three times.</value></data>
   <data name="AnalysisProblem.TokenLimit" xml:space="preserve"><value>The AI's reply was cut off, even with the larger limit.</value></data>
-  <data name="AnalysisProblem.DailyLimit" xml:space="preserve"><value>Today's spending limit for Mistral is reached.</value></data>
+  <data name="AnalysisProblem.DailyLimit" xml:space="preserve"><value>Today's AI spending limit is reached.</value></data>
   <data name="ReviewStatus.Proposal" xml:space="preserve"><value>No remarks</value></data>
   <data name="ReviewStatus.QuickReview" xml:space="preserve"><value>Quick look</value></data>
   <data name="ReviewStatus.NeedsReview" xml:space="preserve"><value>Needs review</value></data>
@@ -161,7 +162,7 @@
   <data name="DocumentCorrectionProblem.FieldInvalidWithDetail" xml:space="preserve"><value>The value is invalid: {0}.</value></data>
   <data name="SettingsProblem.DateFormat" xml:space="preserve"><value>The date format must show day, month and year, such as dd.MM.yyyy.</value></data>
   <data name="SettingsProblem.TimeFormat" xml:space="preserve"><value>The time format is not a valid .NET format, such as HH:mm.</value></data>
-  <data name="SettingsProblem.DailyLimit" xml:space="preserve"><value>The daily Mistral limit must be between $0 and $1,000.</value></data>
+  <data name="SettingsProblem.DailyLimit" xml:space="preserve"><value>The daily AI limit must be between $0 and $1,000.</value></data>
   <data name="SettingsProblem.RetentionDays" xml:space="preserve"><value>Empty job retention must be between 1 and 365 days.</value></data>
   <data name="SettingsProblem.SessionDays" xml:space="preserve"><value>The session length must be between 1 and 365 days.</value></data>
   <data name="SettingsProblem.InvalidConfiguration" xml:space="preserve"><value>These settings would make Kenny's configuration invalid. The log names the setting.</value></data>
@@ -531,8 +532,8 @@
   <data name="GeneralSettings.TimeFormat" xml:space="preserve"><value>Time format</value></data>
   <data name="GeneralSettings.Today" xml:space="preserve"><value>Today:</value></data>
   <data name="GeneralSettings.Now" xml:space="preserve"><value>Now:</value></data>
-  <data name="GeneralSettings.MistralLimit" xml:space="preserve"><value>Mistral limit per day</value></data>
-  <data name="GeneralSettings.MistralLimitHint" xml:space="preserve"><value>Estimated cost of Mistral OCR and the AI step. A request that would pass it is not sent.</value></data>
+  <data name="GeneralSettings.MistralLimit" xml:space="preserve"><value>AI limit per day</value></data>
+  <data name="GeneralSettings.MistralLimitHint" xml:space="preserve"><value>Estimated cost of remote OCR and AI requests. A request that would pass it is not sent.</value></data>
   <data name="GeneralSettings.Retention" xml:space="preserve"><value>Keep abandoned empty jobs</value></data>
   <data name="GeneralSettings.RetentionHint" xml:space="preserve"><value>Captured pages and saved drafts do not expire.</value></data>
   <data name="GeneralSettings.SessionLength" xml:space="preserve"><value>Stay signed in</value></data>

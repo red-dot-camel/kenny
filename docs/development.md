@@ -46,7 +46,7 @@ Secrets and private data are never in the repository, configuration files or the
 | File | Used for | Create |
 | --- | --- | --- |
 | `postgres_password` | The development database (`Kenny:Database:PasswordFile`) | see [Database](#database) |
-| `mistral_key` | Optional Mistral OCR, chat and embeddings (`Kenny:Mistral:KeyFile`) | see [Mistral](#mistral) |
+| `mistral_key` | Optional Mistral OCR, chat and embeddings (`Kenny:Ai:KeyFile` and `Kenny:Ocr:KeyFile`) | see [Mistral](#mistral) |
 | `context.json` | The one-time import source and export target for the archive vocabulary (`Kenny:Context:File`) | see [Archive context](#archive-context) |
 | `paperless_token` | Optional development Paperless account (`Kenny:Paperless:TokenFile`); not sufficient for the full import | see [Development Paperless](#development-paperless) |
 | `paperless_import_token` | Separate development token for full read coverage | see [import setup](#import-the-development-archive) |
@@ -179,6 +179,19 @@ bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "Mistral API key: " k; p
 
 Check *Settings → Usage & costs* and the [shared budget](design.md#costs).
 The [paid live checks](testing/verification.md#paid-live-checks) are opt-in.
+
+### OpenAI-compatible local model
+
+Set `Kenny:Ai:Provider=OpenAiCompatible`, an API base such as
+`http://localhost:11434/v1/`, and `Kenny:Ai:Model` to the loaded model. Keep
+`Kenny:Ai:Embeddings:Provider=None` unless a separately configured embedding provider is intended.
+A loopback or `.local` endpoint is unmetered and needs no key. For endpoints that reject optional
+request fields, set the corresponding `Kenny:Ai:SupportsTemperature`,
+`Kenny:Ai:SupportsJsonObject` or `Kenny:Ai:SupportsReasoningEffort` value to `false`.
+
+Run the small synthetic [local prompt evaluation](testing/verification.md#paid-live-checks)
+against the configured endpoint before relying on it for archive metadata. It verifies the
+JSON contract, but human review and the normal synthetic test suite remain required.
 
 ### Archive context
 

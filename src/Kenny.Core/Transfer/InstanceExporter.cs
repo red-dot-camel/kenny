@@ -87,7 +87,11 @@ internal sealed partial class InstanceExporter(
             ExportId = exportId,
             CreatedAt = created,
             Source = new SourceApplication { Name = "Kenny", Version = KennyVersion.Current },
-            Compatibility = new ArchiveCompatibility { MinimumReaderVersion = 1, RequiredCapabilities = [] },
+            Compatibility = new ArchiveCompatibility
+            {
+                MinimumReaderVersion = 1,
+                RequiredCapabilities = [ArchiveFormat.OcrEngineKeysCapability],
+            },
             Encrypted = false,
             Data = data,
             Originals = originals,
@@ -329,11 +333,22 @@ internal sealed partial class InstanceExporter(
         }
     }
 
-    static IAsyncEnumerable<PageTextRecord> PageTextsAsync(KennyDb db) =>
-        db.Set<DocumentPage>().SelectMany(p => p.Texts, (page, text) => new { page.DocumentId, page.Number, text.PageId, text.Engine, text.Text })
+    static async IAsyncEnumerable<PageTextRecord> PageTextsAsync(KennyDb db)
+    {
+        var rows = db.Set<DocumentPage>()
+            .SelectMany(p => p.Texts, (page, text) => new { page.DocumentId, page.Number, text.PageId, text.Engine, text.Text })
             .OrderBy(t => t.DocumentId).ThenBy(t => t.Number).ThenBy(t => t.Engine)
-            .Select(t => new PageTextRecord { DocumentId = t.DocumentId, PageId = t.PageId, Engine = t.Engine, Text = t.Text })
             .AsAsyncEnumerable();
+        await foreach (var row in rows)
+            yield return new PageTextRecord
+            {
+                DocumentId = row.DocumentId,
+                PageId = row.PageId,
+                Engine = RecordMapping.ArchivePageTextEngine(row.Engine),
+                EngineKey = RecordMapping.AdditionalEngineKey(row.Engine),
+                Text = row.Text,
+            };
+    }
 
     static async IAsyncEnumerable<SettingsRecord> SettingsAsync(KennyDb db, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
