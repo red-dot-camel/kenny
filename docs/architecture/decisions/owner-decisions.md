@@ -14,7 +14,7 @@ Initial decisions: 2026-12-19. Later dates indicate additions or amendments.
 | 1 | Repository | Moved to GitHub `red-dot-camel/kenny` on 2026-12-20. Forgejo `git.home.arpa/uwe/kenny` stays as `local-backup`. |
 | 2 | Review | A person reviews each new scan or upload before acceptance (before Paperless upload until 2026-12-20). See 24 and the import exception in 30. |
 | 3 | Language | English and German web UI, selected per account (2026-12-21, formerly English only). Before sign-in follow the browser, falling back to English (2026-12-23). Archive metadata and the OmNom/Mistral contract stay German. |
-| 4 | Devices | PC first; phones get a usable simpler layout. No PWA for now (reversed the original phone/PC PWA choice on 2026-12-19). |
+| 4 | Devices | PC first; phones get a usable simpler layout. Since 2026-12-26, Kenny is also an installable, server-centric PWA. The PWA caches only its public offline shell and branding, not archive data (amends the 2026-12-19 no-PWA choice). |
 | 5 | Access | Kenny accounts replaced sign-in with the user's Paperless credentials on 2026-12-20 (25). |
 | 5 | Paperless document owner | **Void since 2026-12-20** (24). The former upload set no owner so all Paperless users could see it. This is not Kenny's archive access policy. |
 | 6 | Paperless API user | Dedicated `kenny` user for the former integration. Its access is [insufficient for a complete import](../../paperless-import-notes.md#permissions-of-the-user-kenny). |

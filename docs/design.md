@@ -649,6 +649,29 @@ confirmed. The job page shows the steps Scan, Process, Review, Done. See the
 [theme](../src/Kenny.Web/Styles/app.css), [web conventions](../.github/instructions/web.instructions.md)
 and [UI plan](ui-plan.md).
 
+## Progressive web app
+
+Kenny is optionally installable as a server-centric PWA (decision 4). The stable application identity,
+root start URL and scope make the installed app use the existing routes and sign-in session. It opens in
+standalone mode where the operating system supports it. The install action is hidden in standalone
+mode and in insecure contexts. Browsers that expose `beforeinstallprompt` use their native installation
+prompt; otherwise Kenny shows concise menu or, on iOS and iPadOS Safari, Share → Add to Home Screen
+instructions. Conventional browser use needs no installation.
+
+The service worker is deliberately not an offline application layer. It caches only
+`/offline.html` and the PWA PNG icons. Navigation goes to the network and falls back to the branded
+offline page when the server cannot be reached or reports a 502, 503 or 504 gateway failure. It never
+intercepts or stores API requests, authenticated HTML, documents, previews, thumbnails, OCR, search,
+uploads, metadata or session data.
+Application CSS, scripts and framework assets remain network-delivered and retain the existing static
+asset versioning and response policies. A service-worker registration failure does not stop Kenny.
+
+The worker's cache identity comes from the release commit (or build time outside a source-labelled
+release), and its endpoint is not cached. On update, obsolete Kenny PWA caches are deleted after the
+new worker activates. Waiting for existing tabs to close avoids forcing a reload during uploads,
+scans or metadata editing. There are no update-triggered page reloads. If the server is unavailable,
+the offline page explains that the archive remains on the server and provides a retry link.
+
 ## Review screen
 
 Each new scan and PDF upload requires human acceptance (decision 2). Any signed-in user can

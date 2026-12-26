@@ -19,6 +19,29 @@ docker run --rm --entrypoint /app/smoke-test.sh kenny:local
 - [.dockerignore](../.dockerignore) is an allowlist: local data, settings and secrets stay out of the build context.
 - `HEALTHCHECK` asks `/readyz` with Bash, so the image needs no `curl`.
 
+### PWA delivery
+
+The PWA is contained in the published web application and needs no additional container, port or
+volume. The reverse proxy must forward these root paths with their response content types:
+
+| Path | Content type | Policy |
+| --- | --- | --- |
+| `/manifest.webmanifest` | `application/manifest+json` | Public static asset |
+| `/service-worker.js` | `text/javascript` | Public, `no-cache, no-store`, `nosniff`, root scope |
+| `/offline.html` and `/img/pwa-*.png` | HTML or PNG | Public static assets |
+
+Service workers require a secure context. Production installation therefore requires HTTPS with a
+certificate trusted by the device. The supported NAS deployment already terminates HTTPS at its
+reverse proxy; for a private `kenny.home.arpa` name the device must trust that private certificate
+chain. `localhost` is the only normal plain-HTTP development exception. Forwarded HTTPS must continue
+to reach ASP.NET Core so cookie and session security stay unchanged.
+
+No reverse-proxy cache should add caching to `/service-worker.js`, and no proxy rule should rewrite
+the PWA root paths. Normal ASP.NET static-asset versioning serves manifest and app assets. The worker
+itself is generated from the build and versioned by release, so an old worker cannot retain a stale
+offline shell after update activation. A browser which cannot register a worker simply remains a
+conventional browser client.
+
 ### Testing the image
 
 [tools/image-test/run.sh](../tools/image-test/run.sh) starts Docker Engine 24.0.2 with Compose 5.8.1

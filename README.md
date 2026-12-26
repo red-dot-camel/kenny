@@ -21,6 +21,32 @@ on 23 December 2026. The features below describe development, not a particular r
 
 The web interface is in English and German. Users sign in with Kenny accounts, which admins manage on *Settings → Accounts*.
 
+### Install Kenny as an app
+
+On a supported browser, choose **Install Kenny** in the app. Kenny appears in the desktop application
+launcher or mobile home screen and opens in standalone mode. If the browser does not expose a native
+prompt, use its install-app menu; on iOS or iPadOS, use Safari's Share → **Add to Home Screen**.
+Installation is optional and Kenny remains a normal server-rendered browser application.
+
+PWA installation requires HTTPS and a certificate trusted by the device. For the private
+`kenny.home.arpa` deployment, trust the NAS/private certificate chain on each device. Plain HTTP is
+supported for development on `localhost`, but does not enable installation from another host.
+
+The installed app is not an offline archive. It needs the Kenny server for sign-in, documents,
+uploads, scanning, search and editing. If the server is unreachable, Kenny shows a branded page that
+asks the user to reconnect; the service worker stores only that public page and PWA icons, never
+private document or account responses. New application code is fetched from the network and workers
+update without reloading active work.
+
+Installation details and platform-dependent browser menus differ:
+
+| Platform | Expected path | Validation needed |
+| --- | --- | --- |
+| Windows / Linux | Chrome or Edge: **Install Kenny** / install-site-as-app action | Real OS launcher and standalone check per device |
+| macOS | Supported Chrome, Edge or Safari installation action; Safari menu names vary by release | Real Dock/launcher and trusted-certificate check |
+| Android | Chrome or Edge native install prompt | Real home-screen and standalone check |
+| iOS / iPadOS | Safari Share → **Add to Home Screen** | Real home-screen check; no programmatic prompt |
+
 **Still open:** Kenny reads Paperless-ngx for a one-time migration; it does not upload to it.
 A real development-export rehearsal and an owner-run NAS restore are still needed before
 [cutover](docs/development-plan.md#4-maintenance-bring-the-paperless-archive-home).

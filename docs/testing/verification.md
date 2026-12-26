@@ -84,9 +84,35 @@ Tests requiring missing Tesseract, OCRmyPDF or Poppler tools also report skips.
   reconciliation without live services. They do not verify a real export.
 - **Web and access:** the test host and bUnit cover authentication, account changes, resource
   parity, keyboard navigation, autosave, stale revisions, validation and the review queue.
+  `Kenny.Tests.Web.PwaTests` verifies the manifest, icon dimensions and types, public PWA shell,
+  service-worker scope and headers, build-specific update identity, cache allowlist and protected
+  deep links.
   Check archive permissions separately from job access. After building, open the offline
   [PDF intake fixture](../../tests/Kenny.Tests/Web/Fixtures/pdf-intake.html) in a browser;
   it reports `PASS` or a failure and is not part of `dotnet test`.
+
+### PWA browser checks
+
+Automated manifest and HTTP tests are not an installation test. On a device where Kenny's trusted
+HTTPS origin is reachable:
+
+1. Use the browser application panel to confirm manifest identity, installability and the root worker
+   scope; confirm that only the offline page and PWA icons appear in service-worker storage.
+2. Install Kenny, launch it from the operating-system launcher, and confirm a standalone window opens
+   on root, deep links, sign-in and sign-out routes without browser navigation chrome.
+3. With the network or backend unavailable, navigate to a new page and confirm the branded
+   connection-required offline page. Restore the connection and retry.
+4. Use a new build to confirm the waiting worker, activation and obsolete Kenny cache cleanup without
+   reloading an active upload, scan or metadata edit.
+5. Inspect a signed-out installed app and confirm no archive response, user details or authenticated
+   HTML appears in service-worker storage.
+
+Install-capable current Chromium and Edge releases cover Windows and Linux; current Chrome and Edge
+cover the same flow on Android. Safari on iOS/iPadOS uses Share → Add to Home Screen and does not
+expose `beforeinstallprompt`. Desktop Safari/macOS and Android browser variants can have different
+menu names and installation support. Verify those combinations on the actual operating system;
+browser emulation alone is not evidence of launcher integration, certificate trust or standalone
+window behaviour.
 - **Export and import:** [Kenny.Tests.Transfer](../../tests/Kenny.Tests/Transfer) runs complete instances with their own
   database and folders. A round trip compares every column and file; other tests tamper with archives, kill, cancel and
   repeat restores, fill the disk and add data meanwhile. The version 1 archive and member list in `Fixtures` are
