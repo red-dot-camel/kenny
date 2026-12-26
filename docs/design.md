@@ -401,7 +401,9 @@ the prototype. Local OCR alone does not disable [other provider requests](securi
 ## Shared AI tasks
 
 Chat is a reusable task capability behind `Microsoft.Extensions.AI.IChatClient`. `Kenny:Ai:Provider` selects the
-registered adapter; Mistral is the current preset and another provider can replace it through dependency injection.
+registered adapter. `Mistral` keeps the existing preset; `OpenAiCompatible` uses the official
+Microsoft.Extensions.AI OpenAI adapter with OpenAI itself or a local Ollama, llama.cpp, LM Studio or vLLM
+chat-completions endpoint.
 `None` disables chat, embedding and AI-only product features without requiring an API key. Intake still runs its
 configured OCR pipeline and reaches review with a `Disabled` analysis state, no proposal and an empty manual draft.
 Ask Kenny, tag proposals and trials, similarity search, embedding maintenance, AI maintenance suggestions and
@@ -429,6 +431,12 @@ It reads usable embedded PDF text first, otherwise Mistral OCR when available, t
 - `max_tokens` 32,768; one extra attempt with 65,536 when `finish_reason` is `length`, independent of the ordinary attempts. Timeout 900 s.
 - **System message:** OmNom's first-pass prompt, followed by the rules as JSON (`kontext`, `partner`, `titel`, `typen` and `felder` from the archive context, and an empty `tags` object), then the single-pass additions. Eligible [corrections](#reusing-corrections) can supply additional context.
 - **User message:** `{"OCR": "<complete text>"}`, up to 600,000 characters. There is no previous title for a new scan, so `Titel bisher` is left out.
+
+The capability flags `SupportsTemperature`, `SupportsJsonObject` and `SupportsReasoningEffort` remove unsupported
+fields from any provider request. For `OpenAiCompatible`, loopback and `.local` endpoints are local:
+the key file may be empty and successful chat requests skip reservations and the daily ledger. Other endpoints
+use the configured prices and shared limit. A model without `json_object` receives a normal prompt and the existing
+format-error feedback retries parse failures; fences and a leading think block are removed before validation.
 
 The versioned [first-pass](../src/Kenny.Core/Ai/Prompts/first-pass.txt) and
 [single-pass](../src/Kenny.Core/Ai/Prompts/single-pass.txt) resources are the prompt source.
@@ -789,9 +797,10 @@ secret values. See [Compose configuration](operations/nas.md#configuration) for 
 | `Database:Name` / `Database:User` | `kenny` / `kenny` | |
 | `Database:MigrateOnStartup` | `true` (production Compose: `false`) | Off: Kenny starts only against a database that matches its migrations, which `kenny database migrate` applies first ([deployment.md](deployment.md#database-migrations)) |
 | `Database:PasswordFile` | `/run/secrets/postgres_password` | Password only; never log it. See [NAS permissions](operations/nas.md#storage-and-secrets) and [workstation setup](development.md#database) |
-| `Ai:Provider` / `Ai:Embeddings:Provider` | `Mistral` / `Mistral` | `Ai:Provider=None` disables AI without a key; while enabled, the Mistral embedding preset is registered |
-| `Ai:KeyFile` / `Ai:Url` | `/run/secrets/mistral_key` / `https://api.mistral.ai/` | Provider credential and endpoint; a leading `~/` in the key path means the home folder |
+| `Ai:Provider` / `Ai:Embeddings:Provider` | `Mistral` / `Mistral` | `None`, `Mistral` or chat provider `OpenAiCompatible`; embeddings may remain `Mistral` or be `None`. `Ai:Provider=None` disables AI without a key |
+| `Ai:KeyFile` / `Ai:Url` | `/run/secrets/mistral_key` / `https://api.mistral.ai/` | Provider credential and endpoint; a leading `~/` in the key path means the home folder. The OpenAI-compatible URL is the `/v1/` API base; loopback and `.local` URLs need no key |
 | `Ai:Model` | `mistral-large-4-0` | Chat model |
+| `Ai:SupportsTemperature` / `Ai:SupportsJsonObject` / `Ai:SupportsReasoningEffort` | `true` / `true` / `true` | Capability flags for provider models. Disable a field rather than letting an unsupported OpenAI-compatible endpoint reject it |
 | `Ai:Embeddings:Model` / `Ai:Embeddings:Dimensions` | `mistral-embed` / `1024` | The fixed pgvector column width remains 1024 in phase one |
 | `Ai:DailyLimitUsd` | `2` (development: `5`) | All paid requests, per local day (decisions 16 and 20); 0 to 1,000. Editable on the settings page |
 | `Ocr:KeyFile` / `Ocr:Url` | `/run/secrets/mistral_key` / `https://api.mistral.ai/` | OCR credential and endpoint, independently selectable from chat |

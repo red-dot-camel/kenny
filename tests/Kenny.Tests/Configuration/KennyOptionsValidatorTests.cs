@@ -37,6 +37,43 @@ public sealed class KennyOptionsValidatorTests
     }
 
     [Fact]
+    public void Open_ai_compatible_local_endpoints_need_no_metering_or_embeddings()
+    {
+        var options = Valid();
+        options.Ai.Provider = AiProvider.OpenAiCompatible;
+        options.Ai.Url = "http://127.0.0.1:11434/v1/";
+        options.Ai.Model = "local-model";
+        options.Ai.KeyFile = "";
+        options.Ai.DailyLimitUsd = -1;
+        options.Ai.ChatInputPricePerMillionUsd = 0;
+        options.Ai.ChatOutputPricePerMillionUsd = 0;
+        options.Ai.Embeddings.Provider = AiProvider.None;
+        options.Ai.Embeddings.Model = "";
+        options.Ai.Embeddings.Dimensions = 0;
+        options.Ai.Embeddings.PricePerMillionUsd = 0;
+        options.Ai.SupportsTemperature = false;
+        options.Ai.SupportsJsonObject = false;
+        options.Ai.SupportsReasoningEffort = false;
+
+        Assert.Empty(KennyOptionsValidator.Check(options));
+    }
+
+    [Fact]
+    public void Open_ai_compatible_remote_endpoints_use_the_daily_limit()
+    {
+        var options = Valid();
+        options.Ai.Provider = AiProvider.OpenAiCompatible;
+        options.Ai.Url = "https://openai.example/v1/";
+        options.Ai.DailyLimitUsd = -1;
+        options.Ai.ChatInputPricePerMillionUsd = -1;
+
+        var errors = KennyOptionsValidator.Check(options);
+
+        Assert.Contains(errors, e => e.Contains("DailyLimitUsd", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("ChatInputPricePerMillionUsd", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Retention_above_a_year_and_a_daily_limit_above_1000_dollars_are_refused()
     {
         var options = Valid();

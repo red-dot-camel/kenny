@@ -12,7 +12,7 @@ flowchart LR
     end
     K -->|eSCL| S["Scanner"]
     K -->|local OCR and PDF| O["OCRmyPDF, Tesseract, Poppler"]
-    K -.->|selected OCR, chat, embeddings| M["Registered providers<br/>(Mistral preset)"]
+    K -.->|selected OCR, chat, embeddings| M["Registered providers<br/>(Mistral + OpenAI compatible)"]
     K -.->|development import only| P["Paperless export + read-only API"]
     K <--> DB[("PostgreSQL<br/>pg_trgm + pgvector")]
     K <--> F[("Private job folders,<br/>archive blobs and context export")]

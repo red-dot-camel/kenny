@@ -53,4 +53,28 @@ public sealed class ProviderRegistrationTests
         Assert.IsType<MistralOcrClient>(provider.GetRequiredService<OcrEngines>().Selected);
         Assert.IsType<OcrMyPdf>(provider.GetRequiredService<OcrEngines>().Get(OcrEngine.Tesseract));
     }
+
+    [Fact]
+    public void Open_ai_compatible_provider_registers_the_official_adapter()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(database.Connection);
+        services.AddOptions<KennyOptions>().Configure(options =>
+        {
+            options.Ai.Provider = AiProvider.OpenAiCompatible;
+            options.Ai.Url = "http://localhost:11434/v1/";
+            options.Ai.Model = "local-model";
+            options.Ai.KeyFile = "";
+            options.Ai.Embeddings.Provider = AiProvider.None;
+        });
+        services.AddKennyCore();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsType<OpenAiCompatibleChatClient>(provider.GetRequiredService<IChatClient>());
+        Assert.IsType<DisabledEmbeddingGenerator>(
+            provider.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>());
+        Assert.False(provider.GetRequiredService<AiTaskEmbeddings>().Enabled);
+    }
 }

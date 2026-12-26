@@ -35,11 +35,13 @@ public sealed partial class MistralChatClient(
         var input = messages.ToList();
         if (options?.Instructions is { Length: > 0 } instructions && !input.Any(m => m.Role == ChatRole.System))
             input.Insert(0, new ChatMessage(ChatRole.System, instructions));
-        var maxTokens = options?.MaxOutputTokens ?? DefaultTokenLimit;
-        var model = options?.ModelId ?? settings.CurrentValue.Ai.Model;
-        var temperature = options?.Temperature ?? (float)settings.CurrentValue.Ai.Temperature;
-        var json = options?.ResponseFormat is ChatResponseFormatJson;
-        var answer = await SendCoreAsync(input, maxTokens, model, temperature, json, cancellationToken).ConfigureAwait(false);
+        var prepared = AiChatOptions.Prepare(options, settings.CurrentValue.Ai);
+        var maxTokens = prepared.MaxOutputTokens ?? DefaultTokenLimit;
+        var model = prepared.ModelId ?? settings.CurrentValue.Ai.Model;
+        var temperature = prepared.Temperature;
+        var json = prepared.ResponseFormat is ChatResponseFormatJson;
+        var reasoning = prepared.Reasoning?.Effort == Microsoft.Extensions.AI.ReasoningEffort.High;
+        var answer = await SendCoreAsync(input, maxTokens, model, temperature, json, reasoning, cancellationToken).ConfigureAwait(false);
         var response = new ChatResponse(new ChatMessage(ChatRole.Assistant, answer.Content ?? ""))
         {
             ModelId = model,
@@ -77,6 +79,7 @@ public sealed partial class MistralChatClient(
         string model,
         float? temperature,
         bool jsonResponse,
+        bool reasoning,
         CancellationToken cancellationToken)
     {
         var apiKey = await key.ReadAsync(cancellationToken).ConfigureAwait(false);
@@ -86,15 +89,17 @@ public sealed partial class MistralChatClient(
         var body = new JsonObject
         {
             ["model"] = model,
-            ["temperature"] = temperature ?? (float)settings.CurrentValue.Ai.Temperature,
             ["max_tokens"] = maxTokens,
-            ["reasoning_effort"] = ReasoningEffort,
             ["messages"] = new JsonArray(messages.Select(message => new JsonObject
             {
                 ["role"] = message.Role == ChatRole.System ? "system" : message.Role == ChatRole.Assistant ? "assistant" : "user",
                 ["content"] = message.Text,
             }).ToArray<JsonNode>()),
         };
+        if (temperature is not null)
+            body["temperature"] = temperature.Value;
+        if (reasoning)
+            body["reasoning_effort"] = ReasoningEffort;
         if (jsonResponse)
             body["response_format"] = new JsonObject { ["type"] = ResponseFormat };
         try

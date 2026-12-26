@@ -56,6 +56,7 @@ public sealed class AiTaskChat(
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(chatOptions);
         var input = messages.ToList();
+        chatOptions = AiChatOptions.Prepare(chatOptions, options.CurrentValue.Ai);
         var metadata = Metadata();
         var provider = metadata.ProviderName ?? Unnamed.ProviderName!;
         var model = chatOptions.ModelId ?? metadata.DefaultModelId ?? Unnamed.DefaultModelId!;
@@ -142,6 +143,7 @@ public sealed class AiTaskChat(
 
     decimal Estimate(string provider, IReadOnlyList<ChatMessage> messages, int maxOutputTokens) =>
         string.Equals(provider, options.CurrentValue.Ai.Provider, StringComparison.OrdinalIgnoreCase)
+        && !AiProvider.IsLocal(options.CurrentValue.Ai.Provider, options.CurrentValue.Ai.Url)
             ? Price(provider, messages.Sum(m => m.Text.Length) / 3, maxOutputTokens)
             : 0;
 
@@ -150,6 +152,7 @@ public sealed class AiTaskChat(
 
     decimal Price(string provider, int promptTokens, int completionTokens) =>
         string.Equals(provider, options.CurrentValue.Ai.Provider, StringComparison.OrdinalIgnoreCase)
+        && !AiProvider.IsLocal(options.CurrentValue.Ai.Provider, options.CurrentValue.Ai.Url)
             ? (promptTokens * options.CurrentValue.Ai.ChatInputPricePerMillionUsd
                 + completionTokens * options.CurrentValue.Ai.ChatOutputPricePerMillionUsd) / 1_000_000m
             : 0;

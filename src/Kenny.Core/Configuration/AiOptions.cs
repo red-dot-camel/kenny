@@ -11,6 +11,10 @@ public sealed class AiOptions
     public string Model { get; set; } = "mistral-large-4-0";
     public double Temperature { get; set; }
 
+    public bool SupportsTemperature { get; set; } = true;
+    public bool SupportsJsonObject { get; set; } = true;
+    public bool SupportsReasoningEffort { get; set; } = true;
+
     /// <summary>Estimated cost of all paid requests per local day after which they stop.</summary>
     public decimal DailyLimitUsd { get; set; } = 2m;
 

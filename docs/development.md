@@ -180,6 +180,19 @@ bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "Mistral API key: " k; p
 Check *Settings → Usage & costs* and the [shared budget](design.md#costs).
 The [paid live checks](testing/verification.md#paid-live-checks) are opt-in.
 
+### OpenAI-compatible local model
+
+Set `Kenny:Ai:Provider=OpenAiCompatible`, an API base such as
+`http://localhost:11434/v1/`, and `Kenny:Ai:Model` to the loaded model. Keep
+`Kenny:Ai:Embeddings:Provider=None` unless a separately configured embedding provider is intended.
+A loopback or `.local` endpoint is unmetered and needs no key. For endpoints that reject optional
+request fields, set the corresponding `Kenny:Ai:SupportsTemperature`,
+`Kenny:Ai:SupportsJsonObject` or `Kenny:Ai:SupportsReasoningEffort` value to `false`.
+
+Run the small synthetic [local prompt evaluation](testing/verification.md#paid-live-checks)
+against the configured endpoint before relying on it for archive metadata. It verifies the
+JSON contract, but human review and the normal synthetic test suite remain required.
+
 ### Archive context
 
 On first startup Kenny imports the synthetic [development example](../examples/context.example.json)
