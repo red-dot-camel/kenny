@@ -22,6 +22,11 @@ public sealed partial class DocumentSearch(
     /// <summary>Returns a bounded page of visible results, with the same access and filters for every rank.</summary>
     public async Task<IReadOnlyList<DocumentSearchHit>> SearchAsync(
         DocumentSearchRequest request, SignedInUser? caller, CancellationToken cancellationToken)
+        => await SearchAsync(request, caller, includeSemantic: true, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Returns a bounded page, optionally supplementing classic matches with semantic retrieval.</summary>
+    public async Task<IReadOnlyList<DocumentSearchHit>> SearchAsync(
+        DocumentSearchRequest request, SignedInUser? caller, bool includeSemantic, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (caller is null)
@@ -36,7 +41,9 @@ public sealed partial class DocumentSearch(
 
         var pool = CandidatePool(request);
         var classic = await ClassicCandidatesAsync(db, documents, text, pool, cancellationToken).ConfigureAwait(false);
-        var semantic = await SemanticCandidatesAsync(db, documents, text, pool, cancellationToken).ConfigureAwait(false);
+        var semantic = includeSemantic
+            ? await SemanticCandidatesAsync(db, documents, text, pool, cancellationToken).ConfigureAwait(false)
+            : [];
         IReadOnlyList<Candidate> candidates = semantic.Count == 0 ? classic : Fuse(classic, semantic);
 
         var sorted = request.Sort switch
@@ -265,11 +272,7 @@ public sealed partial class DocumentSearch(
             : null;
         var fuzzy = FuzzyWord().IsMatch(text);
         return db.Database.SqlQuery<RankedMatch>($"""
-            WITH terms AS (
-                SELECT {text}::text AS term, {pattern}::text AS pattern, {fuzzy} AS fuzzy,
-                    plainto_tsquery('pg_catalog.german', {text}) AS de,
-                    plainto_tsquery('pg_catalog.english', {text}) AS en
-            ), sources AS (
+            WITH sources AS NOT MATERIALIZED (
                 SELECT id AS document_id, NULL::uuid AS page_id, NULL::integer AS page_number, ''::text AS engine,
                     search_text AS body, search_german, search_english
                 FROM documents
@@ -278,19 +281,32 @@ public sealed partial class DocumentSearch(
                 FROM document_page_texts t JOIN document_pages p ON p.id = t.page_id
             ), matches AS (
                 SELECT document_id, page_id, page_number, engine, body,
-                    CASE WHEN search_german @@ de THEN ts_rank(search_german, de, 32) ELSE 0 END AS rank_de,
-                    CASE WHEN search_english @@ en THEN ts_rank(search_english, en, 32) ELSE 0 END AS rank_en,
-                    body ILIKE pattern AS partial,
-                    strict_word_similarity(term, body) AS similarity
-                FROM sources CROSS JOIN terms
-                WHERE search_german @@ de OR search_english @@ en OR body ILIKE pattern OR (fuzzy AND body %>> term)
+                    CASE WHEN search_german @@ plainto_tsquery('pg_catalog.german', {text})
+                            AND (NOT search_english @@ plainto_tsquery('pg_catalog.english', {text})
+                                OR ts_rank(search_german, plainto_tsquery('pg_catalog.german', {text}), 32)
+                                    >= ts_rank(search_english, plainto_tsquery('pg_catalog.english', {text}), 32))
+                        THEN 'german' ELSE 'english' END AS mode,
+                    2 + greatest(
+                        CASE WHEN search_german @@ plainto_tsquery('pg_catalog.german', {text})
+                            THEN ts_rank(search_german, plainto_tsquery('pg_catalog.german', {text}), 32) ELSE 0 END,
+                        CASE WHEN search_english @@ plainto_tsquery('pg_catalog.english', {text})
+                            THEN ts_rank(search_english, plainto_tsquery('pg_catalog.english', {text}), 32) ELSE 0 END
+                    )::double precision AS score
+                FROM sources
+                WHERE search_german @@ plainto_tsquery('pg_catalog.german', {text})
+                    OR search_english @@ plainto_tsquery('pg_catalog.english', {text})
+                UNION ALL
+                SELECT document_id, page_id, page_number, engine, body, 'partial' AS mode, 1::double precision AS score
+                FROM sources
+                WHERE body ILIKE {pattern}
+                UNION ALL
+                SELECT document_id, page_id, page_number, engine, body, 'fuzzy' AS mode,
+                    strict_word_similarity({text}, body)::double precision AS score
+                FROM sources
+                WHERE {fuzzy} AND body %>> {text}
             )
             SELECT DISTINCT ON (document_id)
-                document_id, page_id, page_number, body,
-                CASE WHEN rank_de > 0 AND rank_de >= rank_en THEN 'german' WHEN rank_en > 0 THEN 'english'
-                     WHEN partial THEN 'partial' ELSE 'fuzzy' END AS mode,
-                CASE WHEN rank_de > 0 OR rank_en > 0 THEN 2 + greatest(rank_de, rank_en)
-                     WHEN partial THEN 1 ELSE similarity END AS score
+                document_id, page_id, page_number, body, mode, score
             FROM matches
             ORDER BY document_id, score DESC, page_number NULLS FIRST, engine COLLATE "C", page_id
             """);
