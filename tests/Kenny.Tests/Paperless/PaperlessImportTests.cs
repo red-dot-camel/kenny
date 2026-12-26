@@ -82,7 +82,7 @@ public sealed class PaperlessImportTests
             Assert.Equal(new DateOnly(2026, 12, 24), document.DocumentDate);
             Assert.Single(document.Pages);
             Assert.Single(document.Pages[0].Texts);
-            Assert.Equal(2, document.Assets.Count);
+            Assert.Equal(3, document.Assets.Count);
         });
         var first = documents.Single(d => d.SourceItemId
             == source.Paperless.Documents[0].Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -145,6 +145,72 @@ public sealed class PaperlessImportTests
         Assert.Equal(PaperlessImportJobState.Completed, completed.State);
         Assert.True(completed.IsReconciled);
         Assert.Equal(3, enricher.Calls);
+    }
+
+    [Fact]
+    public async Task Ai_refresh_falls_back_to_exact_metadata_when_human_review_is_needed()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var enricher = new SyntheticEnricher { Problem = "metadata-needs-review" };
+        var importer = Importer(database, folder.Path, enricher);
+        var prepared = await importer.StartAsync(
+            owner, SourceNamespace, source, PaperlessImportMode.AiMetadata, Ct);
+
+        var completed = await importer.RunAsync(prepared.JobId, source, Ct);
+
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(2, completed.FiledDocuments);
+        Assert.Equal(2, completed.ExecutionIssues);
+        Assert.Equal(2, enricher.Calls);
+        await using var verify = database.CreateDbContext();
+        var documents = await verify.Documents.Include(document => document.Assets)
+            .Include(document => document.Pages).OrderBy(document => document.Title).ToListAsync(Ct);
+        Assert.All(documents, document =>
+        {
+            Assert.StartsWith("Kenny title ", document.Title, StringComparison.Ordinal);
+            Assert.Single(document.Pages);
+            Assert.Equal(3, document.Assets.Count);
+            Assert.Equal("Kenny summary", document.Summary);
+            Assert.Equal(new DateOnly(2026, 12, 24), document.DocumentDate);
+        });
+    }
+
+    [Fact]
+    public async Task Ai_refresh_falls_back_per_field_without_losing_verified_outputs()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithRelationships();
+        var enricher = new SyntheticEnricher
+        {
+            Problem = "metadata-needs-review",
+            UseAiDocumentType = false,
+        };
+        var importer = Importer(database, folder.Path, enricher);
+        var prepared = await importer.StartAsync(
+            owner, SourceNamespace, source, PaperlessImportMode.AiMetadata, Ct);
+
+        var completed = await importer.RunAsync(prepared.JobId, source, Ct);
+
+        Assert.True(completed.IsReconciled);
+        Assert.Equal(2, completed.ExecutionIssues);
+        await using var verify = database.CreateDbContext();
+        var documents = await verify.Documents.Include(document => document.Type)
+            .Include(document => document.Pages).Include(document => document.Assets)
+            .OrderBy(document => document.SourceItemId).ToListAsync(Ct);
+        Assert.Equal("Synthetic type", documents[0].Type?.Name);
+        Assert.Null(documents[1].Type);
+        Assert.All(documents, document =>
+        {
+            Assert.StartsWith("Kenny title ", document.Title, StringComparison.Ordinal);
+            Assert.Equal("Kenny summary", document.Summary);
+            Assert.Single(document.Pages);
+            Assert.Equal(3, document.Assets.Count);
+        });
     }
 
     [Fact]
@@ -513,6 +579,7 @@ public sealed class PaperlessImportTests
     {
         public int Calls { get; private set; }
         public string? Problem { get; set; }
+        public bool UseAiDocumentType { get; set; } = true;
 
         public Task<PaperlessImportEnrichment> EnrichAsync(
             PaperlessImportJob job,
@@ -522,7 +589,7 @@ public sealed class PaperlessImportTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             Calls++;
-            if (Problem is { } problem)
+            if (Problem is { } problem and not "metadata-needs-review")
                 return Task.FromResult(new PaperlessImportEnrichment { Problem = problem });
             return Task.FromResult(new PaperlessImportEnrichment
             {
@@ -536,6 +603,9 @@ public sealed class PaperlessImportTests
                     new(1, 1, [new DocumentDetails.PageText(PageTextEngine.Tesseract, "Synthetic Kenny OCR")]),
                 ],
                 ArchivePdf = new MemoryStream("synthetic Kenny derivative"u8.ToArray(), writable: false),
+                Previews = [new MemoryStream("synthetic Kenny preview"u8.ToArray(), writable: false)],
+                Problem = Problem,
+                UseAiDocumentType = UseAiDocumentType,
             });
         }
 

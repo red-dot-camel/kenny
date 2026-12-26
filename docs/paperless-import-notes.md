@@ -136,6 +136,12 @@ In opt-in AI-refresh mode, private OCR and reply files are reused after interrup
 after the checkpoint commits. If filing committed first, replay checks the retained source,
 original, tags and fields without repeating paid requests.
 
+When generated metadata needs human review, AI mode records a non-blocking
+`metadata-needs-review` execution issue. Verified core values and the AI summary, OCR, PDF and
+previews are retained; only an unsafe field falls back to the exact Paperless value. Imported tags
+and supported fields remain exact, and the run continues unattended. Operational failures and the
+daily spending limit still fail or pause the run.
+
 A trashed document keeps its source key. [Garbage collection](design.md#trash-and-garbage-collection)
 marks removed keys `PermanentlyDeleted`; replay never refiles them. The
 [result](../src/Kenny.Core/Paperless/PaperlessImportResult.cs) counts them separately from filed
