@@ -10,6 +10,9 @@ public sealed class AiTaskEmbeddings(
     Spending spending,
     IOptionsMonitor<KennyOptions> options)
 {
+    /// <summary>Whether embedding requests are enabled for the current top-level AI provider.</summary>
+    public bool Enabled => AiProvider.Enabled(options.CurrentValue.Ai.Provider);
+
     /// <summary>The active generator's default model, used to keep stored and query embeddings compatible.</summary>
     public string Model =>
         generator.GetService<EmbeddingGeneratorMetadata>()?.DefaultModelId
@@ -23,6 +26,8 @@ public sealed class AiTaskEmbeddings(
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(source);
+        if (!Enabled)
+            return new([], EmbeddingFailure.Unavailable);
         if (values.Count == 0)
             return new([], EmbeddingFailure.Unavailable);
 

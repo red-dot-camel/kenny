@@ -19,6 +19,23 @@ public sealed class KennyOptionsValidatorTests
     }
 
     [Fact]
+    public void No_ai_mode_needs_no_provider_configuration()
+    {
+        var options = Valid();
+        options.Ai.Provider = AiProvider.None;
+        options.Ai.KeyFile = "";
+        options.Ai.Url = "";
+        options.Ai.Model = "";
+        options.Ai.DailyLimitUsd = -1;
+        options.Ai.Embeddings.Provider = "";
+        options.Ai.Embeddings.Model = "";
+        options.Ai.Embeddings.Dimensions = 0;
+        options.Ai.Embeddings.PricePerMillionUsd = 0;
+
+        Assert.Empty(KennyOptionsValidator.Check(options));
+    }
+
+    [Fact]
     public void Retention_above_a_year_and_a_daily_limit_above_1000_dollars_are_refused()
     {
         var options = Valid();

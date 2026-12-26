@@ -1,6 +1,8 @@
 @page "/maintenance"
 @rendermode InteractiveServer
 @inject MaintenanceSessionService Sessions
+@inject IOptions<KennyOptions> Options
+@inject NavigationManager Navigation
 
 <PageTitle>@Text["Maintenance.Title"] – Kenny</PageTitle>
 
@@ -218,6 +220,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        if (!AiProvider.Enabled(Options.Value.Ai.Provider))
+        {
+            Navigation.NavigateTo("");
+            return;
+        }
         var caller = await CallerAsync();
         _session = await Sessions.LatestAsync(caller, CancellationToken.None);
         _loaded = true;

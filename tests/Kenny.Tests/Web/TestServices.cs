@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Kenny.Core.Configuration;
 using Kenny.Core.Maintenance;
 using Kenny.Web;
 using Kenny.Web.Components;
@@ -18,6 +19,7 @@ public static class TestServices
         services.TryAddSingleton<OperationGate>();
         services.TryAddSingleton<ResetNotifications>();
         services.TryAddScoped<ResetCircuit>();
+        services.AddOptions<KennyOptions>();
         return services;
     }
 

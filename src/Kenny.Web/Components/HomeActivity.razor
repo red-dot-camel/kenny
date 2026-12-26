@@ -1,11 +1,12 @@
 @rendermode InteractiveServer
 @inherits InboxObserver
+@inject IOptions<KennyOptions> Options
 
 @if (Snapshot is { } snapshot)
 {
     var scanning = snapshot.Working.Count(job => job.State == JobState.Scanning);
     var processing = snapshot.Working.Count - scanning;
-    var limited = snapshot.Ready.Concat(snapshot.Working).Concat(snapshot.Recovery)
+    var limited = AiEnabled && snapshot.Ready.Concat(snapshot.Working).Concat(snapshot.Recovery)
         .Any(job => job.MistralProblem == MistralOcrProblem.DailyLimit || job.AnalysisProblem == AnalysisProblem.DailyLimit);
     @if (snapshot.Ready.Count + snapshot.Working.Count + snapshot.Recovery.Count > 0 || limited)
     {
@@ -14,6 +15,10 @@
             @if (snapshot.Ready.Count > 0)
             {
                 <span class="font-semibold">@Text.Format(snapshot.Ready.Count == 1 ? "HomeActivity.ReadyOne" : "HomeActivity.ReadyMany", snapshot.Ready.Count)</span>
+            }
+
+            @code {
+                bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
             }
             @if (processing > 0)
             {

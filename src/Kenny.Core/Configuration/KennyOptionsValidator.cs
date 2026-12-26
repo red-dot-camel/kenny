@@ -42,21 +42,22 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         if (remoteOcr && ocr.Provider == OcrEngine.Compare && !ocr.RetentionConfirmed && !ocr.TestDocumentsOnly)
             errors.Add("Kenny:Ocr:Provider 'Compare' without confirmed retention needs Kenny:Ocr:TestDocumentsOnly=true.");
 
-        if (options.Ai.Provider != "Mistral")
+        var aiEnabled = AiProvider.Enabled(options.Ai.Provider);
+        if (options.Ai.Provider is not (AiProvider.None or AiProvider.Mistral))
             errors.Add($"Kenny:Ai:Provider '{options.Ai.Provider}' is not registered.");
-        if (options.Ai.Embeddings.Provider != "Mistral")
+        if (aiEnabled && options.Ai.Embeddings.Provider != AiProvider.Mistral)
             errors.Add($"Kenny:Ai:Embeddings:Provider '{options.Ai.Embeddings.Provider}' is not registered.");
-        if (options.Ai.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
+        if (aiEnabled && options.Ai.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
             errors.Add($"Kenny:Ai:DailyLimitUsd must be between 0 and {MaxDailyLimitUsd}.");
         if (ocr.PricePerPageUsd <= 0 && remoteOcr)
             errors.Add("Kenny:Ocr:PricePerPageUsd must be positive, so the spending limits work.");
-        if (string.IsNullOrWhiteSpace(options.Ai.Embeddings.Model))
+        if (aiEnabled && string.IsNullOrWhiteSpace(options.Ai.Embeddings.Model))
             errors.Add("Kenny:Ai:Embeddings:Model is required.");
-        if (options.Ai.Embeddings.Dimensions != 1024)
+        if (aiEnabled && options.Ai.Embeddings.Dimensions != 1024)
             errors.Add("Kenny:Ai:Embeddings:Dimensions must be 1024.");
-        if (options.Ai.Embeddings.PricePerMillionUsd <= 0)
+        if (aiEnabled && options.Ai.Embeddings.PricePerMillionUsd <= 0)
             errors.Add("Kenny:Ai:Embeddings:PricePerMillionUsd must be positive, so the spending limits work.");
-        if (!IsHttpUrl(options.Ai.Url))
+        if (aiEnabled && !IsHttpUrl(options.Ai.Url))
             errors.Add("Kenny:Ai:Url must be an absolute http or https address.");
         if (remoteOcr && !IsHttpUrl(ocr.Url))
             errors.Add("Kenny:Ocr:Url must be an absolute http or https address.");

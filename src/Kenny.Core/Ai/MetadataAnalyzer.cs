@@ -64,6 +64,8 @@ public sealed partial class MetadataAnalyzer(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ocrText);
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return new AnalysisResult(null, AnalysisProblem.Disabled, ChatUsage.None, 0, 0);
         var task = await tasks.StartAsync(
             new AiTaskDefinition(TaskName, source, MetadataPrompt.Version, CheckVersion),
             cancellationToken).ConfigureAwait(false);

@@ -36,6 +36,8 @@ public sealed partial class PaperlessImportEnricher(
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(original);
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return new() { Problem = "ai-disabled" };
         if (original.MediaType is not ("application/pdf" or "image/jpeg" or "image/png"))
             return new() { Problem = "unsupported-media-type" };
 

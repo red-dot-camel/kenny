@@ -192,7 +192,11 @@ else
                     <p class="min-w-0"><strong>@Text["Job.DecisionNeeded"]</strong> @_proposal.Reply.Decision</p>
                 </div>
             }
-            @if (_job.AnalysisProblem is { } analysisProblem)
+            @if (_job.AnalysisProblem == AnalysisProblem.Disabled)
+            {
+                <p class="alert alert-info" role="status">@Text["AnalysisProblem.Disabled"] @Text["Job.FillByHand"]</p>
+            }
+            else if (_job.AnalysisProblem is { } analysisProblem)
             {
                 <p class="alert alert-problem" role="alert">@Text.For(analysisProblem) @Text["Job.FillByHand"]</p>
             }
@@ -245,7 +249,7 @@ else
                             DocumentTypes="DocumentTypes.All" TagVocabulary="TagVocabulary" FieldHint="FieldHint"
                             HeldBackFor="HeldBackFor" TagChecks="TagChecks" Changed="SaveDraftAsync" UseSuggestion="TakeOverAsync">
                 <TagStatus>
-                    @if (_proposal is not null)
+                    @if (AiEnabled && _proposal is not null)
                     {
                         <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-500" data-tag-status aria-live="polite">
                             @if (Runner.IsTagging(Id))
@@ -284,7 +288,7 @@ else
             <div class="sticky bottom-0 -mx-5 mt-6 -mb-5 grid grid-cols-1 gap-3 rounded-b-2xl border-t border-cream-200 bg-white/95 px-5 py-4 backdrop-blur md:-mx-7 md:-mb-7 md:px-7 @@xs:grid-cols-2 @@2xl:grid-cols-3">
                 <button class="btn btn-primary min-h-11 @@xs:col-span-2 @@2xl:col-span-1" disabled="@(!CanAccept || _advancing)" @onclick="AcceptAndNextAsync"
                         aria-keyshortcuts="Control+Enter" title="@Text["Job.AcceptNextTitle"]">@(_queue?.NextId is null ? Text["Common.Accept"] : Text["Job.AcceptNext"])</button>
-                @if (_confirmAnalyse)
+                @if (AiEnabled && _confirmAnalyse)
                 {
                     <span class="col-span-full flex flex-wrap items-center gap-2 rounded-xl bg-honey-100 px-3 py-1.5 text-honey-800">
                         @Text["Job.AnalyseAgainConfirm"]
@@ -292,7 +296,7 @@ else
                         <button class="btn btn-small" @onclick="() => _confirmAnalyse = false">@Text["Common.Keep"]</button>
                     </span>
                 }
-                else
+                else if (AiEnabled)
                 {
                     <button class="btn min-h-11" @onclick="() => _confirmAnalyse = true">@Text["Job.AnalyseAgain"]</button>
                 }
@@ -462,6 +466,8 @@ else
         && Options.CurrentValue.Presets.Any(p => string.Equals(p.Id, _job?.Preset, StringComparison.OrdinalIgnoreCase));
 
     bool ScanControlsDisabled => _captureCommand || _confirmCancel || _job?.Scanning == true;
+
+    bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
 
     string Source(CapturedPage page) => $"jobs/{Id}/pages/{page.Number}?v={page.Version}";
 

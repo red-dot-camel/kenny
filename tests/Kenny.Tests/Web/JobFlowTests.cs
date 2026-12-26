@@ -79,6 +79,29 @@ public sealed partial class JobFlowTests
     }
 
     [Fact]
+    public async Task No_ai_review_keeps_manual_metadata_and_hides_ai_actions()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(Settings)
+        {
+            ["Kenny:Ai:Provider"] = AiProvider.None,
+            ["Kenny:Ai:KeyFile"] = "",
+        });
+        var id = await SeedJobAsync(app, JobState.Review, new ReviewDraft());
+        await app.Services.GetRequiredService<JobStore>()
+            .UpdateAsync(id, job => job.AnalysisProblem = AnalysisProblem.Disabled, Ct);
+        using var context = new BunitContext();
+        var page = RenderReviewPage(context, app, id);
+
+        page.WaitForAssertion(() =>
+        {
+            Assert.NotEmpty(page.FindAll("#title"));
+            Assert.Contains("AI is disabled for this Kenny.", page.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("Analyse again", page.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("Suggest tags", page.Markup, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public async Task A_failed_tagging_is_shown_and_repeating_it_fills_the_draft_but_never_restores_a_removed_tag()
     {
         using var mistral = new MistralMock();
@@ -152,6 +175,7 @@ public sealed partial class JobFlowTests
         context.Services.AddSingleton(app.Services.GetRequiredService<ReviewNavigator>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobProcessor>());
         context.Services.AddSingleton(app.Services.GetRequiredService<IOptions<KennyOptions>>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<IOptionsMonitor<KennyOptions>>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
         var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));

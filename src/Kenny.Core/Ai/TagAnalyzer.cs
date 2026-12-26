@@ -39,6 +39,8 @@ public sealed partial class TagAnalyzer(
         ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
         ArgumentNullException.ThrowIfNull(ocrText);
         ArgumentNullException.ThrowIfNull(proposal);
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return new(null, AnalysisProblem.Disabled, ChatUsage.None, 0, 0);
         var candidates = TaggingPrompt.Candidates(await tags.CatalogForJobAsync(jobId, cancellationToken).ConfigureAwait(false));
         return await AnalyseAsync(
             AiTaskSource.ForJob(jobId), TaskName, candidates, ocrText, proposal,
@@ -55,6 +57,8 @@ public sealed partial class TagAnalyzer(
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(definition);
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return Task.FromResult(new TagAnalysisResult(null, AnalysisProblem.Disabled, ChatUsage.None, 0, 0));
         return AnalyseAsync(
             source, TrialTaskName, [definition with { Mode = TagMode.Prefill }], ocrText, proposal,
             TrialTokenLimit, LargerTrialTokenLimit, cancellationToken);
@@ -72,6 +76,8 @@ public sealed partial class TagAnalyzer(
     {
         ArgumentNullException.ThrowIfNull(ocrText);
         ArgumentNullException.ThrowIfNull(proposal);
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return new(null, AnalysisProblem.Disabled, ChatUsage.None, 0, 0);
         var task = await tasks.StartAsync(
             new AiTaskDefinition(taskName, source, TaggingPrompt.Version, CheckVersion),
             cancellationToken).ConfigureAwait(false);
