@@ -160,6 +160,7 @@ public sealed class ResearchTests
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(workspace);
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
@@ -263,6 +264,7 @@ public sealed class ResearchTests
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(workspace);
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         context.Services.AddOptions<KennyOptions>();
         context.Services.AddSingleton<DateDisplay>();
@@ -309,6 +311,83 @@ public sealed class ResearchTests
         Assert.Null((await after.Documents.SingleAsync(d => d.Id == own.Id, Ct)).TrashedAt);
     }
 
+    [Fact]
+    public async Task Visibility_changes_only_an_exact_all_owned_selection()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var own = new Document
+        {
+            OwnerId = 42,
+            Source = "synthetic-web",
+            SourceItemId = "visibility-own",
+            Title = "Synthetic visibility owner",
+        };
+        var shared = new Document
+        {
+            OwnerId = 43,
+            Source = "synthetic-web",
+            SourceItemId = "visibility-shared",
+            Title = "Synthetic visibility shared",
+            HouseholdVisible = true,
+        };
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.AddRange(
+                new Account
+                {
+                    Id = 42,
+                    Username = TestUser.Username,
+                    NormalizedUsername = "TESTER",
+                    DisplayName = "Test User",
+                    IsAdmin = true,
+                    SecurityStamp = "test",
+                },
+                new Account
+                {
+                    Id = 43,
+                    Username = "other",
+                    NormalizedUsername = "OTHER",
+                    DisplayName = "Other",
+                    SecurityStamp = "other",
+                });
+            db.Documents.AddRange(own, shared);
+            await db.SaveChangesAsync(Ct);
+        }
+        var workspace = app.Services.GetRequiredService<ResearchWorkspaceService>();
+        await workspace.SaveAsync(new() { SelectedIds = [own.Id, shared.Id] }, caller, Ct);
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(workspace);
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
+        context.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+        var page = context.Render<ResearchPage>(p => p.AddCascadingValue(
+            Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)))));
+        page.WaitForAssertion(() => Assert.Contains("2 selected", page.Markup, StringComparison.Ordinal));
+
+        await page.FindAll("button").Single(button => button.TextContent == "Change visibility…").ClickAsync();
+        var dialog = page.Find("[data-visibility-modal]");
+        Assert.Contains("Only the owner can change document visibility", dialog.TextContent, StringComparison.Ordinal);
+        Assert.All(dialog.QuerySelectorAll("button"), button =>
+        {
+            if (button.TextContent is "Private" or "Household visible")
+                Assert.True(button.HasAttribute("disabled"));
+        });
+        await page.FindAll("button").Single(button => button.TextContent == "Cancel").ClickAsync();
+        await page.Find("input[aria-label='Select Synthetic visibility shared']").ChangeAsync(false);
+        await page.FindAll("button").Single(button => button.TextContent == "Change visibility…").ClickAsync();
+        await page.FindAll("[data-visibility-modal] button")
+            .Single(button => button.TextContent == "Household visible").ClickAsync();
+
+        page.WaitForAssertion(() => Assert.Contains("Visibility changed for 1 selected documents.", page.Markup,
+            StringComparison.Ordinal));
+        await using var verify = await databases.CreateDbContextAsync(Ct);
+        Assert.True((await verify.Documents.SingleAsync(d => d.Id == own.Id, Ct)).HouseholdVisible);
+        Assert.True((await verify.Documents.SingleAsync(d => d.Id == shared.Id, Ct)).HouseholdVisible);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -347,6 +426,7 @@ public sealed class ResearchTests
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(workspace);
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton<TimeProvider>(TimeProvider.System);
         context.Services.AddOptions<KennyOptions>();
         context.Services.AddSingleton<DateDisplay>();
@@ -431,6 +511,7 @@ public sealed class ResearchTests
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(workspace);
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));

@@ -22,8 +22,8 @@ Wo die Texterkennung stattfindet, ändert nichts an den anderen Anfragen. Frag d
 ## Wer was sehen kann
 
 - Für alles außer der Anmeldeseite ist eine Anmeldung nötig. Das Abmelden beendet die Sitzung.
-- Posteingang, Scanner, Tags und Einstellungen werden geteilt. Abgelegte Dokumente sind *Privat* für ihren Besitzer, solange sie nicht *Im Haushalt sichtbar* sind. Administratoren können die privaten Dokumente anderer nicht lesen, aber ein [Export](help:export-import) enthält die Dokumente aller Konten.
-- Nur der Besitzer kann ein Dokument in den [Papierkorb](help:delete-and-trash) legen.
+- Posteingang, Scanner, Tags und Einstellungen werden geteilt. Neu abgelegte Scans, Uploads und exakte Paperless-Importe sind standardmäßig *Im Haushalt sichtbar*; der Besitzer kann ein einzelnes neues Dokument ausdrücklich *Privat* anlegen. Administratoren können die privaten Dokumente anderer nicht lesen, aber ein [Export](help:export-import) enthält die Dokumente aller Konten.
+- Nur der Besitzer kann die Sichtbarkeit ändern oder ein Dokument in den [Papierkorb](help:delete-and-trash) legen. Die separate Entwicklungsmigration kann nach einer getippten Administratorbestätigung jedes aktuelle Dokument im Haushalt sichtbar machen.
 
 ## Dein Browser
 

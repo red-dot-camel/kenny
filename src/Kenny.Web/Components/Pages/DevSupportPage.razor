@@ -4,6 +4,7 @@
 @inherits ComponentBase
 @inject DevPaperlessImport Import
 @inject DevelopmentReset Reset
+@inject DocumentVisibilityMigration VisibilityMigration
 @inject OperationGate Gate
 @inject ResetCircuit ResetCircuit
 @inject IOptions<KennyOptions> Options
@@ -60,17 +61,34 @@
             }
         </section>
         <section class="card max-w-3xl">
-            <h2>@Text["DevSupport.ResetHeading"]</h2>
-            <p class="mt-4">@Text["DevSupport.ResetIntro"]</p>
-            <p class="mt-2">@Text["DevSupport.ResetHint"]</p>
-            <label class="mt-4 block" for="reset-confirmation">@Text["DevSupport.Confirmation"]</label>
-            <input id="reset-confirmation" class="input mt-2" @bind="_confirmation" />
-            <button type="button" class="btn mt-4" @onclick="ResetAsync"
-                    disabled="@(_busy || _confirmation != "DELETE DOCUMENTS")">@Text["DevSupport.Delete"]</button>
-            @if (_resetResult is { } resetResult)
-            {
-                <p class="alert mt-4" role="status">@ResetStatus(resetResult)</p>
-            }
+            <div class="grid gap-8 md:grid-cols-2">
+                <div>
+                    <h2>@Text["DevSupport.VisibilityHeading"]</h2>
+                    <p class="mt-4">@Text["DevSupport.VisibilityIntro"]</p>
+                    <p class="alert alert-problem mt-3">@Text["DevSupport.VisibilityWarning"]</p>
+                    <label class="mt-4 block" for="visibility-confirmation">@Text["DevSupport.VisibilityConfirmation"]</label>
+                    <input id="visibility-confirmation" class="input mt-2" @bind="_visibilityConfirmation" />
+                    <button type="button" class="btn mt-4" @onclick="MakeHouseholdVisibleAsync"
+                            disabled="@(_busy || _visibilityConfirmation != "HOUSEHOLD VISIBLE")">@Text["DevSupport.MakeHouseholdVisible"]</button>
+                    @if (_visibilityResult is { } visibilityResult)
+                    {
+                        <p class="alert mt-4" role="status">@VisibilityMigrationStatus(visibilityResult)</p>
+                    }
+                </div>
+                <div>
+                    <h2>@Text["DevSupport.ResetHeading"]</h2>
+                    <p class="mt-4">@Text["DevSupport.ResetIntro"]</p>
+                    <p class="mt-2">@Text["DevSupport.ResetHint"]</p>
+                    <label class="mt-4 block" for="reset-confirmation">@Text["DevSupport.Confirmation"]</label>
+                    <input id="reset-confirmation" class="input mt-2" @bind="_confirmation" />
+                    <button type="button" class="btn mt-4" @onclick="ResetAsync"
+                            disabled="@(_busy || _confirmation != "DELETE DOCUMENTS")">@Text["DevSupport.Delete"]</button>
+                    @if (_resetResult is { } resetResult)
+                    {
+                        <p class="alert mt-4" role="status">@ResetStatus(resetResult)</p>
+                    }
+                </div>
+            </div>
         </section>
     </div>
 </div>
@@ -83,7 +101,9 @@
     bool _busy;
     bool _aiRefresh;
     ResetResult? _resetResult;
+    DocumentVisibilityMigrationResult? _visibilityResult;
     string _confirmation = "";
+    string _visibilityConfirmation = "";
 
     bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
 
@@ -109,6 +129,14 @@
         ResetResult.Busy => Text["DevSupport.ResetBusy"],
         ResetResult.Refused => Text["DevSupport.ResetRefused"],
         _ => Text["DevSupport.ResetFailed"],
+    };
+
+    string VisibilityMigrationStatus(DocumentVisibilityMigrationResult result) => result.Status switch
+    {
+        DocumentVisibilityMigrationStatus.Succeeded => Text.Format("DevSupport.VisibilityComplete", result.Changed, result.Documents),
+        DocumentVisibilityMigrationStatus.Busy => Text["DevSupport.VisibilityBusy"],
+        DocumentVisibilityMigrationStatus.Refused => Text["DevSupport.VisibilityRefused"],
+        _ => Text["DevSupport.VisibilityFailed"],
     };
 
     protected override async Task OnInitializedAsync()
@@ -176,6 +204,25 @@
                 _status = new(DevPaperlessImportState.Idle);
                 _confirmation = "";
             }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    async Task MakeHouseholdVisibleAsync()
+    {
+        if (_busy || ResetCircuit.IsStale)
+            return;
+        _busy = true;
+        _visibilityResult = null;
+        try
+        {
+            _visibilityResult = await VisibilityMigration.RunAsync(
+                await UserAsync(), _visibilityConfirmation, CancellationToken.None);
+            if (_visibilityResult.Status == DocumentVisibilityMigrationStatus.Succeeded)
+                _visibilityConfirmation = "";
         }
         finally
         {

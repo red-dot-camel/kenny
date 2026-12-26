@@ -285,6 +285,15 @@ else
                     }
                 </ul>
             }
+            <fieldset class="mt-6">
+                <label class="font-semibold" for="job-visibility">@Text["Job.Visibility"]</label>
+                <p class="muted mt-1 text-sm" id="job-visibility-hint">@Text["Job.VisibilityHint"]</p>
+                <select id="job-visibility" class="input mt-2" value="@draft.HouseholdVisible.ToString().ToLowerInvariant()"
+                        aria-describedby="job-visibility-hint" disabled="@_advancing" @onchange="ChangeVisibilityAsync">
+                    <option value="true">@Text["ArchiveDocument.HouseholdVisible"]</option>
+                    <option value="false">@Text["ArchiveDocument.Private"]</option>
+                </select>
+            </fieldset>
             <div class="sticky bottom-0 -mx-5 mt-6 -mb-5 grid grid-cols-1 gap-3 rounded-b-2xl border-t border-cream-200 bg-white/95 px-5 py-4 backdrop-blur md:-mx-7 md:-mb-7 md:px-7 @@xs:grid-cols-2 @@2xl:grid-cols-3">
                 <button class="btn btn-primary min-h-11 @@xs:col-span-2 @@2xl:col-span-1" disabled="@(!CanAccept || _advancing)" @onclick="AcceptAndNextAsync"
                         aria-keyshortcuts="Control+Enter" title="@Text["Job.AcceptNextTitle"]">@(_queue?.NextId is null ? Text["Common.Accept"] : Text["Job.AcceptNext"])</button>
@@ -621,6 +630,14 @@ else
 
     // Tracked so a queue action waits for an edit's save that is still running.
     Task<bool> SaveDraftAsync() => _pendingSave = SaveDraftCoreAsync();
+
+    async Task ChangeVisibilityAsync(ChangeEventArgs args)
+    {
+        if (_draft is null || !bool.TryParse(args.Value?.ToString(), out var householdVisible))
+            return;
+        _draft.HouseholdVisible = householdVisible;
+        await SaveDraftAsync();
+    }
 
     async Task FlushDraftAsync()
     {

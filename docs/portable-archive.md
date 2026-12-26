@@ -49,7 +49,7 @@ Kenny checks this first and always leaves 1 GiB free.
 | Searchable PDFs, page previews | Yes: making them again would need OCR |
 | Documents | ID, owner, visibility, title, summary, date, correspondent, type, tags, custom fields, source key, filing and review times, trash, revision |
 | Recognized text | Every page and engine |
-| History | Corrections with the values before and after, evidence of the review, sources of permanently deleted documents |
+| History | Corrections with the values and optional visibility before and after, evidence of the review, sources of permanently deleted documents |
 | Tags, fields, types, correspondents | With tag rules, subjects and their order |
 | Scans and uploads | Every job with its pages, recognized text, AI reply and unfinished review |
 | Paperless import | Plan, state of each item and issues, so nothing is imported twice |
@@ -109,6 +109,8 @@ jq -r 'select(.documentId == "<id>") | .text' data/page-texts.ndjson
 - Enumerations are English names in PascalCase.
 - Numeric IDs (accounts, vocabulary, AI tasks) are valid within one archive. UUIDs and the 32-digit job IDs are global.
 - Files are named only in `assets[].file` and `originalFile`, as paths inside the archive.
+- A correction snapshot's `householdVisible` member is optional for compatibility. Older snapshots omit it; newer
+  snapshots preserve whether a metadata or visibility correction occurred before or after household visibility.
 
 ### `manifest.json`
 

@@ -75,6 +75,11 @@ document under source key `scan`, the job ID and part 1. It includes reviewed va
 page-linked text, originals, previews and the archive PDF. The document commits before the job
 moves to `Done` with its document ID. A filing failure leaves the review and files intact for retry.
 Job and document both record reviewer and acceptance time independently of filing time.
+The review draft persists `householdVisible`, defaulting to `true`. Scans, uploads and exact
+Paperless imports therefore file household-visible documents unless the filing user explicitly chooses
+private for an individual review. Done-job backfill reads the same draft shape, so old drafts without the
+member use the household-visible default. Portable archive restore is different: it copies the recorded
+visibility value directly and never applies a filing default.
 Older accepted jobs use the [backfill](#done-job-backfill). `RemovePaperlessUpload` dropped upload
 columns and returned uploading, finishing or failed-upload jobs to `Review`.
 
@@ -139,7 +144,7 @@ D8 opens `/archive/{document-id}` independently of a source job. The preview reu
 
 `DocumentEditor` is the only metadata mutation path. The browser submits the revision it opened, while the service rechecks the account and document under a serializable PostgreSQL transaction. A stale revision returns a conflict rather than overwriting another browser. Validation resolves existing vocabulary or adds a newly entered correspondent, type or tag, and writes custom fields in their definition's native type.
 
-*Save changes* (also <kbd>Ctrl</kbd>+<kbd>S</kbd> or <kbd>⌘</kbd>+<kbd>S</kbd>) changes metadata only and is enabled only for actual edits. *Discard* restores the loaded values; leaving with unsaved edits asks for confirmation. A new `document_corrections` row stores the monotonically increasing revision, account and display name, UTC time, and complete before/after metadata snapshots as `jsonb`. The page shows that history. Assets, page text, page mappings, source keys and job links are never part of the correction update; originals remain immutable in the blob store and are read through their exact SHA-256. If the values are unchanged, there is no history row. Deleting is the separate [trash](#trash-and-garbage-collection), and no correction deletes a job or its folder.
+*Save changes* (also <kbd>Ctrl</kbd>+<kbd>S</kbd> or <kbd>⌘</kbd>+<kbd>S</kbd>) changes metadata only and is enabled only for actual edits. *Discard* restores the loaded values; leaving with unsaved edits asks for confirmation. A new `document_corrections` row stores the monotonically increasing revision, account and display name, UTC time, and complete before/after snapshots as `jsonb`. Snapshots include an optional visibility value for visibility and later metadata history. The page shows that history. Assets, page text, page mappings, source keys and job links are never part of the correction update; originals remain immutable in the blob store and are read through their exact SHA-256. If the values are unchanged, there is no history row. Deleting is the separate [trash](#trash-and-garbage-collection), and no correction deletes a job or its folder.
 
 ## Classic archive search
 
@@ -164,10 +169,11 @@ Results use the same current-account, enabled-account, security-stamp and owner/
 
 Grid cards use lazily loaded JPEG thumbnails bounded by 240 × 320 pixels, not full-size previews. The selected preview remains the one with the lowest asset ID; documents without a preview show a placeholder. Each thumbnail request checks the current account and document access with an asset-only database query and responds `private, no-store`. A bounded background worker warms existing previews at startup and new previews after filing; a periodic sweep retries missed work. A request can generate a missing thumbnail without waiting for the sweep, and concurrent generation is limited. The full archive preview and original routes retain their existing content and cache policy.
 
-The page has three actions, all generated from the persisted selection rather than a caller-supplied ID list:
+The page has four actions, all generated from the persisted selection rather than a caller-supplied ID list:
 
 - **Export selection** returns versioned JSON with exactly the selected visible archive records, metadata, typed fields, stable page/text references and asset hashes. It contains the available page text but no private filesystem paths, and the response is private and non-cacheable.
 - **Download originals** returns one non-cacheable ZIP containing every original asset for exactly those selected documents. A selected document without an original is an explicit failure rather than a partial archive.
+- **Change visibility…** offers Private and Household visible. It locks the persisted workspace and all selected documents, rechecks the complete selection, current account and revisions, and refuses the whole operation if any document is not owned by the caller. Only rows whose value changes get a revision and audit entry; all changes commit once.
 - **Delete…** opens a dialog that names the number of selected documents and moves them to the [trash](#trash-and-garbage-collection), or cancels. It offers no permanent deletion. If the move is refused, the dialog closes, the selection refreshes, and the page explains why. To try again, reopen the dialog and confirm the current selection.
 
 Export and download add no permanent tags and change no document metadata. The generated files stay outside the archive and are not retained by Kenny after the response.
@@ -851,6 +857,8 @@ and owner resumes checkpoints without duplicates.
 Exact mode is the default: supported metadata is mapped into Kenny, and the covered source metadata, including
 document-wide text, notes and unsupported custom-field values, is also retained with each document. The optional AI
 mode first reruns Kenny OCR from each PDF, JPEG or PNG original. It then uses the normal metadata prompt and local
+New exact and AI-imported documents are household-visible. Portable restore does not use this default: it restores
+the exact archived visibility and supports the later owner or Development visibility actions. It then uses the normal metadata prompt and local
 checks to refresh title, summary, date, correspondent and document type automatically. Every core field is handled
 independently: verified AI values are used, while an unsafe value falls back to the original Paperless value. Kenny
 records the review requirement and continues, keeping OCR PDF, page text and previews as well as exact imported tags
@@ -871,6 +879,14 @@ coverage but not yet a real development-export rehearsal. Setup, permissions and
 ## Development document reset
 
 **Settings → Development can irreversibly wipe data in any environment, including production.**
+
+Beside reset, **Make all documents household visible** is a separate typed-confirmation migration. It requires
+`HOUSEHOLD VISIBLE`, takes the operation gate, rechecks a current administrator under the database transaction and
+locks every document. Active and trashed documents are included. Only private documents receive the household
+visibility flag, a new revision and a correction-history audit row; the action reports total and changed counts.
+Ownership, metadata, document bytes and OCR text are untouched. It is atomic and reports Busy rather than running
+alongside scans, uploads, import, reset or other ordinary work.
+
 This is an administrator action with typed confirmation, not an upgrade procedure. Kenny stays
 running and confirms completion. It clears the current PostgreSQL schema's application
 tables, including settings, correction rules, AI provenance and spending history, as well as job folders and archive

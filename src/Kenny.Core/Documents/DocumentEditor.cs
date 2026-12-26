@@ -272,7 +272,7 @@ public sealed class DocumentEditor(
         return new(problems, date, fields);
     }
 
-    static DocumentMetadataSnapshot Snapshot(Document document) =>
+    internal static DocumentMetadataSnapshot Snapshot(Document document) =>
         new(
             document.Title,
             document.Summary,
@@ -281,7 +281,8 @@ public sealed class DocumentEditor(
             document.Type?.Name,
             document.Tags.Select(t => t.Name).Order(StringComparer.Ordinal).ToArray(),
             document.Fields.OrderBy(f => f.Field.Name).ThenBy(f => f.FieldId)
-                .Select(f => new DocumentMetadataSnapshot.Field(f.FieldId, f.Field.Name, f.Kind, Display(f))).ToArray());
+                .Select(f => new DocumentMetadataSnapshot.Field(f.FieldId, f.Field.Name, f.Kind, Display(f))).ToArray(),
+            document.HouseholdVisible);
 
     static string Display(DocumentDetails.Field field)
     {

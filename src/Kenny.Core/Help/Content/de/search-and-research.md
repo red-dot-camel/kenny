@@ -21,6 +21,7 @@ Hake Dokumente an oder nutze *Diese Seite auswählen*. Wähle dann eine Aktion:
 
 - **Auswahl exportieren** lädt die Angaben der ausgewählten Dokumente als Datendatei herunter.
 - **Originale herunterladen** lädt die Originaldateien der Auswahl als ZIP-Datei herunter.
+- **Sichtbarkeit ändern…** macht jedes ausgewählte Dokument privat oder im Haushalt sichtbar. Die gesamte Auswahl muss dir gehören; gehört ein Dokument jemand anderem oder wurde es nach dem Laden geändert, wird nichts geändert.
 - **Löschen…** verschiebt die Auswahl in den [Papierkorb](help:delete-and-trash). Nichts wird gelöscht.
 - **Frag Kenny** beantwortet Fragen zur Auswahl; siehe [Frag Kenny](help:ask-kenny).
 

@@ -64,7 +64,10 @@ The name *Development* does not restrict that reset to a development environment
 
 The inbox and job files require sign-in but are shared. For filed content,
 [DocumentReader](../../src/Kenny.Core/Documents/DocumentReader.cs) checks the current enabled
-account, security stamp and owner or household visibility. Documents default to private.
+account, security stamp and owner or household visibility. Newly filed scans, uploads and Paperless imports default
+to household visibility; the reviewer can explicitly file an individual new document as private. Portable restore
+uses the archived value unchanged. Only the owner can later change normal document visibility. An administrator-only
+Development migration can broaden every current document, including trashed documents, after typed confirmation.
 Being an administrator grants no read override in Kenny, with one deliberate exception:
 an [export](#exports) contains the documents of every account. Missing, inaccessible and trashed documents
 are indistinguishable to the reader. Apply this scope to assets, search, research selections
@@ -74,7 +77,9 @@ Private job folders contain source pages, working text, provider replies and rev
 Acceptance retains the job and stores reviewed metadata, text and evidence in PostgreSQL with
 references to [immutable archive assets](../design.md#archive-blob-storage). Discarding a job
 does not delete an uploaded original from the blob store. Only document owners can trash or
-restore; [permanent collection](../design.md#trash-and-garbage-collection) is separate.
+restore; [permanent collection](../design.md#trash-and-garbage-collection) is separate. Visibility mutations use the
+same owner boundary, increment the document revision and write an actor/action/time before/after record without
+changing metadata, ownership, bytes or OCR text.
 Copies may remain in other jobs, shared blobs, exports and backups.
 
 ## Exports

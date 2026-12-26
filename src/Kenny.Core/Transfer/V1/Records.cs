@@ -236,6 +236,7 @@ internal sealed record CorrectionRecord
 
 internal sealed record MetadataRecord
 {
+    public bool? HouseholdVisible { get; init; }
     public required string Title { get; init; }
     public required string Summary { get; init; }
     public DateOnly? DocumentDate { get; init; }

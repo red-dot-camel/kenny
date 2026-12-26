@@ -23,6 +23,7 @@ When the job is *Ready for review*, the pages are on the left and the details on
 - A suggested value that Kenny was unsure about is shown with its quotation and reason. Choose *Use* to take it.
 - *AI checks* shows what Kenny proposed and why. Text tabs show the recognized text that is available.
 - Your changes are saved as you type. If someone else changed the same draft, your edits stay on screen and you can *Reload latest saved version*.
+- New documents are *Household visible* by default. Choose *Private* before accepting when only the owner should be able to find and read the filed document.
 
 ## Finish
 
