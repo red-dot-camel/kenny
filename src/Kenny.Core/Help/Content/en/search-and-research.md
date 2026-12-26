@@ -25,6 +25,7 @@ Tick documents, or use *Select this page*. Then choose an action:
 
 - **Export selection** downloads the selected documents' details as a data file.
 - **Download originals** downloads the original files of the selection as one ZIP file.
+- **Change visibility…** makes every selected document private or household visible. The entire selection must belong to you; if any document is not yours, or changed after the selection was loaded, nothing changes.
 - **Delete…** moves the selection to the [Trash](help:delete-and-trash). Nothing is erased.
 - **Ask Kenny** answers questions about the selection; see [Ask Kenny](help:ask-kenny).
 

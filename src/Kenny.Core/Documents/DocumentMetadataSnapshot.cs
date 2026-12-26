@@ -10,7 +10,8 @@ public sealed record DocumentMetadataSnapshot(
     string? Correspondent,
     string? Type,
     IReadOnlyList<string> Tags,
-    IReadOnlyList<DocumentMetadataSnapshot.Field> Fields)
+    IReadOnlyList<DocumentMetadataSnapshot.Field> Fields,
+    bool? HouseholdVisible = null)
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

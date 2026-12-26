@@ -1,13 +1,17 @@
 ---
 id: development-tools
 title: Entwicklungswerkzeuge (Administratoren)
-summary: Aus einem Entwicklungs-Paperless importieren und alle Dokumente zurücksetzen. Das Zurücksetzen ist unumkehrbar.
-keywords: entwicklung, zurücksetzen, alles löschen, paperless, import, administrator
+summary: Aus einem Entwicklungs-Paperless importieren, Sichtbarkeit erweitern und alle Dokumente zurücksetzen. Das Zurücksetzen ist unumkehrbar.
+keywords: entwicklung, zurücksetzen, alles löschen, paperless, import, administrator, sichtbarkeit
 ---
 
 *Einstellungen → Entwicklung* ist für Administratoren und zum Ausprobieren von Kenny. Trotz des Namens ist die Seite auf jedem Kenny verfügbar.
 
 > **Das Zurücksetzen löscht alle Dokumente, Aufträge, Einstellungen, Tags, den Verlauf und gespeicherte Dateien dieses Kenny. Das lässt sich nicht rückgängig machen.** Konten bleiben erhalten. Nutze es nicht bei einem Archiv, das du noch brauchst.
+
+## Dokumente im Haushalt sichtbar machen
+
+Neben dem Zurücksetzen können Administratoren **jedes aktuelle Dokument** einschließlich Papierkorb nach Eingabe von `HOUSEHOLD VISIBLE` im Haushalt sichtbar machen. Diese administrative Migration ändert nur die Sichtbarkeit und meldet die Anzahl geänderter Dokumente. Eigentum, Metadaten, Dateien und OCR-Text bleiben gleich. Für jedes geänderte Dokument bleibt ein Protokolleintrag erhalten. Vor der bestätigten Aktion ist das kein Weg, private Dokumente zu lesen.
 
 ## Dokumente zurücksetzen
 

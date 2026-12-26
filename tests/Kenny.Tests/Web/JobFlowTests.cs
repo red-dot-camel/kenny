@@ -58,6 +58,23 @@ public sealed partial class JobFlowTests
     }
 
     [Fact]
+    public async Task New_review_defaults_to_household_visibility_and_saves_an_explicit_private_choice()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Synthetic title" });
+        var drafts = app.Services.GetRequiredService<ReviewDrafts>();
+        using var context = new BunitContext();
+        var page = RenderReviewPage(context, app, id);
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#job-visibility")));
+        Assert.Equal("true", page.Find("#job-visibility").GetAttribute("value"));
+
+        await page.Find("#job-visibility").ChangeAsync("false");
+
+        var opened = await drafts.OpenAsync(id, Ct);
+        Assert.False(opened.Draft?.HouseholdVisible);
+    }
+
+    [Fact]
     public async Task Review_actions_keep_their_confirmations_and_can_be_cancelled()
     {
         await using var app = new KennyWebFactory(Settings);

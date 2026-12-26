@@ -145,6 +145,34 @@ public sealed class ArchiveRoundTripTests
     }
 
     [Fact]
+    public async Task A_restored_document_keeps_visibility_and_its_visibility_audit()
+    {
+        await using var a = await TransferInstance.CreateAsync();
+        await SyntheticArchive.SeedAsync(a);
+        await using (var source = a.Open())
+        {
+            var sourceDocument = await source.Documents.SingleAsync(item => item.Id == SyntheticArchive.Invoice, Ct);
+            sourceDocument.HouseholdVisible = false;
+            await source.SaveChangesAsync(Ct);
+        }
+        var changed = await a.Get<DocumentVisibilityService>()
+            .SetAsync(SyntheticArchive.Invoice, 2, true, a.Admin, Ct);
+        Assert.Equal(DocumentVisibilityStatus.Succeeded, changed.Status);
+        var archive = await a.ExportAsync();
+        await using var b = await TransferInstance.CreateAsync();
+
+        await b.ImportAsync(archive);
+
+        await using var db = b.Open();
+        var document = await db.Documents.Include(d => d.Corrections)
+            .SingleAsync(d => d.Id == SyntheticArchive.Invoice, Ct);
+        Assert.True(document.HouseholdVisible);
+        var audit = document.Corrections.Single(correction => correction.Revision == 3);
+        Assert.False(DocumentMetadataSnapshot.FromJson(audit.BeforeJson).HouseholdVisible);
+        Assert.True(DocumentMetadataSnapshot.FromJson(audit.AfterJson).HouseholdVisible);
+    }
+
+    [Fact]
     public async Task People_are_matched_by_name_and_get_neither_a_password_nor_a_role()
     {
         await using var a = await TransferInstance.CreateAsync();

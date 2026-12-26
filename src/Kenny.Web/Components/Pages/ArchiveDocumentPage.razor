@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @implements IAsyncDisposable
 @inject DocumentEditor Editor
+@inject DocumentVisibilityService Visibility
 @inject DateDisplay Dates
 @inject IJSRuntime JS
 
@@ -27,7 +28,21 @@ else
         <div>
             <h1 class="sr-only">@document.Title</h1>
         </div>
-        <span class="badge">@(document.HouseholdVisible ? Text["ArchiveDocument.HouseholdVisible"] : Text["ArchiveDocument.Private"])</span>
+        @if (_owner)
+        {
+            <label class="text-sm font-semibold" for="document-visibility">
+                <span class="mb-1 block">@Text["ArchiveDocument.Visibility"]</span>
+                <select id="document-visibility" class="input" value="@document.HouseholdVisible.ToString().ToLowerInvariant()"
+                        disabled="@(_saving || _dirty)" @onchange="ChangeVisibilityAsync">
+                    <option value="true">@Text["ArchiveDocument.HouseholdVisible"]</option>
+                    <option value="false">@Text["ArchiveDocument.Private"]</option>
+                </select>
+            </label>
+        }
+        else
+        {
+            <span class="badge">@Text["ArchiveDocument.HouseholdVisible"]</span>
+        }
     </div>
 
     <div class="mt-6 grid items-start gap-6 pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:pb-0 2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -40,6 +55,13 @@ else
                 {
                     <p class="alert mt-4 @(status == DocumentCorrectionStatus.Saved ? "alert-info" : "alert-problem")" role="@(status == DocumentCorrectionStatus.Saved ? "status" : "alert")">
                         @StatusText(status)
+                    </p>
+                }
+                @if (_visibilityStatus is { } visibilityStatus)
+                {
+                    <p class="alert mt-4 @(visibilityStatus == DocumentVisibilityStatus.Succeeded ? "alert-info" : "alert-problem")"
+                       role="@(visibilityStatus == DocumentVisibilityStatus.Succeeded ? "status" : "alert")">
+                        @VisibilityStatusText(visibilityStatus)
                     </p>
                 }
                 <fieldset disabled="@_saving" class="min-w-0">
@@ -122,7 +144,9 @@ else
                                 <p class="font-semibold">@Text.Format("ArchiveDocument.RevisionBy", correction.Revision, correction.ReviewedBy)</p>
                                 <p class="muted text-sm">@Dates.DateTime(correction.ReviewedAt)</p>
                                 <details class="mt-2">
-                                    <summary class="cursor-pointer font-medium">@Text["ArchiveDocument.ValuesChanged"]</summary>
+                                    <summary class="cursor-pointer font-medium">
+                                        @Text[VisibilityChanged(correction) ? "ArchiveDocument.VisibilityChanged" : "ArchiveDocument.ValuesChanged"]
+                                    </summary>
                                     <div class="mt-2 grid gap-3 md:grid-cols-2">
                                         <div><h3 class="text-sm font-semibold">@Text["ArchiveDocument.Before"]</h3><Snapshot Value="correction.Before" /></div>
                                         <div><h3 class="text-sm font-semibold">@Text["ArchiveDocument.After"]</h3><Snapshot Value="correction.After" /></div>
@@ -165,6 +189,8 @@ else
     bool _loaded;
     bool _saving;
     bool _tagPending;
+    bool _owner;
+    DocumentVisibilityStatus? _visibilityStatus;
     int _page;
     MetadataFields? _metadataFields;
     DotNetObjectReference<ArchiveDocumentPage>? _self;
@@ -183,8 +209,11 @@ else
         _loaded = false;
         _status = null;
         _problems = [];
+        _visibilityStatus = null;
         var state = Authentication is null ? null : await Authentication;
-        _snapshot = state is null ? null : await Editor.GetAsync(Id, KennyClaims.SignedIn(state.User), CancellationToken.None);
+        var caller = state is null ? null : KennyClaims.SignedIn(state.User);
+        _snapshot = await Editor.GetAsync(Id, caller, CancellationToken.None);
+        _owner = _snapshot is not null && caller is not null && _snapshot.Document.OwnerId == caller.Id;
         if (_snapshot is not null)
             _draft = CreateDraft(_snapshot);
         _page = CitationPage is Guid pageId
@@ -205,6 +234,30 @@ else
     {
         _tagPending = pending;
         return Task.CompletedTask;
+    }
+
+    async Task ChangeVisibilityAsync(ChangeEventArgs args)
+    {
+        if (_snapshot is null || _saving || _dirty || !_owner
+            || !bool.TryParse(args.Value?.ToString(), out var householdVisible))
+            return;
+        _saving = true;
+        try
+        {
+            var state = Authentication is null ? null : await Authentication;
+            var result = await Visibility.SetAsync(
+                Id, _snapshot.Document.Revision, householdVisible,
+                state is null ? null : KennyClaims.SignedIn(state.User), CancellationToken.None);
+            _visibilityStatus = result.Status;
+            if (result.Status is DocumentVisibilityStatus.Succeeded or DocumentVisibilityStatus.Unchanged)
+                await LoadAsync();
+            if (result.Status is DocumentVisibilityStatus.Succeeded or DocumentVisibilityStatus.Unchanged)
+                _visibilityStatus = result.Status;
+        }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     static bool Matches(ReviewDraft left, ReviewDraft right) =>
@@ -363,5 +416,17 @@ else
         DocumentCorrectionStatus.Conflict => Text["ArchiveDocument.Status.Conflict"],
         DocumentCorrectionStatus.Invalid => Text["ArchiveDocument.Status.Invalid"],
         _ => Text["ArchiveDocument.Status.Unavailable"],
+    };
+
+    static bool VisibilityChanged(DocumentDetails.Correction correction) =>
+        correction.Before.HouseholdVisible != correction.After.HouseholdVisible;
+
+    string VisibilityStatusText(DocumentVisibilityStatus status) => status switch
+    {
+        DocumentVisibilityStatus.Succeeded => Text["Visibility.Saved"],
+        DocumentVisibilityStatus.Unchanged => Text["Visibility.Unchanged"],
+        DocumentVisibilityStatus.NotOwned => Text["Visibility.OwnerOnly"],
+        DocumentVisibilityStatus.SelectionChanged => Text["Visibility.Conflict"],
+        _ => Text["Visibility.Unavailable"],
     };
 }

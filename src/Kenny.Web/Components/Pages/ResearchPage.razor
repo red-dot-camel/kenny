@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @inject ResearchWorkspaceService Workspace
 @inject DocumentDeletionService Deletions
+@inject DocumentVisibilityService Visibility
 @inject TimeProvider Time
 @inject IOptions<KennyOptions> Options
 
@@ -12,6 +13,13 @@
     <p class="alert mb-3 @(deletionStatus == DocumentDeletionStatus.Succeeded ? "alert-info" : "alert-problem")"
        role="@(deletionStatus == DocumentDeletionStatus.Succeeded ? "status" : "alert")">
         @DeletionStatusText(deletionStatus)
+    </p>
+}
+@if (_visibilityStatus is { } visibilityStatus)
+{
+    <p class="alert mb-3 @(visibilityStatus == DocumentVisibilityStatus.Succeeded ? "alert-info" : "alert-problem")"
+       role="@(visibilityStatus == DocumentVisibilityStatus.Succeeded ? "status" : "alert")">
+        @VisibilityStatusText(visibilityStatus, _visibilityChanged)
     </p>
 }
 
@@ -153,6 +161,7 @@ else
                     <div class="research-popover">
                         <a class="research-option" href="research/selection.json">@Text["Research.ExportSelection"]</a>
                         <a class="research-option" href="research/selection.zip">@Text["Research.DownloadOriginals"]</a>
+                        <button class="research-option" @onclick="OpenVisibilityModal">@Text["Visibility.Open"]</button>
                         <button class="research-option text-brick-700" @onclick="OpenDeletionModal">@Text["Deletion.Open"]</button>
                         <button class="research-option" @onclick="ClearSelectionAsync">@Text["Research.ClearSelection"]</button>
                     </div>
@@ -294,6 +303,29 @@ else
                 </div>
             </div>
         }
+        @if (_visibilityModal)
+        {
+            <div class="research-modal" role="dialog" aria-modal="true" aria-labelledby="visibility-title" data-visibility-modal>
+                <div class="card w-full max-w-xl">
+                    <h2 id="visibility-title">@Text["Visibility.Title"]</h2>
+                    <p class="muted mt-2">@Text.Format("Deletion.SelectedCount", _selected.Count)</p>
+                    <p class="mt-4">@Text["Visibility.SelectionHint"]</p>
+                    @if (_snapshot.SelectedDocuments.Any(document => !document.Owned))
+                    {
+                        <p class="alert alert-problem mt-3" role="alert">@Text["Visibility.OwnerOnly"]</p>
+                    }
+                    <div class="mt-6 flex flex-wrap justify-end gap-2">
+                        <button class="btn" disabled="@_busy" @onclick="CloseVisibilityModal">@Text["Common.Cancel"]</button>
+                        <button class="btn" disabled="@(_busy || !AllSelectedOwned)" @onclick="() => ChangeVisibilityAsync(false)">
+                            @Text["ArchiveDocument.Private"]
+                        </button>
+                        <button class="btn btn-primary" disabled="@(_busy || !AllSelectedOwned)" @onclick="() => ChangeVisibilityAsync(true)">
+                            @Text["ArchiveDocument.HouseholdVisible"]
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
     </div>
 }
 
@@ -305,8 +337,10 @@ else
     List<Guid> _selected = [];
     HashSet<int> _tagIds = [];
     readonly HashSet<string> _collapsed = [];
-    bool _loaded, _busy, _customDates, _deleteModal;
+    bool _loaded, _busy, _customDates, _deleteModal, _visibilityModal;
     DocumentDeletionStatus? _deletionStatus;
+    DocumentVisibilityStatus? _visibilityStatus;
+    int _visibilityChanged;
     string? _text, _correspondentSearch, _tagSearch;
     int? _correspondentId, _typeId;
     DateOnly? _fromDate, _throughDate;
@@ -439,6 +473,34 @@ else
         _deletionStatus = null;
     }
     void CloseDeletionModal() => _deleteModal = false;
+    void OpenVisibilityModal()
+    {
+        _visibilityModal = true;
+        _visibilityStatus = null;
+    }
+    void CloseVisibilityModal() => _visibilityModal = false;
+    async Task ChangeVisibilityAsync(bool householdVisible)
+    {
+        if (_busy || _snapshot is null)
+            return;
+        _busy = true;
+        try
+        {
+            var expected = _snapshot.SelectedDocuments
+                .Select(document => new DocumentMutationSelection(document.Id, document.Revision)).ToArray();
+            var caller = await CallerAsync();
+            var result = await Visibility.ChangeSelectionAsync(expected, householdVisible, caller, CancellationToken.None);
+            _visibilityStatus = result.Status;
+            _visibilityChanged = result.Changed;
+            _visibilityModal = false;
+            _snapshot = await Workspace.GetAsync(caller, CancellationToken.None);
+            _selected = [.. _snapshot?.State.SelectedIds ?? []];
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
     async Task MoveToTrashAsync()
     {
         if (_busy || _snapshot is null)
@@ -523,6 +585,14 @@ else
         DocumentDeletionStatus.SelectionChanged => Text["Deletion.SelectionChanged"],
         DocumentDeletionStatus.NotOwned => Text["Deletion.OwnerOnly"],
         _ => Text["Deletion.Unavailable"],
+    };
+    string VisibilityStatusText(DocumentVisibilityStatus status, int changed) => status switch
+    {
+        DocumentVisibilityStatus.Succeeded => Text.Format("Visibility.SelectionChangedCount", changed),
+        DocumentVisibilityStatus.Unchanged => Text["Visibility.SelectionUnchanged"],
+        DocumentVisibilityStatus.NotOwned => Text["Visibility.OwnerOnly"],
+        DocumentVisibilityStatus.SelectionChanged => Text["Visibility.SelectionStale"],
+        _ => Text["Visibility.Unavailable"],
     };
     static string GroupId(ResearchGroup group) =>
         "research-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(

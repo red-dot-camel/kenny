@@ -1,4 +1,8 @@
 <dl class="mt-2 space-y-1 text-sm">
+    @if (Value.HouseholdVisible is { } householdVisible)
+    {
+        <div><dt class="font-semibold">@Text["Snapshot.Visibility"]</dt><dd>@Text[householdVisible ? "ArchiveDocument.HouseholdVisible" : "ArchiveDocument.Private"]</dd></div>
+    }
     <div><dt class="font-semibold">@Text["Snapshot.Title"]</dt><dd>@Value.Title</dd></div>
     <div><dt class="font-semibold">@Text["Snapshot.Date"]</dt><dd>@(Value.DocumentDate?.ToString("d", CultureInfo.CurrentCulture) ?? "—")</dd></div>
     <div><dt class="font-semibold">@Text["Snapshot.Correspondent"]</dt><dd>@(Value.Correspondent ?? "—")</dd></div>

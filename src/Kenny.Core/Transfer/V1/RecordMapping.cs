@@ -298,6 +298,7 @@ internal static class RecordMapping
 
     static MetadataRecord ToRecord(DocumentMetadataSnapshot snapshot) => new()
     {
+        HouseholdVisible = snapshot.HouseholdVisible,
         Title = snapshot.Title,
         Summary = snapshot.Summary,
         DocumentDate = snapshot.DocumentDate,
@@ -309,7 +310,8 @@ internal static class RecordMapping
 
     static DocumentMetadataSnapshot ToSnapshot(MetadataRecord record) => new(
         record.Title, record.Summary, record.DocumentDate, record.Correspondent, record.Type, record.Tags,
-        [.. record.Fields.Select(f => new DocumentMetadataSnapshot.Field(f.Id, f.Name, f.Kind, f.Value))]);
+        [.. record.Fields.Select(f => new DocumentMetadataSnapshot.Field(f.Id, f.Name, f.Kind, f.Value))],
+        record.HouseholdVisible);
 
     public static EmbeddingRecord ToRecord(DocumentEmbedding embedding) => new()
     {

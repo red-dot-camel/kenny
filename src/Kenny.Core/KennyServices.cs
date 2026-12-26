@@ -158,6 +158,7 @@ public static class KennyServices
         services.AddSingleton<DocumentReader>();
         services.AddSingleton<DocumentEditor>();
         services.AddSingleton<DocumentDeletionService>();
+        services.AddSingleton<DocumentVisibilityService>();
         services.AddSingleton<TrashCollector>();
         services.AddSingleton(provider => new ArchiveBlobStore(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Archive.Folder));
         services.AddSingleton<ArchiveThumbnails>();
@@ -173,6 +174,7 @@ public static class KennyServices
         services.AddSingleton<OperationGate>();
         services.AddSingleton<ResetNotifications>();
         services.AddSingleton<DevelopmentReset>();
+        services.AddSingleton<DocumentVisibilityMigration>();
         services.AddSingleton<CorrectionReuseService>();
         services.AddSingleton<MaintenanceSessionService>();
         services.AddSingleton<IPaperlessImportEnricher, PaperlessImportEnricher>();

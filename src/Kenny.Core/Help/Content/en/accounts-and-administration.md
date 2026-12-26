@@ -32,7 +32,7 @@ Also reserved for administrators: [Export & import](help:export-import), [Emptyi
 
 ## Who sees what
 
-The Inbox, scanners, tags and settings are shared by everyone. Filed documents are *Private* to their owner unless they are *Household visible*.
+The Inbox, scanners, tags and settings are shared by everyone. New filed documents are *Household visible* by default, and the owner can choose *Private*. Only the owner can change visibility.
 
 ## Lost the only administrator password?
 

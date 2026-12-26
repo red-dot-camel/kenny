@@ -293,6 +293,7 @@ MetadataFieldRecord.value: String required
 MetadataRecord.correspondent: String
 MetadataRecord.documentDate: DateOnly
 MetadataRecord.fields: list of MetadataFieldRecord required
+MetadataRecord.householdVisible: Boolean
 MetadataRecord.summary: String required
 MetadataRecord.tags: list of String required
 MetadataRecord.title: String required

@@ -19,6 +19,7 @@ Ist der Auftrag *Bereit zur Prüfung*, stehen links die Seiten und rechts die An
 - Ein Wert, bei dem Kenny unsicher war, wird mit Zitat und Begründung angezeigt. Mit *Verwenden* übernimmst du ihn.
 - *KI-Prüfungen* zeigt, was Kenny vorgeschlagen hat und warum. Die Textreiter zeigen die verfügbaren erkannten Texte.
 - Deine Änderungen werden beim Tippen gespeichert. Wurde derselbe Entwurf anderswo geändert, bleiben deine Änderungen sichtbar, und du kannst die *Neueste gespeicherte Version laden*.
+- Neue Dokumente sind standardmäßig *Im Haushalt sichtbar*. Wähle vor dem Annehmen *Privat*, wenn nur der Besitzer das abgelegte Dokument finden und lesen darf.
 
 ## Abschließen
 

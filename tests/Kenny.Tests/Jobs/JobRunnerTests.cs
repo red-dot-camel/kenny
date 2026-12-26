@@ -374,6 +374,7 @@ public sealed class JobRunnerTests
             await kenny.Documents.GetAsync(job!.DocumentId!.Value, await kenny.TestUserAsync(), Ct));
         Assert.Equal(job.DocumentId, read.Id);
         Assert.Equal("erika", read.ReviewedBy);
+        Assert.True(read.HouseholdVisible);
         Assert.Equal(job.Reviewed, read.ReviewedAt);
         Assert.NotNull(read.FiledAt);
         Assert.Equal("Rechnung Versicherung", read.Title);
@@ -394,6 +395,24 @@ public sealed class JobRunnerTests
         Assert.True(kenny.Folders.Exists(id, JobFolders.ReviewDraft));
         await using var verify = kenny.Database();
         Assert.Equal(1, await verify.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Accept_can_explicitly_file_a_new_document_as_private()
+    {
+        await using var kenny = await new JobHarness().StartAsync();
+        var id = await kenny.SeedReviewAsync(new ReviewDraft
+        {
+            Title = "Synthetic private document",
+            HouseholdVisible = false,
+        });
+
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.AcceptAsync(id, "erika", Ct));
+
+        var job = await kenny.Store.GetAsync(id, Ct);
+        var read = Assert.IsType<DocumentDetails>(
+            await kenny.Documents.GetAsync(job!.DocumentId!.Value, await kenny.TestUserAsync(), Ct));
+        Assert.False(read.HouseholdVisible);
     }
 
     [Fact]

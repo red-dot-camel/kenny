@@ -103,6 +103,7 @@ public sealed class ArchiveDocumentTests
         context.Services.AddKennyLocalization();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.Services.AddSingleton(editor);
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         var page = context.Render<ArchiveDocumentPage>(p => p.Add(c => c.Id, id).AddCascadingValue(authentication));
@@ -146,6 +147,57 @@ public sealed class ArchiveDocumentTests
     }
 
     [Fact]
+    public async Task Only_the_owner_sees_and_can_use_the_document_visibility_control()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await AddTestAccountsAsync(databases);
+        var owner = new SignedInUser(43, "other", "Other User", false, "other");
+        var admin = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Documents.Add(new Document
+            {
+                OwnerId = owner.Id,
+                HouseholdVisible = true,
+                Source = "synthetic-import",
+                SourceItemId = "owner-visibility",
+                Title = "Synthetic shared document",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        await using var before = await databases.CreateDbContextAsync(Ct);
+        var document = await before.Documents.SingleAsync(Ct);
+        using var context = new BunitContext();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentEditor>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
+        var nonOwnerPage = context.Render<ArchiveDocumentPage>(
+            p => p.Add(c => c.Id, document.Id).AddCascadingValue(authentication));
+        nonOwnerPage.WaitForAssertion(() => Assert.Contains("Synthetic shared document", nonOwnerPage.Markup, StringComparison.Ordinal));
+        Assert.Empty(nonOwnerPage.FindAll("#document-visibility"));
+
+        nonOwnerPage.Dispose();
+        authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(owner)));
+        var ownerPage = context.Render<ArchiveDocumentPage>(
+            p => p.Add(c => c.Id, document.Id).AddCascadingValue(authentication));
+        ownerPage.WaitForAssertion(() => Assert.NotEmpty(ownerPage.FindAll("#document-visibility")));
+
+        await ownerPage.Find("#document-visibility").ChangeAsync("false");
+
+        ownerPage.WaitForAssertion(() => Assert.Contains("Visibility saved.", ownerPage.Markup, StringComparison.Ordinal));
+        await using var after = await databases.CreateDbContextAsync(Ct);
+        var changed = await after.Documents.Include(d => d.Corrections).SingleAsync(Ct);
+        Assert.False(changed.HouseholdVisible);
+        Assert.Equal(2, changed.Revision);
+        Assert.Single(changed.Corrections);
+        Assert.Contains("Visibility changed", ownerPage.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Private_archive_page_and_assets_are_indistinguishable_from_missing_documents()
     {
         await using var app = new KennyWebFactory(Settings);
@@ -156,7 +208,8 @@ public sealed class ArchiveDocumentTests
         var id = await writer.FileAsync(new DocumentFiling(
             new("synthetic-import", "private", 1), 43, "Private specimen",
             [new(1, 1, [])],
-            [new(DocumentAssetKind.Original, "application/pdf", original, [])]), Ct);
+            [new(DocumentAssetKind.Original, "application/pdf", original, [])])
+        { HouseholdVisible = false }, Ct);
         var assetId = await GetAssetIdAsync(databases, id);
         using var client = app.CreateClient();
 

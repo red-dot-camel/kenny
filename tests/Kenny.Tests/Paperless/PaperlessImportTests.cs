@@ -50,6 +50,7 @@ public sealed class PaperlessImportTests
         Assert.All(repeated.Checkpoints, checkpoint => Assert.Equal(1, checkpoint.Attempts));
         await using var verify = database.CreateDbContext();
         Assert.Equal(2, await verify.Documents.CountAsync(Ct));
+        Assert.All(await verify.Documents.ToListAsync(Ct), document => Assert.True(document.HouseholdVisible));
         Assert.Equal(1, await verify.Set<Correspondent>().CountAsync(Ct));
         Assert.Equal(1, await verify.Set<DocumentType>().CountAsync(Ct));
         Assert.Equal(1, await verify.Set<DocumentTag>().CountAsync(Ct));
