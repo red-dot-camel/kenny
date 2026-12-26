@@ -69,10 +69,16 @@ public static class KennyServices
             // The timeout is per request in MistralChatClient (900 s); this is only a backstop.
             http.Timeout = TimeSpan.FromMinutes(20);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.AddHttpClient<OpenAiCompatibleChatClient>((provider, http) =>
+        {
+            // The OpenAI SDK uses the configured endpoint; this timeout is only a transport backstop.
+            http.Timeout = TimeSpan.FromMinutes(20);
+        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.TryAddSingleton<IChatClient>(provider => (IChatClient)provider.GetRequiredService(
             provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Provider switch
             {
                 AiProvider.Mistral => typeof(MistralChatClient),
+                AiProvider.OpenAiCompatible => typeof(OpenAiCompatibleChatClient),
                 AiProvider.None => typeof(DisabledChatClient),
                 var unsupported => throw new InvalidOperationException($"Chat provider '{unsupported}' is not registered."),
             }));

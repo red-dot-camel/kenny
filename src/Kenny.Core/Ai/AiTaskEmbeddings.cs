@@ -11,7 +11,9 @@ public sealed class AiTaskEmbeddings(
     IOptionsMonitor<KennyOptions> options)
 {
     /// <summary>Whether embedding requests are enabled for the current top-level AI provider.</summary>
-    public bool Enabled => AiProvider.Enabled(options.CurrentValue.Ai.Provider);
+    public bool Enabled =>
+        AiProvider.Enabled(options.CurrentValue.Ai.Provider)
+        && AiProvider.Enabled(options.CurrentValue.Ai.Embeddings.Provider);
 
     /// <summary>The active generator's default model, used to keep stored and query embeddings compatible.</summary>
     public string Model =>
@@ -38,6 +40,7 @@ public sealed class AiTaskEmbeddings(
         var provider = metadata?.ProviderName ?? "local";
         var units = Math.Max(1, values.Sum(value => value.Length) / 3);
         var estimated = string.Equals(provider, embeddings.Provider, StringComparison.OrdinalIgnoreCase)
+            && !AiProvider.IsLocal(provider, options.CurrentValue.Ai.Url)
             ? units * embeddings.PricePerMillionUsd / 1_000_000m
             : 0;
         SpendingReservation? reservation = null;

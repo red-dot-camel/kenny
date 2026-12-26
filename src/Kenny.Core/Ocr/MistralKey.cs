@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace Kenny.Core.Ocr;
 
-/// <summary>Reads the Mistral API key from its file at each use, so a new key needs no restart. The key is never logged.</summary>
+/// <summary>Reads the configured provider API key at each use, so a new key needs no restart. The key is never logged.</summary>
 public sealed class MistralKey(IOptionsMonitor<KennyOptions> options)
 {
     public async Task<string?> ReadAsync(CancellationToken cancellationToken)

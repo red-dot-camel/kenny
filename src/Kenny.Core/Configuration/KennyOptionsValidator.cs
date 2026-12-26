@@ -42,23 +42,34 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         if (remoteOcr && ocr.Provider == OcrEngine.Compare && !ocr.RetentionConfirmed && !ocr.TestDocumentsOnly)
             errors.Add("Kenny:Ocr:Provider 'Compare' without confirmed retention needs Kenny:Ocr:TestDocumentsOnly=true.");
 
-        var aiEnabled = AiProvider.Enabled(options.Ai.Provider);
-        if (options.Ai.Provider is not (AiProvider.None or AiProvider.Mistral))
+        var ai = options.Ai;
+        var aiEnabled = AiProvider.Enabled(ai.Provider);
+        var localAi = aiEnabled && AiProvider.IsLocal(ai.Provider, ai.Url);
+        if (ai.Provider is not (AiProvider.None or AiProvider.Mistral or AiProvider.OpenAiCompatible))
             errors.Add($"Kenny:Ai:Provider '{options.Ai.Provider}' is not registered.");
-        if (aiEnabled && options.Ai.Embeddings.Provider != AiProvider.Mistral)
+        if (aiEnabled && ai.Embeddings.Provider is not (AiProvider.None or AiProvider.Mistral))
             errors.Add($"Kenny:Ai:Embeddings:Provider '{options.Ai.Embeddings.Provider}' is not registered.");
-        if (aiEnabled && options.Ai.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
+        if (aiEnabled && !localAi && ai.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
             errors.Add($"Kenny:Ai:DailyLimitUsd must be between 0 and {MaxDailyLimitUsd}.");
         if (ocr.PricePerPageUsd <= 0 && remoteOcr)
             errors.Add("Kenny:Ocr:PricePerPageUsd must be positive, so the spending limits work.");
-        if (aiEnabled && string.IsNullOrWhiteSpace(options.Ai.Embeddings.Model))
+        var embeddingsEnabled = aiEnabled && AiProvider.Enabled(ai.Embeddings.Provider);
+        if (embeddingsEnabled && string.IsNullOrWhiteSpace(ai.Embeddings.Model))
             errors.Add("Kenny:Ai:Embeddings:Model is required.");
-        if (aiEnabled && options.Ai.Embeddings.Dimensions != 1024)
+        if (embeddingsEnabled && ai.Embeddings.Dimensions != 1024)
             errors.Add("Kenny:Ai:Embeddings:Dimensions must be 1024.");
-        if (aiEnabled && options.Ai.Embeddings.PricePerMillionUsd <= 0)
+        if (embeddingsEnabled && !localAi && ai.Embeddings.PricePerMillionUsd <= 0)
             errors.Add("Kenny:Ai:Embeddings:PricePerMillionUsd must be positive, so the spending limits work.");
-        if (aiEnabled && !IsHttpUrl(options.Ai.Url))
+        if (aiEnabled && !IsHttpUrl(ai.Url))
             errors.Add("Kenny:Ai:Url must be an absolute http or https address.");
+        if (aiEnabled && string.IsNullOrWhiteSpace(ai.Model))
+            errors.Add("Kenny:Ai:Model is required.");
+        if (aiEnabled && !localAi && ai.ChatInputPricePerMillionUsd <= 0)
+            errors.Add("Kenny:Ai:ChatInputPricePerMillionUsd must be positive for remote providers.");
+        if (aiEnabled && !localAi && ai.ChatOutputPricePerMillionUsd <= 0)
+            errors.Add("Kenny:Ai:ChatOutputPricePerMillionUsd must be positive for remote providers.");
+        if (aiEnabled && ai.SupportsTemperature && ai.Temperature is < 0 or > 2)
+            errors.Add("Kenny:Ai:Temperature must be between 0 and 2 when temperature is supported.");
         if (remoteOcr && !IsHttpUrl(ocr.Url))
             errors.Add("Kenny:Ocr:Url must be an absolute http or https address.");
         if (options.Enhancement.BlankDarkShare is < 0 or >= 1)

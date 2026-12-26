@@ -1,4 +1,5 @@
 using Kenny.Core.Ai;
+using Kenny.Core.Configuration;
 using Kenny.Tests.Jobs;
 using Kenny.Tests.Ocr;
 using Microsoft.EntityFrameworkCore;
@@ -66,6 +67,36 @@ public sealed class AiTaskChatTests : IDisposable
         var safeProvenance = run.Name + run.Source + run.SourceItemId + string.Join("", run.Checks.Select(c => c.Check + c.Target + c.Decision));
         Assert.DoesNotContain(SyntheticPrompt, safeProvenance, StringComparison.Ordinal);
         Assert.DoesNotContain("Synthetic answer", safeProvenance, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Local_open_ai_compatible_tasks_skip_the_spending_ledger()
+    {
+        _mistral.Chat((200, MistralMock.ChatAnswer("Synthetic answer")));
+        await using var kenny = new JobHarness(null, o =>
+        {
+            o.Ai.Provider = AiProvider.OpenAiCompatible;
+            o.Ai.Url = _mistral.Url + "v1/";
+            o.Ai.Model = "local-model";
+            o.Ai.KeyFile = "";
+            o.Ai.DailyLimitUsd = 0;
+            o.Ai.Embeddings.Provider = AiProvider.None;
+        });
+        await kenny.PrepareAsync();
+        var task = await kenny.Tasks.StartAsync(
+            new AiTaskDefinition("local-chat", AiTaskSource.ForJob("job"), 1, "schema-1"), Ct);
+
+        var reply = await kenny.Tasks.SendAsync(
+            task, [new ChatMessage(ChatRole.User, SyntheticPrompt)],
+            new ChatOptions { MaxOutputTokens = 100 }, Ct);
+        await kenny.Tasks.CompleteAsync(task, AiTaskState.Succeeded, "Completed", [], Ct);
+
+        Assert.False(reply.BudgetExceeded);
+        Assert.Equal("Synthetic answer", reply.Response.Text);
+        Assert.Equal(0, reply.CostUsd);
+        await using var db = kenny.Database();
+        Assert.Empty(db.Costs);
+        Assert.Equal("OpenAiCompatible", (await db.AiTaskRuns.SingleAsync(Ct)).Provider);
     }
 
     public void Dispose() => _mistral.Dispose();

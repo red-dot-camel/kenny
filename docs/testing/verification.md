@@ -74,8 +74,9 @@ Tests requiring missing Tesseract, OCRmyPDF or Poppler tools also report skips.
   interrupted scans. Generated images and PDFs cover enhancement, blank-page mapping, embedded
   text, OCR fallback, duplicate originals and isolation of a failed upload. Tool tests cover
   argument handling, missing programs, exit codes, timeouts and cancellation.
-- **Providers:** WireMock.Net replaces Mistral for OCR, chat and embeddings. Tests cover malformed
-  replies, retry and token limits, provider failures, missing keys, shared spending reservations,
+- **Providers:** WireMock.Net replaces Mistral for OCR, chat and embeddings and simulates an
+  OpenAI-compatible chat-completions endpoint. Tests cover malformed replies, capability flags,
+  retry and token limits, provider failures, missing keys, local metering, shared spending reservations,
   safe provenance and manual review on failure. Tag tests cover signal combination, rule trials,
   demotion and access. Correction reuse uses held-out synthetic examples.
 - **Paperless:** [FakePaperless](../../tests/Kenny.Tests/Paperless/FakePaperless.cs) supplies a
@@ -168,6 +169,22 @@ KENNY_LIVE_MISTRAL=1 dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj 
 
 The default-tag check is the relevant live experiment after changing a default tag.
 `KENNY_LIVE_REPORT=<file>` can write synthetic results; keep the report private and out of Git.
+
+Local OpenAI-compatible prompt evaluation is opt-in and restricted to a loopback or `.local`
+endpoint. It sends only three synthetic documents and checks valid required metadata JSON:
+
+```bash
+KENNY_LIVE_OPENAI_COMPATIBLE=1 \
+KENNY_OPENAI_COMPATIBLE_URL=http://localhost:11434/v1/ \
+KENNY_OPENAI_COMPATIBLE_MODEL=local-model \
+dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
+  --filter-class Kenny.Tests.Live.LiveOpenAiCompatibleTests
+```
+
+Optional key-file and capability overrides are `KENNY_OPENAI_COMPATIBLE_KEY_FILE`,
+`KENNY_OPENAI_COMPATIBLE_TEMPERATURE`, `KENNY_OPENAI_COMPATIBLE_JSON_OBJECT` and
+`KENNY_OPENAI_COMPATIBLE_REASONING`; set a capability value to `0` to omit that request field.
+No prompt, OCR or model reply report is written.
 
 ## Local recovery rehearsal
 
