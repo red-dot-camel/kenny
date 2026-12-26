@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Kenny.Core.Access;
 using Kenny.Core.Documents;
 using Kenny.Core.Maintenance;
@@ -8,6 +9,19 @@ namespace Kenny.Tests.Maintenance;
 
 public sealed class MaintenanceSuggestionServiceTests
 {
+    [Theory]
+    [InlineData(0, PageTextEngine.Tesseract)]
+    [InlineData(1, PageTextEngine.Mistral)]
+    [InlineData(2, PageTextEngine.Embedded)]
+    public void Poor_ocr_evidence_accepts_legacy_numeric_engine_values(int value, string expected)
+    {
+        var evidence = JsonSerializer.Deserialize<PoorOcrEvidence>(
+            $$"""{"PageId":"{{Guid.NewGuid()}}","Engine":{{value}},"AlphanumericCharacters":1,"Characters":2,"AlphanumericPercent":50}""");
+
+        Assert.Equal(expected, evidence?.Engine);
+        Assert.DoesNotContain(":0", JsonSerializer.Serialize(evidence), StringComparison.Ordinal);
+    }
+
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
