@@ -24,7 +24,9 @@
                         @Text["Navigation.History"]
                     </a>
                 </nav>
-                <details class="relative ml-auto">
+                <div class="ml-auto flex items-center gap-1">
+                <HelpContext />
+                <details class="relative">
                     <summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-1.5 font-semibold text-cream-200 hover:bg-white/10 hover:text-white">
                         <span class="grid size-8 place-items-center rounded-full bg-coral-100 text-sm font-bold text-coral-600" aria-hidden="true">@Initial(KennyClaims.DisplayName(context.User))</span>
                         <span>@KennyClaims.DisplayName(context.User)</span>
@@ -38,12 +40,14 @@
                             <a href="settings#usage" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.UsageCosts"]</a>
                             <a href="maintenance" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Maintenance"]</a>
                         }
+                        <a href="help" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Help"]</a>
                         <form method="post" action="sign-out">
                             <AntiforgeryToken />
                             <button type="submit" class="w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-lagoon-50">@Text["Navigation.SignOut"]</button>
                         </form>
                     </div>
                 </details>
+                </div>
             </Authorized>
         </AuthorizeView>
     </div>

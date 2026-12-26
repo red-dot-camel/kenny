@@ -1,0 +1,34 @@
+---
+id: privacy-and-data
+title: Datenschutz und Datenverarbeitung
+summary: Wo deine Dokumente liegen, was deinen Server verlässt und wer was sehen kann.
+keywords: datenschutz, daten, sicherheit, cloud, mistral, ki, extern, privat, haushalt, cookies, telemetrie, offline, tracking
+---
+
+Kenny läuft auf deinem eigenen Server. Deine Dokumente, ihr Text und deine Angaben werden dort gespeichert, nicht bei einer Firma namens Kenny. Diese Hilfe ist Teil von Kenny; sie funktioniert ohne Internet, stellt keine externen Anfragen und sieht sich deine Dokumente nicht an.
+
+## Was deinen Server verlassen kann
+
+Einige Funktionen nutzen Online-Dienste, je nachdem, wie dein Kenny eingerichtet ist:
+
+- **Scanner.** Kenny spricht mit deinem Scanner in deinem Netzwerk.
+- **Texterkennung.** Normalerweise auf deinem Server. Ist dein Kenny auf Mistral OCR eingestellt, wird das verbesserte PDF an Mistral gesendet.
+- **Vorschläge und Tags.** Der KI-Dienst erhält den Dokumenttext und relevante Regeln, um Angaben und Tags vorzuschlagen. *Regel testen* sendet Beispieldokumente.
+- **Frag Kenny.** Deine Frage und der Text der relevanten Seiten werden an den KI-Dienst gesendet.
+- **Suchindex.** Kenny kann Titel, Zusammenfassungen und Seitentext im Hintergrund an den KI-Dienst senden, um die Suche zu verbessern, und beim Suchen deinen Suchtext.
+
+Wo die Texterkennung stattfindet, ändert nichts an den anderen Anfragen. Frag den, der deinen Kenny betreibt, welche Dienste eingeschaltet sind. Kosten werden geschätzt und durch das Tageslimit begrenzt; siehe [Allgemeine Einstellungen](help:general-settings).
+
+## Wer was sehen kann
+
+- Für alles außer der Anmeldeseite ist eine Anmeldung nötig. Das Abmelden beendet die Sitzung.
+- Posteingang, Scanner, Tags und Einstellungen werden geteilt. Abgelegte Dokumente sind *Privat* für ihren Besitzer, solange sie nicht *Im Haushalt sichtbar* sind. Administratoren können die privaten Dokumente anderer nicht lesen, aber ein [Export](help:export-import) enthält die Dokumente aller Konten.
+- Nur der Besitzer kann ein Dokument in den [Papierkorb](help:delete-and-trash) legen.
+
+## Dein Browser
+
+Kenny hält Dokumente aus dem Speicher des Browsers heraus. Die installierte App (PWA) speichert nur einige öffentliche Bilder und einen Offline-Hinweis, nie Dokumente, Suchergebnisse oder Kontodaten. Kenny hat kein Tracking und keine Analyse.
+
+## Protokolle
+
+Das Serverprotokoll enthält Zahlen, IDs, Zeiten und Fehlerarten, nie Dokumentinhalte oder Benutzernamen.

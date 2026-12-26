@@ -275,6 +275,7 @@ app.MapResearchEndpoints();
 app.MapPdfEndpoints();
 app.MapTransferEndpoints();
 app.MapPwaEndpoints();
+app.MapHelpEndpoints();
 app.MapStaticAssets().AllowAnonymous();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

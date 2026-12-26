@@ -1021,4 +1021,32 @@
   <data name="RestoreBlockerKind.MaintenanceReviews" xml:space="preserve"><value>Maintenance suggestions: {0}</value></data>
   <data name="RestoreBlockerKind.AiHistory" xml:space="preserve"><value>AI requests: {0}</value></data>
   <data name="RestoreBlockerKind.JobFiles" xml:space="preserve"><value>Files of scans or uploads from this file that are already in Kenny's data folder: {0}</value></data>
+  <data name="Navigation.Help" xml:space="preserve"><value>Help center</value></data>
+  <data name="Help.Title" xml:space="preserve"><value>Help</value></data>
+  <data name="Help.Intro" xml:space="preserve"><value>Answers about using Kenny. New here? Start with Getting started.</value></data>
+  <data name="Help.SearchLabel" xml:space="preserve"><value>Search help</value></data>
+  <data name="Help.SearchPlaceholder" xml:space="preserve"><value>Search help topics</value></data>
+  <data name="Help.Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Help.ResultsFor" xml:space="preserve"><value>Results for “{0}”</value></data>
+  <data name="Help.NoResults" xml:space="preserve"><value>No help topic matches “{0}”. Try other words or browse all topics.</value></data>
+  <data name="Help.AllTopics" xml:space="preserve"><value>All topics</value></data>
+  <data name="Help.TopicsLabel" xml:space="preserve"><value>Help topics</value></data>
+  <data name="Help.RelatedTopics" xml:space="preserve"><value>Related topics</value></data>
+  <data name="Help.NotFoundTitle" xml:space="preserve"><value>Help topic not found</value></data>
+  <data name="Help.NotFound" xml:space="preserve"><value>This help topic does not exist. Choose a topic from the list or search for it.</value></data>
+  <data name="Help.BackToHelp" xml:space="preserve"><value>All help topics</value></data>
+  <data name="Help.ForThisPage" xml:space="preserve"><value>Help for this page</value></data>
+  <data name="Help.OpenInHelpCenter" xml:space="preserve"><value>Open in the help center</value></data>
+  <data name="Help.NewTab" xml:space="preserve"><value>opens in a new tab</value></data>
+  <data name="Help.Close" xml:space="preserve"><value>Close help</value></data>
+  <data name="Help.ContextNote" xml:space="preserve"><value>Links here open in a new tab, so your work on this page stays as it is.</value></data>
+  <data name="HelpCategory.getting-started" xml:space="preserve"><value>Getting started</value></data>
+  <data name="HelpCategory.scanning" xml:space="preserve"><value>Scanning and uploading</value></data>
+  <data name="HelpCategory.processing" xml:space="preserve"><value>Document processing and OCR</value></data>
+  <data name="HelpCategory.organizing" xml:space="preserve"><value>Organizing documents</value></data>
+  <data name="HelpCategory.searching" xml:space="preserve"><value>Searching and Research</value></data>
+  <data name="HelpCategory.troubleshooting" xml:space="preserve"><value>Troubleshooting</value></data>
+  <data name="HelpCategory.settings" xml:space="preserve"><value>Settings and administration</value></data>
+  <data name="HelpCategory.data" xml:space="preserve"><value>Data portability and backup</value></data>
+  <data name="HelpCategory.privacy" xml:space="preserve"><value>Privacy and data handling</value></data>
 </root>

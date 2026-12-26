@@ -5,6 +5,7 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Escl;
+using Kenny.Core.Help;
 using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
 using Kenny.Core.Maintenance;
@@ -30,6 +31,7 @@ public static class KennyServices
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(HelpCatalog.Default);
         services.TryAddSingleton(new ScanTimings());
         services.TryAddSingleton(new MistralTimings());
         services.TryAddSingleton(new PaperlessTimings());

@@ -1,0 +1,34 @@
+---
+id: maintenance
+title: Archive maintenance
+category: organizing
+order: 4
+summary: Work through Kenny's suggestions for tidying up the archive, one decision at a time.
+keywords: cleanup, duplicates, correspondents, missing field, poor ocr, session, suggestions, correct
+related: edit-document-metadata, processing-and-ocr, search-and-research
+pages: /maintenance
+---
+
+Over time an archive collects small inconsistencies. *Maintenance* finds them and lets you fix them in small sessions.
+
+## How a session works
+
+1. Choose *Preview suggestions*. Kenny looks only at documents that your account can see and ranks what it finds. Nothing changes yet.
+2. Decide one suggestion at a time. You see a preview of exactly what would change.
+3. *Confirm corrections* applies the change. *Skip* leaves it as it is. *Keep records separate* tells Kenny that two similar records really are different.
+4. At the end, a report lists the records that were changed.
+
+You can stop at any time with *Stop session* and come back later; earlier decisions are kept and are not asked again.
+
+## What Kenny looks for
+
+- **Duplicate originals:** the same file was filed more than once.
+- **Inconsistent correspondents:** the same sender is spelled in different ways.
+- **Missing typed field:** a field that similar documents have, such as an amount.
+- **Poor OCR:** the recognized text of a page is mostly unreadable.
+
+## Good to know
+
+- Only documents in the previewed scope can be changed. If a document changed after the preview, Kenny asks you to reload it before continuing.
+- A suggestion that names a document in the Trash can only be skipped.
+- Changes are written like a normal correction, so they appear in the document's correction history.
