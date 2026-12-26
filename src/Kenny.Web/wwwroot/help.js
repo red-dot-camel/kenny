@@ -26,6 +26,13 @@ const load = async (dialog) => {
     }
 };
 
+// Keep page shortcuts inactive while keyboard focus is inside contextual help.
+window.addEventListener('keydown', (event) => {
+    if (event.target instanceof Element && event.target.closest('dialog[data-help-dialog]')) {
+        event.stopPropagation();
+    }
+}, true);
+
 document.addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof Element)) {
