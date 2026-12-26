@@ -12,7 +12,7 @@ flowchart LR
     end
     K -->|eSCL| S["Scanner"]
     K -->|local OCR and PDF| O["OCRmyPDF, Tesseract, Poppler"]
-    K -.->|OCR, chat, embeddings| M["Mistral"]
+    K -.->|selected OCR, chat, embeddings| M["Registered providers<br/>(Mistral preset)"]
     K -.->|development import only| P["Paperless export + read-only API"]
     K <--> DB[("PostgreSQL<br/>pg_trgm + pgvector")]
     K <--> F[("Private job folders,<br/>archive blobs and context export")]
@@ -36,8 +36,9 @@ flowchart LR
    the exact file. The page manifest connects source pages to previews, the archive PDF and text.
 2. **Read.** Magick.NET enhances scans. For PDFs, reuse a usable embedded text layer or process
    the rendered pages. When OCR is needed, OCRmyPDF with Tesseract produces local text and a
-   searchable PDF. [Mistral OCR](../design.md#ocr) is
-   separately gated. Task chat and embeddings use `Microsoft.Extensions.AI`; all paid capabilities
+   searchable PDF. [Configured remote OCR](../design.md#ocr) is
+   separately gated. Task chat and embeddings use `Microsoft.Extensions.AI` with independently
+   registered provider settings; all paid capabilities
    share a [daily ledger](../design.md#costs). A missing provider leaves manual review available.
 3. **Review.** Local OmNom checks assess metadata proposals. A separate tag task evaluates eligible
    definitions. A person edits a revision-checked draft and accepts it. [Filing](../design.md#retry-safe-archive-filing)

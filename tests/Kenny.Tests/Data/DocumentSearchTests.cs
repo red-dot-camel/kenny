@@ -560,7 +560,7 @@ public sealed class DocumentSearchTests
         {
             DocumentId = document.Id,
             SourceId = "metadata",
-            Model = new MistralOptions().EmbeddingModel,
+            Model = new AiEmbeddingOptions().Model,
             DocumentRevision = document.Revision,
             Vector = SyntheticEmbeddingGenerator.Vector("calibration"),
             IndexedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero),
@@ -614,7 +614,7 @@ public sealed class DocumentSearchTests
             Title = title
         };
 
-    static DocumentPage AddPage(Document doc, string text, PageTextEngine engine = PageTextEngine.Embedded)
+    static DocumentPage AddPage(Document doc, string text, string engine = PageTextEngine.Embedded)
     {
         var number = doc.Pages.Count + 1;
         var page = new DocumentPage { Number = number, SourceNumber = number };

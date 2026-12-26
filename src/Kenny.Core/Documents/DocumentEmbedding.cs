@@ -8,7 +8,7 @@ public sealed class DocumentEmbedding
     public long Id { get; init; }
     public required Guid DocumentId { get; init; }
     public Guid? PageId { get; init; }
-    public PageTextEngine? Engine { get; init; }
+    public string? Engine { get; init; }
     public required string SourceId { get; init; }
     public required string Model { get; init; }
     public int DocumentRevision { get; init; }

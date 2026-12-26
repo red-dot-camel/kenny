@@ -23,13 +23,13 @@ public sealed class KennyOptionsValidatorTests
     {
         var options = Valid();
         options.Jobs.RetentionDays = 366;
-        options.Mistral.DailyLimitUsd = 1001;
+        options.Ai.DailyLimitUsd = 1001;
         options.Archive.Folder = "";
 
         var errors = KennyOptionsValidator.Check(options);
 
         Assert.Contains(errors, e => e.Contains("Kenny:Jobs:RetentionDays", StringComparison.Ordinal));
-        Assert.Contains(errors, e => e.Contains("Kenny:Mistral:DailyLimitUsd", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("Kenny:Ai:DailyLimitUsd", StringComparison.Ordinal));
         Assert.Contains(errors, e => e.Contains("Kenny:Archive:Folder", StringComparison.Ordinal));
     }
 
@@ -46,15 +46,15 @@ public sealed class KennyOptionsValidatorTests
     public void Embedding_configuration_must_match_the_pgvector_column_and_have_a_price()
     {
         var options = Valid();
-        options.Mistral.EmbeddingModel = "";
-        options.Mistral.EmbeddingDimensions = 768;
-        options.Mistral.EmbeddingPricePerMillionUsd = 0;
+        options.Ai.Embeddings.Model = "";
+        options.Ai.Embeddings.Dimensions = 768;
+        options.Ai.Embeddings.PricePerMillionUsd = 0;
 
         var errors = KennyOptionsValidator.Check(options);
 
-        Assert.Contains(errors, e => e.Contains("EmbeddingModel", StringComparison.Ordinal));
-        Assert.Contains(errors, e => e.Contains("EmbeddingDimensions", StringComparison.Ordinal));
-        Assert.Contains(errors, e => e.Contains("EmbeddingPricePerMillionUsd", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("Embeddings:Model", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("Embeddings:Dimensions", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("PricePerMillionUsd", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -86,12 +86,12 @@ public sealed class KennyOptionsValidatorTests
     public void Mistral_ocr_alone_is_refused_until_retention_is_confirmed()
     {
         var options = Valid();
-        options.Ocr.Engine = OcrEngine.Mistral;
+        options.Ocr.Provider = OcrEngine.Mistral;
         options.Ocr.TestDocumentsOnly = true;
 
-        Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("MistralRetentionConfirmed", StringComparison.Ordinal));
+        Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("RetentionConfirmed", StringComparison.Ordinal));
 
-        options.Ocr.MistralRetentionConfirmed = true;
+        options.Ocr.RetentionConfirmed = true;
         Assert.Empty(KennyOptionsValidator.Check(options));
     }
 
@@ -100,7 +100,7 @@ public sealed class KennyOptionsValidatorTests
     {
         // Kenny no longer uploads (decision 24), so any Paperless address is fine for the sign-in.
         var options = Valid();
-        options.Ocr.Engine = OcrEngine.Compare;
+        options.Ocr.Provider = OcrEngine.Compare;
         options.Ocr.TestDocumentsOnly = true;
         options.Paperless.Url = "http://webserver:8000";
 
@@ -111,12 +111,52 @@ public sealed class KennyOptionsValidatorTests
     public void Compare_without_confirmed_retention_needs_test_documents_only()
     {
         var options = Valid();
-        options.Ocr.Engine = OcrEngine.Compare;
+        options.Ocr.Provider = OcrEngine.Compare;
 
         Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("TestDocumentsOnly=true", StringComparison.Ordinal));
 
         options.Ocr.TestDocumentsOnly = true;
         Assert.Empty(KennyOptionsValidator.Check(options));
+    }
+
+    [Fact]
+    public void Local_ocr_endpoints_are_exempt_from_the_remote_retention_guard()
+    {
+        var options = Valid();
+        options.Ocr.Provider = "LocalVision";
+        options.Ocr.Url = "http://127.0.0.1:11434";
+
+        Assert.Contains(KennyOptionsValidator.Check(options), e => e.Contains("not registered", StringComparison.Ordinal));
+
+        options.Ocr.Provider = OcrEngine.Mistral;
+        Assert.Empty(KennyOptionsValidator.Check(options));
+    }
+
+    [Fact]
+    public void Legacy_provider_keys_are_migrated_to_generic_options()
+    {
+        var options = Valid();
+        options.Ocr.Engine = OcrEngine.Compare;
+        options.Mistral.KeyFile = "/tmp/provider-key";
+        options.Mistral.Url = "https://legacy.example/";
+        options.Mistral.Model = "legacy-chat";
+        options.Mistral.OcrModel = "legacy-ocr";
+        options.Mistral.EmbeddingModel = "legacy-embedding";
+        options.Mistral.DailyLimitUsd = 7;
+        options.Ocr.MistralRetentionConfirmed = true;
+
+        new KennyOptionsMigration().PostConfigure(null, options);
+
+        Assert.Equal(OcrEngine.Compare, options.Ocr.Provider);
+        Assert.Equal("/tmp/provider-key", options.Ai.KeyFile);
+        Assert.Equal("/tmp/provider-key", options.Ocr.KeyFile);
+        Assert.Equal("https://legacy.example/", options.Ai.Url);
+        Assert.Equal("https://legacy.example/", options.Ocr.Url);
+        Assert.Equal("legacy-chat", options.Ai.Model);
+        Assert.Equal("legacy-ocr", options.Ocr.Model);
+        Assert.Equal("legacy-embedding", options.Ai.Embeddings.Model);
+        Assert.Equal(7, options.Ai.DailyLimitUsd);
+        Assert.True(options.Ocr.RetentionConfirmed);
     }
 
     [Fact]

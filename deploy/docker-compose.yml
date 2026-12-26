@@ -72,7 +72,8 @@ services:
       Logging__LogLevel__Microsoft.AspNetCore: Warning
       Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Warning
       Logging__LogLevel__Microsoft.AspNetCore.Routing: Warning
-      Kenny__Mistral__KeyFile: /run/secrets/mistral_key
+      Kenny__Ai__KeyFile: /run/secrets/mistral_key
+      Kenny__Ocr__KeyFile: /run/secrets/mistral_key
       Kenny__Context__File: /config/context.json
       Kenny__Scanners__0__Name: ${KENNY_SCANNER_NAME:-HP LaserJet Pro MFP 3102fdw}
       Kenny__Scanners__0__Url: ${KENNY_SCANNER_URL:-http://192.168.178.152}

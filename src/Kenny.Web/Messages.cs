@@ -97,7 +97,7 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
 
     public string For(MistralOcrProblem problem) => Get(problem);
 
-    public string For(OcrEngine engine) => Get(engine);
+    public string For(string engine) => this[$"OcrEngine.{engine}"];
 
     /// <summary>US dollars in the active culture, always with cents and more digits below a cent.</summary>
     public string Usd(decimal amount)

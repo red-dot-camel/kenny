@@ -46,7 +46,7 @@ Secrets and private data are never in the repository, configuration files or the
 | File | Used for | Create |
 | --- | --- | --- |
 | `postgres_password` | The development database (`Kenny:Database:PasswordFile`) | see [Database](#database) |
-| `mistral_key` | Optional Mistral OCR, chat and embeddings (`Kenny:Mistral:KeyFile`) | see [Mistral](#mistral) |
+| `mistral_key` | Optional Mistral OCR, chat and embeddings (`Kenny:Ai:KeyFile` and `Kenny:Ocr:KeyFile`) | see [Mistral](#mistral) |
 | `context.json` | The one-time import source and export target for the archive vocabulary (`Kenny:Context:File`) | see [Archive context](#archive-context) |
 | `paperless_token` | Optional development Paperless account (`Kenny:Paperless:TokenFile`); not sufficient for the full import | see [Development Paperless](#development-paperless) |
 | `paperless_import_token` | Separate development token for full read coverage | see [import setup](#import-the-development-archive) |

@@ -75,7 +75,7 @@
         }
     }
 
-    bool Has(PageTextEngine engine) => Document.Pages.Any(p => p.Texts.Any(t => t.Engine == engine));
+    bool Has(string engine) => Document.Pages.Any(p => p.Texts.Any(t => t.Engine == engine));
 
     string Label(DocumentTab tab) => tab switch
     {
@@ -87,7 +87,7 @@
 
     string AssetUrl(DocumentDetails.Asset asset) => $"archive/{Document.Id}/assets/{asset.Id}";
 
-    string PageText(PageTextEngine engine) => string.Join("\n\n", Document.Pages.OrderBy(p => p.Number)
+    string PageText(string engine) => string.Join("\n\n", Document.Pages.OrderBy(p => p.Number)
         .Select(p => p.Texts.FirstOrDefault(t => t.Engine == engine)?.Text).Where(t => t is not null));
 
     void TabKey(KeyboardEventArgs e)

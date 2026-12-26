@@ -140,7 +140,8 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         await foreach (var row in reader.ReadRecordsAsync<JobRecord>(DataFiles.Jobs, cancellationToken).ConfigureAwait(false))
         {
             var where = Where(DataFiles.Jobs, _jobs.Count + 1);
-            Require(JobFolders.IsValidId(row.Id) && _jobs.TryAdd(row.Id, row.State) && row.Pages >= 0, where);
+            Require(JobFolders.IsValidId(row.Id) && _jobs.TryAdd(row.Id, row.State) && row.Pages >= 0
+                && (row.TextSourceKey is null || IsEngineKey(row.TextSourceKey)), where);
             if (row.State is not (JobState.Done or JobState.Cancelled))
                 OpenJobs++;
             if (row.Scanning || row.State == JobState.Processing)
@@ -181,15 +182,16 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
             report(documents.Count);
         }
 
-        var texts = new HashSet<(Guid, PageTextEngine)>();
+        var texts = new HashSet<(Guid, string)>();
         await foreach (var row in reader.ReadRecordsAsync<PageTextRecord>(DataFiles.PageTexts, cancellationToken).ConfigureAwait(false))
         {
             var where = Where(DataFiles.PageTexts, texts.Count + 1);
             Refer(pages.TryGetValue(row.PageId, out var document) && document == row.DocumentId, where);
-            Require(texts.Add((row.PageId, row.Engine)), where);
+            var engine = row.EngineKey ?? row.Engine.ToString();
+            Require(IsEngineKey(engine) && texts.Add((row.PageId, engine)), where);
             if (!string.IsNullOrWhiteSpace(row.Text))
                 documents[row.DocumentId].Texts++;
-            yield return Checked(new DocumentPageText { PageId = row.PageId, Engine = row.Engine, Text = row.Text }, DataFiles.PageTexts);
+            yield return Checked(new DocumentPageText { PageId = row.PageId, Engine = engine, Text = row.Text }, DataFiles.PageTexts);
         }
 
         long number = 0;
@@ -266,7 +268,9 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         {
             var where = Where(DataFiles.Embeddings, ++number);
             Refer(documents.TryGetValue(row.DocumentId, out var vectors) && (row.PageId is not { } page || pages.TryGetValue(page, out var document) && document == row.DocumentId), where);
-            Require((row.PageId is null) == (row.Engine is null) && (row.PageId is null) == (row.SourceId == "metadata") && IsText(row.Model), where);
+            var engine = row.EngineKey ?? row.Engine?.ToString();
+            Require((row.PageId is null) == (engine is null) && (engine is null || IsEngineKey(engine))
+                && (row.PageId is null) == (row.SourceId == "metadata") && IsText(row.Model), where);
             if (row.DocumentId != last)
             {
                 Require(indexed.Add(row.DocumentId), where);
@@ -413,6 +417,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
 
     static bool IsId(int id) => id is > 0 and <= MaxId;
     static bool IsText(string text) => !string.IsNullOrWhiteSpace(text);
+    static bool IsEngineKey(string text) => IsText(text) && text.Length <= 64;
     static bool IsSource(string source, string item, int part) => IsText(source) && IsText(item) && part > 0;
     static bool AreDistinct<T>(IEnumerable<T> values) => values.All(new HashSet<T>().Add);
     static string Where(string path, long record) => $"{path}, record {record}";

@@ -1,13 +1,9 @@
 namespace Kenny.Core.Configuration;
 
-public enum OcrEngine
+/// <summary>Stable OCR provider and mode keys. Additional providers do not require a new schema.</summary>
+public static class OcrEngine
 {
-    /// <summary>Local OCR only.</summary>
-    Tesseract,
-
-    /// <summary>Mistral OCR for the text the AI reads; needs confirmed retention.</summary>
-    Mistral,
-
-    /// <summary>Prototype: both engines on every job, the AI reads the Mistral text (decision 18).</summary>
-    Compare,
+    public const string Tesseract = "Tesseract";
+    public const string Mistral = "Mistral";
+    public const string Compare = "Compare";
 }

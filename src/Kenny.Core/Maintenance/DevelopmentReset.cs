@@ -239,7 +239,7 @@ public sealed partial class DevelopmentReset(
         var keys = Path.GetFullPath(settings.SignIn.KeyFolder);
         var context = Path.GetFullPath(settings.Context.File);
         var export = FullPath(importOptions.Value.PaperlessExportFolder);
-        var protectedFiles = new[] { context, FullPath(settings.Mistral.KeyFile),
+        var protectedFiles = new[] { context, FullPath(settings.Ai.KeyFile), FullPath(settings.Ocr.KeyFile),
             FullPath(settings.Paperless.TokenFile), FullPath(connection.Options.PasswordFile) };
         if (UnsafeRoot(jobs) || UnsafeRoot(archive) || Overlaps(jobs, archive)
             || Overlaps(jobs, keys) || Overlaps(archive, keys)

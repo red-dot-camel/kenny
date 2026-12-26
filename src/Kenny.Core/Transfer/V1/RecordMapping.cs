@@ -77,7 +77,8 @@ internal static class RecordMapping
         Step = job.Step,
         ProcessingProblem = job.ProcessingProblem,
         BlankPages = job.BlankPages,
-        TextSource = job.TextSource,
+        TextSource = ToArchiveEngine(job.TextSource),
+        TextSourceKey = AdditionalEngineKey(job.TextSource),
         OriginalFileName = job.OriginalFileName,
         OriginalFile = originalFile,
         ExactDuplicate = job.ExactDuplicate,
@@ -123,7 +124,7 @@ internal static class RecordMapping
             Step = interrupted ? null : record.Step,
             ProcessingProblem = interrupted ? ProcessingProblem.Interrupted : record.ProcessingProblem,
             BlankPages = record.BlankPages,
-            TextSource = record.TextSource,
+            TextSource = record.TextSourceKey ?? record.TextSource?.ToString(),
             OriginalFileName = record.OriginalFileName,
             OriginalSha256 = originalSha256,
             ExactDuplicate = record.ExactDuplicate,
@@ -314,7 +315,8 @@ internal static class RecordMapping
     {
         DocumentId = embedding.DocumentId,
         PageId = embedding.PageId,
-        Engine = embedding.Engine,
+        Engine = ToArchiveEngine(embedding.Engine),
+        EngineKey = AdditionalEngineKey(embedding.Engine),
         SourceId = embedding.SourceId,
         Model = embedding.Model,
         DocumentRevision = embedding.DocumentRevision,
@@ -327,12 +329,30 @@ internal static class RecordMapping
         Id = id,
         DocumentId = record.DocumentId,
         PageId = record.PageId,
-        Engine = record.Engine,
+        Engine = record.EngineKey ?? record.Engine?.ToString(),
         SourceId = record.SourceId,
         Model = record.Model,
         DocumentRevision = record.DocumentRevision,
         IndexedAt = record.IndexedAt.ToUniversalTime(),
         Vector = new Vector(Floats(record.Vector)),
+    };
+
+    public static PageTextEngine ArchivePageTextEngine(string key) => key switch
+    {
+        Documents.PageTextEngine.Tesseract => PageTextEngine.Tesseract,
+        Documents.PageTextEngine.Mistral => PageTextEngine.Mistral,
+        Documents.PageTextEngine.Embedded => PageTextEngine.Embedded,
+        _ => PageTextEngine.Tesseract,
+    };
+
+    static PageTextEngine? ToArchiveEngine(string? key) =>
+        key is null ? null : ArchivePageTextEngine(key);
+
+    public static string? AdditionalEngineKey(string? key) => key switch
+    {
+        null or Documents.PageTextEngine.Tesseract or Documents.PageTextEngine.Mistral
+            or Documents.PageTextEngine.Embedded => null,
+        _ => key,
     };
 
     static byte[] Bytes(ReadOnlySpan<float> values)

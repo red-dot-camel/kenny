@@ -19,8 +19,7 @@ public sealed partial class JobProcessor(
     JobStore store,
     JobFolders folders,
     PageEnhancer enhancer,
-    OcrMyPdf ocrmypdf,
-    MistralOcrClient mistral,
+    OcrEngines ocrEngines,
     MetadataAnalyzer analyzer,
     TagAnalyzer tagAnalyzer,
     TagProposalService tagProposals,
@@ -53,7 +52,7 @@ public sealed partial class JobProcessor(
                 if (!await TesseractAsync(job, pages, cancellationToken).ConfigureAwait(false))
                     return;
             }
-            await MistralAsync(job, cancellationToken).ConfigureAwait(false);
+            await RemoteOcrAsync(job, cancellationToken).ConfigureAwait(false);
             await AnalyseAsync(job, cancellationToken).ConfigureAwait(false);
             await store.UpdateAsync(jobId, j =>
             {
@@ -90,18 +89,9 @@ public sealed partial class JobProcessor(
         return pages is null ? null : PageMappings.Identify(pages, folders.Pages(jobId));
     }
 
-    /// <summary>The OCR page texts and their source-page references for <paramref name="engine"/>.</summary>
-    public Task<IReadOnlyList<OcrPage>?> OcrPagesAsync(string jobId, OcrEngine engine, CancellationToken cancellationToken) =>
-        OcrPagesAsync(jobId, engine switch
-        {
-            OcrEngine.Tesseract => Documents.PageTextEngine.Tesseract,
-            OcrEngine.Mistral => Documents.PageTextEngine.Mistral,
-            _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "Not one OCR engine."),
-        }, cancellationToken);
-
     /// <summary>The retained page texts and source-page references, including a PDF's embedded text layer.</summary>
     public async Task<IReadOnlyList<OcrPage>?> OcrPagesAsync(
-        string jobId, Documents.PageTextEngine engine, CancellationToken cancellationToken)
+        string jobId, string engine, CancellationToken cancellationToken)
     {
         var name = engine switch
         {
@@ -191,23 +181,22 @@ public sealed partial class JobProcessor(
         var images = pages.Where(p => !p.Blank).Select(p => folders.File(job.Id, JobFolders.EnhancedPage(p.Number))).ToList();
         var input = folders.TemporaryFile(job.Id, ".pdf");
         var output = folders.TemporaryFile(job.Id, ".pdf");
-        var sidecar = folders.TemporaryFile(job.Id, ".txt");
         try
         {
             var started = Stopwatch.GetTimestamp();
             OcrMyPdf.BuildImagePdf(images, input);
-            var result = await ocrmypdf.RunAsync(input, output, sidecar, cancellationToken).ConfigureAwait(false);
-            if (!result.Succeeded)
+            var result = await ocrEngines.Get(OcrEngine.Tesseract).ReadAsync(input, output, cancellationToken)
+                .ConfigureAwait(false);
+            if (result.Problem == OcrProblem.ToolFailed)
             {
                 LogTesseractFailed(job.Id, result.ExitCode, result.TimedOut);
                 await FailAsync(job.Id, ProcessingProblem.TesseractFailed).ConfigureAwait(false);
                 return false;
             }
             var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            var sidecarText = await File.ReadAllTextAsync(sidecar, cancellationToken).ConfigureAwait(false);
-            var ocrPages = PageMappings.Tesseract(sidecarText, pages);
-            // The combined file keeps its existing shape for AI and OmNom parity; page boundaries stay in the JSON record.
-            var text = sidecarText.Replace('\f', '\n').Trim();
+            var ocrPages = PageMappings.Tesseract(result.PageTexts
+                ?? throw new InvalidDataException("Tesseract returned no page records."), pages);
+            var text = result.Text ?? "";
             await folders.WriteAsync(job.Id, JobFolders.TesseractPagesJson, JsonSerializer.SerializeToUtf8Bytes(ocrPages, Json), cancellationToken).ConfigureAwait(false);
             await folders.WriteTextAsync(job.Id, JobFolders.TesseractText, text, cancellationToken).ConfigureAwait(false);
             folders.MoveInto(job.Id, output, JobFolders.DocumentPdf);
@@ -222,7 +211,7 @@ public sealed partial class JobProcessor(
         }
         finally
         {
-            foreach (var temp in new[] { input, output, sidecar })
+            foreach (var temp in new[] { input, output })
             {
                 if (File.Exists(temp))
                     File.Delete(temp);
@@ -252,28 +241,28 @@ public sealed partial class JobProcessor(
         return true;
     }
 
-    async Task MistralAsync(Job job, CancellationToken cancellationToken)
+    async Task RemoteOcrAsync(Job job, CancellationToken cancellationToken)
     {
         var settings = options.CurrentValue;
         var embedded = await folders.ReadTextAsync(job.Id, JobFolders.EmbeddedText, cancellationToken).ConfigureAwait(false);
         if (embedded is not null)
             return;
-        if (settings.Ocr.Engine == OcrEngine.Tesseract
+        if (settings.Ocr.Provider == OcrEngine.Tesseract
             || folders.Exists(job.Id, JobFolders.MistralText) && folders.Exists(job.Id, JobFolders.MistralPagesJson))
             return;
         var current = await store.GetAsync(job.Id, cancellationToken).ConfigureAwait(false);
-        if (current?.MistralProblem is not null)
+        if (current?.OcrProblem is not null)
             return;
 
         await SetStepAsync(job.Id, ProcessingStep.MistralOcr, cancellationToken).ConfigureAwait(false);
-        var pdf = await File.ReadAllBytesAsync(folders.File(job.Id, JobFolders.DocumentPdf), cancellationToken).ConfigureAwait(false);
         var pages = job.Pages - (current?.BlankPages ?? 0);
-        var estimate = pages * settings.Mistral.OcrPricePerPageUsd;
+        var engine = ocrEngines.Selected;
+        var estimate = pages * engine.PricePerPageUsd;
         var reservation = await spending.ReserveAsync(
             AiTaskSource.ForJob(job.Id),
             null,
-            "Mistral",
-            settings.Mistral.OcrModel,
+            engine.Provider,
+            engine.Model,
             CostKind.Ocr,
             pages,
             estimate,
@@ -281,15 +270,16 @@ public sealed partial class JobProcessor(
         if (reservation is null)
         {
             LogLimit(job.Id, estimate);
-            await store.UpdateAsync(job.Id, j => j.MistralProblem = MistralOcrProblem.DailyLimit, cancellationToken).ConfigureAwait(false);
+            await store.UpdateAsync(job.Id, j => j.OcrProblem = OcrProblem.DailyLimit, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         var started = Stopwatch.GetTimestamp();
-        MistralOcrResult result;
+        OcrEngineResult result;
         try
         {
-            result = await mistral.ReadAsync(pdf, cancellationToken).ConfigureAwait(false);
+            result = await engine.ReadAsync(folders.File(job.Id, JobFolders.DocumentPdf), null, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -297,42 +287,41 @@ public sealed partial class JobProcessor(
             throw;
         }
         var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        var outcomeUnknown = result.Pages == 0 && result.Problem is MistralOcrProblem.Unreachable or MistralOcrProblem.InvalidResponse;
-        var cost = outcomeUnknown ? reservation.EstimateUsd : result.Pages * settings.Mistral.OcrPricePerPageUsd;
-        if (!outcomeUnknown)
+        var cost = result.OutcomeUnknown ? reservation.EstimateUsd : result.Pages * engine.PricePerPageUsd;
+        if (!result.OutcomeUnknown)
             await spending.SettleAsync(reservation, result.Pages, cost, cancellationToken).ConfigureAwait(false);
         if (result.PageTexts is { Count: > 0 })
         {
             var sourcePages = await PagesAsync(job.Id, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidOperationException("Mistral OCR ran before the page manifest existed.");
+                ?? throw new InvalidOperationException("Remote OCR ran before the page manifest existed.");
             if (result.PageTexts.Count == sourcePages.Count(p => !p.Blank)
                 && result.PageTexts.Select(p => p.Number).SequenceEqual(Enumerable.Range(1, result.PageTexts.Count)))
             {
-                var ocrPages = PageMappings.Mistral(result.PageTexts, sourcePages);
+                var ocrPages = PageMappings.Engine(result.PageTexts, sourcePages);
                 await folders.WriteAsync(job.Id, JobFolders.MistralPagesJson, JsonSerializer.SerializeToUtf8Bytes(ocrPages, Json), cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                result = result with { Text = null, Problem = MistralOcrProblem.InvalidResponse };
+                result = result with { Text = null, Problem = OcrProblem.InvalidResponse };
             }
         }
         if (result.Text is { } text)
             await folders.WriteTextAsync(job.Id, JobFolders.MistralText, text, cancellationToken).ConfigureAwait(false);
         await store.UpdateAsync(job.Id, j =>
         {
-            j.MistralPages = result.Pages;
-            j.MistralMs = elapsed;
-            j.MistralCharacters = result.Text?.Length ?? 0;
+            j.OcrPages = result.Pages;
+            j.OcrMs = elapsed;
+            j.OcrCharacters = result.Text?.Length ?? 0;
             j.CostMicroUsd += (long)Math.Ceiling(cost * 1_000_000m);
-            j.MistralProblem = result.Problem;
+            j.OcrProblem = result.Problem;
             j.TextSource = result.Text is null
                 ? Documents.PageTextEngine.Tesseract
-                : Documents.PageTextEngine.Mistral;
+                : engine.Key;
         }, cancellationToken).ConfigureAwait(false);
         LogMistral(job.Id, result.Pages, result.Text?.Length ?? 0, elapsed, cost, result.Problem);
     }
 
-    // The AI reads Mistral's text when there is one, otherwise Tesseract's (decision 18).
+    // The AI reads remote OCR text when there is one, otherwise Tesseract's (decision 18).
     async Task AnalyseAsync(Job job, CancellationToken cancellationToken)
     {
         if (folders.Exists(job.Id, JobFolders.AiReply))
@@ -435,8 +424,8 @@ public sealed partial class JobProcessor(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: ocrmypdf failed with exit code {ExitCode}, timed out {TimedOut}")]
     partial void LogTesseractFailed(string jobId, int exitCode, bool timedOut);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: Mistral OCR read {Pages} pages, {Characters} characters, in {ElapsedMs} ms, estimated {CostUsd} USD, problem {Problem}")]
-    partial void LogMistral(string jobId, int pages, int characters, long elapsedMs, decimal costUsd, MistralOcrProblem? problem);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: remote OCR read {Pages} pages, {Characters} characters, in {ElapsedMs} ms, estimated {CostUsd} USD, problem {Problem}")]
+    partial void LogMistral(string jobId, int pages, int characters, long elapsedMs, decimal costUsd, OcrProblem? problem);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: Mistral OCR skipped, an estimate of {EstimateUsd} USD does not fit under today's limit")]
     partial void LogLimit(string jobId, decimal estimateUsd);

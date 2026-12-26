@@ -16,7 +16,7 @@ public sealed class SpendingTests : IDisposable
     public SpendingTests()
     {
         var options = new KennyOptions();
-        options.Mistral.DailyLimitUsd = 5m;
+        options.Ai.DailyLimitUsd = 5m;
         _spending = new Spending(_database, new Monitor(options), _time);
     }
 
