@@ -45,7 +45,7 @@ public sealed class DevelopmentResetTests
         Assert.Empty(await db.Costs.ToListAsync(Ct));
         Assert.All(await db.Accounts.ToListAsync(Ct), account =>
         {
-            Assert.Equal(fixture.Options.Mistral.DailyLimitUsd, account.DailySpendFloorMicroUsd / 1_000_000m);
+            Assert.Equal(fixture.Options.Ai.DailyLimitUsd, account.DailySpendFloorMicroUsd / 1_000_000m);
             Assert.Equal(DateOnly.FromDateTime(TimeProvider.System.GetLocalNow().Date), account.DailySpendFloorDate);
         });
     }

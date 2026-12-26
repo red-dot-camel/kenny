@@ -100,8 +100,8 @@ public sealed partial class TagAnalyzer(
                     ],
                     new ChatOptions
                     {
-                        ModelId = options.CurrentValue.Mistral.Model,
-                        Temperature = (float)MistralChatClient.Temperature,
+                        ModelId = options.CurrentValue.Ai.Model,
+                        Temperature = (float)options.CurrentValue.Ai.Temperature,
                         MaxOutputTokens = limit,
                         ResponseFormat = ChatResponseFormat.Json,
                     }, cancellationToken).ConfigureAwait(false);

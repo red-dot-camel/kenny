@@ -157,5 +157,5 @@ public sealed partial class DocumentEmbeddingIndex(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Document {DocumentId}: embedding source cut from {OriginalCount} to {SentCount} characters")]
     static partial void LogSourceCut(ILogger logger, Guid documentId, int originalCount, int sentCount);
 
-    sealed record Source(string Id, Guid? PageId, PageTextEngine? Engine, string Text);
+    sealed record Source(string Id, Guid? PageId, string? Engine, string Text);
 }

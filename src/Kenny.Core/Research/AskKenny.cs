@@ -57,8 +57,8 @@ public sealed class AskKenny(
             messages.Add(new(ChatRole.User, ResearchPrompt.UserMessage(request.Question, found.Pages)));
             var reply = await tasks.SendAsync(task, messages, new()
             {
-                ModelId = options.CurrentValue.Mistral.Model,
-                Temperature = (float)MistralChatClient.Temperature,
+                ModelId = options.CurrentValue.Ai.Model,
+                Temperature = (float)options.CurrentValue.Ai.Temperature,
                 MaxOutputTokens = 8_192,
                 ResponseFormat = ChatResponseFormat.Json,
             }, cancellationToken).ConfigureAwait(false);

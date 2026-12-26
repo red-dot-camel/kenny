@@ -6,9 +6,14 @@ namespace Kenny.Core.Ocr;
 /// Builds the PDF that goes to Paperless: the enhanced pages as a PDF, then <c>ocrmypdf</c> with Tesseract for a text layer
 /// (docs/design.md, "OCR"). The sidecar file holds Tesseract's text.
 /// </summary>
-public sealed class OcrMyPdf(ExternalTool tool)
+public sealed class OcrMyPdf(ExternalTool tool) : IOcrEngine
 {
     public const string Tool = "ocrmypdf";
+    public string Key => Configuration.OcrEngine.Tesseract;
+    public string Provider => Key;
+    public string Model => "Tesseract";
+    public bool IsRemote => false;
+    public decimal PricePerPageUsd => 0;
 
     /// <summary>Generous for a few pages on the NAS; a stuck run must not block the queue for ever.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
@@ -42,5 +47,36 @@ public sealed class OcrMyPdf(ExternalTool tool)
             output,
         ];
         return tool.RunAsync(Tool, arguments, Path.GetDirectoryName(output) ?? ".", Timeout, cancellationToken);
+    }
+
+    public async Task<OcrEngineResult> ReadAsync(string pdf, string? outputPdf, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pdf);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputPdf);
+        var sidecar = Path.Combine(
+            Path.GetDirectoryName(outputPdf) ?? ".",
+            $".ocr-sidecar-{Guid.NewGuid():N}.txt");
+        try
+        {
+            var toolResult = await RunAsync(pdf, outputPdf, sidecar, cancellationToken).ConfigureAwait(false);
+            if (!toolResult.Succeeded)
+                return new OcrEngineResult(
+                    null, 0, OcrProblem.ToolFailed, ExitCode: toolResult.ExitCode, TimedOut: toolResult.TimedOut);
+            var chunks = (await File.ReadAllTextAsync(sidecar, cancellationToken).ConfigureAwait(false))
+                .Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Split('\f')
+                .ToList();
+            while (chunks.Count > 1 && string.IsNullOrWhiteSpace(chunks[^1]))
+                chunks.RemoveAt(chunks.Count - 1);
+            var pages = chunks.Select((text, index) => new OcrPageText(index + 1, text.Trim())).ToList();
+            var text = string.Join("\n", pages.Select(page => page.Text)).Trim();
+            return text.Length == 0
+                ? new OcrEngineResult(null, pages.Count, OcrProblem.EmptyText, pages)
+                : new OcrEngineResult(text, pages.Count, null, pages);
+        }
+        finally
+        {
+            File.Delete(sidecar);
+        }
     }
 }

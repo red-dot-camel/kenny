@@ -20,17 +20,33 @@ public sealed partial class MistralOcrClient(
     MistralTimings timings,
     Random random,
     TimeProvider time,
-    ILogger<MistralOcrClient> logger)
+    ILogger<MistralOcrClient> logger) : IOcrEngine
 {
+    public string Key => Configuration.OcrEngine.Mistral;
+    public string Provider => Key;
+    public string Model => options.CurrentValue.Ocr.Model;
+    public bool IsRemote => true;
+    public decimal PricePerPageUsd => options.CurrentValue.Ocr.PricePerPageUsd;
+
+    async Task<OcrEngineResult> IOcrEngine.ReadAsync(string pdf, string? outputPdf, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pdf);
+        if (outputPdf is not null)
+            throw new ArgumentException("Mistral OCR does not produce a searchable PDF.", nameof(outputPdf));
+        var result = await ReadAsync(await File.ReadAllBytesAsync(pdf, cancellationToken).ConfigureAwait(false), cancellationToken)
+            .ConfigureAwait(false);
+        return new OcrEngineResult(result.Text, result.Pages, Map(result.Problem), result.PageTexts);
+    }
+
     public async Task<MistralOcrResult> ReadAsync(byte[] pdf, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         LogRequested(pdf.Length);
-        var apiKey = await key.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var apiKey = await key.ReadOcrAsync(cancellationToken).ConfigureAwait(false);
         if (apiKey is null)
             return new MistralOcrResult(null, 0, MistralOcrProblem.NoKey, 0);
 
-        var body = new OcrRequest(options.CurrentValue.Mistral.OcrModel, new OcrDocument("document_url", "data:application/pdf;base64," + Convert.ToBase64String(pdf)), false);
+        var body = new OcrRequest(options.CurrentValue.Ocr.Model, new OcrDocument("document_url", "data:application/pdf;base64," + Convert.ToBase64String(pdf)), false);
         var result = new MistralOcrResult(null, 0, MistralOcrProblem.Unreachable, 0);
         for (var attempt = 1; attempt <= timings.Attempts; attempt++)
         {
@@ -105,6 +121,10 @@ public sealed partial class MistralOcrClient(
     }
 
     static bool Retryable(HttpStatusCode status) => status == HttpStatusCode.TooManyRequests || (int)status >= 500;
+
+    static OcrProblem? Map(MistralOcrProblem? problem) => problem is null
+        ? null
+        : Enum.Parse<OcrProblem>(problem.Value.ToString());
 
     static MistralOcrProblem Problem(HttpStatusCode status) => status switch
     {

@@ -18,8 +18,6 @@ public sealed class AiTaskChat(
     TimeProvider time)
 {
     static readonly ChatClientMetadata Unnamed = new("local", null, "none");
-    const string Mistral = "Mistral";
-
     /// <summary>Starts one task record before any paid request is sent.</summary>
     public async Task<AiTaskContext> StartAsync(AiTaskDefinition definition, CancellationToken cancellationToken)
     {
@@ -143,7 +141,7 @@ public sealed class AiTaskChat(
     ChatClientMetadata Metadata() => chat.GetService<ChatClientMetadata>() ?? Unnamed;
 
     decimal Estimate(string provider, IReadOnlyList<ChatMessage> messages, int maxOutputTokens) =>
-        provider == Mistral
+        string.Equals(provider, options.CurrentValue.Ai.Provider, StringComparison.OrdinalIgnoreCase)
             ? Price(provider, messages.Sum(m => m.Text.Length) / 3, maxOutputTokens)
             : 0;
 
@@ -151,8 +149,8 @@ public sealed class AiTaskChat(
         messages.Sum(m => m.Text.Length) / 3 + maxOutputTokens;
 
     decimal Price(string provider, int promptTokens, int completionTokens) =>
-        provider == Mistral
-            ? (promptTokens * options.CurrentValue.Mistral.ChatInputPricePerMillionUsd
-                + completionTokens * options.CurrentValue.Mistral.ChatOutputPricePerMillionUsd) / 1_000_000m
+        string.Equals(provider, options.CurrentValue.Ai.Provider, StringComparison.OrdinalIgnoreCase)
+            ? (promptTokens * options.CurrentValue.Ai.ChatInputPricePerMillionUsd
+                + completionTokens * options.CurrentValue.Ai.ChatOutputPricePerMillionUsd) / 1_000_000m
             : 0;
 }

@@ -153,7 +153,7 @@ public sealed class DoneJobBackfill(
         await AddEngineAsync(OcrEngine.Mistral, PageTextEngine.Mistral, JobFolders.MistralPagesJson);
         return texts;
 
-        async Task AddEngineAsync(OcrEngine engine, PageTextEngine archiveEngine, string name)
+        async Task AddEngineAsync(string engine, string archiveEngine, string name)
         {
             if (!folders.Exists(jobId, name))
             {

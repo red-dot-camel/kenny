@@ -34,7 +34,7 @@ public sealed class SettingsTests
 
         Assert.True(result.Saved);
         Assert.Equal("yyyy-MM-dd", monitor.CurrentValue.Display.DateFormat);
-        Assert.Equal(3.5m, monitor.CurrentValue.Mistral.DailyLimitUsd);
+        Assert.Equal(3.5m, monitor.CurrentValue.Ai.DailyLimitUsd);
         Assert.StartsWith("2026-12-26", app.Services.GetRequiredService<DateDisplay>().Date(moment), StringComparison.Ordinal);
         // The sign-in cookie's lifetime follows too.
         var cookie = app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -95,7 +95,7 @@ public sealed class SettingsTests
 
         Assert.Contains("value=\"dd.MM.yyyy\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Sign-in group", html, StringComparison.Ordinal);
-        Assert.Contains("Mistral limit per day", html, StringComparison.Ordinal);
+        Assert.Contains("AI limit per day", html, StringComparison.Ordinal);
         Assert.Contains("href=\"settings/about\"", html, StringComparison.Ordinal);
     }
 

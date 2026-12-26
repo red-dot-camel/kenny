@@ -28,12 +28,12 @@ public sealed partial class MistralEmbeddingGenerator(
         var input = values.ToList();
         if (input.Count == 0)
             return new GeneratedEmbeddings<Embedding<float>>();
-        var model = options?.ModelId ?? settings.CurrentValue.Mistral.EmbeddingModel;
+        var model = options?.ModelId ?? settings.CurrentValue.Ai.Embeddings.Model;
         var apiKey = await key.ReadAsync(cancellationToken).ConfigureAwait(false);
         if (apiKey is null)
             return new EmbeddingFailureDetails(EmbeddingFailure.Unavailable, NoPaidWork: true).ToBatch();
 
-        var dimensions = options?.Dimensions ?? settings.CurrentValue.Mistral.EmbeddingDimensions;
+        var dimensions = options?.Dimensions ?? settings.CurrentValue.Ai.Embeddings.Dimensions;
         var body = new JsonObject
         {
             ["model"] = model,
@@ -87,9 +87,10 @@ public sealed partial class MistralEmbeddingGenerator(
         ArgumentNullException.ThrowIfNull(serviceType);
         if (serviceType == typeof(EmbeddingGeneratorMetadata))
         {
-            var mistral = settings.CurrentValue.Mistral;
+            var embeddings = settings.CurrentValue.Ai.Embeddings;
             return new EmbeddingGeneratorMetadata(
-                "Mistral", new Uri(mistral.Url), mistral.EmbeddingModel, mistral.EmbeddingDimensions);
+                settings.CurrentValue.Ai.Embeddings.Provider, new Uri(settings.CurrentValue.Ai.Url),
+                embeddings.Model, embeddings.Dimensions);
         }
         return serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
     }

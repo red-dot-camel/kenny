@@ -229,7 +229,7 @@ public sealed class MaintenanceSuggestionServiceTests
             Currency = "EUR",
         };
 
-    static DocumentPage Page(PageTextEngine engine, string text)
+    static DocumentPage Page(string engine, string text)
     {
         var page = new DocumentPage { Number = 1, SourceNumber = 1 };
         page.Texts.Add(new DocumentPageText { Engine = engine, Text = text });

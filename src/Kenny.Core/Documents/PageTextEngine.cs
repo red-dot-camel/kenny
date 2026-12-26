@@ -1,9 +1,9 @@
 namespace Kenny.Core.Documents;
 
-/// <summary>The producer of page text, not the OCR mode configured for a job.</summary>
-public enum PageTextEngine
+/// <summary>Stable keys for page-text producers. Additional producers do not require a schema change.</summary>
+public static class PageTextEngine
 {
-    Tesseract,
-    Mistral,
-    Embedded,
+    public const string Tesseract = "Tesseract";
+    public const string Mistral = "Mistral";
+    public const string Embedded = "Embedded";
 }

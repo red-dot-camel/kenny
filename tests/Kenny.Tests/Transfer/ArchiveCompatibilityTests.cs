@@ -24,6 +24,36 @@ public sealed class ArchiveCompatibilityTests
     public async Task The_version_1_reference_archive_is_the_original() =>
         Assert.Equal(Version1Sha256, Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(Fixture(Version1), Ct))));
 
+    [Fact]
+    public void New_engine_keys_survive_the_version_one_record_compatibility_layer()
+    {
+        var embedding = new Kenny.Core.Documents.DocumentEmbedding
+        {
+            DocumentId = Guid.NewGuid(),
+            PageId = Guid.NewGuid(),
+            Engine = "OpenAiVision",
+            SourceId = "page/synthetic",
+            Model = "synthetic",
+            Vector = new Pgvector.Vector(new float[1024]),
+        };
+        var job = new Job
+        {
+            Id = "synthetic-engine-key",
+            User = "synthetic",
+            Scanner = "synthetic",
+            Preset = "synthetic",
+            TextSource = "OpenAiVision",
+        };
+
+        var embeddingRecord = RecordMapping.ToRecord(embedding);
+        var jobRecord = RecordMapping.ToRecord(job, null);
+
+        Assert.Equal("OpenAiVision", embeddingRecord.EngineKey);
+        Assert.Equal("OpenAiVision", RecordMapping.ToEntity(embeddingRecord, 1).Engine);
+        Assert.Equal("OpenAiVision", jobRecord.TextSourceKey);
+        Assert.Equal("OpenAiVision", RecordMapping.ToEntity(jobRecord, null).TextSource);
+    }
+
     /// <summary>The expected values are written out, so that a change to the current code cannot change them too.</summary>
     [Fact]
     public async Task The_version_1_reference_archive_is_still_imported_completely()

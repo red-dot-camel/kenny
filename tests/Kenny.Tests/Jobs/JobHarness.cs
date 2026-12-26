@@ -48,7 +48,8 @@ public sealed class JobHarness : IAsyncDisposable
         // Against the real Mistral (the live tests) the real timeouts apply: a chat with high reasoning takes minutes.
         var probe = new KennyOptions();
         configure?.Invoke(probe);
-        var live = probe.Mistral.Url == new MistralOptions().Url;
+        new KennyOptionsMigration().PostConfigure(null, probe);
+        var live = probe.Ai.Url == new AiOptions().Url;
         services.AddSingleton(live ? new MistralTimings() : new MistralTimings { RetryDelay = TimeSpan.FromMilliseconds(10), RequestTimeout = TimeSpan.FromSeconds(30), ChatRetryStep = TimeSpan.FromMilliseconds(10), ChatTimeout = TimeSpan.FromSeconds(30) });
         // Jitter of up to a second per retry would slow the tests; a fixed source that returns 0 keeps them fast and deterministic.
         services.AddSingleton<Random>(new ZeroRandom());
@@ -63,7 +64,8 @@ public sealed class JobHarness : IAsyncDisposable
             o.Jobs.Folder = System.IO.Path.Combine(_data.Path, "jobs");
             o.Archive.Folder = ArchiveFolder;
             o.Transfer.Folder = System.IO.Path.Combine(_data.Path, "transfer");
-            o.Mistral.KeyFile = System.IO.Path.Combine(_data.Path, "mistral_key");
+            o.Ai.KeyFile = System.IO.Path.Combine(_data.Path, "mistral_key");
+            o.Ocr.KeyFile = System.IO.Path.Combine(_data.Path, "mistral_key");
             o.Paperless.Url = "http://paperless.test/";
             o.Paperless.TokenFile = System.IO.Path.Combine(_data.Path, "paperless_token");
             configure?.Invoke(o);

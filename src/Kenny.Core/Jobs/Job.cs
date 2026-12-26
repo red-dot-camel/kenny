@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
 
@@ -35,8 +36,8 @@ public sealed class Job
     /// <summary>Pages the enhancement found blank and left out of the PDF.</summary>
     public int BlankPages { get; set; }
 
-    /// <summary>The engine whose text the AI reads: Mistral when it delivered, otherwise Tesseract.</summary>
-    public Documents.PageTextEngine? TextSource { get; set; }
+    /// <summary>The engine key whose text the AI reads.</summary>
+    public string? TextSource { get; set; }
 
     /// <summary>The user-visible name of an uploaded original, without a path.</summary>
     public string? OriginalFileName { get; init; }
@@ -47,15 +48,48 @@ public sealed class Job
     /// <summary>Another intake job already has exactly these original bytes; records remain independent.</summary>
     public bool ExactDuplicate { get; set; }
 
-    /// <summary>Why Mistral OCR gave no text; null when it was not asked or delivered.</summary>
-    public Ocr.MistralOcrProblem? MistralProblem { get; set; }
+    /// <summary>Why the configured remote OCR engine gave no text; null when it was not asked or delivered.</summary>
+    public Ocr.OcrProblem? OcrProblem { get; set; }
 
     // Counts for the comparison of the engines (decision 18); no text.
     public int TesseractCharacters { get; set; }
     public long TesseractMs { get; set; }
-    public int MistralCharacters { get; set; }
-    public int MistralPages { get; set; }
-    public long MistralMs { get; set; }
+    public int OcrCharacters { get; set; }
+    public int OcrPages { get; set; }
+    public long OcrMs { get; set; }
+
+    /// <summary>Compatibility view for the current Mistral review UI and version-one archive records.</summary>
+    [NotMapped]
+    public Ocr.MistralOcrProblem? MistralProblem
+    {
+        get => OcrProblem is { } problem
+            && Enum.TryParse<Ocr.MistralOcrProblem>(problem.ToString(), out var mistral)
+                ? mistral : null;
+        set => OcrProblem = value is { } problem
+            ? Enum.Parse<Ocr.OcrProblem>(problem.ToString())
+            : null;
+    }
+
+    [NotMapped]
+    public int MistralCharacters
+    {
+        get => OcrCharacters;
+        set => OcrCharacters = value;
+    }
+
+    [NotMapped]
+    public int MistralPages
+    {
+        get => OcrPages;
+        set => OcrPages = value;
+    }
+
+    [NotMapped]
+    public long MistralMs
+    {
+        get => OcrMs;
+        set => OcrMs = value;
+    }
 
     /// <summary>Why there is no metadata proposal; null when there is one or the step has not run.</summary>
     public Ai.AnalysisProblem? AnalysisProblem { get; set; }

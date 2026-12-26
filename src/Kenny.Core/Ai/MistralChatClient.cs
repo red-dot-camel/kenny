@@ -22,7 +22,6 @@ public sealed partial class MistralChatClient(
     ILogger<MistralChatClient> logger)
     : IChatClient
 {
-    public const double Temperature = 0;
     public const string ReasoningEffort = "high";
     public const string ResponseFormat = "json_object";
     const int DefaultTokenLimit = 32_768;
@@ -37,8 +36,8 @@ public sealed partial class MistralChatClient(
         if (options?.Instructions is { Length: > 0 } instructions && !input.Any(m => m.Role == ChatRole.System))
             input.Insert(0, new ChatMessage(ChatRole.System, instructions));
         var maxTokens = options?.MaxOutputTokens ?? DefaultTokenLimit;
-        var model = options?.ModelId ?? settings.CurrentValue.Mistral.Model;
-        var temperature = options?.Temperature ?? (float)Temperature;
+        var model = options?.ModelId ?? settings.CurrentValue.Ai.Model;
+        var temperature = options?.Temperature ?? (float)settings.CurrentValue.Ai.Temperature;
         var json = options?.ResponseFormat is ChatResponseFormatJson;
         var answer = await SendCoreAsync(input, maxTokens, model, temperature, json, cancellationToken).ConfigureAwait(false);
         var response = new ChatResponse(new ChatMessage(ChatRole.Assistant, answer.Content ?? ""))
@@ -66,7 +65,7 @@ public sealed partial class MistralChatClient(
     {
         ArgumentNullException.ThrowIfNull(serviceType);
         if (serviceType == typeof(ChatClientMetadata))
-            return new ChatClientMetadata("Mistral", new Uri(settings.CurrentValue.Mistral.Url), settings.CurrentValue.Mistral.Model);
+            return new ChatClientMetadata(settings.CurrentValue.Ai.Provider, new Uri(settings.CurrentValue.Ai.Url), settings.CurrentValue.Ai.Model);
         return serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
     }
 
@@ -87,7 +86,7 @@ public sealed partial class MistralChatClient(
         var body = new JsonObject
         {
             ["model"] = model,
-            ["temperature"] = temperature ?? Temperature,
+            ["temperature"] = temperature ?? (float)settings.CurrentValue.Ai.Temperature,
             ["max_tokens"] = maxTokens,
             ["reasoning_effort"] = ReasoningEffort,
             ["messages"] = new JsonArray(messages.Select(message => new JsonObject

@@ -22,7 +22,7 @@ public sealed record GeneralSettings
         {
             DateFormat = options.Display.DateFormat,
             TimeFormat = options.Display.TimeFormat,
-            DailyLimitUsd = options.Mistral.DailyLimitUsd,
+            DailyLimitUsd = options.Ai.DailyLimitUsd,
             RetentionDays = options.Jobs.RetentionDays,
             SessionDays = options.SignIn.SessionDays,
         };
@@ -37,7 +37,7 @@ public sealed record GeneralSettings
         if (TimeFormat is not null)
             options.Display.TimeFormat = TimeFormat;
         if (DailyLimitUsd is { } limit)
-            options.Mistral.DailyLimitUsd = limit;
+            options.Ai.DailyLimitUsd = limit;
         if (RetentionDays is { } retention)
             options.Jobs.RetentionDays = retention;
         if (SessionDays is { } session)

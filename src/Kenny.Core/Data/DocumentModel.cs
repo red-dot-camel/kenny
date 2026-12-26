@@ -49,6 +49,7 @@ internal static class DocumentModel
                 "(page_id IS NOT NULL AND engine IS NOT NULL AND source_id <> 'metadata')"));
             embedding.Property(e => e.SourceId).HasMaxLength(96);
             embedding.Property(e => e.Model).HasMaxLength(256);
+            embedding.Property(e => e.Engine).HasMaxLength(64);
             embedding.Property(e => e.Vector).HasColumnType("vector(1024)");
             embedding.HasIndex(e => new { e.DocumentId, e.SourceId, e.Model }).IsUnique();
             embedding.HasIndex(e => e.Model);
@@ -83,7 +84,8 @@ internal static class DocumentModel
         model.Entity<DocumentPageText>(text =>
         {
             text.ToTable("document_page_texts", table => table.HasCheckConstraint("ck_document_page_texts_engine",
-                "engine IN ('Tesseract', 'Mistral', 'Embedded')"));
+                "btrim(engine) <> ''"));
+            text.Property(t => t.Engine).HasMaxLength(64);
             text.HasKey(t => new { t.PageId, t.Engine });
         });
         model.Entity<DocumentAsset>(asset =>
