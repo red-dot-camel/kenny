@@ -112,6 +112,8 @@ public sealed partial class JobProcessor(
     /// </summary>
     public async Task<Proposal?> ProposalAsync(string jobId, CancellationToken cancellationToken)
     {
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return null;
         var json = await folders.ReadTextAsync(jobId, JobFolders.AiReply, cancellationToken).ConfigureAwait(false);
         if (json is null)
             return null;
@@ -324,6 +326,15 @@ public sealed partial class JobProcessor(
     // The AI reads remote OCR text when there is one, otherwise Tesseract's (decision 18).
     async Task AnalyseAsync(Job job, CancellationToken cancellationToken)
     {
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+        {
+            await store.UpdateAsync(job.Id, j =>
+            {
+                j.AnalysisProblem = AnalysisProblem.Disabled;
+                j.PromptVersion = null;
+            }, cancellationToken).ConfigureAwait(false);
+            return;
+        }
         if (folders.Exists(job.Id, JobFolders.AiReply))
         {
             if (!folders.Exists(job.Id, JobFolders.AiTagReply))
@@ -363,6 +374,8 @@ public sealed partial class JobProcessor(
     public async Task<TagAnalysisResult> RetagAsync(string jobId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return new(null, AnalysisProblem.Disabled, ChatUsage.None, 0, 0);
         var metadata = await folders.ReadTextAsync(jobId, JobFolders.AiReply, cancellationToken).ConfigureAwait(false);
         if (metadata is null)
             return new(null, AnalysisProblem.NoText, ChatUsage.None, 0, 0);

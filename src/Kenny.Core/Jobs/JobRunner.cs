@@ -281,6 +281,8 @@ public sealed partial class JobRunner(
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return JobCommandResult.WrongState;
         if (job.State != JobState.Review || _running.ContainsKey(jobId) || IsTagging(jobId))
             return JobCommandResult.WrongState;
         var updated = await drafts.WithDraftGateAsync(jobId, () => store.UpdateIfAsync(jobId, j =>
@@ -315,7 +317,8 @@ public sealed partial class JobRunner(
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
-        if (job.State != JobState.Review || _running.ContainsKey(jobId) || !folders.Exists(jobId, JobFolders.AiReply)
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider)
+            || job.State != JobState.Review || _running.ContainsKey(jobId) || !folders.Exists(jobId, JobFolders.AiReply)
             || operationGate.TryEnter() is not { } operation)
             return JobCommandResult.WrongState;
         var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token), operation);

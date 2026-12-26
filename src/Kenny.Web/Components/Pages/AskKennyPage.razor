@@ -2,6 +2,8 @@
 @rendermode InteractiveServer
 @inject AskKenny Kenny
 @inject ResearchWorkspaceService Workspace
+@inject IOptions<KennyOptions> Options
+@inject NavigationManager Navigation
 
 <PageTitle>@Text["AskKenny.Title"] – Kenny</PageTitle>
 
@@ -122,6 +124,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        if (!AiProvider.Enabled(Options.Value.Ai.Provider))
+        {
+            Navigation.NavigateTo("research");
+            return;
+        }
         var state = Authentication is null ? null : await Authentication;
         var caller = state is null ? null : KennyClaims.SignedIn(state.User);
         var snapshot = await Workspace.GetAsync(caller, CancellationToken.None);

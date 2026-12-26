@@ -283,8 +283,9 @@ internal sealed class ArchiveReader : IAsyncDisposable
         if (Manifest.Compatibility.MinimumReaderVersion > ArchiveFormat.CurrentVersion)
             throw new TransferException(TransferProblem.NewerVersion,
                 Manifest.Compatibility.MinimumReaderVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        // Version 1 defines no optional capability yet, so any required one is unknown.
-        if (Manifest.Compatibility.RequiredCapabilities is [var capability, ..])
+        var capability = Manifest.Compatibility.RequiredCapabilities
+            .FirstOrDefault(value => value != ArchiveFormat.OcrEngineKeysCapability);
+        if (capability is not null)
             throw new TransferException(TransferProblem.UnknownCapability, capability.Length > 64 ? capability[..64] : capability);
         if (Manifest.Encrypted)
             throw new TransferException(TransferProblem.UnknownCapability, "encryption");

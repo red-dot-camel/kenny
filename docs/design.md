@@ -402,6 +402,10 @@ the prototype. Local OCR alone does not disable [other provider requests](securi
 
 Chat is a reusable task capability behind `Microsoft.Extensions.AI.IChatClient`. `Kenny:Ai:Provider` selects the
 registered adapter; Mistral is the current preset and another provider can replace it through dependency injection.
+`None` disables chat, embedding and AI-only product features without requiring an API key. Intake still runs its
+configured OCR pipeline and reaches review with a `Disabled` analysis state, no proposal and an empty manual draft.
+Ask Kenny, tag proposals and trials, similarity search, embedding maintenance, AI maintenance suggestions and
+usage/cost controls are hidden; classic full-text search continues to use the stored OCR text.
 `AiTaskChat` is the only application entry point: a task starts
 with a job, document or external source identity, sends one or more provider attempts, and completes with an outcome and non-content
 checks. OCR is deliberately not part of that interface: `MistralOcrClient` remains a separate PDF/page capability, and Tesseract remains
@@ -785,7 +789,7 @@ secret values. See [Compose configuration](operations/nas.md#configuration) for 
 | `Database:Name` / `Database:User` | `kenny` / `kenny` | |
 | `Database:MigrateOnStartup` | `true` (production Compose: `false`) | Off: Kenny starts only against a database that matches its migrations, which `kenny database migrate` applies first ([deployment.md](deployment.md#database-migrations)) |
 | `Database:PasswordFile` | `/run/secrets/postgres_password` | Password only; never log it. See [NAS permissions](operations/nas.md#storage-and-secrets) and [workstation setup](development.md#database) |
-| `Ai:Provider` / `Ai:Embeddings:Provider` | `Mistral` / `Mistral` | Registered chat and embedding providers; phase one includes the Mistral preset |
+| `Ai:Provider` / `Ai:Embeddings:Provider` | `Mistral` / `Mistral` | `Ai:Provider=None` disables AI without a key; while enabled, the Mistral embedding preset is registered |
 | `Ai:KeyFile` / `Ai:Url` | `/run/secrets/mistral_key` / `https://api.mistral.ai/` | Provider credential and endpoint; a leading `~/` in the key path means the home folder |
 | `Ai:Model` | `mistral-large-4-0` | Chat model |
 | `Ai:Embeddings:Model` / `Ai:Embeddings:Dimensions` | `mistral-embed` / `1024` | The fixed pgvector column width remains 1024 in phase one |

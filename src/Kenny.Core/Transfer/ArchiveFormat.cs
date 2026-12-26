@@ -23,6 +23,7 @@ internal static partial class ArchiveFormat
     /// <summary>One NDJSON line; protects the reader's memory from a crafted archive.</summary>
     public const int MaxRecordBytes = 64 * 1024 * 1024;
     public const int MaxManifestBytes = 4 * 1024 * 1024;
+    public const string OcrEngineKeysCapability = "ocr-engine-keys";
 
     /// <summary>
     /// Refuses missing, null, repeated and unknown members. A reader that meets an unknown member falls back to

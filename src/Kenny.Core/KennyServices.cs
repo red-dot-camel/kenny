@@ -72,21 +72,29 @@ public static class KennyServices
         services.TryAddSingleton<IChatClient>(provider => (IChatClient)provider.GetRequiredService(
             provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Provider switch
             {
-                "Mistral" => typeof(MistralChatClient),
+                AiProvider.Mistral => typeof(MistralChatClient),
+                AiProvider.None => typeof(DisabledChatClient),
                 var unsupported => throw new InvalidOperationException($"Chat provider '{unsupported}' is not registered."),
             }));
+        services.AddSingleton<DisabledChatClient>();
         services.AddHttpClient<MistralEmbeddingGenerator>((provider, http) =>
         {
             http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Url);
             http.Timeout = TimeSpan.FromMinutes(20);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.TryAddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(provider =>
-            (IEmbeddingGenerator<string, Embedding<float>>)provider.GetRequiredService(
-            provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Embeddings.Provider switch
-            {
-                "Mistral" => typeof(MistralEmbeddingGenerator),
-                var unsupported => throw new InvalidOperationException($"Embedding provider '{unsupported}' is not registered."),
-            }));
+        {
+            var ai = provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai;
+            var embeddingProvider = AiProvider.Enabled(ai.Provider) ? ai.Embeddings.Provider : AiProvider.None;
+            return (IEmbeddingGenerator<string, Embedding<float>>)provider.GetRequiredService(
+                embeddingProvider switch
+                {
+                    AiProvider.Mistral => typeof(MistralEmbeddingGenerator),
+                    AiProvider.None => typeof(DisabledEmbeddingGenerator),
+                    var unsupported => throw new InvalidOperationException($"Embedding provider '{unsupported}' is not registered."),
+                });
+        });
+        services.AddSingleton<DisabledEmbeddingGenerator>();
         services.AddSingleton<AiTaskEmbeddings>();
         services.AddSingleton<AiTaskChat>();
         services.AddSingleton<MetadataAnalyzer>();

@@ -26,6 +26,9 @@ public sealed class AskKenny(
             turn.Validate();
         if (caller is null)
             return CitedAnswerPolicy.Insufficient("The visible research scope is unavailable. Sign in and try again.");
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return new(ResearchAnswerStatus.Unavailable, [], null,
+                "AI is disabled. Classic archive search remains available.");
 
         var task = await tasks.StartAsync(new(
             TaskName,

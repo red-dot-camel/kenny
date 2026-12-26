@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @inject TagStore Store
 @inject TagTrialService Trials
+@inject IOptions<KennyOptions> Options
 
 @* The tags and what Kenny knows about them (docs/design.md, "Tags"). The page only shows and collects; TagStore decides. *@
 
@@ -148,7 +149,7 @@
                         </InputSelect>
                         <p class="mt-1 text-sm text-ink-500">@(IsStatusTag ? Text["Tags.StatusTagHint"] : Text["Tags.ModeHint"])</p>
                     </div>
-                    @if (_editing is not null && _tracks.GetValueOrDefault(_editing.Id) is { } track)
+                    @if (AiEnabled && _editing is not null && _tracks.GetValueOrDefault(_editing.Id) is { } track)
                     {
                         <section class="rounded-xl border border-cream-200 bg-cream-50 p-4" aria-labelledby="tag-record">
                             <h3 id="tag-record" class="font-semibold">@Text["Tags.TrackRecord"]</h3>
@@ -183,14 +184,14 @@
                     }
                 </fieldset>
 
-                @if (_trialRunning)
+                @if (AiEnabled && _trialRunning)
                 {
                     <p class="alert alert-info mt-6 flex items-center gap-2" role="status">
                         <span class="spinner"></span>@Text["Tags.TrialRunning"]
                         <button type="button" class="btn btn-small ml-auto" @onclick="CancelTrialPlan">@Text["Tags.TrialCancel"]</button>
                     </p>
                 }
-                else if (_trialPlan is { } plan)
+                else if (AiEnabled && _trialPlan is { } plan)
                 {
                     <section class="alert alert-warn mt-6" aria-labelledby="trial-plan">
                         <h3 id="trial-plan" class="font-semibold">@Text["Tags.TrialReady"]</h3>
@@ -204,7 +205,7 @@
                         </div>
                     </section>
                 }
-                else if (_trialResult is { } trial)
+                else if (AiEnabled && _trialResult is { } trial)
                 {
                     <section class="mt-6" aria-labelledby="trial-results">
                         <h3 id="trial-results" class="font-semibold">@Text["Tags.TrialResults"]</h3>
@@ -249,7 +250,10 @@
 
                 <div class="mt-6 flex flex-wrap items-center gap-2 border-t border-cream-200 pt-5">
                     <button type="submit" class="btn btn-primary" disabled="@(_busy || _trialRunning)">@(_busy ? Text["Common.Saving"] : Text["Common.Save"])</button>
-                    <button type="button" id="tag-try-rule" class="btn" disabled="@(_busy || _trialRunning)" @onclick="PrepareTrialAsync">@Text["Tags.TryRule"]</button>
+                    @if (AiEnabled)
+                    {
+                        <button type="button" id="tag-try-rule" class="btn" disabled="@(_busy || _trialRunning)" @onclick="PrepareTrialAsync">@Text["Tags.TryRule"]</button>
+                    }
                     <button type="button" class="btn" disabled="@(_busy || _trialRunning)" @onclick="New">@Text["Tags.Add"]</button>
                     @if (_editing is not null)
                     {
@@ -292,6 +296,8 @@
     bool _busy;
     ElementReference _editorHeading;
     bool _focusEditorHeading;
+
+    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
 
     IEnumerable<TagRecord> Shown => _filter.Trim().Length == 0
         ? _tags
@@ -402,6 +408,8 @@
 
     async Task PrepareTrialAsync()
     {
+        if (!AiEnabled)
+            return;
         _busy = true;
         ClearTrial();
         try
@@ -422,7 +430,7 @@
 
     async Task RunTrialAsync()
     {
-        if (_trialPlan is not { } plan)
+        if (!AiEnabled || _trialPlan is not { } plan)
             return;
         _trialRunning = true;
         _trialCancellation = new CancellationTokenSource();

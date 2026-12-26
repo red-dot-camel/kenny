@@ -42,6 +42,29 @@ public sealed class DocumentSearchTests
     }
 
     [Fact]
+    public async Task No_ai_mode_keeps_tesseract_full_text_search_without_embedding_requests()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var document = NewDocument(owner, "Synthetic receipt", "tesseract-only");
+        var page = AddPage(document, "Kalibrierung für das Messgerät.", PageTextEngine.Tesseract);
+        db.Documents.Add(document);
+        await db.SaveChangesAsync(Ct);
+        var settings = new KennyOptions { Ai = { Provider = AiProvider.None } };
+        var options = new Monitor(settings);
+        var generator = new SyntheticEmbeddingGenerator();
+        var tasks = new AiTaskEmbeddings(generator, new Spending(database, options, TimeProvider.System), options);
+
+        var hit = Assert.Single(await new DocumentSearch(database, tasks)
+            .SearchAsync(new() { Text = "Kalibrierung" }, Session(owner), Ct));
+
+        Assert.Equal(document.Id, hit.DocumentId);
+        AssertPassage(hit, page, "Kalibrierung");
+        Assert.Equal(0, generator.Calls);
+    }
+
+    [Fact]
     public async Task Highlights_literal_partial_and_fuzzy_matches_without_interpreting_source_markup()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();

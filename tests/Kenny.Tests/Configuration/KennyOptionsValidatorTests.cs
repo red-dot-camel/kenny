@@ -1,4 +1,5 @@
 using Kenny.Core.Configuration;
+using Microsoft.Extensions.Configuration;
 
 namespace Kenny.Tests.Configuration;
 
@@ -16,6 +17,23 @@ public sealed class KennyOptionsValidatorTests
     public void Default_settings_with_one_preset_are_valid()
     {
         Assert.Empty(KennyOptionsValidator.Check(Valid()));
+    }
+
+    [Fact]
+    public void No_ai_mode_needs_no_provider_configuration()
+    {
+        var options = Valid();
+        options.Ai.Provider = AiProvider.None;
+        options.Ai.KeyFile = "";
+        options.Ai.Url = "";
+        options.Ai.Model = "";
+        options.Ai.DailyLimitUsd = -1;
+        options.Ai.Embeddings.Provider = "";
+        options.Ai.Embeddings.Model = "";
+        options.Ai.Embeddings.Dimensions = 0;
+        options.Ai.Embeddings.PricePerMillionUsd = 0;
+
+        Assert.Empty(KennyOptionsValidator.Check(options));
     }
 
     [Fact]
@@ -157,6 +175,66 @@ public sealed class KennyOptionsValidatorTests
         Assert.Equal("legacy-embedding", options.Ai.Embeddings.Model);
         Assert.Equal(7, options.Ai.DailyLimitUsd);
         Assert.True(options.Ocr.RetentionConfirmed);
+    }
+
+    [Fact]
+    public void Higher_priority_generic_provider_keys_win_over_legacy_aliases()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Kenny:Mistral:KeyFile"] = "/legacy/key",
+                ["Kenny:Mistral:Url"] = "https://legacy.example/",
+                ["Kenny:Mistral:DailyLimitUsd"] = "9",
+                ["Kenny:Ocr:Engine"] = "Compare",
+                ["Kenny:Ocr:MistralRetentionConfirmed"] = "true",
+            })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Kenny:Ai:KeyFile"] = "/current/ai-key",
+                ["Kenny:Ai:Url"] = "https://current.example/",
+                ["Kenny:Ai:DailyLimitUsd"] = "2",
+                ["Kenny:Ocr:KeyFile"] = "/current/ocr-key",
+                ["Kenny:Ocr:Url"] = "https://current-ocr.example/",
+                ["Kenny:Ocr:Provider"] = OcrEngine.Tesseract,
+                ["Kenny:Ocr:RetentionConfirmed"] = "false",
+            })
+            .Build();
+        var options = configuration.GetSection(KennyOptions.Section).Get<KennyOptions>()!;
+
+        new KennyOptionsMigration(configuration).PostConfigure(null, options);
+
+        Assert.Equal("/current/ai-key", options.Ai.KeyFile);
+        Assert.Equal("/current/ocr-key", options.Ocr.KeyFile);
+        Assert.Equal("https://current.example/", options.Ai.Url);
+        Assert.Equal("https://current-ocr.example/", options.Ocr.Url);
+        Assert.Equal(2, options.Ai.DailyLimitUsd);
+        Assert.Equal(OcrEngine.Tesseract, options.Ocr.Provider);
+        Assert.False(options.Ocr.RetentionConfirmed);
+    }
+
+    [Fact]
+    public void Higher_priority_legacy_provider_keys_override_generic_defaults()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Kenny:Ai:KeyFile"] = "/default/ai-key",
+                ["Kenny:Ocr:Provider"] = OcrEngine.Tesseract,
+            })
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Kenny:Mistral:KeyFile"] = "/legacy/key",
+                ["Kenny:Ocr:Engine"] = OcrEngine.Compare,
+            })
+            .Build();
+        var options = configuration.GetSection(KennyOptions.Section).Get<KennyOptions>()!;
+
+        new KennyOptionsMigration(configuration).PostConfigure(null, options);
+
+        Assert.Equal("/legacy/key", options.Ai.KeyFile);
+        Assert.Equal("/legacy/key", options.Ocr.KeyFile);
+        Assert.Equal(OcrEngine.Compare, options.Ocr.Provider);
     }
 
     [Fact]

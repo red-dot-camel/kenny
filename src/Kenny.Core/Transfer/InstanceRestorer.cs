@@ -258,7 +258,7 @@ internal sealed partial class InstanceRestorer(
             if (created.Where(a => a.WasAdmin).ToList() is { Count: > 0 } administrators)
                 warnings.Add(new(ArchiveWarningKind.AdministratorsLoseRole, string.Join(", ", administrators.Select(a => a.Username)), administrators.Count));
         }
-        if (contents.DocumentsToIndex > 0)
+        if (embeddings.Enabled && contents.DocumentsToIndex > 0)
             warnings.Add(new(ArchiveWarningKind.EmbeddingsRebuilt, embeddings.Model, contents.DocumentsToIndex));
         foreach (var section in contents.Settings.Where(s => Accept(s) is null))
             warnings.Add(new(ArchiveWarningKind.SettingsNotAccepted, SectionKey(section)));

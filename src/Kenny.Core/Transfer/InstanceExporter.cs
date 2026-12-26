@@ -87,7 +87,11 @@ internal sealed partial class InstanceExporter(
             ExportId = exportId,
             CreatedAt = created,
             Source = new SourceApplication { Name = "Kenny", Version = KennyVersion.Current },
-            Compatibility = new ArchiveCompatibility { MinimumReaderVersion = 1, RequiredCapabilities = [] },
+            Compatibility = new ArchiveCompatibility
+            {
+                MinimumReaderVersion = 1,
+                RequiredCapabilities = [ArchiveFormat.OcrEngineKeysCapability],
+            },
             Encrypted = false,
             Data = data,
             Originals = originals,

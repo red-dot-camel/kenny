@@ -51,7 +51,7 @@ deployment instead of creating a root-owned one.
 | `context/` | The private `context.json`; the folder is writable for atomic exports (`/config`) | 1654, directory 700, exported file 600 |
 | `postgres/` | The database bind directory | UID:GID 999:999, 700 |
 | `secrets/postgres_password` | Database password | 1654, 400 |
-| `secrets/mistral_key` | Mistral API key; an empty file turns the AI off | 1654, 400 |
+| `secrets/mistral_key` | Mistral key for enabled AI/OCR providers; Compose accepts an empty placeholder when `Kenny:Ai:Provider=None` and local OCR is selected | 1654, 400 |
 
 Secrets are mounted as files under `/run/secrets`; they are never environment variables, Compose values or Git
 content. PostgreSQL reads the password only when it initialises an empty database: to change it later, run

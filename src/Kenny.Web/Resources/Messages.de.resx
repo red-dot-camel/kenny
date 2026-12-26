@@ -95,6 +95,7 @@
   <data name="OcrEngine.Tesseract" xml:space="preserve"><value>Tesseract</value></data>
   <data name="OcrEngine.Mistral" xml:space="preserve"><value>Mistral OCR</value></data>
   <data name="OcrEngine.Compare" xml:space="preserve"><value>beide Erkennungsprogramme</value></data>
+  <data name="AnalysisProblem.Disabled" xml:space="preserve"><value>Die KI ist für dieses Kenny deaktiviert.</value></data>
   <data name="AnalysisProblem.NoText" xml:space="preserve"><value>Die Texterkennung hat keinen Text gefunden; daher gibt es keinen KI-Vorschlag.</value></data>
   <data name="AnalysisProblem.NoContext" xml:space="preserve"><value>context.json fehlt oder ist ungültig; der KI-Schritt wurde übersprungen.</value></data>
   <data name="AnalysisProblem.NoKey" xml:space="preserve"><value>Kein Mistral-API-Schlüssel: Die Schlüsseldatei fehlt oder ist leer.</value></data>

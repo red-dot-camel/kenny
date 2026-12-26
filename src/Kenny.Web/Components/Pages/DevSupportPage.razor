@@ -6,6 +6,7 @@
 @inject DevelopmentReset Reset
 @inject OperationGate Gate
 @inject ResetCircuit ResetCircuit
+@inject IOptions<KennyOptions> Options
 
 <PageTitle>@Text["Navigation.Settings"] – Kenny</PageTitle>
 
@@ -20,17 +21,20 @@
             <h2>@Text["DevSupport.ImportHeading"]</h2>
             <p class="mt-4">@Text["DevSupport.ImportIntro"]</p>
             <p class="muted mt-2">@Text["DevSupport.ImportHint"]</p>
-            <label class="mt-4 flex items-start gap-2" for="ai-refresh">
-                <input id="ai-refresh" class="mt-1" type="checkbox" @bind="_aiRefresh"
-                       disabled="@(_busy || _status.State == DevPaperlessImportState.Running || _status.Result is not null)" />
-                <span>
-                    <strong>@Text["DevSupport.AiRefresh"]</strong>
-                    <span class="muted block">@Text["DevSupport.AiRefreshHint"]</span>
-                </span>
-            </label>
-            @if (_aiRefresh)
+            @if (AiEnabled)
             {
-                <p class="alert mt-3">@Text["DevSupport.AiRefreshCost"]</p>
+                <label class="mt-4 flex items-start gap-2" for="ai-refresh">
+                    <input id="ai-refresh" class="mt-1" type="checkbox" @bind="_aiRefresh"
+                           disabled="@(_busy || _status.State == DevPaperlessImportState.Running || _status.Result is not null)" />
+                    <span>
+                        <strong>@Text["DevSupport.AiRefresh"]</strong>
+                        <span class="muted block">@Text["DevSupport.AiRefreshHint"]</span>
+                    </span>
+                </label>
+                @if (_aiRefresh)
+                {
+                    <p class="alert mt-3">@Text["DevSupport.AiRefreshCost"]</p>
+                }
             }
             <div class="mt-4 flex flex-wrap gap-2">
                 <button type="button" class="btn btn-primary" @onclick="StartAsync"
@@ -81,6 +85,8 @@
     ResetResult? _resetResult;
     string _confirmation = "";
 
+    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+
     string StatusText => _status.State switch
     {
         DevPaperlessImportState.Idle => Text["DevSupport.Status.Ready"],
@@ -128,7 +134,7 @@
         _busy = true;
         try
         {
-            var mode = _aiRefresh ? PaperlessImportMode.AiMetadata : PaperlessImportMode.Exact;
+            var mode = AiEnabled && _aiRefresh ? PaperlessImportMode.AiMetadata : PaperlessImportMode.Exact;
             var state = await Import.StartAsync(await UserAsync(), mode, CancellationToken.None);
             _status = new(state);
         }

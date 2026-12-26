@@ -1,6 +1,7 @@
 using Kenny.Core;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
+using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
 using Kenny.Tests.Data;
 using Microsoft.Extensions.AI;
@@ -10,6 +11,27 @@ namespace Kenny.Tests.Configuration;
 
 public sealed class ProviderRegistrationTests
 {
+    [Fact]
+    public void No_ai_provider_registers_disabled_adapters_without_a_key()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(database.Connection);
+        services.AddOptions<KennyOptions>().Configure(options =>
+        {
+            options.Ai.Provider = AiProvider.None;
+            options.Ai.KeyFile = "";
+        });
+        services.AddKennyCore();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsType<DisabledChatClient>(provider.GetRequiredService<IChatClient>());
+        Assert.IsType<DisabledEmbeddingGenerator>(
+            provider.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>());
+        _ = provider.GetRequiredService<JobProcessor>();
+    }
+
     [Fact]
     public void Configured_mistral_preset_registers_chat_embeddings_and_ocr()
     {

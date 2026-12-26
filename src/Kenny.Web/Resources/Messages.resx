@@ -95,6 +95,7 @@
   <data name="OcrEngine.Tesseract" xml:space="preserve"><value>Tesseract</value></data>
   <data name="OcrEngine.Mistral" xml:space="preserve"><value>Mistral OCR</value></data>
   <data name="OcrEngine.Compare" xml:space="preserve"><value>both engines</value></data>
+  <data name="AnalysisProblem.Disabled" xml:space="preserve"><value>AI is disabled for this Kenny.</value></data>
   <data name="AnalysisProblem.NoText" xml:space="preserve"><value>The OCR found no text, so there is no AI proposal.</value></data>
   <data name="AnalysisProblem.NoContext" xml:space="preserve"><value>context.json is missing or invalid, so the AI step was skipped.</value></data>
   <data name="AnalysisProblem.NoKey" xml:space="preserve"><value>No Mistral API key: the key file is missing or empty.</value></data>
