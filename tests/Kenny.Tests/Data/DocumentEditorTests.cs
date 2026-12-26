@@ -33,6 +33,7 @@ public sealed class DocumentEditorTests
             [new(1, 7, [new(PageTextEngine.Tesseract, "Synthetic page text")])],
             [new(DocumentAssetKind.Original, "image/jpeg", original, [new(1, 1)])])
         {
+            HouseholdVisible = false,
             Summary = "Original summary",
             Fields = [new(field.Id, Text: "Before")],
             JobIds = [],

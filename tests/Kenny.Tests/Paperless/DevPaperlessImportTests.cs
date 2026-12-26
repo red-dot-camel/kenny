@@ -49,8 +49,8 @@ public sealed class DevPaperlessImportTests
         Assert.Null(hit.Match?.PageId);
         var other = (await accounts.CreateAsync("other", null, "synthetic-password-2", false, null, Ct)).Account;
         Assert.NotNull(other);
-        Assert.Null(await factory.Services.GetRequiredService<DocumentReader>().GetAsync(hit.DocumentId, other, Ct));
-        Assert.Empty(await factory.Services.GetRequiredService<DocumentSearch>()
+        Assert.NotNull(await factory.Services.GetRequiredService<DocumentReader>().GetAsync(hit.DocumentId, other, Ct));
+        Assert.Single(await factory.Services.GetRequiredService<DocumentSearch>()
             .SearchAsync(new DocumentSearchRequest { Text = "capybara" }, other, Ct));
 
         Assert.Equal(DevPaperlessImportState.Running, await runner.StartAsync(admin, Ct));
