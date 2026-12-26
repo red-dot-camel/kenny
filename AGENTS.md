@@ -11,7 +11,7 @@ not the archive or identity provider. Import has its own policy (decision 30).
   GitHub `origin` via `gh`, issue → linked branch from `dev` → PR into `dev` → merge.
   `main` is owner-controlled; never push to it directly. Forgejo `local-backup` is a mirror only.
 - Update the [owning document](docs/engineering/working-agreements.md#documentation-and-evidence),
-  review the diff and apply the [definition of done](docs/engineering/definition-of-done.md).
+  review the diff, check whether user-facing changes affect the [help content](docs/help.md) and apply the [definition of done](docs/engineering/definition-of-done.md).
   Report only what you verified, especially for real devices and the NAS.
 
 ## Protect the archive

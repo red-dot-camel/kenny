@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Ai/Prompts/*.txt" LogicalName="Kenny.Core.Ai.Prompts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Help/Content/**/*.md" LogicalName="help/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Tags/Defaults/*.json" LogicalName="Kenny.Core.Tags.Defaults.%(Filename)%(Extension)" />
   </ItemGroup>
 

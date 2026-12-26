@@ -15,5 +15,8 @@ not a scanner run. For a migration, check the upgrade path and preservation of e
       fixtures are unchanged.
 - [ ] The [authoritative docs](working-agreements.md#documentation-and-evidence) reflect what changed.
       Check affected links, examples and agent instructions.
+- [ ] A change to a user-facing screen, workflow, setting or label has been checked against the
+      [help topics](../help.md). Update the affected topics (English and German), add a topic only when it
+      is justified, and keep page mappings valid. `dotnet test` includes the help content check.
 - [ ] Review the actual diff, address feedback and record what was verified and what was not.
       Follow the applicable [branch and approval rules](working-agreements.md#git) before publishing.
