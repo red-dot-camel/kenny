@@ -107,6 +107,8 @@
 
     bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
 
+    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+
     string StatusText => _status.State switch
     {
         DevPaperlessImportState.Idle => Text["DevSupport.Status.Ready"],
