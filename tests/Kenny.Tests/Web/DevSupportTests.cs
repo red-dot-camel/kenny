@@ -133,6 +133,7 @@ public sealed class DevSupportTests
         context.Services.AddSingleton(app.Services.GetRequiredService<ResetNotifications>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevPaperlessImport>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevelopmentReset>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityMigration>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
         var page = context.Render<DevSupportPage>(parameters => parameters.AddCascadingValue(authentication));
         using var other = new BunitContext();
@@ -159,6 +160,64 @@ public sealed class DevSupportTests
         otherPage.WaitForAssertion(() => Assert.True(Assert.Single(navigation.History).Options.ForceLoad));
         using var response = await client.GetAsync(new Uri("/settings/dev-support", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Development_visibility_action_reports_changed_and_total_document_counts()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(), environment: "Production");
+        var admin = (await app.Services.GetRequiredService<AccountService>()
+            .CreateAsync("admin", null, "synthetic-password-1", true, null, Ct)).Account;
+        Assert.NotNull(admin);
+        await using (var db = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>().CreateDbContext())
+        {
+            db.Documents.AddRange(
+                new Document
+                {
+                    OwnerId = admin.Id,
+                    Source = "synthetic",
+                    SourceItemId = "private",
+                    Title = "Synthetic private",
+                },
+                new Document
+                {
+                    OwnerId = admin.Id,
+                    HouseholdVisible = true,
+                    Source = "synthetic",
+                    SourceItemId = "shared-trashed",
+                    Title = "Synthetic shared trashed",
+                    TrashedAt = DateTimeOffset.UtcNow,
+                });
+            await db.SaveChangesAsync(Ct);
+        }
+        using var context = new BunitContext();
+        context.AddAuthorization().SetAuthorized("admin");
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(app.Services.GetRequiredService<OperationGate>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<ResetNotifications>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DevPaperlessImport>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DevelopmentReset>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityMigration>());
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
+        var page = context.Render<DevSupportPage>(parameters => parameters.AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.Contains("Make all documents household visible", page.Markup,
+            StringComparison.Ordinal));
+        page.WaitForAssertion(() =>
+            Assert.False(page.FindAll("button").Single(button => button.TextContent == "Refresh status").HasAttribute("disabled")));
+        var button = page.FindAll("button")
+            .Single(button => button.TextContent == "Make every document household visible");
+        Assert.True(button.HasAttribute("disabled"));
+        await page.Find("#visibility-confirmation").ChangeAsync("HOUSEHOLD VISIBLE");
+        button = page.FindAll("button")
+            .Single(button => button.TextContent == "Make every document household visible");
+        Assert.False(button.HasAttribute("disabled"));
+
+        await button.ClickAsync();
+
+        page.WaitForAssertion(() => Assert.Contains("Visibility updated for 1 of 2 current documents.", page.Markup,
+            StringComparison.Ordinal));
+        await using var after = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>().CreateDbContext();
+        Assert.All(await after.Documents.ToListAsync(Ct), document => Assert.True(document.HouseholdVisible));
     }
 
     [Fact]

@@ -10,7 +10,7 @@ public sealed record DocumentFiling(
     IReadOnlyList<DocumentFiling.Page> Pages,
     IReadOnlyList<DocumentFiling.Asset> Assets)
 {
-    public bool HouseholdVisible { get; init; }
+    public bool HouseholdVisible { get; init; } = true;
     public string Summary { get; init; } = "";
     /// <summary>Optional JSON source metadata to retain alongside the mapped document.</summary>
     public string? SourceMetadataJson { get; init; }

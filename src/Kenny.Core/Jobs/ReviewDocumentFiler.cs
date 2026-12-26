@@ -106,6 +106,7 @@ public sealed class ReviewDocumentFiler(
                 filingPages,
                 assets)
             {
+                HouseholdVisible = draft.HouseholdVisible,
                 Summary = draft.Summary.Trim(),
                 DocumentDate = string.IsNullOrWhiteSpace(draft.Date) ? null : Dates.ParseIso(draft.Date.Trim()),
                 CorrespondentId = vocabulary.CorrespondentId,

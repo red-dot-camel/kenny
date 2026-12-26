@@ -25,8 +25,8 @@ Where text recognition happens does not change the other requests. Ask whoever r
 ## Who can see what
 
 - Sign-in is required for everything except the sign-in page. Sign-out ends the session.
-- The Inbox, scanners, tags and settings are shared. Filed documents are *Private* to their owner unless marked *Household visible*. Administrators cannot read other people's private documents, but an [export](help:export-import) contains every account's documents.
-- Only the owner can move a document to the [Trash](help:delete-and-trash).
+- The Inbox, scanners, tags and settings are shared. Newly filed scans, uploads and exact Paperless imports are *Household visible* by default; the owner can explicitly choose *Private* for an individual new document. Administrators cannot read other people's private documents, but an [export](help:export-import) contains every account's documents.
+- Only the owner can change document visibility or move a document to the [Trash](help:delete-and-trash). The separate Development migration can make every current document household visible after an administrator's typed confirmation.
 
 ## Your browser
 
