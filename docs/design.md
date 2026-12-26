@@ -851,9 +851,11 @@ and owner resumes checkpoints without duplicates.
 Exact mode is the default: supported metadata is mapped into Kenny, and the covered source metadata, including
 document-wide text, notes and unsupported custom-field values, is also retained with each document. The optional AI
 mode first reruns Kenny OCR from each PDF, JPEG or PNG original. It then uses the normal metadata prompt and local
-checks to replace title, summary, date, correspondent and document type automatically. A reply that is not locally
-valid is not filed. Imported tags and supported custom fields are kept exactly; the separate AI tagging task does not
-run.
+checks to refresh title, summary, date, correspondent and document type automatically. Every core field is handled
+independently: verified AI values are used, while an unsafe value falls back to the original Paperless value. Kenny
+records the review requirement and continues, keeping OCR PDF, page text and previews as well as exact imported tags
+and supported custom fields. One uncertain custom or core proposal therefore does not stop the unattended import.
+The separate AI tagging task does not run.
 
 AI mode keeps both the original and Kenny's OCR PDF, with page-attributed text, while the original
 Paperless text and notes remain in source metadata. [OCR eligibility](#ocr) and the [shared budget](#costs)

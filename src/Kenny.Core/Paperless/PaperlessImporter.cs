@@ -183,7 +183,14 @@ public sealed class PaperlessImporter(
                         .ConfigureAwait(false);
                     return (false, vocabulary);
                 }
-                if (enrichment.Problem is { } enrichmentProblem)
+                if (enrichment.Problem == "metadata-needs-review")
+                {
+                    content.Position = 0;
+                    await _store.FallbackAsync(
+                        jobId, checkpoint.SourceItemId, "metadata-needs-review",
+                        cancellationToken).ConfigureAwait(false);
+                }
+                if (enrichment?.Problem is { } enrichmentProblem and not "metadata-needs-review")
                 {
                     await enrichment.DisposeAsync();
                     problem = enrichmentProblem;
@@ -193,10 +200,16 @@ public sealed class PaperlessImporter(
             Guid documentId;
             try
             {
-                if (enrichment is not null)
+                if (enrichment?.UseAiCorrespondent == true || enrichment?.UseAiDocumentType == true)
                 {
-                    (correspondentId, typeId) = await ResolveAiVocabularyAsync(
-                        enrichment.Correspondent, enrichment.DocumentType, cancellationToken).ConfigureAwait(false);
+                    var aiVocabulary = await ResolveAiVocabularyAsync(
+                        enrichment.UseAiCorrespondent ? enrichment.Correspondent : null,
+                        enrichment.UseAiDocumentType ? enrichment.DocumentType : null,
+                        cancellationToken).ConfigureAwait(false);
+                    if (enrichment.UseAiCorrespondent)
+                        correspondentId = aiVocabulary.CorrespondentId;
+                    if (enrichment.UseAiDocumentType)
+                        typeId = aiVocabulary.TypeId;
                     content.Position = 0;
                 }
                 var filing = Filing(
@@ -358,11 +371,15 @@ public sealed class PaperlessImporter(
         if (enrichment?.ArchivePdf is { } archivePdf)
             assets.Add(new(DocumentAssetKind.ArchivePdf, "application/pdf", archivePdf,
                 pages.Select(page => new DocumentFiling.AssetPage(page.Number, page.Number)).ToArray()));
-        return new(entry.Source, job.OwnerId, enrichment?.Title ?? entry.Title, pages, assets)
+        for (var index = 0; index < (enrichment?.Previews.Count ?? 0); index++)
+            assets.Add(new(DocumentAssetKind.Preview, "image/jpeg", enrichment!.Previews[index],
+                [new(index + 1, index + 1)]));
+        return new(entry.Source, job.OwnerId, enrichment?.UseAiTitle == true ? enrichment.Title! : entry.Title,
+            pages, assets)
         {
             SourceMetadataJson = JsonSerializer.Serialize(entry.SourceDocument),
-            Summary = enrichment?.Summary ?? "",
-            DocumentDate = enrichment is null ? entry.Date : enrichment.Date,
+            Summary = enrichment?.UseAiSummary == true ? enrichment.Summary : "",
+            DocumentDate = enrichment?.UseAiDate == true ? enrichment.Date : entry.Date,
             CorrespondentId = correspondentId,
             TypeId = typeId,
             TagIds = entry.Tags.Select(id => vocabulary[(PaperlessImportReport.SourceKind.Tag, id)]).ToArray(),
