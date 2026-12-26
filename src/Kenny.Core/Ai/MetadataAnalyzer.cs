@@ -64,6 +64,8 @@ public sealed partial class MetadataAnalyzer(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ocrText);
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return new AnalysisResult(null, AnalysisProblem.Disabled, ChatUsage.None, 0, 0);
         var task = await tasks.StartAsync(
             new AiTaskDefinition(TaskName, source, MetadataPrompt.Version, CheckVersion),
             cancellationToken).ConfigureAwait(false);
@@ -101,8 +103,8 @@ public sealed partial class MetadataAnalyzer(
                     ],
                     new ChatOptions
                     {
-                        ModelId = options.CurrentValue.Mistral.Model,
-                        Temperature = (float)MistralChatClient.Temperature,
+                        ModelId = options.CurrentValue.Ai.Model,
+                        Temperature = (float)options.CurrentValue.Ai.Temperature,
                         MaxOutputTokens = limit,
                         ResponseFormat = ChatResponseFormat.Json,
                     },

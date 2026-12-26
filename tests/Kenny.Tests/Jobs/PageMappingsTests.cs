@@ -24,7 +24,7 @@ public sealed class PageMappingsTests
             page => Assert.Equal((3, "page-003.png", "enhanced/page-003.jpg", 2), Identity(page)));
 
         var tesseract = PageMappings.Tesseract("First source page\fThird source page\f", identified);
-        var mistral = PageMappings.Mistral(
+        var mistral = PageMappings.Engine(
             [new OcrPageText(1, "First engine page"), new OcrPageText(2, "Third engine page")],
             identified);
 

@@ -53,16 +53,15 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<ScanProblem>().HaveConversion<string>();
         configurationBuilder.Properties<ProcessingStep>().HaveConversion<string>();
         configurationBuilder.Properties<ProcessingProblem>().HaveConversion<string>();
-        configurationBuilder.Properties<OcrEngine>().HaveConversion<string>();
         configurationBuilder.Properties<JobSource>().HaveConversion<string>();
         configurationBuilder.Properties<Ocr.MistralOcrProblem>().HaveConversion<string>();
+        configurationBuilder.Properties<Ocr.OcrProblem>().HaveConversion<string>();
         configurationBuilder.Properties<CostKind>().HaveConversion<string>();
         configurationBuilder.Properties<AnalysisProblem>().HaveConversion<string>();
         configurationBuilder.Properties<AiTaskState>().HaveConversion<string>();
         configurationBuilder.Properties<DocumentAssetKind>().HaveConversion<string>();
         configurationBuilder.Properties<DocumentFieldKind>().HaveConversion<string>();
         configurationBuilder.Properties<PendingRemovalKind>().HaveConversion<string>();
-        configurationBuilder.Properties<PageTextEngine>().HaveConversion<string>();
         configurationBuilder.Properties<Tags.TagMode>().HaveConversion<string>();
         configurationBuilder.Properties<Tags.TagReach>().HaveConversion<string>();
         configurationBuilder.Properties<Rules.TargetKind>().HaveConversion<string>();
@@ -100,6 +99,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
             job.Property(j => j.Id).HasMaxLength(32);
             job.Property(j => j.OriginalFileName).HasMaxLength(255);
             job.Property(j => j.OriginalSha256).HasMaxLength(64);
+            job.Property(j => j.TextSource).HasMaxLength(64);
             job.HasIndex(j => j.OriginalSha256);
             // "user" is reserved in PostgreSQL; in psql, select user returns the current role instead of the column.
             job.Property(j => j.User).HasColumnName("user_name");

@@ -1,10 +1,12 @@
 # Paperless-ngx: architecture review and lessons for Kenny as an archive
 
-Status: draft, 2026-12-20. The owner answered all eight questions on the same day ([section 7](#7-owner-decisions-2026-12-20)). No code.
+**Historical comparison, 2026-12-20.** The owner answered all eight questions on the same day
+([archive decisions](../architecture/decisions/owner-decisions.md#archive-decisions)).
+The proposals and sketch below describe options at that point, not the [current architecture](../architecture/overview.md).
 
 Kenny began as a scan and ingestion front end for Paperless-ngx. The new goal is a document archive of its own, built around AI: Mistral first, with other providers (Lumo, local models) behind the same interface, and high-quality ingestion with reviewed metadata at the centre rather than at the edge. This document looks at how Paperless-ngx is built, what it stores where and why, and where a new design can do better. Kenny should learn from Paperless, not copy it.
 
-**Basis.** Paperless-ngx **v3.6.2**, the latest release (17 December 2026), read from the source at the tag `v3.6.2` (settings, models, container services and dependencies). Paths in this document are relative to that repository's `src/`. Paperless is GPL-3.0: Kenny takes ideas from it, never code or prompts.
+**Basis.** Paperless-ngx **v3.6.2** (17 December 2026), read from the source at the tag `v3.6.2` (settings, models, container services and dependencies). Paths in this document are relative to that repository's `src/`. Paperless is GPL-3.0: Kenny takes ideas from it, never code or prompts.
 
 ## 1. Paperless-ngx at a glance
 
@@ -237,21 +239,6 @@ flowchart LR
 ```
 
 Two containers on the NAS (Kenny, PostgreSQL). Local models, when they come, run on the owner's desktop and are called over the network.
-
-## 7. Owner decisions (2026-12-20)
-
-Numbered A1 to A7 to keep them apart from the scan app's decisions in [design.md](design.md).
-
-| # | Question | Decision |
-| --- | --- | --- |
-| A1 | Scope and transition | Paperless stays the archive for now; Kenny is developed beside it. When Kenny's archive is ready, the existing Paperless archive is imported once and Paperless is switched off. Until then, Kenny keeps uploading to Paperless as it does today. **Amended on 2026-12-20:** Kenny no longer uploads to Paperless, and there is no parallel upload to Kenny and Paperless; accepted jobs stay in Kenny until its archive takes them over (decision 24 in [design.md](design.md); what the upload taught is in [paperless-import-notes.md](paperless-import-notes.md)). The one-time import stays |
-| A2 | Database | PostgreSQL with `pgvector` as the only store (5.2). SQLite goes; tests that need the database use a real PostgreSQL |
-| A3 | Users | The personal and household case first, kept simple. The permission model must be extensible to real multi-user use with private documents later (5.6) |
-| A4 | Providers | Mistral only in the first version. Lumo (which has released an API) and local models on the owner's desktop come later. The AI layer is modular, but only what is needed gets built |
-| A4a | Privacy levels | Not now: only trusted providers are used. Routing by privacy level may come with local models |
-| A5 | Automatic filing | Review is required for every document (as decision 2 of the scan app). Fully automatic filing may be added later |
-| A6 | Paperless compatibility | A Paperless-compatible REST API is not a priority, only nice to have. The import (A1) is required |
-| A7 | Repository | The archive is developed in this repository, `kenny` |
 
 ## Sources
 

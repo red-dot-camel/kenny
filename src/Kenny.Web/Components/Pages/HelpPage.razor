@@ -1,0 +1,124 @@
+@page "/help"
+@page "/help/{TopicId}"
+@inject HelpCatalog Catalog
+
+<PageTitle>@PageTitleText – Kenny</PageTitle>
+
+<div class="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10">
+    <nav aria-label="@Text["Help.TopicsLabel"]" class="@(TopicId is null ? "" : "hidden lg:block") lg:sticky lg:top-4 lg:self-start">
+        @foreach (var category in HelpCategories.All)
+        {
+            var topics = Topics.Where(t => t.Category == category).ToList();
+            if (topics.Count == 0)
+            {
+                continue;
+            }
+
+            <h2 class="mt-4 text-sm font-semibold uppercase tracking-wide text-ink-500 first:mt-0">@Text["HelpCategory." + category]</h2>
+            <ul class="mt-1">
+                @foreach (var entry in topics)
+                {
+                    <li>
+                        <a href="help/@entry.Id" aria-current="@(entry.Id == TopicId ? "page" : null)"
+                           class="block rounded-lg px-3 py-1.5 text-ink-700 no-underline hover:bg-cream-200 hover:no-underline @(entry.Id == TopicId ? "bg-lagoon-100 font-semibold text-lagoon-800" : "")">@entry.Title</a>
+                    </li>
+                }
+            </ul>
+        }
+    </nav>
+
+    <div class="min-w-0">
+        <form method="get" action="help" role="search" class="mb-6 flex gap-2">
+            <label for="help-search" class="sr-only">@Text["Help.SearchLabel"]</label>
+            <input id="help-search" name="q" type="search" value="@Query" maxlength="100" autocomplete="off"
+                   placeholder="@Text["Help.SearchPlaceholder"]" class="input min-w-0 flex-1" />
+            <button type="submit" class="btn">@Text["Help.Search"]</button>
+        </form>
+
+        @if (_topic is { } topic)
+        {
+            <p class="mb-2 text-sm lg:hidden"><a href="help">← @Text["Help.BackToHelp"]</a></p>
+            <article>
+                <h1>@topic.Title</h1>
+                <div class="help-prose mt-4 max-w-3xl">@((MarkupString)HelpMarkdown.ToHtml(topic.Body))</div>
+                @if (_related.Count > 0)
+                {
+                    <section class="mt-8 max-w-3xl border-t border-cream-200 pt-4" aria-labelledby="help-related">
+                        <h2 id="help-related">@Text["Help.RelatedTopics"]</h2>
+                        <ul class="mt-2 list-disc pl-5">
+                            @foreach (var related in _related)
+                            {
+                                <li><a href="help/@related.Id">@related.Title</a> <span class="muted">– @related.Summary</span></li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </article>
+        }
+        else if (TopicId is not null)
+        {
+            <h1>@Text["Help.NotFoundTitle"]</h1>
+            <p class="alert alert-info mt-4" role="status">@Text["Help.NotFound"]</p>
+            <p class="mt-4"><a href="help">← @Text["Help.BackToHelp"]</a></p>
+        }
+        else if (!string.IsNullOrWhiteSpace(Query))
+        {
+            <h1>@Text.Format("Help.ResultsFor", Query.Trim())</h1>
+            @if (_results.Count == 0)
+            {
+                <p class="alert alert-info mt-4" role="status">@Text.Format("Help.NoResults", Query.Trim())</p>
+            }
+            else
+            {
+                <ul class="mt-4 grid gap-3">
+                    @foreach (var hit in _results)
+                    {
+                        <li class="card">
+                            <h2><a href="help/@hit.Id">@hit.Title</a></h2>
+                            <p class="muted mt-1">@hit.Summary</p>
+                            <p class="mt-1 text-sm text-ink-500">@Text["HelpCategory." + hit.Category]</p>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+        else
+        {
+            <h1>@Text["Help.Title"]</h1>
+            <p class="muted mt-1">@Text["Help.Intro"]</p>
+            @if (Catalog.Find(HelpCatalog.DefaultTopicId, Culture) is { } start)
+            {
+                <section class="card mt-6 flex items-center gap-4">
+                    <img src="@Assets["img/kenny-128.webp"]" alt="" width="64" height="64" class="size-16" />
+                    <div>
+                        <h2><a href="help/@start.Id">@start.Title</a></h2>
+                        <p class="muted mt-1">@start.Summary</p>
+                    </div>
+                </section>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? TopicId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")] string? Query { get; set; }
+
+    HelpTopic? _topic;
+    IReadOnlyList<HelpTopic> _results = [];
+    IReadOnlyList<HelpTopic> _related = [];
+
+    static CultureInfo Culture => CultureInfo.CurrentUICulture;
+
+    IReadOnlyList<HelpTopic> Topics => Catalog.Topics(Culture);
+
+    string PageTitleText => _topic is { } topic ? $"{topic.Title} – {Text["Help.Title"]}" : Text["Help.Title"];
+
+    protected override void OnParametersSet()
+    {
+        _topic = TopicId is null ? null : Catalog.Find(TopicId, Culture);
+        _related = _topic is null ? [] : [.. _topic.Related.Select(id => Catalog.Find(id, Culture)).OfType<HelpTopic>()];
+        _results = TopicId is null && !string.IsNullOrWhiteSpace(Query) ? Catalog.Search(Query, Culture) : [];
+    }
+}

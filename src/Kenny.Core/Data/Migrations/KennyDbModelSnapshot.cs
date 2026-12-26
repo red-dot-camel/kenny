@@ -737,7 +737,8 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnName("document_revision");
 
                     b.Property<string>("Engine")
-                        .HasColumnType("text")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("engine");
 
                     b.Property<DateTimeOffset>("IndexedAt")
@@ -948,7 +949,8 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnName("page_id");
 
                     b.Property<string>("Engine")
-                        .HasColumnType("text")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("engine");
 
                     b.Property<string>("Text")
@@ -991,7 +993,7 @@ namespace Kenny.Core.Data.Migrations
 
                     b.ToTable("document_page_texts", null, t =>
                         {
-                            t.HasCheckConstraint("ck_document_page_texts_engine", "engine IN ('Tesseract', 'Mistral', 'Embedded')");
+                            t.HasCheckConstraint("ck_document_page_texts_engine", "btrim(engine) <> ''");
                         });
                 });
 
@@ -1221,26 +1223,26 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("exact_duplicate");
 
-                    b.Property<int>("MistralCharacters")
-                        .HasColumnType("integer")
-                        .HasColumnName("mistral_characters");
-
-                    b.Property<long>("MistralMs")
-                        .HasColumnType("bigint")
-                        .HasColumnName("mistral_ms");
-
-                    b.Property<int>("MistralPages")
-                        .HasColumnType("integer")
-                        .HasColumnName("mistral_pages");
-
-                    b.Property<string>("MistralProblem")
-                        .HasColumnType("text")
-                        .HasColumnName("mistral_problem");
-
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("mode");
+
+                    b.Property<int>("OcrCharacters")
+                        .HasColumnType("integer")
+                        .HasColumnName("ocr_characters");
+
+                    b.Property<long>("OcrMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ocr_ms");
+
+                    b.Property<int>("OcrPages")
+                        .HasColumnType("integer")
+                        .HasColumnName("ocr_pages");
+
+                    b.Property<string>("OcrProblem")
+                        .HasColumnType("text")
+                        .HasColumnName("ocr_problem");
 
                     b.Property<string>("OriginalFileName")
                         .HasMaxLength(255)
@@ -1317,7 +1319,8 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnName("tesseract_ms");
 
                     b.Property<string>("TextSource")
-                        .HasColumnType("text")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("text_source");
 
                     b.Property<DateTimeOffset>("Updated")

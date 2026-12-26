@@ -26,6 +26,7 @@
   <ItemGroup>
     <None Include="Escl/Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Rules/Parity/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Transfer/Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -36,6 +37,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="../../VERSION" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../examples/context.example.json" Link="examples/context.example.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../docs/context.example.json" Link="docs/context.example.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The tests run the PostgreSQL image pinned here, and check that the NAS template pins the same. -->

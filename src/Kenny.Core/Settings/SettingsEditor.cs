@@ -76,7 +76,7 @@ public sealed partial class SettingsEditor(
     }
 
     // The options are shared; a candidate is checked on a copy.
-    static KennyOptions Clone(KennyOptions source) =>
+    internal static KennyOptions Clone(KennyOptions source) =>
         JsonSerializer.Deserialize<KennyOptions>(JsonSerializer.Serialize(source)) ?? new KennyOptions();
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Settings not saved, the configuration would be invalid: {Errors}")]

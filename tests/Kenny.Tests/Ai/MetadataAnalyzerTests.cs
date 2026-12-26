@@ -205,6 +205,38 @@ public sealed class MetadataAnalyzerTests : IDisposable
     }
 
     [Fact]
+    public async Task Open_ai_compatible_without_json_mode_retries_the_parse_error()
+    {
+        _mistral.Chat(Ok("not json"), Ok(MistralMock.ValidReply));
+        await using var kenny = new JobHarness(null, o =>
+        {
+            o.Ai.Provider = global::Kenny.Core.Configuration.AiProvider.OpenAiCompatible;
+            o.Ai.Url = _mistral.Url + "v1/";
+            o.Ai.Model = "local-model";
+            o.Ai.KeyFile = "";
+            o.Ai.SupportsTemperature = false;
+            o.Ai.SupportsJsonObject = false;
+            o.Ai.SupportsReasoningEffort = false;
+            o.Ai.Embeddings.Provider = global::Kenny.Core.Configuration.AiProvider.None;
+            o.Context.File = JobHarness.ParityContext;
+        });
+        await kenny.PrepareAsync();
+
+        var result = await kenny.Analyzer.AnalyseAsync("job", Ocr, Ct);
+
+        Assert.Null(result.Problem);
+        Assert.Equal(2, result.Requests);
+        Assert.All(_mistral.ChatRequests, request =>
+        {
+            var root = request.RootElement;
+            Assert.False(root.TryGetProperty("temperature", out _));
+            Assert.False(root.TryGetProperty("response_format", out _));
+            Assert.False(root.TryGetProperty("reasoning_effort", out _));
+        });
+        Assert.Contains("Korrigiere folgenden Formatfehler", System(_mistral.ChatRequests[1]), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Three_invalid_replies_give_up()
     {
         _mistral.Chat(Ok("not json"));

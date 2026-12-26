@@ -26,6 +26,9 @@ public sealed class AskKenny(
             turn.Validate();
         if (caller is null)
             return CitedAnswerPolicy.Insufficient("The visible research scope is unavailable. Sign in and try again.");
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return new(ResearchAnswerStatus.Unavailable, [], null,
+                "AI is disabled. Classic archive search remains available.");
 
         var task = await tasks.StartAsync(new(
             TaskName,
@@ -57,8 +60,8 @@ public sealed class AskKenny(
             messages.Add(new(ChatRole.User, ResearchPrompt.UserMessage(request.Question, found.Pages)));
             var reply = await tasks.SendAsync(task, messages, new()
             {
-                ModelId = options.CurrentValue.Mistral.Model,
-                Temperature = (float)MistralChatClient.Temperature,
+                ModelId = options.CurrentValue.Ai.Model,
+                Temperature = (float)options.CurrentValue.Ai.Temperature,
                 MaxOutputTokens = 8_192,
                 ResponseFormat = ChatResponseFormat.Json,
             }, cancellationToken).ConfigureAwait(false);

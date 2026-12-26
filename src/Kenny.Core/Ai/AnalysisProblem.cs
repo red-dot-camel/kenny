@@ -3,6 +3,9 @@ namespace Kenny.Core.Ai;
 /// <summary>Why there is no metadata proposal. The job still reaches the review, with empty fields. The UI turns these into messages.</summary>
 public enum AnalysisProblem
 {
+    /// <summary>AI is explicitly disabled in configuration; manual review is available.</summary>
+    Disabled,
+
     /// <summary>The OCR found no text to analyse.</summary>
     NoText,
 

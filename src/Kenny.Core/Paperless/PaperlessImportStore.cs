@@ -103,6 +103,24 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task FallbackAsync(
+        Guid jobId, string itemId, string problem, CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        var sourceId = int.Parse(itemId, System.Globalization.CultureInfo.InvariantCulture);
+        var exists = await db.Set<PaperlessImportIssueRow>().AnyAsync(i =>
+            i.JobId == jobId && i.Origin == PaperlessImportIssueOrigin.Execution
+            && i.Source == PaperlessImportReport.SourceKind.Document && i.SourceId == sourceId
+            && i.Field == "metadata" && i.Reason == problem, cancellationToken);
+        if (!exists)
+            db.Set<PaperlessImportIssueRow>().Add(Map(
+                new(PaperlessImportReport.IssueKind.Unsupported, PaperlessImportReport.SourceKind.Document,
+                    sourceId, "metadata", problem), PaperlessImportIssueOrigin.Execution, jobId));
+        var job = await db.PaperlessImportJobs.SingleAsync(j => j.Id == jobId, cancellationToken);
+        job.Updated = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<PaperlessImportCheckpoint?> NextAsync(Guid jobId, CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken);

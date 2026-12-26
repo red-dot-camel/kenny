@@ -1,5 +1,6 @@
 @* The document half of the review (docs/design.md, "Review screen"): the pages, the OCR texts and what the AI proposed,
    as tabs, so the form beside it stays short. Shows state only; it changes nothing in the job. *@
+@inject IOptions<KennyOptions> Options
 
 <section class="@Class flex flex-col rounded-2xl border border-cream-200 bg-white shadow-sm shadow-cream-300/40" aria-label="@Text["DocumentPane.Label"]">
     <PageViewer Pages="PreviewPages" Page="_page" PageChanged="Show" ShowPages="@(_tab == DocumentTab.Pages)"
@@ -62,6 +63,7 @@
     public string? Class { get; set; }
 
     enum DocumentTab { Pages, Embedded, Mistral, Tesseract, Checks }
+    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
 
     DocumentTab _tab = DocumentTab.Pages;
     int _page;
@@ -119,11 +121,11 @@
     IReadOnlyList<PreviewPage> PreviewPages =>
         Pages.Select(p => new PreviewPage(p.Number, p.Number, Source(p), p.Blank, p.Deskewed, p.SkewAngle)).ToArray();
 
-    RenderFragment TextView(string name, string? text, int characters, long milliseconds, PageTextEngine engine) => __builder =>
+    RenderFragment TextView(string name, string? text, int characters, long milliseconds, string engine) => __builder =>
     {
         <p class="flex flex-wrap items-center gap-2 border-b border-cream-100 px-4 py-2 text-sm text-ink-500">
             <span>@Text.Format("DocumentPane.Statistics", characters, (milliseconds / 1000.0).ToString("0.0", CultureInfo.CurrentCulture))</span>
-            @if ((Job.TextSource ?? PageTextEngine.Tesseract) == engine)
+            @if (AiEnabled && (Job.TextSource ?? PageTextEngine.Tesseract) == engine)
             {
                 <span class="badge">@Text["DocumentPane.AiReadThis"]</span>
             }

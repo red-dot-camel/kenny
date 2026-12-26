@@ -165,4 +165,67 @@ public sealed class OperationGateTests
 
         public void Fire() => Assert.IsType<Action>(_fire)();
     }
+
+    [Fact]
+    public async Task A_pause_asks_background_work_to_leave_and_lets_ordinary_work_continue()
+    {
+        var gate = new OperationGate();
+        var running = await gate.EnterBackgroundAsync(Ct);
+        var pausing = gate.PauseBackgroundAsync(s_timeout, TimeProvider.System, Ct).AsTask();
+        await WaitForCancellationAsync(running.CancellationToken);
+        Assert.False(pausing.IsCompleted);
+        running.Dispose();
+        using var pause = await pausing;
+        Assert.NotNull(pause);
+
+        var background = gate.EnterBackgroundAsync(Ct).AsTask();
+        Assert.False(background.IsCompleted);
+        using (var work = gate.TryEnter())
+            Assert.NotNull(work);
+        Assert.Null(await gate.PauseBackgroundAsync(s_timeout, TimeProvider.System, Ct));
+        // Maintenance can begin and end inside a pause; the background still waits for the pause.
+        using (var maintenance = await gate.BeginMaintenanceAsync(s_timeout, TimeProvider.System, Ct))
+            Assert.NotNull(maintenance);
+        await Task.Delay(50, Ct);
+        Assert.False(background.IsCompleted);
+
+        pause.Dispose();
+        using var lease = await background.WaitAsync(s_timeout, Ct);
+        Assert.False(lease.CancellationToken.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task A_pause_and_maintenance_that_wait_for_the_same_background_work_both_begin()
+    {
+        var gate = new OperationGate();
+        var running = await gate.EnterBackgroundAsync(Ct);
+        var pausing = gate.PauseBackgroundAsync(s_timeout, TimeProvider.System, Ct).AsTask();
+        var maintaining = gate.BeginMaintenanceAsync(s_timeout, TimeProvider.System, Ct).AsTask();
+
+        running.Dispose();
+
+        using var pause = await pausing;
+        using var maintenance = await maintaining;
+        Assert.NotNull(pause);
+        Assert.NotNull(maintenance);
+    }
+
+    [Fact]
+    public async Task A_pause_that_background_work_ignores_is_given_up()
+    {
+        var gate = new OperationGate();
+        using var stubborn = await gate.EnterBackgroundAsync(Ct);
+
+        Assert.Null(await gate.PauseBackgroundAsync(TimeSpan.FromMilliseconds(20), TimeProvider.System, Ct));
+
+        using var next = await gate.EnterBackgroundAsync(Ct);
+        Assert.False(next.CancellationToken.IsCancellationRequested);
+    }
+
+    static async Task WaitForCancellationAsync(CancellationToken token)
+    {
+        var cancelled = new TaskCompletionSource();
+        await using var registration = token.Register(cancelled.SetResult);
+        await cancelled.Task.WaitAsync(s_timeout, Ct);
+    }
 }

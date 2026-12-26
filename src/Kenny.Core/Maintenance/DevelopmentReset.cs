@@ -32,7 +32,7 @@ public sealed partial class DevelopmentReset(
     TimeProvider time,
     ILogger<DevelopmentReset> logger)
 {
-    const string Key = "development-document-reset";
+    internal const string Key = "development-document-reset";
     const string Confirmation = "DELETE DOCUMENTS";
 
     sealed record Request(string State, string? Jobs, string? Archive, int Version = 0, string? Language = null);
@@ -239,7 +239,7 @@ public sealed partial class DevelopmentReset(
         var keys = Path.GetFullPath(settings.SignIn.KeyFolder);
         var context = Path.GetFullPath(settings.Context.File);
         var export = FullPath(importOptions.Value.PaperlessExportFolder);
-        var protectedFiles = new[] { context, FullPath(settings.Mistral.KeyFile),
+        var protectedFiles = new[] { context, FullPath(settings.Ai.KeyFile), FullPath(settings.Ocr.KeyFile),
             FullPath(settings.Paperless.TokenFile), FullPath(connection.Options.PasswordFile) };
         if (UnsafeRoot(jobs) || UnsafeRoot(archive) || Overlaps(jobs, archive)
             || Overlaps(jobs, keys) || Overlaps(archive, keys)

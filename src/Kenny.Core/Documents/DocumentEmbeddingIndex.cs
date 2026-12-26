@@ -25,7 +25,7 @@ public sealed partial class DocumentEmbeddingIndex(
     {
         if (documentId == Guid.Empty)
             throw new ArgumentException("The document ID is empty.", nameof(documentId));
-        if (caller is null)
+        if (caller is null || !embeddings.Enabled)
             return 0;
         var result = await IndexAsync(documentId, db => DocumentReader.VisibleTo(db, caller), cancellationToken).ConfigureAwait(false);
         return result.Count;
@@ -33,7 +33,9 @@ public sealed partial class DocumentEmbeddingIndex(
 
     /// <summary>Indexes a document outside the trash for the background warmer, which acts for no account.</summary>
     internal Task<(int Count, EmbeddingFailure? Failure)> IndexAsync(Guid documentId, CancellationToken cancellationToken) =>
-        IndexAsync(documentId, db => db.Documents.Where(d => d.TrashedAt == null), cancellationToken);
+        embeddings.Enabled
+            ? IndexAsync(documentId, db => db.Documents.Where(d => d.TrashedAt == null), cancellationToken)
+            : Task.FromResult<(int, EmbeddingFailure?)>((0, EmbeddingFailure.Unavailable));
 
     /// <summary>
     /// Returns documents outside the trash whose current-model vectors are missing or older than the metadata revision,
@@ -46,6 +48,8 @@ public sealed partial class DocumentEmbeddingIndex(
         int limit, Guid[] deferred, Guid? after, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        if (!embeddings.Enabled)
+            return [];
         var model = embeddings.Model;
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var pending = db.Documents.AsNoTracking()
@@ -157,5 +161,5 @@ public sealed partial class DocumentEmbeddingIndex(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Document {DocumentId}: embedding source cut from {OriginalCount} to {SentCount} characters")]
     static partial void LogSourceCut(ILogger logger, Guid documentId, int originalCount, int sentCount);
 
-    sealed record Source(string Id, Guid? PageId, PageTextEngine? Engine, string Text);
+    sealed record Source(string Id, Guid? PageId, string? Engine, string Text);
 }

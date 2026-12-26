@@ -35,6 +35,7 @@ public sealed class KennyWebFactory(
         builder.UseEnvironment(environment);
         builder.UseSetting("Kenny:Jobs:Folder", Path.Combine(_data.Path, "jobs"));
         builder.UseSetting("Kenny:Archive:Folder", Path.Combine(_data.Path, "archive"));
+        builder.UseSetting("Kenny:Transfer:Folder", Path.Combine(_data.Path, "transfer"));
         builder.UseSetting("Kenny:SignIn:KeyFolder", Path.Combine(_data.Path, "keys"));
         foreach (var (key, value) in _database.Settings)
             builder.UseSetting(key, value);

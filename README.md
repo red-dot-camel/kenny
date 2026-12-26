@@ -1,88 +1,129 @@
 # Kenny
 
-*Kenny – fetch that paper.* Easy scanning for AirScan (eSCL) scanners: Kenny scans, enhances the pages, runs OCR, proposes metadata with Mistral and keeps the document with its texts and metadata once a person has reviewed and accepted it. Kenny is growing into a document archive of its own that replaces Paperless-ngx after a one-time import.
+*Kenny – fetch that paper*
 
-**Status:** early development (22 December 2026). Kenny scans over eSCL or takes multiple PDFs, enhances pages, reuses usable PDF text layers or runs OCR, asks Mistral for a metadata proposal checked by OmNom's ported rules, and shows the same review inbox for every source. Reusable task chat goes through `Microsoft.Extensions.AI` with provider/task provenance and a shared concurrent daily budget; OCR remains separate. Each uploaded PDF gets an independent job and private immutable original; exact duplicate bytes are flagged without merging records. *Accept* files an independent archive document while keeping the job folder, and a repeatable maintenance command backfills older `Done` jobs. Filed documents have an independent viewer, revision-checked correction history and resumable maintenance sessions for ranked, evidence-backed suggestions. Archive search persists filters and selections for *Ask Kenny*, where strict document/page citations and local arithmetic make evidence gaps explicit. Hybrid retrieval, the maintenance and development-import workspaces, and local recovery rehearsal are implemented. The Paperless import defaults to exact mapping and also has an opt-in AI refresh that keeps imported tags and supported custom fields while regenerating core metadata. Kenny no longer uploads to Paperless (decision 24 in [docs/design.md](docs/design.md)). Users sign in with their own Kenny accounts, which admins manage on *Settings → Accounts*. Version 0.1.0 is deployed on the NAS through Doco-CD; see [deployment and operation](docs/deployment.md). The Paperless migration cutover remains separate.
+Kenny is a private document archive for AirScan (eSCL) scans and PDF uploads.
+Capture a stack of documents, review them later and search the filed originals and their text.
 
-In development, [scanner setup](docs/design.md#scanners-and-capabilities) is available in settings; it is not yet in the deployed version.
+**Status:** operational alpha. The owner [confirmed version 0.2.0 on the NAS](docs/operations/nas.md)
+on 23 December 2026. The features below describe development, not a particular release.
+
+## What Kenny does
+
+- **Capture:** scans over eSCL from the glass or the feeder, or takes several PDFs at once. Every PDF becomes a job of its own with an unchanged original; exact duplicates are flagged, never merged. Scanners are set up on *Settings → Scanners*.
+- **Read:** enhances the pages and runs OCR, or reuses the text layer of a PDF when it is usable. Mistral proposes the metadata, and local rules ported from OmNom check it. A shared daily budget limits the cost.
+- **Tag:** decides tags in a request of its own, by rules the household writes on *Settings → Tags*. Each tag is filled in, only suggested or left to people. Rules can be tried before saving, and a rule that is often wrong is demoted to suggestions.
+- **Review:** every new scan and upload waits in the same inbox until a person accepts it. Drafts are saved, so a review can continue on another device.
+- **Archive:** *Accept* files the document in Kenny's own archive, with a viewer and a correction history.
+- **Research:** search with filters and saved selections, which can be exported. *Ask Kenny* answers questions about the selected or filtered documents, cites document and page, does the arithmetic locally and says when evidence is missing.
+- **Maintenance:** ranked suggestions for improving the archive, in sessions that can be interrupted and resumed.
+- **Move and keep:** exports everything into one documented ZIP file and restores it into a new Kenny, also years later ([export and import](docs/portable-archive.md)).
+
+The web interface is in English and German. Users sign in with Kenny accounts, which admins manage on *Settings → Accounts*.
+
+### Install Kenny as an app
+
+On a supported browser, choose **Install Kenny** in the app. Kenny appears in the desktop application
+launcher or mobile home screen and opens in standalone mode. If the browser does not expose a native
+prompt, use its install-app menu; on iOS or iPadOS, use Safari's Share → **Add to Home Screen**.
+Installation is optional and Kenny remains a normal server-rendered browser application.
+
+PWA installation requires HTTPS and a certificate trusted by the device. For the private
+`kenny.home.arpa` deployment, trust the NAS/private certificate chain on each device. Plain HTTP is
+supported for development on `localhost`, but does not enable installation from another host.
+
+The installed app is not an offline archive. It needs the Kenny server for sign-in, documents,
+uploads, scanning, search and editing. If the server is unreachable, Kenny shows a branded page that
+asks the user to reconnect; the service worker stores only that public page and PWA icons, never
+private document or account responses. New application code is fetched from the network and workers
+update without reloading active work.
+
+Installation details and platform-dependent browser menus differ:
+
+| Platform | Expected path | Validation needed |
+| --- | --- | --- |
+| Windows / Linux | Chrome or Edge: **Install Kenny** / install-site-as-app action | Real OS launcher and standalone check per device |
+| macOS | Supported Chrome, Edge or Safari installation action; Safari menu names vary by release | Real Dock/launcher and trusted-certificate check |
+| Android | Chrome or Edge native install prompt | Real home-screen and standalone check |
+| iOS / iPadOS | Safari Share → **Add to Home Screen** | Real home-screen check; no programmatic prompt |
+
+**Still open:** Kenny reads Paperless-ngx for a one-time migration; it does not upload to it.
+A real development-export rehearsal and an owner-run NAS restore are still needed before
+[cutover](docs/development-plan.md#4-maintenance-bring-the-paperless-archive-home).
 
 ## Documents
 
-| Document | Contents |
+| Task | Start here |
 | --- | --- |
-| [docs/vision.md](docs/vision.md) | Product vision: Ingest, Research and Maintenance, connected by resumable jobs |
-| [docs/development-plan.md](docs/development-plan.md) | Proposed six-stage development plan, with parallel workstreams, dependencies and acceptance checks |
-| [docs/design.md](docs/design.md) | The design, the owner's decisions, the configuration table and the roadmap. Read it before changing behaviour |
-| [docs/development.md](docs/development.md) | Developer set-up: prerequisites, private files, database, build, test, run, debugging, scanners, development Paperless |
-| [docs/deployment.md](docs/deployment.md) | Container image, production Compose project, configuration, secrets, migrations, health, proxy, backup and operation |
-| [docs/data-storage.md](docs/data-storage.md) | Storage stack, database schema, filesystem paths, container mounts and recovery boundary |
-| [AGENTS.md](AGENTS.md) | Working rules and coding conventions, for people and coding agents |
-| [docs/ui-plan.md](docs/ui-plan.md) | Plan for the screens, step by step |
-| [docs/paperless-architecture-review.md](docs/paperless-architecture-review.md) | How Paperless-ngx is built and what Kenny does differently as an archive; the owner's decisions A1 to A8 |
-| [docs/paperless-import-notes.md](docs/paperless-import-notes.md) | Paperless API lessons, source read coverage and offline import dry run |
-| [docs/history/](docs/history/) | Completed handovers: the scan app from OmNom Intelligence, the move to PostgreSQL |
-| [examples/context.example.json](examples/context.example.json) | The archive context, with synthetic data |
+| Understand the application | [Architecture and data flow](docs/architecture/overview.md), [owner decisions](docs/architecture/decisions/owner-decisions.md), [behaviour and configuration](docs/design.md) |
+| Run and verify a change | [Workstation and dev container](docs/development.md), [tests and rehearsals](docs/testing/verification.md) |
+| Contribute | [Agent instructions and coding conventions](AGENTS.md), [working agreements](docs/engineering/working-agreements.md), [definition of done](docs/engineering/definition-of-done.md) |
+| Explore AI-assisted engineering | [Incremental HVE adoption](docs/engineering/hve-adoption.md) |
+| Check access or data handling | [Accounts, archive visibility, provider requests and diagnostics](docs/security/access-and-data.md) |
+| Move to another Kenny or read an export | [Export, restore, archive format and compatibility](docs/portable-archive.md) |
+| Ship and operate | [Image and schema](docs/deployment.md), [CI and releases](docs/operations/releases.md), [NAS runbook](docs/operations/nas.md) |
+| Understand product direction | [Vision](docs/vision.md), [roadmap and acceptance checks](docs/development-plan.md), [UI plan](docs/ui-plan.md) |
+| Trace migration history | [Paperless import contracts](docs/paperless-import-notes.md), [architecture comparison](docs/history/paperless-architecture-review.md) and [earlier handovers](docs/history/) |
 
 ## Quick start
 
-Prerequisites: .NET 10 SDK, `tesseract` (`deu`, `eng`), `ocrmypdf`, `ghostscript`, Poppler PDF tools, Docker with Compose. Details, the private files and everything else in [docs/development.md](docs/development.md).
-
-```bash
-docker compose -f deploy/dev/compose.yml up -d --wait              # development database
-dotnet build && dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-not-namespace Kenny.Tests.Data
-dotnet run --project src/Kenny.Web -- accounts add <username> --admin   # the first account
-dotnet run --project tools/Kenny.FakeScanner                        # a simulated scanner, http://localhost:5199
-dotnet watch --project src/Kenny.Web                                # Kenny, http://localhost:5080
-```
-
-Or open the folder in VS Code and press **F5** (*Kenny + fake scanner*).
+1. Install the [.NET 10, OCR, PDF and Docker prerequisites](docs/development.md#prerequisites)
+   or open the [VS Code dev container](docs/development.md#vs-code-dev-container).
+2. On the workstation, create the [database password file and start PostgreSQL](docs/development.md#database).
+   The dev container has its own service.
+3. Create the [first administrator](docs/development.md#sign-in) once.
+4. [Build and run with the fake scanner](docs/development.md#build-test-run), or use **F5**
+   with [Kenny + fake scanner](docs/development.md#vs-code). Sign in at `http://localhost:5080`.
+   Use synthetic documents. No Mistral key or Paperless account is needed.
 
 ## Configuration
 
-All settings live under `Kenny` (the table is in [docs/design.md](docs/design.md#configuration)) and can be set in `appsettings*.json`, as environment variables (`Kenny__Ocr__Engine=Compare` or `Kenny__Logging__Level=Warning`) or on the command line; values saved on the settings pages override them. Secrets are only ever files whose paths are configured (`Kenny:Mistral:KeyFile`, `Kenny:Database:PasswordFile`, `Kenny:Paperless:TokenFile`). Kenny refuses to start with a configuration that breaks the owner's rules, for example Mistral OCR before retention is confirmed.
-
-The real `context.json` is private and stays outside Git. Kenny imports it once into PostgreSQL and exports later settings changes atomically; [examples/context.example.json](examples/context.example.json) shows the format with synthetic data.
+See the [configuration table](docs/design.md#configuration) and [saved settings](docs/design.md#settings)
+for precedence. Configure secret file paths, not values. The [development context](examples/context.example.json)
+is synthetic. Keep the real context outside Git.
 
 ## Deployment on the NAS
 
-Not done yet. The image (`docker build -t kenny:local .`) runs as a non-root user on port 8080, keeps its data in `/data` and needs PostgreSQL with `pg_trgm` and `vector`. The production Compose project, [deploy/docker-compose.yml](deploy/docker-compose.yml), and its configuration, migrations, health checks, reverse proxy, backup and operation are in [docs/deployment.md](docs/deployment.md). Publishing a GitHub release builds, tests and publishes the image to a private GHCR package ([how](docs/deployment.md#publishing-a-release)); none has been published yet.
-
-In a running container, `docker exec -it kenny /app/kenny accounts add <username> --admin` creates the first account (`set-password` and `list` likewise); `archive backfill-done` safely files accepted jobs.
-
-The local P4 rehearsal is implemented with [tools/recovery-rehearsal.sh](tools/recovery-rehearsal.sh) and [docs/development.md](docs/development.md#local-recovery-rehearsal). It restores synthetic database, job and archive data into an empty local environment; it does not exercise or certify a NAS restore.
-
-Before cutover, the owner must separately rehearse one real NAS backup:
-
-1. Stop writes while taking the database dump and copying the matching committed job folders and archive blob root into one private, dated backup set.
-2. Restore that set into a separate empty PostgreSQL database and separate `/data` tree, never over the live service or its volumes.
-3. Start a separate Kenny instance, open a representative draft and accepted history item, verify original and derivative SHA-256 values, and retrieve and search a representative document.
-4. Treat any missing or mismatched file, row, draft, blob or read as a failed rehearsal. Keep Kenny and Paperless unchanged, record only counts and IDs, and do not continue to cutover.
-
-That NAS step is owner-run and has not been performed by the local tooling or this change.
+[Publishing a release](docs/operations/releases.md#publishing-a-release) publishes the tested
+image privately to GHCR. A stable release proposes its digest in an infrastructure PR. Doco-CD
+deploys after the owner merges that PR. See [first installation](docs/operations/nas.md#first-installation)
+for the account and backfill commands. [Back up before upgrading](docs/operations/nas.md#upgrades-and-rollback).
+The [local restore check](docs/testing/verification.md#local-recovery-rehearsal) uses synthetic data;
+it does not replace the [NAS restore rehearsal](docs/operations/nas.md#restore-rehearsal-before-cutover).
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server): pages, sign-in, endpoints, hosting. No business logic |
-| `src/Kenny.Core` | Everything else, by folder and namespace: `Configuration`, `Data` (the EF Core context `KennyDb` and its migrations), `Documents` and `Archive` (archive read/write contracts and immutable blobs), `Research` (persisted workspaces and scoped cited answers), `Maintenance` (ranked suggestions and resumable review sessions), `Jobs`, `Escl`, `Imaging`, `Ocr`, `Ai`, `Rules` (ported from OmNom), `Tags` (tag definitions for AI tagging), `Paperless` (read-only coverage and resumable synthetic import), `Settings`, `Access` (accounts and sign-in) |
+| `src/Kenny.Core` | Domain services and workers by namespace: capture and jobs, OCR, AI, OmNom rules, tags, archive storage, research, maintenance, read-only Paperless import, settings and accounts, portable export and import (`Transfer`). `Data` holds `KennyDb` and migrations; `Backup` is a package foundation, not an application backup workflow |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
 | `tools/Kenny.RecoveryRehearsal` | Synthetic database, job and archive restore verifier; used by `tools/recovery-rehearsal.sh` |
 | `tools/image-test`, `tools/publish-image.sh` | Test the production image on Docker Engine 24.0.2 and publish it; used by GitHub Actions |
+| `tools/check-workflows.sh` | Lints the GitHub Actions workflows with a pinned actionlint container |
+| `tools/promote-release.py` | Proposes a release for production in the infrastructure repository; used by GitHub Actions |
+| `tools/dev-database.sh` | Starts and stops the development database; used by the VS Code tasks |
 | `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tools/paperless-dev` | Creates the `kenny` user in the development Paperless |
-| `tests/Kenny.Tests` | All tests |
-| `deploy/` | Production Compose project, its environment example and health check, the development database (`deploy/dev/compose.yml`) and the image smoke test |
+| `tests/Kenny.Tests` | The .NET tests |
+| `tests/test_*.py` | Tests of the release promotion and development database scripts |
+| `deploy/` | Production Compose project with its environment example and optional Paperless network, the container's `kenny` command and health check, the development database (`deploy/dev/compose.yml`) and the image smoke test |
+| `.github/` | GitHub Actions workflows, Copilot guidance and the *Issue Scribe* and *Issue Fixer* agents |
 | `.devcontainer/` | VS Code development container with .NET, OCR tools, PostgreSQL and isolated named storage |
 | `docs/` | Documentation (above); `docs/context.example.json` is the format reference from the handover |
 | `examples/` | Synthetic examples |
 
 ## Upgrade notes
 
-**2026-12: SQLite to PostgreSQL.** Kenny no longer uses `kenny.db` and `settings.db`; nothing is carried over. After the upgrade Kenny starts with an empty PostgreSQL database: the job list is empty (delete the old job folders in `data/jobs` and the two `.db` files by hand), general settings fall back to the configuration files until they are saved again, and the private archive context is imported once from `context.json`. Later changes live in PostgreSQL and are exported back to the file. The settings `Jobs:Database` and `Settings:Database` are gone; `Kenny:Database:*` and a password file are new.
+Both changes predate the first release, 0.1.0; they matter only for a development installation from before then.
 
-**2026-12: Kenny's own accounts.** The Paperless sign-in is gone (decision 25 in [docs/design.md](docs/design.md)). After the upgrade there are no accounts, so nobody can sign in until the first one exists: create it with `dotnet run --project src/Kenny.Web -- accounts add <username> --admin` (in a container: `docker exec -it kenny /app/kenny accounts add <username> --admin`), then add the others on *Settings → Accounts*. Existing sessions end and everyone signs in once more. The setting `Paperless:SignInGroup` is gone; a value saved for it on the settings page is ignored. The Paperless group `kenny-users` and the permissions `view_user` and `view_group` of the Paperless user `kenny` are no longer needed.
+**2026-12: SQLite to PostgreSQL.** The pre-release switch did not import `kenny.db` or
+`settings.db`. It started with an empty job list, configuration defaults and a one-time context
+import. Cleanup of obsolete SQLite files and job folders was manual, not a step for subsequent
+upgrades. `Kenny:Database:*` and a password file replaced `Jobs:Database` and `Settings:Database`.
+
+**2026-12: Kenny's own accounts.** The Paperless sign-in is gone ([decision 25](docs/architecture/decisions/owner-decisions.md)). Nobody can sign in until the first account exists; create it as in the [quick start](#quick-start). The setting `Paperless:SignInGroup` is gone and a saved value is ignored. The Paperless group `kenny-users` and the permissions `view_user` and `view_group` of the Paperless user `kenny` are no longer needed.
 
 ## Licence
 
-See [LICENSE](LICENSE).
+MIT; see [LICENSE](LICENSE).

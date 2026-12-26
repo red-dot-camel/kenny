@@ -45,7 +45,7 @@ public sealed record DocumentDetails(
     public sealed record Page(Guid Id, int Number, int SourceNumber, IReadOnlyList<PageText> Texts);
 
     /// <summary>Text produced by one engine for the containing page.</summary>
-    public sealed record PageText(PageTextEngine Engine, string Text);
+    public sealed record PageText(string Engine, string Text);
 
     /// <summary>One archived file and the pages it contains, ordered by position in the file.</summary>
     public sealed record Asset(Guid Id, DocumentAssetKind Kind, string Sha256, string MediaType,

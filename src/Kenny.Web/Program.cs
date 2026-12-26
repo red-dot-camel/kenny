@@ -90,6 +90,7 @@ builder.Services.PostConfigure<KennyOptions>(options =>
 {
     options.Jobs.Folder = Path.GetFullPath(HomePath.Expand(options.Jobs.Folder), builder.Environment.ContentRootPath);
     options.Archive.Folder = Path.GetFullPath(HomePath.Expand(options.Archive.Folder), builder.Environment.ContentRootPath);
+    options.Transfer.Folder = Path.GetFullPath(HomePath.Expand(options.Transfer.Folder), builder.Environment.ContentRootPath);
     options.Context.File = Path.GetFullPath(HomePath.Expand(options.Context.File), builder.Environment.ContentRootPath);
     options.SignIn.KeyFolder = Path.GetFullPath(HomePath.Expand(options.SignIn.KeyFolder), builder.Environment.ContentRootPath);
 });
@@ -228,7 +229,9 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/_blazor") || context.Request.Path.StartsWithSegments("/healthz"))
+    // An export download reads only the finished archive. It can take hours and must not hold up maintenance.
+    if (context.Request.Path.StartsWithSegments("/_blazor") || context.Request.Path.StartsWithSegments("/healthz")
+        || context.Request.Path.StartsWithSegments("/transfer/exports"))
     {
         await next(context).ConfigureAwait(false);
         return;
@@ -270,6 +273,9 @@ app.MapJobEndpoints();
 app.MapArchiveEndpoints();
 app.MapResearchEndpoints();
 app.MapPdfEndpoints();
+app.MapTransferEndpoints();
+app.MapPwaEndpoints();
+app.MapHelpEndpoints();
 app.MapStaticAssets().AllowAnonymous();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

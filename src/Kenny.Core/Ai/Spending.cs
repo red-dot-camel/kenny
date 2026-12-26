@@ -46,7 +46,7 @@ public sealed class Spending(IDbContextFactory<KennyDb> databases, IOptionsMonit
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({BudgetLock})", cancellationToken).ConfigureAwait(false);
         var midnight = Midnight();
         var today = await TodayAsync(db, midnight, DateOnly.FromDateTime(time.GetLocalNow().Date), cancellationToken).ConfigureAwait(false);
-        if (today / Micro + estimateUsd > options.CurrentValue.Mistral.DailyLimitUsd)
+        if (today / Micro + estimateUsd > options.CurrentValue.Ai.DailyLimitUsd)
         {
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return null;
@@ -95,7 +95,8 @@ public sealed class Spending(IDbContextFactory<KennyDb> databases, IOptionsMonit
 
     /// <summary>Records an already-completed request for callers that do not need a reservation.</summary>
     public Task RecordAsync(string jobId, CostKind kind, int units, decimal usd, CancellationToken cancellationToken) =>
-        RecordAsync(AiTaskSource.ForJob(jobId), null, "Mistral", options.CurrentValue.Mistral.Model, kind, units, usd, cancellationToken);
+        RecordAsync(AiTaskSource.ForJob(jobId), null, options.CurrentValue.Ai.Provider, options.CurrentValue.Ai.Model,
+            kind, units, usd, cancellationToken);
 
     /// <summary>Records an already-completed request with full provider and source provenance.</summary>
     public async Task RecordAsync(
@@ -129,7 +130,7 @@ public sealed class Spending(IDbContextFactory<KennyDb> databases, IOptionsMonit
         var midnight = Midnight();
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var today = await TodayAsync(db, midnight, DateOnly.FromDateTime(time.GetLocalNow().Date), cancellationToken).ConfigureAwait(false);
-        return new SpendingSummary(today / Micro, options.CurrentValue.Mistral.DailyLimitUsd);
+        return new SpendingSummary(today / Micro, options.CurrentValue.Ai.DailyLimitUsd);
     }
 
     static async Task<long> TodayAsync(

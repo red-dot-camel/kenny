@@ -111,8 +111,8 @@ public sealed class OmNomParityTests
             ["user"] = JsonNode.Parse(MetadataPrompt.User(text)),
             ["settings"] = new JsonObject
             {
-                ["model"] = new Kenny.Core.Configuration.MistralOptions().Model,
-                ["temperature"] = MistralChatClient.Temperature,
+                ["model"] = new Kenny.Core.Configuration.AiOptions().Model,
+                ["temperature"] = new Kenny.Core.Configuration.AiOptions().Temperature,
                 ["response_format"] = new JsonObject { ["type"] = MistralChatClient.ResponseFormat },
             },
         };

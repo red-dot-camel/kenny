@@ -19,8 +19,7 @@ public sealed partial class PaperlessImportEnricher(
     JobFolders folders,
     PdfTools pdf,
     PageEnhancer enhancer,
-    OcrMyPdf ocr,
-    MistralOcrClient mistral,
+    OcrEngines ocrEngines,
     MetadataAnalyzer analyzer,
     ArchiveContextProvider contexts,
     TagStore tags,
@@ -37,6 +36,8 @@ public sealed partial class PaperlessImportEnricher(
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(original);
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+            return new() { Problem = "ai-disabled" };
         if (original.MediaType is not ("application/pdf" or "image/jpeg" or "image/png"))
             return new() { Problem = "unsupported-media-type" };
 
@@ -92,25 +93,40 @@ public sealed partial class PaperlessImportEnricher(
         var draft = ReviewDrafts.Create(new Proposal(reply, review), context);
         draft.Tags.Clear();
         draft.Fields.Clear();
-        var unsafeCoreValue = review.Checks.Any(check =>
-            check.Target.Kind is TargetKind.Date or TargetKind.Correspondent or TargetKind.DocumentType
-            && check.Grade is not ValueGrade.TextMatch);
-        if (review.Unreadable || review.Decision is not null || unsafeCoreValue
-            || ReviewDrafts.Validate(draft, context).Count > 0)
-        {
+        var problems = ReviewDrafts.Validate(draft, context);
+        var useAiTitle = !review.Unreadable
+            && !problems.Any(problem => problem.Kind is DraftProblemKind.TitleMissing or DraftProblemKind.TitleTooLong);
+        var useAiDate = review.Checks.Any(check => check.Label.Kind == TargetKind.Date && check.Grade == ValueGrade.TextMatch)
+            && !problems.Any(problem => problem.Kind == DraftProblemKind.DateInvalid);
+        var useAiCorrespondent = review.Checks.Any(check =>
+            check.Label.Kind == TargetKind.Correspondent && check.Grade == ValueGrade.TextMatch)
+            && !problems.Any(problem => problem.Kind == DraftProblemKind.NameTooLong && problem.Name == "Korrespondent");
+        var useAiDocumentType = review.Checks.Any(check =>
+            check.Label.Kind == TargetKind.DocumentType && check.Grade == ValueGrade.TextMatch)
+            && !problems.Any(problem => problem.Kind == DraftProblemKind.NameTooLong && problem.Name == "Typ");
+        var needsReview = review.Unreadable || review.Decision is not null || review.Status != ReviewStatus.Proposal
+            || !useAiTitle || !useAiDate || !useAiCorrespondent || !useAiDocumentType;
+        if (needsReview)
             LogNeedsReview(logger, job.Id, entry.Source.ItemId, review.Status);
-            return new() { Problem = "metadata-needs-review" };
-        }
 
         return new PaperlessImportEnrichment
         {
-            Title = draft.Title,
-            Summary = draft.Summary,
-            Date = Dates.ParseIso(draft.Date),
-            Correspondent = string.IsNullOrWhiteSpace(draft.Correspondent) ? null : draft.Correspondent.Trim(),
-            DocumentType = string.IsNullOrWhiteSpace(draft.DocumentType) ? null : draft.DocumentType.Trim(),
+            Title = useAiTitle ? draft.Title : null,
+            Summary = review.Unreadable ? "" : draft.Summary,
+            Date = useAiDate ? Dates.ParseIso(draft.Date) : null,
+            Correspondent = useAiCorrespondent && !string.IsNullOrWhiteSpace(draft.Correspondent)
+                ? draft.Correspondent.Trim() : null,
+            DocumentType = useAiDocumentType && !string.IsNullOrWhiteSpace(draft.DocumentType)
+                ? draft.DocumentType.Trim() : null,
+            UseAiTitle = useAiTitle,
+            UseAiSummary = !review.Unreadable,
+            UseAiDate = useAiDate,
+            UseAiCorrespondent = useAiCorrespondent,
+            UseAiDocumentType = useAiDocumentType,
             Pages = ocrResult.Pages,
             ArchivePdf = File.OpenRead(folders.File(workId, JobFolders.DocumentPdf)),
+            Previews = OpenPreviews(ocrResult.PreviewFiles),
+            Problem = needsReview ? "metadata-needs-review" : null,
         };
     }
 
@@ -120,7 +136,8 @@ public sealed partial class PaperlessImportEnricher(
         folders.Delete(WorkId(entry));
     }
 
-    async Task<(string? Text, string Problem, IReadOnlyList<DocumentFiling.Page> Pages)> OcrAsync(
+    async Task<(string? Text, string Problem, IReadOnlyList<DocumentFiling.Page> Pages,
+        IReadOnlyList<string> PreviewFiles)> OcrAsync(
         PaperlessImportJob job,
         PaperlessImportPlan.DocumentEntry entry,
         string workId,
@@ -155,42 +172,46 @@ public sealed partial class PaperlessImportEnricher(
                 }
                 var input = folders.TemporaryFile(workId, ".pdf");
                 var output = folders.TemporaryFile(workId, ".pdf");
-                var sidecar = folders.TemporaryFile(workId, ".txt");
                 try
                 {
                     OcrMyPdf.BuildImagePdf(images, input);
-                    var result = await ocr.RunAsync(input, output, sidecar, cancellationToken).ConfigureAwait(false);
-                    if (!result.Succeeded)
+                    var result = await ocrEngines.Get(OcrEngine.Tesseract).ReadAsync(input, output, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (result.Problem == OcrProblem.ToolFailed)
                     {
                         LogTesseractFailed(logger, job.Id, entry.Source.ItemId, result.ExitCode, result.TimedOut);
-                        return (null, "tesseract-failed", []);
+                        return (null, "tesseract-failed", [], []);
                     }
-                    var sidecarText = await File.ReadAllTextAsync(sidecar, cancellationToken).ConfigureAwait(false);
-                    var pageTexts = SplitPages(sidecarText, pageCount);
+                    var pageTexts = result.PageTexts?.Select(page => page.Text).ToArray()
+                        ?? throw new InvalidDataException("Tesseract returned no page records.");
+                    if (pageTexts.Length != pageCount)
+                        throw new InvalidDataException("OCR page count changed.");
                     await folders.WriteTextAsync(workId, JobFolders.TesseractText,
                         string.Join("\n\n", pageTexts).Trim(), cancellationToken).ConfigureAwait(false);
                     await folders.WriteAsync(workId, JobFolders.TesseractPagesJson,
                         JsonSerializer.SerializeToUtf8Bytes(pageTexts), cancellationToken).ConfigureAwait(false);
                     folders.MoveInto(workId, output, JobFolders.DocumentPdf);
+                    for (var index = 0; index < images.Count; index++)
+                        folders.MoveInto(workId, images[index], JobFolders.EnhancedPage(index + 1));
                 }
                 finally
                 {
-                    foreach (var temporary in new[] { input, output, sidecar })
+                    foreach (var temporary in new[] { input, output })
                         File.Delete(temporary);
                 }
             }
             catch (InvalidPdfException)
             {
-                return (null, "invalid-pdf", []);
+                return (null, "invalid-pdf", [], []);
             }
             catch (TooManyPdfPagesException)
             {
-                return (null, "too-many-pages", []);
+                return (null, "too-many-pages", [], []);
             }
             catch (ToolMissingException exception)
             {
                 LogToolMissing(logger, exception.Tool);
-                return (null, "ocr-tool-missing", []);
+                return (null, "ocr-tool-missing", [], []);
             }
             finally
             {
@@ -202,16 +223,38 @@ public sealed partial class PaperlessImportEnricher(
 
         var text = await folders.ReadTextAsync(workId, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false);
         var tesseractPages = await ReadPagesAsync(workId, cancellationToken).ConfigureAwait(false);
-        if (options.CurrentValue.Ocr.Engine != OcrEngine.Tesseract)
-            await MistralAsync(job, entry, workId, tesseractPages.Count, cancellationToken).ConfigureAwait(false);
+        if (options.CurrentValue.Ocr.Provider != OcrEngine.Tesseract)
+            await RemoteOcrAsync(job, entry, workId, tesseractPages.Count, cancellationToken).ConfigureAwait(false);
         var mistralText = await folders.ReadTextAsync(workId, JobFolders.MistralText, cancellationToken).ConfigureAwait(false);
         var mistralPages = await ReadMistralPagesAsync(workId, cancellationToken).ConfigureAwait(false);
+        var remoteEngine = ocrEngines.Selected.Key;
         var pages = Enumerable.Range(1, tesseractPages.Count).Select(number =>
-            new DocumentFiling.Page(number, number, Texts(number, tesseractPages, mistralPages))).ToArray();
-        return (mistralText ?? text, string.IsNullOrWhiteSpace(mistralText ?? text) ? "no-ocr-text" : "", pages);
+            new DocumentFiling.Page(number, number, Texts(number, tesseractPages, mistralPages, remoteEngine))).ToArray();
+        var previewFiles = new List<string>(pages.Length);
+        for (var number = 1; number <= pages.Length; number++)
+        {
+            var preview = folders.File(workId, JobFolders.EnhancedPage(number));
+            if (!File.Exists(preview))
+            {
+                var rendered = await pdf.RenderPageAsync(
+                    folders.File(workId, JobFolders.DocumentPdf), number, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    folders.MoveInto(workId, rendered, JobFolders.EnhancedPage(number));
+                }
+                finally
+                {
+                    if (File.Exists(rendered))
+                        File.Delete(rendered);
+                }
+            }
+            previewFiles.Add(preview);
+        }
+        return (mistralText ?? text, string.IsNullOrWhiteSpace(mistralText ?? text) ? "no-ocr-text" : "",
+            pages, previewFiles);
     }
 
-    async Task MistralAsync(
+    async Task RemoteOcrAsync(
         PaperlessImportJob job,
         PaperlessImportPlan.DocumentEntry entry,
         string workId,
@@ -220,20 +263,19 @@ public sealed partial class PaperlessImportEnricher(
     {
         if (folders.Exists(workId, JobFolders.MistralText) || folders.Exists(workId, JobFolders.ImportMistralState))
             return;
-        var settings = options.CurrentValue;
+        var engine = ocrEngines.Selected;
         var source = AiTaskSource.ForSource(entry.Source.Namespace, entry.Source.ItemId, entry.Source.Part);
-        var estimate = pageCount * settings.Mistral.OcrPricePerPageUsd;
+        var estimate = pageCount * engine.PricePerPageUsd;
         var reservation = await spending.ReserveAsync(
-            source, null, "Mistral", settings.Mistral.OcrModel, CostKind.Ocr, pageCount, estimate, cancellationToken)
+            source, null, engine.Provider, engine.Model, CostKind.Ocr, pageCount, estimate, cancellationToken)
             .ConfigureAwait(false);
         if (reservation is null)
             return;
-        MistralOcrResult result;
+        OcrEngineResult result;
         try
         {
-            result = await mistral.ReadAsync(
-                await File.ReadAllBytesAsync(folders.File(workId, JobFolders.DocumentPdf), cancellationToken)
-                    .ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+            result = await engine.ReadAsync(folders.File(workId, JobFolders.DocumentPdf), null, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -241,10 +283,10 @@ public sealed partial class PaperlessImportEnricher(
                 workId, JobFolders.ImportMistralState, "unreachable", CancellationToken.None).ConfigureAwait(false);
             throw;
         }
-        var unknown = result.Pages == 0 && result.Problem is MistralOcrProblem.Unreachable
-            or MistralOcrProblem.InvalidResponse;
-        var cost = unknown ? reservation.EstimateUsd : result.Pages * settings.Mistral.OcrPricePerPageUsd;
-        if (!unknown)
+        var cost = result.OutcomeUnknown
+            ? reservation.EstimateUsd
+            : result.Pages * engine.PricePerPageUsd;
+        if (!result.OutcomeUnknown)
             await spending.SettleAsync(reservation, result.Pages, cost, cancellationToken).ConfigureAwait(false);
         if (result.Text is { Length: > 0 } text && result.PageTexts is { Count: > 0 } pages
             && pages.Count == pageCount)
@@ -279,14 +321,14 @@ public sealed partial class PaperlessImportEnricher(
     }
 
     static List<DocumentDetails.PageText> Texts(
-        int number, IReadOnlyList<string> tesseract, IReadOnlyList<string> mistral)
+        int number, IReadOnlyList<string> tesseract, IReadOnlyList<string> mistral, string remoteEngine)
     {
         var values = new List<DocumentDetails.PageText>
         {
             new(PageTextEngine.Tesseract, tesseract[number - 1]),
         };
         if (mistral.Count == tesseract.Count)
-            values.Add(new(PageTextEngine.Mistral, mistral[number - 1]));
+            values.Add(new(remoteEngine, mistral[number - 1]));
         return values;
     }
 
@@ -299,6 +341,9 @@ public sealed partial class PaperlessImportEnricher(
             throw new InvalidDataException("OCR page count changed.");
         return pages.ToArray();
     }
+
+    static FileStream[] OpenPreviews(IReadOnlyList<string> files) =>
+        files.Select(File.OpenRead).ToArray();
 
     static string WorkId(PaperlessImportPlan.DocumentEntry entry) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
@@ -328,5 +373,5 @@ public sealed partial class PaperlessImportEnricher(
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Import {JobId} item {SourceItemId}: Mistral OCR read {Pages} pages and {TextLength} characters, estimated {CostUsd} USD ({Problem})")]
     static partial void LogMistral(
-        ILogger logger, Guid jobId, string sourceItemId, int pages, int textLength, decimal costUsd, MistralOcrProblem? problem);
+        ILogger logger, Guid jobId, string sourceItemId, int pages, int textLength, decimal costUsd, OcrProblem? problem);
 }

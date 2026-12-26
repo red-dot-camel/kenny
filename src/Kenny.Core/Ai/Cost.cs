@@ -10,7 +10,7 @@ public sealed class Cost
     public string? SourceItemId { get; init; }
     public int? SourcePart { get; init; }
     public long? TaskRunId { get; init; }
-    public string Provider { get; init; } = "Mistral";
+    public string Provider { get; init; } = "unknown";
     public string Model { get; init; } = "unknown";
     public CostKind Kind { get; init; }
     public DateTimeOffset Time { get; init; }
