@@ -52,4 +52,4 @@ document.addEventListener('click', (event) => {
             target.close();
         }
     }
-});
+}, true); // capture phase, so Blazor's own link handling sees the click as already handled
