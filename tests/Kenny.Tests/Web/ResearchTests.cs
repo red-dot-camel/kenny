@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using Bunit;
 using Kenny.Core.Access;
@@ -27,6 +28,12 @@ public sealed class ResearchTests
         ["Kenny:Ocr:TestDocumentsOnly"] = "true",
     };
     static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void Research_page_streams_its_loading_state()
+    {
+        Assert.NotNull(typeof(ResearchPage).GetCustomAttribute<StreamRenderingAttribute>());
+    }
 
     [Fact]
     public async Task Research_page_resumes_the_saved_selection_and_download_routes_are_private()

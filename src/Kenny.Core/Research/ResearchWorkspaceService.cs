@@ -112,7 +112,8 @@ public sealed class ResearchWorkspaceService(
         Validate(state);
         var supported = state.GroupBy == ResearchGroupBy.Correspondent ? state with { GroupBy = ResearchGroupBy.None } : state;
         var normalized = await NormalizeSelectionAsync(supported, caller, cancellationToken).ConfigureAwait(false);
-        var hits = await search.SearchAsync(normalized.Filters, caller, cancellationToken).ConfigureAwait(false);
+        var hits = await search.SearchAsync(
+            normalized.Filters, caller, includeSemantic: false, cancellationToken).ConfigureAwait(false);
         if (persist)
             await SaveStateAsync(normalized, caller.Id, cancellationToken).ConfigureAwait(false);
 

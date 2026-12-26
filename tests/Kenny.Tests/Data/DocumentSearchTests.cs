@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Archive;
@@ -286,6 +287,39 @@ public sealed class DocumentSearchTests
         }
         Assert.Contains("~~*", explanation, StringComparison.Ordinal);
         Assert.Contains("%>>", explanation, StringComparison.Ordinal);
+        Assert.Contains("Append", explanation, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(explanation, "Bitmap Index Scan on ix_documents_search_trgm"));
+        Assert.Equal(2, Regex.Count(explanation, "Bitmap Index Scan on ix_document_page_texts_search_trgm"));
+    }
+
+    [Fact]
+    public async Task Research_workspace_search_avoids_query_embedding_requests()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var document = NewDocument(owner, "Synthetic calibration", "classic");
+        AddPage(document, "Calibration instructions");
+        db.Documents.Add(document);
+        await db.SaveChangesAsync(Ct);
+        var generator = new SyntheticEmbeddingGenerator();
+        var embeddings = new AiTaskEmbeddings(
+            generator, new Spending(database, new Monitor(), TimeProvider.System), new Monitor());
+        var index = new DocumentEmbeddingIndex(database, embeddings, TimeProvider.System);
+        await index.IndexAsync(document.Id, Session(owner), Ct);
+        var beforeSearch = generator.Calls;
+        using var archive = new TempFolder();
+        var workspace = new ResearchWorkspaceService(
+            database, new DocumentSearch(database, embeddings), new ArchiveBlobStore(archive.Path), TimeProvider.System);
+
+        var snapshot = await workspace.SaveAsync(new()
+        {
+            Filters = new DocumentSearchRequest { Text = "calibration" },
+        }, Session(owner), Ct);
+
+        Assert.Equal(document.Id, Assert.Single(Assert.IsType<ResearchWorkspaceSnapshot>(snapshot)
+            .Groups.SelectMany(group => group.Previews)).DocumentId);
+        Assert.Equal(beforeSearch, generator.Calls);
     }
 
     [Fact]
