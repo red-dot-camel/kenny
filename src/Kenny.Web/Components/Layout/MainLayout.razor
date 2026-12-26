@@ -55,6 +55,8 @@
     <span class="dismiss" aria-label="@Text["Common.Dismiss"]">✕</span>
 </div>
 
+<PwaInstall />
+
 @code {
     static string Initial(string name) => name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
 

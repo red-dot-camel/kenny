@@ -6,7 +6,7 @@ This describes the running application, not the [product vision](../vision.md).
 
 ```mermaid
 flowchart LR
-    B["Browser"] <-->|HTTPS / SignalR| W["Kenny.Web<br/>Blazor interactive server"]
+    B["Browser or installed PWA"] <-->|HTTPS / SignalR| W["Kenny.Web<br/>Blazor interactive server"]
     subgraph Kenny["One ASP.NET Core process"]
         W <--> K["Kenny.Core<br/>services and background work"]
     end
@@ -23,6 +23,8 @@ flowchart LR
 - [Kenny.Web](../../src/Kenny.Web/Program.cs) hosts .NET 10, cookie authentication, localized
   Blazor components, file endpoints, health checks and maintenance commands. Rendering on the server
   keeps provider credentials out of the browser. MSBuild runs the pinned standalone Tailwind CLI, not Node.
+  The optional PWA shell uses the same origin, routes and cookie session. It supplies a public
+  manifest, install action and branded offline fallback, but does not move archive state into the browser.
 - [Kenny.Core](../../src/Kenny.Core/KennyServices.cs) owns the rules, persistence, HTTP clients and
   hosted workers. A closed tab drops a circuit, not the jobs. One scan runs per scanner; the runner
   releases the scanner before queued processing, with one heavy processing slot. Thumbnail and

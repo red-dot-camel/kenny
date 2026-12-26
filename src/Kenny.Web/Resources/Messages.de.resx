@@ -185,6 +185,10 @@
   <data name="Navigation.UsageCosts" xml:space="preserve"><value>Nutzung &amp; Kosten</value></data>
   <data name="Navigation.Maintenance" xml:space="preserve"><value>Wartung</value></data>
   <data name="Navigation.SignOut" xml:space="preserve"><value>Abmelden</value></data>
+  <data name="Pwa.Install" xml:space="preserve"><value>Kenny installieren</value></data>
+  <data name="Pwa.InstructionsTitle" xml:space="preserve"><value>Kenny installieren</value></data>
+  <data name="Pwa.IosInstructions" xml:space="preserve"><value>Öffne in Safari das Teilen-Menü und wähle dann Zum Home-Bildschirm.</value></data>
+  <data name="Pwa.GenericInstructions" xml:space="preserve"><value>Öffne die App- oder Menüoptionen deines Browsers und wähle Kenny installieren oder Als App installieren.</value></data>
   <data name="Reconnect.First" xml:space="preserve"><value>Kenny hat die Spur verloren. Verbindung wird hergestellt…</value></data>
   <data name="Reconnect.RejoinFailedPrefix" xml:space="preserve"><value>Verbindungsaufnahme fehlgeschlagen; neuer Versuch in</value></data>
   <data name="Reconnect.SecondsSuffix" xml:space="preserve"><value>Sekunden.</value></data>

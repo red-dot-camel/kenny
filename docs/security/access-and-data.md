@@ -27,9 +27,24 @@ Authentication protects the shared inbox. Filed documents have a separate, narro
   requires the current password and renews this device's cookie. Display name and language changes do not
   end sessions.
 - **Routes.** [The host](../../src/Kenny.Web/Program.cs) requires authentication by default. Sign-in,
-  error pages, static assets and `/healthz` and `/readyz` are public. Sign-in returns only to local paths.
+  error pages, static assets, the PWA manifest/worker/offline shell and `/healthz` and `/readyz` are public.
+  Sign-in returns only to local paths.
   The sign-out POST accepts expired sessions but requires antiforgery validation, as do scan creation
   and PDF upload.
+
+## Progressive web app storage
+
+The optional service worker has a public, explicit allowlist of four static resources: the branded
+offline page and three PWA icons. It has no broad cache, no app-shell cache and no cache rule for
+authenticated responses. Document and job endpoints continue to require authorization and their
+private `no-store` policies are unchanged. Signing out therefore cannot leave document HTML, images,
+thumbnails, OCR, search answers or account metadata in the PWA cache. The worker forwards navigation
+to the server; only a failed network navigation or 502/503/504 gateway response receives the public
+offline page.
+
+The service-worker response is `no-cache, no-store`, JavaScript with `nosniff`, and scoped to the
+origin root. Its build-specific cache name changes on a new release, and activation removes only
+obsolete Kenny PWA caches. Existing tabs are not reloaded, including during uploads or editing.
 
 ## Administration
 
