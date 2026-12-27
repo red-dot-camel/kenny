@@ -42,17 +42,19 @@ else
 {
     <div class="research-explorer">
         <div class="research-toolbar">
-            <form class="flex flex-wrap items-center gap-2" @onsubmit="ApplyAsync" @onsubmit:preventDefault>
+            <form class="flex flex-wrap items-center gap-2" data-research-live="@(RendererInfo.IsInteractive ? "" : null)"
+                  @onsubmit="ApplyAsync" @onsubmit:preventDefault>
                 <div class="relative min-w-48 flex-1">
                     <input id="research-search" class="input w-full pr-10" type="search" aria-label="@Text["Research.SearchDocuments"]"
-                           placeholder="@Text["Research.SearchPlaceholder"]" maxlength="256" @bind="_text" @bind:event="oninput" />
+                           placeholder="@Text["Research.SearchPlaceholder"]" maxlength="256" enterkeyhint="search"
+                           @bind="_text" @bind:event="oninput" @bind:after="TextChangedAsync" />
                     @if (!string.IsNullOrEmpty(_text))
                     {
                         <button type="button" class="absolute inset-y-0 right-2 px-2 text-ink-700" aria-label="@Text["Research.ClearSearch"]"
-                                @onclick="() => _text = null">×</button>
+                                data-research-clear @onclick="ClearTextAsync">×</button>
                     }
                 </div>
-                <button class="btn btn-primary" type="submit" disabled="@((_busy && _search is null) || InvalidDates)">@Text["Research.Search"]</button>
+                <button class="btn btn-primary" type="submit" disabled="@(_busy || InvalidDates)">@Text["Research.Search"]</button>
                 @if (AiEnabled)
                 {
                     <a class="btn no-underline hover:no-underline" href="research/ask">✧ @Text["AskKenny.Title"]</a>
@@ -130,27 +132,27 @@ else
                 <div class="mt-2 flex flex-wrap items-center gap-2" aria-label="@Text["Research.ActiveFilters"]">
                     @if (!string.IsNullOrWhiteSpace(_snapshot.State.Filters.Text))
                     {
-                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { Text = null }, () => _text = null)" aria-label="@Text["Research.RemoveSearchFilter"]">@_snapshot.State.Filters.Text ×</button>
+                        <button class="badge" @onclick="() => RemoveFilterAsync(() => _text = null)" aria-label="@Text["Research.RemoveSearchFilter"]">@_snapshot.State.Filters.Text ×</button>
                     }
                     @if (_snapshot.State.Filters.CorrespondentId is { } correspondentId)
                     {
-                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { CorrespondentId = null }, () => _correspondentId = null)" aria-label="@Text["Research.RemoveCorrespondentFilter"]">@_snapshot.Options.Correspondents.FirstOrDefault(c => c.Id == correspondentId)?.Name ×</button>
+                        <button class="badge" @onclick="() => RemoveFilterAsync(() => _correspondentId = null)" aria-label="@Text["Research.RemoveCorrespondentFilter"]">@_snapshot.Options.Correspondents.FirstOrDefault(c => c.Id == correspondentId)?.Name ×</button>
                     }
                     @if (_snapshot.State.Filters.TypeId is { } typeId)
                     {
-                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { TypeId = null }, () => _typeId = null)" aria-label="@Text["Research.RemoveTypeFilter"]">@_snapshot.Options.Types.FirstOrDefault(t => t.Id == typeId)?.Name ×</button>
+                        <button class="badge" @onclick="() => RemoveFilterAsync(() => _typeId = null)" aria-label="@Text["Research.RemoveTypeFilter"]">@_snapshot.Options.Types.FirstOrDefault(t => t.Id == typeId)?.Name ×</button>
                     }
                     @if (_snapshot.State.Filters.FromDate is not null || _snapshot.State.Filters.ThroughDate is not null)
                     {
-                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { FromDate = null, ThroughDate = null }, ClearDates)" aria-label="@Text["Research.RemoveDateFilter"]">@DateLabel(_snapshot.State.Filters) ×</button>
+                        <button class="badge" @onclick="() => RemoveFilterAsync(ClearDates)" aria-label="@Text["Research.RemoveDateFilter"]">@DateLabel(_snapshot.State.Filters) ×</button>
                     }
                     @foreach (var tag in _snapshot.Options.Tags.Where(t => _snapshot.State.Filters.TagIds.Contains(t.Id)))
                     {
-                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { TagIds = f.TagIds.Where(id => id != tag.Id).ToArray() }, () => _tagIds.Remove(tag.Id))" aria-label="@Text.Format("Research.RemoveTagFilter", tag.Name)">@tag.Name ×</button>
+                        <button class="badge" @onclick="() => RemoveFilterAsync(() => _tagIds.Remove(tag.Id))" aria-label="@Text.Format("Research.RemoveTagFilter", tag.Name)">@tag.Name ×</button>
                     }
                     @if (_snapshot.State.Filters.NumericRanges.Count > 0)
                     {
-                        <button class="badge" @onclick="() => RemoveFilterAsync(f => f with { NumericRanges = [] }, () => _numericRanges = [])">@Text["Research.NumericFilters"] ×</button>
+                        <button class="badge" @onclick="() => RemoveFilterAsync(() => _numericRanges = [])">@Text["Research.NumericFilters"] ×</button>
                     }
                     <button class="text-sm font-semibold text-lagoon-700 underline" @onclick="ResetFiltersAsync">@Text["Research.ClearAll"]</button>
                 </div>
@@ -159,7 +161,7 @@ else
 
         <div class="my-3 flex flex-wrap items-center gap-3 border-b border-cream-300 pb-3 text-sm">
             <button class="btn btn-small" disabled="@(_busy || _snapshot.ResultCount == 0)" @onclick="SelectPageAsync">@Text["Research.SelectPage"]</button>
-            <span class="font-semibold" role="status">@ResultCount(_snapshot)</span>
+            <span class="font-semibold" role="status">@(_slow ? Text["Research.Searching"] : ResultCount(_snapshot))</span>
             @if (_selected.Count > 0)
             {
                 <span>@Text.Format("Research.SelectedCount", _selected.Count)</span>
@@ -202,6 +204,8 @@ else
         {
             <p class="alert alert-problem mb-3" role="alert">@Text["Research.SearchFailed"]</p>
         }
+        @* Earlier results stay while a search runs; only a slow one dims them, so a fast reply does not flicker. *@
+        <div data-research-results aria-busy="@(_slow ? "true" : "false")" class="@(_slow ? "opacity-60" : null)">
         @if (_snapshot.Groups.Count > 0 && _snapshot.Precision != DocumentSearchPrecision.Direct)
         {
             <p class="alert alert-info mb-3" role="status" data-close-matches>
@@ -301,6 +305,8 @@ else
             }
         }
 
+        </div>
+
         <div class="mt-4 flex items-center justify-between">
             <button class="btn btn-small" disabled="@(_busy || _snapshot.State.Filters.Offset == 0)" @onclick="PreviousAsync">@Text["Research.Previous"]</button>
             <span class="text-sm text-ink-500">@Text.Format("Research.Page", (_snapshot.State.Filters.Offset / _snapshot.State.Filters.Limit) + 1)</span>
@@ -373,15 +379,29 @@ else
 }
 
 @code {
+    // Typing searches after this pause, or at once at the end of a word, on Enter, paste or clear.
+    static readonly TimeSpan s_typingPause = TimeSpan.FromMilliseconds(150);
+    // A search that takes longer than this dims the earlier results and says that it is searching.
+    static readonly TimeSpan s_slowSearch = TimeSpan.FromMilliseconds(300);
+    const int ShortestTypedSearch = 2;
+
     [CascadingParameter] Task<AuthenticationState>? Authentication { get; set; }
+
+    /// <summary>
+    /// The prerendered result, handed to the interactive page (protected by Data Protection) so that it does not search
+    /// again; a reconnected circuit searches afresh.
+    /// </summary>
+    [PersistentState(AllowUpdates = true, RestoreBehavior = RestoreBehavior.SkipLastSnapshot)]
+    public ResearchWorkspaceSnapshot? PrerenderedSnapshot { get; set; }
 
     ResearchWorkspaceSnapshot? _snapshot;
     ResearchPreview? _preview;
     List<Guid> _selected = [];
     HashSet<int> _tagIds = [];
     readonly HashSet<string> _collapsed = [];
-    CancellationTokenSource? _search;
-    bool _loaded, _busy, _failed, _customDates, _deleteModal, _visibilityModal;
+    CancellationTokenSource? _search, _typing;
+    bool _loaded, _busy, _failed, _slow, _customDates, _deleteModal, _visibilityModal;
+    string _requestedText = "";
     DocumentDeletionStatus? _deletionStatus;
     DocumentVisibilityStatus? _visibilityStatus;
     int _visibilityChanged;
@@ -410,7 +430,7 @@ else
     string? CorrespondentName => _snapshot?.Options.Correspondents.FirstOrDefault(c => c.Id == _correspondentId)?.Name;
     string DateLabel(DocumentSearchRequest filters) =>
         $"{filters.FromDate?.ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? Text["Research.Any"]} – {filters.ThroughDate?.ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? Text["Research.Any"]}";
-    bool FiltersChanged => _snapshot is { } s && (_text != s.State.Filters.Text || _correspondentId != s.State.Filters.CorrespondentId
+    bool FiltersChanged => _snapshot is { } s && (Normalized(_text) != Normalized(s.State.Filters.Text) || _correspondentId != s.State.Filters.CorrespondentId
         || _typeId != s.State.Filters.TypeId || !_tagIds.SetEquals(s.State.Filters.TagIds)
         || _fromDate != s.State.Filters.FromDate || _throughDate != s.State.Filters.ThroughDate
         || _sort != s.State.Filters.Sort || !_numericRanges.SequenceEqual(s.State.Filters.NumericRanges));
@@ -419,22 +439,32 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        using var search = _search = new CancellationTokenSource();
-        try
+        if (PrerenderedSnapshot is { } prerendered)
         {
-            _snapshot = await Workspace.GetAsync(await CallerAsync(), search.Token);
+            _snapshot = prerendered;
+            PrerenderedSnapshot = null;
         }
-        catch (OperationCanceledException) when (search.IsCancellationRequested)
+        else
         {
-            return;
-        }
-        catch (Exception exception) when (exception is DbException or TimeoutException)
-        {
-            _failed = true;
-        }
-        finally
-        {
-            _search = null;
+            using var search = _search = new CancellationTokenSource();
+            try
+            {
+                _snapshot = await Workspace.GetAsync(await CallerAsync(), search.Token);
+            }
+            catch (OperationCanceledException) when (search.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception) when (exception is DbException or TimeoutException)
+            {
+                _failed = true;
+            }
+            finally
+            {
+                _search = null;
+            }
+            if (!RendererInfo.IsInteractive)
+                PrerenderedSnapshot = _snapshot;
         }
         if (_snapshot is { } snapshot)
         {
@@ -451,8 +481,44 @@ else
             _view = state.View;
             _numericRanges = state.Filters.NumericRanges;
             _selected = [.. state.SelectedIds];
+            _requestedText = Normalized(state.Filters.Text);
         }
         _loaded = true;
+    }
+
+    static string Normalized(string? text) => text?.Trim() ?? "";
+
+    async Task TextChangedAsync()
+    {
+        _typing?.Cancel();
+        var text = Normalized(_text);
+        if (text == _requestedText || text.Length is > 0 and < ShortestTypedSearch)
+            return;
+        // A finished word is searched at once; a word being typed waits for a pause so that its beginning is not searched.
+        if (_text is { Length: > 0 } typed && !char.IsWhiteSpace(typed[^1]))
+        {
+            using var typing = _typing = new CancellationTokenSource();
+            try
+            {
+                await Task.Delay(s_typingPause, Time, typing.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            finally
+            {
+                if (_typing == typing)
+                    _typing = null;
+            }
+        }
+        await SaveAsync(0);
+    }
+
+    async Task ClearTextAsync()
+    {
+        _text = null;
+        await SaveAsync(0);
     }
 
     async Task SetDatePresetAsync(string preset)
@@ -483,28 +549,31 @@ else
     async Task ChangeCorrespondentAsync(int? id)
     {
         _correspondentId = id;
-        await ApplyFilterAsync(f => f with { CorrespondentId = id });
+        await SaveAsync(0);
     }
-    Task ApplyTypeAsync() => ApplyFilterAsync(f => f with { TypeId = _typeId });
-    Task ApplyDatesAsync() => InvalidDates ? Task.CompletedTask
-        : ApplyFilterAsync(f => f with { FromDate = _fromDate, ThroughDate = _throughDate });
+    Task ApplyTypeAsync() => SaveAsync(0);
+    Task ApplyDatesAsync() => InvalidDates ? Task.CompletedTask : SaveAsync(0);
     async Task ToggleTagAsync(int id)
     {
         if (!_tagIds.Add(id)) _tagIds.Remove(id);
         await ApplyTagsAsync();
     }
     async Task ClearTagsAsync() { _tagIds.Clear(); await ApplyTagsAsync(); }
-    Task ApplyTagsAsync() => ApplyFilterAsync(f => f with { TagIds = _tagIds.Order().ToArray() });
-    Task ApplyFilterAsync(Func<DocumentSearchRequest, DocumentSearchRequest> update) =>
-        _snapshot is null ? Task.CompletedTask : SaveAsync(0, applyFilters: false, filtersOverride: update(_snapshot.State.Filters));
+    Task ApplyTagsAsync() => SaveAsync(0);
     void ToggleGroup(ResearchGroup group) { if (!_collapsed.Add(GroupId(group))) _collapsed.Remove(GroupId(group)); }
-    async Task ApplyAsync() => await SaveAsync(0);
-    async Task RemoveFilterAsync(Func<DocumentSearchRequest, DocumentSearchRequest> update, Action removeDraft)
+    async Task ApplyAsync()
+    {
+        _typing?.Cancel();
+        // Enter after a pause would only repeat the search that is already running.
+        if (_search is not null && Normalized(_text) == _requestedText)
+            return;
+        await SaveAsync(0);
+    }
+    async Task RemoveFilterAsync(Action removeDraft)
     {
         if (_snapshot is null || _busy) return;
-        var filters = update(_snapshot.State.Filters);
         removeDraft();
-        await SaveAsync(0, applyFilters: false, filtersOverride: filters);
+        await SaveAsync(0);
     }
     async Task ResetFiltersAsync()
     {
@@ -512,21 +581,21 @@ else
         _sort = DocumentSearchSort.Relevance; _numericRanges = [];
         await SaveAsync(0);
     }
-    async Task ChangeSortAsync(ChangeEventArgs args) { if (Enum.TryParse<DocumentSearchSort>(args.Value?.ToString(), out var value)) { _sort = value; await SaveAsync(0, applyFilters: false, sort: value); } }
-    async Task ChangeGroupAsync(ChangeEventArgs args) { if (Enum.TryParse<ResearchGroupBy>(args.Value?.ToString(), out var value)) { _groupBy = value; _collapsed.Clear(); await SaveAsync(0, applyFilters: false); } }
-    async Task ChangeViewAsync(ResearchView view) { _view = view; await SaveAsync(_snapshot?.State.Filters.Offset ?? 0, applyFilters: false); }
+    async Task ChangeSortAsync(ChangeEventArgs args) { if (Enum.TryParse<DocumentSearchSort>(args.Value?.ToString(), out var value)) { _sort = value; await SaveAsync(0); } }
+    async Task ChangeGroupAsync(ChangeEventArgs args) { if (Enum.TryParse<ResearchGroupBy>(args.Value?.ToString(), out var value)) { _groupBy = value; _collapsed.Clear(); await SaveAsync(null); } }
+    async Task ChangeViewAsync(ResearchView view) { _view = view; await SaveAsync(null); }
     async Task ToggleSelectionAsync(Guid id)
     {
         if (!_selected.Remove(id)) _selected.Add(id);
-        await SaveAsync(_snapshot?.State.Filters.Offset ?? 0, applyFilters: false);
+        await SaveAsync(null);
     }
     async Task SelectPageAsync()
     {
         foreach (var preview in _snapshot?.Groups.SelectMany(g => g.Previews) ?? [])
             if (!_selected.Contains(preview.DocumentId)) _selected.Add(preview.DocumentId);
-        await SaveAsync(_snapshot?.State.Filters.Offset ?? 0, applyFilters: false);
+        await SaveAsync(null);
     }
-    async Task ClearSelectionAsync() { _selected.Clear(); await SaveAsync(_snapshot?.State.Filters.Offset ?? 0, applyFilters: false); }
+    async Task ClearSelectionAsync() { _selected.Clear(); await SaveAsync(null); }
     void OpenDeletionModal()
     {
         _deleteModal = true;
@@ -543,6 +612,7 @@ else
     {
         if (_busy || _snapshot is null)
             return;
+        StopSearching();
         _busy = true;
         try
         {
@@ -565,6 +635,7 @@ else
     {
         if (_busy || _snapshot is null)
             return;
+        StopSearching();
         _busy = true;
         try
         {
@@ -589,43 +660,54 @@ else
             ? Text.Format("Research.ResultCount", snapshot.Total)
             : Text.Format("Research.ResultRange", snapshot.State.Filters.Offset + 1, snapshot.State.Filters.Offset + snapshot.ResultCount, snapshot.Total);
 
-    public void Dispose() => _search?.Cancel();
+    public void Dispose() => StopSearching();
 
-    Task PreviousAsync() => SaveAsync(Math.Max(0, (_snapshot?.State.Filters.Offset ?? 0) - (_snapshot?.State.Filters.Limit ?? 25)), applyFilters: false);
-    Task NextAsync() => SaveAsync((_snapshot?.State.Filters.Offset ?? 0) + (_snapshot?.State.Filters.Limit ?? 25), applyFilters: false);
-
-    async Task SaveAsync(int offset, bool applyFilters = true, DocumentSearchSort? sort = null,
-        DocumentSearchRequest? filtersOverride = null)
+    void StopSearching()
     {
-        // A new search replaces the one still running; everything else waits for it.
-        if ((_busy && !(applyFilters && _search is not null)) || (applyFilters && InvalidDates) || _snapshot is null) return;
+        _typing?.Cancel();
+        _search?.Cancel();
+        _search = null;
+        _slow = false;
+    }
+
+    Task PreviousAsync() => SaveAsync(Math.Max(0, (_snapshot?.State.Filters.Offset ?? 0) - (_snapshot?.State.Filters.Limit ?? 25)));
+    Task NextAsync() => SaveAsync((_snapshot?.State.Filters.Offset ?? 0) + (_snapshot?.State.Filters.Limit ?? 25));
+
+    /// <summary>
+    /// Saves everything shown in the controls, including search text not yet sent. It replaces a search that is still
+    /// running, whose reply is then dropped, so the last change always wins. Without an offset, the current page is kept
+    /// unless the filters changed.
+    /// </summary>
+    async Task SaveAsync(int? offset)
+    {
+        if (_busy || _snapshot is null) return;
+        _typing?.Cancel();
         _search?.Cancel();
         using var search = _search = new CancellationTokenSource();
-        _busy = true;
         _failed = false;
+        var applied = _snapshot.State.Filters;
+        var filters = new DocumentSearchRequest
+        {
+            Text = _text, CorrespondentId = _correspondentId, TypeId = _typeId, TagIds = _tagIds.Order().ToArray(),
+            // An unfinished custom range keeps the dates in force while other filters change.
+            FromDate = InvalidDates ? applied.FromDate : _fromDate, ThroughDate = InvalidDates ? applied.ThroughDate : _throughDate,
+            NumericRanges = _numericRanges, Sort = _sort, Limit = applied.Limit,
+        };
+        // Paging and selection keep their page only while the results stay the same.
+        filters = filters with { Offset = SameResults(filters, applied) ? offset ?? applied.Offset : 0 };
+        var state = new ResearchWorkspaceState { Filters = filters, SelectedIds = _selected.ToArray(), GroupBy = _groupBy, View = _view };
+        _requestedText = Normalized(_text);
+        _ = ShowSlowSearchAsync(search, search.Token);
         try
         {
-            var state = new ResearchWorkspaceState
-            {
-                Filters = applyFilters ? new DocumentSearchRequest
-                {
-                    Text = _text, CorrespondentId = _correspondentId, TypeId = _typeId, TagIds = _tagIds.Order().ToArray(),
-                    FromDate = _fromDate, ThroughDate = _throughDate, NumericRanges = _numericRanges, Sort = _sort,
-                    Offset = offset, Limit = 25,
-                } : (filtersOverride ?? _snapshot.State.Filters) with { Offset = offset, Sort = sort ?? _snapshot.State.Filters.Sort },
-                SelectedIds = _selected.ToArray(), GroupBy = _groupBy, View = _view,
-            };
             var snapshot = await Workspace.SaveAsync(state, await CallerAsync(), search.Token);
             if (_search != search) return;
             _snapshot = snapshot;
             if (_snapshot is not null)
             {
                 _selected = [.. _snapshot.State.SelectedIds];
-                if (applyFilters)
-                {
-                    _tagIds = [.. _snapshot.State.Filters.TagIds];
-                    _numericRanges = _snapshot.State.Filters.NumericRanges;
-                }
+                _tagIds = [.. _snapshot.State.Filters.TagIds];
+                _numericRanges = _snapshot.State.Filters.NumericRanges;
             }
         }
         catch (OperationCanceledException) when (search.IsCancellationRequested) { }
@@ -635,9 +717,30 @@ else
             if (_search == search)
             {
                 _search = null;
-                _busy = false;
+                _slow = false;
             }
         }
+    }
+
+    static bool SameResults(DocumentSearchRequest next, DocumentSearchRequest applied) =>
+        Normalized(next.Text) == Normalized(applied.Text) && next.CorrespondentId == applied.CorrespondentId
+        && next.TypeId == applied.TypeId && next.TagIds.Order().SequenceEqual(applied.TagIds.Order())
+        && next.FromDate == applied.FromDate && next.ThroughDate == applied.ThroughDate && next.Sort == applied.Sort
+        && next.NumericRanges.SequenceEqual(applied.NumericRanges);
+
+    async Task ShowSlowSearchAsync(CancellationTokenSource search, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(s_slowSearch, Time, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (_search != search) return;
+        _slow = true;
+        StateHasChanged();
     }
     async Task<SignedInUser?> CallerAsync()
     {

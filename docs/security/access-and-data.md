@@ -46,6 +46,12 @@ The service-worker response is `no-cache, no-store`, JavaScript with `nosniff`, 
 origin root. Its build-specific cache name changes on a new release, and activation removes only
 obsolete Kenny PWA caches. Existing tabs are not reloaded, including during uploads or editing.
 
+Research keeps no results in the browser either. Its prerendered result page travels to the interactive
+page inside the same `no-store` HTML response, compressed and encrypted with Data Protection, and is
+discarded once read; a reconnected circuit searches again. Thumbnails stay `private, no-store`: caching
+them would save little on a household network (#252) but leave private images in the browser cache
+after signing out.
+
 ## Administration
 
 Bootstrap the first administrator or recover a lost admin password from the trusted command line,

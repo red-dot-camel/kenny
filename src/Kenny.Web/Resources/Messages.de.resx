@@ -669,6 +669,7 @@
   <data name="Research.ClearSearch" xml:space="preserve"><value>Suchtext löschen</value></data>
   <data name="Research.Search" xml:space="preserve"><value>Suchen</value></data>
   <data name="Research.UnsavedChanges" xml:space="preserve"><value>Ungespeicherte Änderungen</value></data>
+  <data name="Research.Searching" xml:space="preserve"><value>Suche läuft…</value></data>
   <data name="Research.Saved" xml:space="preserve"><value>✓ Gespeichert</value></data>
   <data name="Research.FindCorrespondent" xml:space="preserve"><value>Korrespondenten finden</value></data>
   <data name="Research.AnyCorrespondent" xml:space="preserve"><value>Beliebiger Korrespondent</value></data>
