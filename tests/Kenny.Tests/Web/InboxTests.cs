@@ -42,6 +42,10 @@ public sealed class InboxTests
         Assert.Empty(emptyNav.QuerySelectorAll("a[href='continue']"));
         Assert.Contains("Beta", empty.QuerySelector("header")?.TextContent, StringComparison.Ordinal);
         Assert.Contains(BuildInformation.Current.Version ?? "", empty.QuerySelector("header")?.TextContent ?? "", StringComparison.Ordinal);
+        var betaBadge = Assert.Single(empty.QuerySelectorAll("header a[href=''] span.text-lagoon-700"));
+        Assert.Contains("bg-lagoon-100", betaBadge.ClassName, StringComparison.Ordinal);
+        Assert.Contains("text-lagoon-700", betaBadge.ClassName, StringComparison.Ordinal);
+        Assert.DoesNotContain("bg-coral-", betaBadge.ClassName, StringComparison.Ordinal);
         Assert.DoesNotContain("Review next document", empty.Body?.TextContent, StringComparison.Ordinal);
         var menu = Assert.Single(empty.QuerySelectorAll("header details"));
         Assert.Single(menu.QuerySelectorAll("summary"));
