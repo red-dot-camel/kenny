@@ -13,8 +13,12 @@ namespace Kenny.Core.Documents;
 public sealed class DocumentEditor(
     IDbContextFactory<KennyDb> databases,
     DocumentReader reader,
+    CorrespondentResolutionService correspondents,
     TimeProvider time)
 {
+    public DocumentEditor(IDbContextFactory<KennyDb> databases, DocumentReader reader, TimeProvider time)
+        : this(databases, reader, new CorrespondentResolutionService(databases), time) { }
+
     /// <summary>Checks access, revision and validation without mutating the document or its vocabulary.</summary>
     public async Task<DocumentCorrectionResult> CheckAsync(
         Guid id, DocumentCorrectionDraft draft, SignedInUser? caller, CancellationToken cancellationToken)
@@ -45,15 +49,14 @@ public sealed class DocumentEditor(
         if (document is null)
             return null;
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
-        var correspondents = await db.Set<Correspondent>().AsNoTracking().OrderBy(v => v.Name)
-            .Select(v => new DocumentDetails.Label(v.Id, v.Name)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var correspondentLabels = await correspondents.ListAsync(caller, cancellationToken).ConfigureAwait(false);
         var types = await db.Set<DocumentType>().AsNoTracking().OrderBy(v => v.Name)
             .Select(v => new DocumentDetails.Label(v.Id, v.Name)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var tags = await db.Set<DocumentTag>().AsNoTracking().OrderBy(v => v.Name)
             .Select(v => new DocumentDetails.Label(v.Id, v.Name)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var fields = await db.Set<DocumentField>().AsNoTracking().OrderBy(v => v.Name)
             .Select(v => new DocumentEditorSnapshot.Field(v.Id, v.Name, v.Kind)).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return new(document, correspondents, types, tags, fields);
+        return new(document, correspondentLabels, types, tags, fields);
     }
 
     /// <summary>
@@ -88,8 +91,19 @@ public sealed class DocumentEditor(
         document.Title = Text.Clean(draft.Metadata.Title);
         document.Summary = draft.Metadata.Summary.Trim();
         document.DocumentDate = validation.Date;
-        document.Correspondent = await ResolveAsync(db.Set<Correspondent>(), draft.Metadata.Correspondent,
-            name => new Correspondent { Name = name }, cancellationToken).ConfigureAwait(false);
+        CorrespondentResolution? correspondentResolution = null;
+        var correspondentName = Text.Clean(draft.Metadata.Correspondent);
+        if (correspondentName.Length > 0)
+        {
+            correspondentResolution = await CorrespondentResolutionService.ResolveAsync(
+                db, correspondentName, cancellationToken, create: true, keepSeparate: true, caller).ConfigureAwait(false);
+            document.Correspondent = correspondentResolution.CorrespondentId is { } correspondentId
+                ? await db.Set<Correspondent>().SingleAsync(c => c.Id == correspondentId, cancellationToken)
+                    .ConfigureAwait(false)
+                : throw new InvalidOperationException("A correspondent name did not resolve to an identity.");
+        }
+        else
+            document.Correspondent = null;
         document.Type = await ResolveAsync(db.Set<DocumentType>(), draft.Metadata.DocumentType,
             name => new DocumentType { Name = name }, cancellationToken).ConfigureAwait(false);
 
@@ -151,6 +165,11 @@ public sealed class DocumentEditor(
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            if (correspondentResolution is not null)
+                await correspondents.RememberPendingAsync(
+                    correspondentResolution, "document-edit", document.Id.ToString("N"), document.Id,
+                    draft.Metadata.CorrespondentKeepSeparate, cancellationToken)
+                    .ConfigureAwait(false);
             return DocumentCorrectionResult.Problem(DocumentCorrectionStatus.Saved);
         }
         catch (PostgresException e) when (e.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected)

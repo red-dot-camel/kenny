@@ -76,7 +76,7 @@ else
                                @bind="_correspondentSearch" @bind:event="oninput" />
                         <div class="research-options">
                             <button type="button" class="research-option" data-research-select disabled="@_busy" @onclick="() => ChangeCorrespondentAsync(null)">@Text["Research.AnyCorrespondent"]</button>
-                            @foreach (var option in _snapshot.Options.Correspondents.Where(c => Matches(c.Name, _correspondentSearch)))
+                            @foreach (var option in _snapshot.Options.Correspondents.Where(CorrespondentMatches))
                             {
                                 <button type="button" class="research-option" data-research-select disabled="@_busy" @onclick="() => ChangeCorrespondentAsync(option.Id)">@option.Name</button>
                             }
@@ -453,6 +453,10 @@ else
         || filters.CorrespondentId is not null || filters.TypeId is not null || filters.TagIds.Count > 0
         || filters.FromDate is not null || filters.ThroughDate is not null || filters.NumericRanges.Count > 0;
     string? CorrespondentName => _snapshot?.Options.Correspondents.FirstOrDefault(c => c.Id == _correspondentId)?.Name;
+    bool CorrespondentMatches(DocumentDetails.Label option) =>
+        Matches(option.Name, _correspondentSearch)
+        || _snapshot?.Options.CorrespondentAliases is { } aliases
+        && aliases.GetValueOrDefault(option.Id)?.Any(name => Matches(name, _correspondentSearch)) == true;
     string DateLabel(DocumentSearchRequest filters) =>
         $"{filters.FromDate?.ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? Text["Research.Any"]} – {filters.ThroughDate?.ToString("d MMM yyyy", CultureInfo.CurrentCulture) ?? Text["Research.Any"]}";
     bool FiltersChanged => _snapshot is { } s && (Normalized(_text) != Normalized(s.State.Filters.Text) || _correspondentId != s.State.Filters.CorrespondentId

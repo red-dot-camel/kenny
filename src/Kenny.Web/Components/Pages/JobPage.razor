@@ -12,6 +12,7 @@
 @inject IOptionsMonitor<KennyOptions> Options
 @inject NavigationManager Navigation
 @inject DateDisplay Dates
+@inject CorrespondentResolutionService CorrespondentResolver
 
 <PageTitle>@(_job is null ? Text["Job.Title"] : JobLabel) – Kenny</PageTitle>
 
@@ -245,7 +246,7 @@ else
                         break;
                 }
             </div>
-            <MetadataFields @ref="_metadataFields" Draft="draft" ErrorsByField="FieldErrors" Correspondents="[]"
+            <MetadataFields @ref="_metadataFields" Draft="draft" ErrorsByField="FieldErrors" Correspondents="_correspondents"
                             DocumentTypes="DocumentTypes.All" TagVocabulary="TagVocabulary" FieldHint="FieldHint"
                             HeldBackFor="HeldBackFor" TagChecks="TagChecks" Changed="SaveDraftAsync" UseSuggestion="TakeOverAsync">
                 <TagStatus>
@@ -398,6 +399,7 @@ else
 
     Job? _job;
     bool _loaded;
+    IReadOnlyList<string> _correspondents = [];
     // The job names a document that is in the trash, removed, or not visible to this account.
     bool _archiveMissing;
     bool _confirmCancel;
@@ -493,6 +495,8 @@ else
                 Apply(adopted);
         }
         await ReloadAsync();
+        _correspondents = [.. (await CorrespondentResolver.ListAsync(await CallerAsync(), CancellationToken.None))
+            .Select(label => label.Name)];
         await TakeInTagsAsync();
     }
 
@@ -737,6 +741,12 @@ else
 
     [CascadingParameter]
     Task<AuthenticationState>? Authentication { get; set; }
+
+    async Task<SignedInUser?> CallerAsync()
+    {
+        var state = Authentication is null ? null : await Authentication;
+        return state is null ? null : KennyClaims.SignedIn(state.User);
+    }
 
     // Accept & next: one action, never on its own. The navigator commits and accepts only the draft on screen.
     async Task AcceptAndNextAsync()

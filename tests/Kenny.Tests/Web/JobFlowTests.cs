@@ -194,6 +194,8 @@ public sealed partial class JobFlowTests
         context.Services.AddSingleton(app.Services.GetRequiredService<IOptions<KennyOptions>>());
         context.Services.AddSingleton(app.Services.GetRequiredService<IOptionsMonitor<KennyOptions>>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentResolutionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentConsolidationService>());
         var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         return context.Render<JobPage>(p => p.Add(c => c.Id, id).AddCascadingValue(authentication));

@@ -1,10 +1,13 @@
 using Bunit;
 using Kenny.Core.Ai;
+using Kenny.Core.Data;
+using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Rules;
 using Kenny.Core.Tags;
 using Kenny.Web.Components.Review;
 using Microsoft.AspNetCore.Components;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kenny.Tests.Web;
@@ -16,7 +19,16 @@ public sealed class MetadataFieldsTests : BunitContext
         Services.AddKennyLocalization();
         Services.AddSingleton(new Kenny.Web.DateDisplay(
             new FixedMonitor(new Kenny.Core.Configuration.KennyOptions()), TimeProvider.System));
+        Services.AddSingleton<IDbContextFactory<KennyDb>>(new UnusedDatabase());
+        Services.AddSingleton(TimeProvider.System);
+        Services.AddSingleton<CorrespondentResolutionService>();
+        Services.AddSingleton<CorrespondentConsolidationService>();
         JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
+    sealed class UnusedDatabase : IDbContextFactory<KennyDb>
+    {
+        public KennyDb CreateDbContext() => throw new InvalidOperationException("These tests do not access PostgreSQL.");
     }
 
     [Fact]
