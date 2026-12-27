@@ -5,6 +5,8 @@ name: CI
 on:
   pull_request:
     branches: [dev, main]
+    # closed only cancels the unfinished run of a merged or closed pull request, freeing the single runner slot.
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: read
@@ -16,7 +18,7 @@ concurrency:
 jobs:
   changes:
     name: Choose the validation
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04 # a few seconds, and a decision that must not wait for the single runner slot
     timeout-minutes: 5
     outputs:
@@ -50,7 +52,8 @@ jobs:
     name: ${{ github.base_ref == 'main' && 'Release gate' || 'Dev gate' }}
     needs: [changes, build]
     # Also when something failed or was cancelled: a skipped required check would count as passed.
-    if: always()
+    # A closed pull request can no longer merge, so its cancelling run has nothing to gate.
+    if: always() && github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -66,6 +69,7 @@ jobs:
           fail() { echo "::error::$1"; exit 1; }
           [[ "$CHANGES" == success ]] || fail "Classification $CHANGES (forks are not trusted)."
           [[ "$BASE" != main || "$SCOPE" == full ]] || fail "Release PRs require full validation."
+          [[ "$BUILD" != cancelled ]] || fail "Validation was cancelled by a newer push, by closing the PR or manually. Re-run CI."
           case "$SCOPE" in
             docs) [[ "$BUILD" == skipped ]] || fail "Expected a documentation-only skip." ;;
             full|solution|display|help|ui-copy)

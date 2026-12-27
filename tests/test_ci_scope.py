@@ -34,9 +34,20 @@ class ScopeTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual("full", ci_scope.classify(["README.md", path]))
 
-    def test_gate_distinguishes_intentional_skips_from_missing_evidence(self):
+    def run_gate(self, **env):
         workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
         gate, = workflow["jobs"]["gate"]["steps"]
+        return subprocess.run(["bash", "-eu", "-c", gate["run"]], env=os.environ | env,
+                              capture_output=True, text=True, check=False)
+
+    def test_gate_names_a_cancelled_validation_instead_of_missing_tests(self):
+        # A release PR merged mid-run: the tests passed, the queued image job was cancelled.
+        result = self.run_gate(BASE="main", SCOPE="full", CHANGES="success", BUILD="cancelled",
+                               TESTS_PASSED="true", IMAGE_PASSED="")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("Validation was cancelled", result.stdout)
+
+    def test_gate_distinguishes_intentional_skips_from_missing_evidence(self):
         baseline = dict(BASE="dev", SCOPE="docs", CHANGES="success", BUILD="skipped",
                         TESTS_PASSED="", IMAGE_PASSED="")
         for overrides, expected in [
@@ -52,6 +63,5 @@ class ScopeTests(unittest.TestCase):
             ({"BASE": "main", "SCOPE": "full", "BUILD": "success", "TESTS_PASSED": "true", "IMAGE_PASSED": "true"}, True),
         ]:
             with self.subTest(overrides=overrides):
-                result = subprocess.run(["bash", "-eu", "-c", gate["run"]], env=os.environ | baseline | overrides,
-                                        capture_output=True, text=True, check=False)
+                result = self.run_gate(**baseline | overrides)
                 self.assertEqual(expected, result.returncode == 0, result.stdout + result.stderr)

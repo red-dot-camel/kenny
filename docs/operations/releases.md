@@ -13,10 +13,13 @@
 
 Feature branch pushes run nothing; validate locally while developing, and CI runs once the pull request exists.
 Both build jobs run on the self-hosted `omnombuild` runner, one at a time, and newer pushes cancel superseded PR runs.
+Merging or closing a PR cancels its unfinished run, so a stale PR image job cannot hold the runner ahead of the `main` build.
+Wait for the gate before merging: a cancelled validation fails the gate, and for an early-merged release PR the `main`
+push build is then the only validation.
 
 | Trigger / change | Before #244 | Now |
 | --- | --- | --- |
-| Push to feature or `dev` | No push build | Unchanged. Updates to an open PR run PR CI once; newer runs cancel older ones for that PR. |
+| Push to feature or `dev` | No push build | Unchanged. Updates to an open PR run PR CI once; newer runs cancel older ones for that PR; closing or merging it cancels its unfinished run. |
 | `dev` PR, repository prose or agent instructions | Skip build for any `.md` | `docs`: no application/image job. Only known non-runtime documentation qualifies. |
 | `dev` PR, About page/date presentation | Whole solution suite | `display`: build, format, xUnit display and bUnit regressions. No Docker or OCR. |
 | `dev` PR, shipped help Markdown | Incorrectly skipped as prose | `help`: build, format, catalog and web/DB help regressions. No image or OCR. |
