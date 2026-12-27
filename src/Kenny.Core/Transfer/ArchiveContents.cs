@@ -111,9 +111,132 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     public async IAsyncEnumerable<object> ReadAsync(IReadOnlyDictionary<int, int> accounts, Action<long> report,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        var correspondentRecords = new List<NameRecord>();
         var correspondents = new HashSet<int>();
-        await foreach (var row in NamesAsync(DataFiles.Correspondents, correspondents, cancellationToken).ConfigureAwait(false))
-            yield return Checked(new Correspondent { Id = row.Id, Name = row.Name }, DataFiles.Correspondents);
+        var correspondentNames = new HashSet<string>(StringComparer.Ordinal);
+        await foreach (var record in reader.ReadRecordsAsync<NameRecord>(
+                         DataFiles.Correspondents, cancellationToken).ConfigureAwait(false))
+        {
+            Require(IsId(record.Id) && correspondents.Add(record.Id) && IsText(record.Name)
+                && correspondentNames.Add(record.Name), Where(DataFiles.Correspondents, correspondentRecords.Count + 1));
+            correspondentRecords.Add(record);
+        }
+        Require(correspondentRecords.All(record => record.MergedIntoId is not { } merged
+            || correspondents.Contains(merged) && merged != record.Id), DataFiles.Correspondents);
+        foreach (var record in correspondentRecords)
+        {
+            yield return Checked(new Correspondent
+            {
+                Id = record.Id,
+                Name = record.Name,
+                NormalizedName = record.NormalizedName ?? CorrespondentNames.Normalize(record.Name),
+                Revision = record.Revision ?? 1,
+                MergedIntoId = record.MergedIntoId,
+            }, DataFiles.Correspondents);
+        }
+        var aliasIds = new HashSet<int>();
+        var aliasNames = new HashSet<(int, string)>();
+        foreach (var record in correspondentRecords)
+            foreach (var alias in record.Aliases ?? [])
+            {
+                var normalized = CorrespondentNames.Normalize(alias.Name);
+                Require(IsId(alias.Id) && aliasIds.Add(alias.Id) && IsText(alias.Name)
+                    && normalized.Length > 0 && aliasNames.Add((record.Id, alias.Name)), DataFiles.Correspondents);
+                yield return Checked(new CorrespondentAlias
+                {
+                    Id = alias.Id,
+                    CorrespondentId = record.Id,
+                    Name = alias.Name,
+                    NormalizedName = normalized,
+                    Created = alias.Created.ToUniversalTime(),
+                    ConsolidationId = alias.ConsolidationId,
+                }, DataFiles.Correspondents);
+            }
+        var pendingIds = new HashSet<Guid>();
+        foreach (var record in correspondentRecords)
+            foreach (var pending in record.PendingMatches ?? [])
+            {
+                Require(pending.Id != Guid.Empty && pendingIds.Add(pending.Id) && IsText(pending.InputName)
+                    && IsText(pending.NormalizedName) && IsText(pending.Source)
+                    && pending.CandidateIds.All(correspondents.Contains) && AreDistinct(pending.CandidateIds),
+                    DataFiles.Correspondents);
+                yield return Checked(new CorrespondentPendingMatch
+                {
+                    Id = pending.Id,
+                    CorrespondentId = record.Id,
+                    InputName = pending.InputName,
+                    NormalizedName = pending.NormalizedName,
+                    CandidateIds = [.. pending.CandidateIds],
+                    Source = pending.Source,
+                    SourceItemId = pending.SourceItemId,
+                    DocumentId = pending.DocumentId,
+                    State = pending.State,
+                    Created = pending.Created.ToUniversalTime(),
+                    Resolved = pending.Resolved?.ToUniversalTime(),
+                }, DataFiles.Correspondents);
+            }
+        var exclusions = new HashSet<(int, int)>();
+        foreach (var record in correspondentRecords)
+            foreach (var exclusion in record.Exclusions ?? [])
+            {
+                var right = exclusion.OtherCorrespondentId;
+                Require(correspondents.Contains(right) && record.Id < right && exclusions.Add((record.Id, right)),
+                    DataFiles.Correspondents);
+                yield return Checked(new CorrespondentMatchExclusion
+                {
+                    LeftCorrespondentId = record.Id,
+                    RightCorrespondentId = right,
+                    Created = exclusion.Created.ToUniversalTime(),
+                }, DataFiles.Correspondents);
+            }
+        var consolidationIds = new HashSet<Guid>();
+        foreach (var record in correspondentRecords)
+            foreach (var row in record.Consolidations ?? [])
+            {
+                Require(row.Id != Guid.Empty && consolidationIds.Add(row.Id) && IsText(row.CanonicalNameBefore)
+                    && IsText(row.CanonicalNameAfter) && IsText(row.CanonicalNormalizedNameBefore)
+                    && row.CanonicalRevisionAfter > 0 && accounts.ContainsKey(row.CreatedById)
+                    && (row.UndoneById is not { } undoActorId || accounts.ContainsKey(undoActorId))
+                    && row.Members.All(member => correspondents.Contains(member.CorrespondentId)
+                        && member.CorrespondentId != record.Id && member.RevisionBefore > 0
+                        && IsText(member.NameBefore) && IsText(member.NormalizedNameBefore))
+                    && row.Documents.All(document => correspondents.Contains(document.CorrespondentIdBefore)
+                        && document.DocumentId != Guid.Empty && document.RevisionAfter > 0),
+                    DataFiles.Correspondents);
+                Require(AreDistinct(row.Members.Select(member => member.CorrespondentId))
+                    && AreDistinct(row.Documents.Select(document => document.DocumentId)), DataFiles.Correspondents);
+                var consolidation = new CorrespondentConsolidation
+                {
+                    Id = row.Id,
+                    CanonicalId = record.Id,
+                    CanonicalNameBefore = row.CanonicalNameBefore,
+                    CanonicalNormalizedNameBefore = row.CanonicalNormalizedNameBefore,
+                    CanonicalNameAfter = row.CanonicalNameAfter,
+                    CanonicalRevisionAfter = row.CanonicalRevisionAfter,
+                    CreatedById = accounts[row.CreatedById],
+                    Created = row.Created.ToUniversalTime(),
+                    Undone = row.Undone?.ToUniversalTime(),
+                    UndoneById = row.UndoneById is int restoredUndoActor ? accounts[restoredUndoActor] : null,
+                };
+                foreach (var member in row.Members)
+                    consolidation.Members.Add(new()
+                    {
+                        ConsolidationId = row.Id,
+                        CorrespondentId = member.CorrespondentId,
+                        NameBefore = member.NameBefore,
+                        NormalizedNameBefore = member.NormalizedNameBefore,
+                        RevisionBefore = member.RevisionBefore,
+                    });
+                foreach (var document in row.Documents)
+                    consolidation.Documents.Add(new()
+                    {
+                        ConsolidationId = row.Id,
+                        DocumentId = document.DocumentId,
+                        CorrespondentIdBefore = document.CorrespondentIdBefore,
+                        RevisionAfter = document.RevisionAfter,
+                    });
+                yield return Checked(consolidation, DataFiles.Correspondents);
+            }
         var types = new HashSet<int>();
         await foreach (var row in NamesAsync(DataFiles.DocumentTypes, types, cancellationToken).ConfigureAwait(false))
             yield return Checked(new DocumentType { Id = row.Id, Name = row.Name }, DataFiles.DocumentTypes);

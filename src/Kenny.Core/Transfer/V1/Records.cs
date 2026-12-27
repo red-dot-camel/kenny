@@ -71,6 +71,71 @@ internal sealed record NameRecord
 {
     public required int Id { get; init; }
     public required string Name { get; init; }
+    public string? NormalizedName { get; init; }
+    public int? Revision { get; init; }
+    public int? MergedIntoId { get; init; }
+    public IReadOnlyList<CorrespondentAliasRecord>? Aliases { get; init; }
+    public IReadOnlyList<CorrespondentExclusionRecord>? Exclusions { get; init; }
+    public IReadOnlyList<CorrespondentConsolidationRecord>? Consolidations { get; init; }
+    public IReadOnlyList<CorrespondentPendingMatchRecord>? PendingMatches { get; init; }
+}
+
+internal sealed record CorrespondentAliasRecord
+{
+    public int Id { get; init; }
+    public string Name { get; init; } = "";
+    public DateTimeOffset Created { get; init; }
+    public Guid? ConsolidationId { get; init; }
+}
+
+internal sealed record CorrespondentExclusionRecord
+{
+    public int OtherCorrespondentId { get; init; }
+    public DateTimeOffset Created { get; init; }
+}
+
+internal sealed record CorrespondentPendingMatchRecord
+{
+    public Guid Id { get; init; }
+    public string InputName { get; init; } = "";
+    public string NormalizedName { get; init; } = "";
+    public IReadOnlyList<int> CandidateIds { get; init; } = [];
+    public string Source { get; init; } = "";
+    public string? SourceItemId { get; init; }
+    public Guid? DocumentId { get; init; }
+    public CorrespondentPendingMatchState State { get; init; }
+    public DateTimeOffset Created { get; init; }
+    public DateTimeOffset? Resolved { get; init; }
+}
+
+internal sealed record CorrespondentConsolidationRecord
+{
+    public Guid Id { get; init; }
+    public string CanonicalNameBefore { get; init; } = "";
+    public string CanonicalNormalizedNameBefore { get; init; } = "";
+    public string CanonicalNameAfter { get; init; } = "";
+    public int CanonicalRevisionAfter { get; init; }
+    public int CreatedById { get; init; }
+    public DateTimeOffset Created { get; init; }
+    public DateTimeOffset? Undone { get; init; }
+    public int? UndoneById { get; init; }
+    public IReadOnlyList<CorrespondentMemberRecord> Members { get; init; } = [];
+    public IReadOnlyList<CorrespondentDocumentRecord> Documents { get; init; } = [];
+}
+
+internal sealed record CorrespondentMemberRecord
+{
+    public int CorrespondentId { get; init; }
+    public string NameBefore { get; init; } = "";
+    public string NormalizedNameBefore { get; init; } = "";
+    public int RevisionBefore { get; init; }
+}
+
+internal sealed record CorrespondentDocumentRecord
+{
+    public Guid DocumentId { get; init; }
+    public int CorrespondentIdBefore { get; init; }
+    public int RevisionAfter { get; init; }
 }
 
 internal sealed record FieldRecord

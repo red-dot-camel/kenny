@@ -259,8 +259,7 @@ internal sealed partial class InstanceExporter(
 
         await WriteAsync(DataFiles.Accounts, Rows(db.Accounts.OrderBy(a => a.Id), RecordMapping.ToRecord)).ConfigureAwait(false);
         await WriteAsync(DataFiles.Settings, SettingsAsync(db, cancellationToken)).ConfigureAwait(false);
-        await WriteAsync(DataFiles.Correspondents, Rows(db.Set<Correspondent>().OrderBy(c => c.Id),
-            c => new NameRecord { Id = c.Id, Name = c.Name })).ConfigureAwait(false);
+        await WriteAsync(DataFiles.Correspondents, CorrespondentsAsync(db, cancellationToken)).ConfigureAwait(false);
         await WriteAsync(DataFiles.DocumentTypes, Rows(db.Set<DocumentType>().OrderBy(t => t.Id),
             t => new NameRecord { Id = t.Id, Name = t.Name })).ConfigureAwait(false);
         await WriteAsync(DataFiles.Fields, Rows(db.Set<DocumentField>().OrderBy(f => f.Id),
@@ -298,6 +297,83 @@ internal sealed partial class InstanceExporter(
             return RecordMapping.ToRecord(embedding);
         }), CompressionLevel.Fastest).ConfigureAwait(false);
         return data;
+    }
+
+    static async IAsyncEnumerable<NameRecord> CorrespondentsAsync(
+        KennyDb db, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var correspondents = await db.Set<Correspondent>().AsNoTracking().Include(c => c.Aliases)
+            .OrderBy(c => c.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var exclusions = await db.Set<CorrespondentMatchExclusion>().AsNoTracking()
+            .OrderBy(e => e.LeftCorrespondentId).ThenBy(e => e.RightCorrespondentId).ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var consolidations = await db.CorrespondentConsolidations.AsNoTracking()
+            .Include(c => c.Members).Include(c => c.Documents).OrderBy(c => c.Created).ThenBy(c => c.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var pending = await db.CorrespondentPendingMatches.AsNoTracking().OrderBy(p => p.Created).ThenBy(p => p.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var correspondent in correspondents)
+            yield return new()
+            {
+                Id = correspondent.Id,
+                Name = correspondent.Name,
+                NormalizedName = correspondent.NormalizedName,
+                Revision = correspondent.Revision,
+                MergedIntoId = correspondent.MergedIntoId,
+                Aliases = [.. correspondent.Aliases.OrderBy(a => a.Id).Select(alias => new CorrespondentAliasRecord
+                {
+                    Id = alias.Id,
+                    Name = alias.Name,
+                    Created = alias.Created,
+                    ConsolidationId = alias.ConsolidationId,
+                })],
+                Exclusions = [.. exclusions.Where(e => e.LeftCorrespondentId == correspondent.Id)
+                    .Select(e => new CorrespondentExclusionRecord
+                    {
+                        OtherCorrespondentId = e.RightCorrespondentId,
+                        Created = e.Created,
+                    })],
+                Consolidations = [.. consolidations.Where(c => c.CanonicalId == correspondent.Id)
+                    .Select(c => new CorrespondentConsolidationRecord
+                    {
+                        Id = c.Id,
+                        CanonicalNameBefore = c.CanonicalNameBefore,
+                        CanonicalNormalizedNameBefore = c.CanonicalNormalizedNameBefore,
+                        CanonicalNameAfter = c.CanonicalNameAfter,
+                        CanonicalRevisionAfter = c.CanonicalRevisionAfter,
+                        CreatedById = c.CreatedById,
+                        Created = c.Created,
+                        Undone = c.Undone,
+                        UndoneById = c.UndoneById,
+                        Members = [.. c.Members.OrderBy(m => m.CorrespondentId).Select(m => new CorrespondentMemberRecord
+                        {
+                            CorrespondentId = m.CorrespondentId,
+                            NameBefore = m.NameBefore,
+                            NormalizedNameBefore = m.NormalizedNameBefore,
+                            RevisionBefore = m.RevisionBefore,
+                        })],
+                        Documents = [.. c.Documents.OrderBy(d => d.DocumentId).Select(d => new CorrespondentDocumentRecord
+                        {
+                            DocumentId = d.DocumentId,
+                            CorrespondentIdBefore = d.CorrespondentIdBefore,
+                            RevisionAfter = d.RevisionAfter,
+                        })],
+                    })],
+                PendingMatches = [.. pending.Where(p => p.CorrespondentId == correspondent.Id).Select(p =>
+                    new CorrespondentPendingMatchRecord
+                    {
+                        Id = p.Id,
+                        InputName = p.InputName,
+                        NormalizedName = p.NormalizedName,
+                        CandidateIds = p.CandidateIds,
+                        Source = p.Source,
+                        SourceItemId = p.SourceItemId,
+                        DocumentId = p.DocumentId,
+                        State = p.State,
+                        Created = p.Created,
+                        Resolved = p.Resolved,
+                    })],
+            };
     }
 
     // Rows stream from the server one by one; nothing collects them.

@@ -395,11 +395,27 @@ namespace Kenny.Core.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("MergedIntoId")
+                        .HasColumnType("integer")
+                        .HasColumnName("merged_into_id");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revision");
 
                     b.Property<NpgsqlTsVector>("search")
                         .IsRequired()
@@ -411,11 +427,324 @@ namespace Kenny.Core.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_correspondents");
 
+                    b.HasIndex("MergedIntoId")
+                        .HasDatabaseName("ix_correspondents_merged_into_id");
+
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_correspondents_name");
+                        .HasDatabaseName("ix_correspondents_name")
+                        .HasFilter("merged_into_id IS NULL");
+
+                    b.HasIndex("NormalizedName")
+                        .HasDatabaseName("ix_correspondents_normalized_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("NormalizedName"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("NormalizedName"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("correspondents", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentAlias", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid?>("ConsolidationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consolidation_id");
+
+                    b.Property<int>("CorrespondentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("correspondent_id");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<NpgsqlTsVector>("search")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search")
+                        .HasComputedColumnSql("kenny_search_vector(name)", true);
+
+                    b.HasKey("Id")
+                        .HasName("pk_correspondent_aliases");
+
+                    b.HasIndex("ConsolidationId")
+                        .HasDatabaseName("ix_correspondent_aliases_consolidation_id");
+
+                    b.HasIndex("NormalizedName")
+                        .HasDatabaseName("ix_correspondent_aliases_normalized_name_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("NormalizedName"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("NormalizedName"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("CorrespondentId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_correspondent_aliases_correspondent_id_name");
+
+                    b.ToTable("correspondent_aliases", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentConsolidation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("CanonicalId")
+                        .HasColumnType("integer")
+                        .HasColumnName("canonical_id");
+
+                    b.Property<string>("CanonicalNameAfter")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("canonical_name_after");
+
+                    b.Property<string>("CanonicalNameBefore")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("canonical_name_before");
+
+                    b.Property<string>("CanonicalNormalizedNameBefore")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("canonical_normalized_name_before");
+
+                    b.Property<int>("CanonicalRevisionAfter")
+                        .HasColumnType("integer")
+                        .HasColumnName("canonical_revision_after");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<DateTimeOffset?>("Undone")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undone");
+
+                    b.Property<int?>("UndoneById")
+                        .HasColumnType("integer")
+                        .HasColumnName("undone_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_correspondent_consolidations");
+
+                    b.HasIndex("CanonicalId")
+                        .HasDatabaseName("ix_correspondent_consolidations_canonical_id");
+
+                    b.HasIndex("Created")
+                        .HasDatabaseName("ix_correspondent_consolidations_created");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_correspondent_consolidations_created_by_id");
+
+                    b.HasIndex("UndoneById")
+                        .HasDatabaseName("ix_correspondent_consolidations_undone_by_id");
+
+                    b.ToTable("correspondent_consolidations", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentConsolidationDocument", b =>
+                {
+                    b.Property<Guid>("ConsolidationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consolidation_id");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("CorrespondentIdBefore")
+                        .HasColumnType("integer")
+                        .HasColumnName("correspondent_id_before");
+
+                    b.Property<int>("RevisionAfter")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision_after");
+
+                    b.HasKey("ConsolidationId", "DocumentId")
+                        .HasName("pk_correspondent_consolidation_documents");
+
+                    b.HasIndex("CorrespondentIdBefore")
+                        .HasDatabaseName("ix_correspondent_consolidation_documents_correspondent_id_befo");
+
+                    b.ToTable("correspondent_consolidation_documents", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentConsolidationMember", b =>
+                {
+                    b.Property<Guid>("ConsolidationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("consolidation_id");
+
+                    b.Property<int>("CorrespondentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("correspondent_id");
+
+                    b.Property<string>("NameBefore")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name_before");
+
+                    b.Property<string>("NormalizedNameBefore")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("normalized_name_before");
+
+                    b.Property<int>("RevisionBefore")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision_before");
+
+                    b.HasKey("ConsolidationId", "CorrespondentId")
+                        .HasName("pk_correspondent_consolidation_members");
+
+                    b.HasIndex("CorrespondentId")
+                        .HasDatabaseName("ix_correspondent_consolidation_members_correspondent_id");
+
+                    b.ToTable("correspondent_consolidation_members", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentMatchExclusion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("Created")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("LeftCorrespondentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("left_correspondent_id");
+
+                    b.Property<int>("RightCorrespondentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("right_correspondent_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_correspondent_match_exclusions");
+
+                    b.HasIndex("RightCorrespondentId")
+                        .HasDatabaseName("ix_correspondent_match_exclusions_right_correspondent_id");
+
+                    b.HasIndex("LeftCorrespondentId", "RightCorrespondentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_correspondent_match_exclusions_left_correspondent_id_right_");
+
+                    b.ToTable("correspondent_match_exclusions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_correspondent_match_exclusions_pair", "left_correspondent_id > 0 AND right_correspondent_id > 0 AND left_correspondent_id < right_correspondent_id");
+                        });
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentPendingMatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<int[]>("CandidateIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("candidate_ids");
+
+                    b.Property<int>("CorrespondentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("correspondent_id");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("InputName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("input_name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("normalized_name");
+
+                    b.Property<DateTimeOffset?>("Resolved")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceItemId")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("source_item_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_correspondent_pending_matches");
+
+                    b.HasIndex("CorrespondentId")
+                        .HasDatabaseName("ix_correspondent_pending_matches_correspondent_id");
+
+                    b.HasIndex("State", "Created")
+                        .HasDatabaseName("ix_correspondent_pending_matches_state_created");
+
+                    b.HasIndex("CorrespondentId", "Source", "SourceItemId", "InputName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_correspondent_pending_matches_correspondent_id_source_sourc");
+
+                    b.ToTable("correspondent_pending_matches", (string)null);
                 });
 
             modelBuilder.Entity("Kenny.Core.Documents.DeletedDocumentSource", b =>
@@ -1905,6 +2234,111 @@ namespace Kenny.Core.Data.Migrations
                         .HasConstraintName("fk_costs_ai_task_runs_task_run_id");
                 });
 
+            modelBuilder.Entity("Kenny.Core.Documents.Correspondent", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Correspondent", "MergedInto")
+                        .WithMany()
+                        .HasForeignKey("MergedIntoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_correspondents_correspondents_merged_into_id");
+
+                    b.Navigation("MergedInto");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentAlias", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Correspondent", null)
+                        .WithMany("Aliases")
+                        .HasForeignKey("CorrespondentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_aliases_correspondents_correspondent_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentConsolidation", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Correspondent", null)
+                        .WithMany()
+                        .HasForeignKey("CanonicalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_consolidations_correspondents_canonical_id");
+
+                    b.HasOne("Kenny.Core.Access.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_consolidations_accounts_created_by_id");
+
+                    b.HasOne("Kenny.Core.Access.Account", null)
+                        .WithMany()
+                        .HasForeignKey("UndoneById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_correspondent_consolidations_accounts_undone_by_id");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentConsolidationDocument", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.CorrespondentConsolidation", null)
+                        .WithMany("Documents")
+                        .HasForeignKey("ConsolidationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_consolidation_documents_correspondent_consoli");
+
+                    b.HasOne("Kenny.Core.Documents.Correspondent", null)
+                        .WithMany()
+                        .HasForeignKey("CorrespondentIdBefore")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_consolidation_documents_correspondents_corres");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentConsolidationMember", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.CorrespondentConsolidation", null)
+                        .WithMany("Members")
+                        .HasForeignKey("ConsolidationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_consolidation_members_correspondent_consolida");
+
+                    b.HasOne("Kenny.Core.Documents.Correspondent", null)
+                        .WithMany()
+                        .HasForeignKey("CorrespondentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_consolidation_members_correspondents_correspo");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentMatchExclusion", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Correspondent", null)
+                        .WithMany()
+                        .HasForeignKey("LeftCorrespondentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_match_exclusions_correspondents_left_correspo");
+
+                    b.HasOne("Kenny.Core.Documents.Correspondent", null)
+                        .WithMany()
+                        .HasForeignKey("RightCorrespondentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_match_exclusions_correspondents_right_corresp");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentPendingMatch", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Correspondent", null)
+                        .WithMany()
+                        .HasForeignKey("CorrespondentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_correspondent_pending_matches_correspondents_correspondent_");
+                });
+
             modelBuilder.Entity("Kenny.Core.Documents.Document", b =>
                 {
                     b.HasOne("Kenny.Core.Documents.Correspondent", "Correspondent")
@@ -2166,6 +2600,18 @@ namespace Kenny.Core.Data.Migrations
             modelBuilder.Entity("Kenny.Core.Ai.AiTaskRun", b =>
                 {
                     b.Navigation("Checks");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.Correspondent", b =>
+                {
+                    b.Navigation("Aliases");
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.CorrespondentConsolidation", b =>
+                {
+                    b.Navigation("Documents");
+
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("Kenny.Core.Documents.Document", b =>

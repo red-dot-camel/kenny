@@ -138,7 +138,7 @@ content. The checksums find damage. **They do not prove who made an archive**: a
 | --- | --- | --- |
 | `accounts` | People | |
 | `settings` | One settings section each: `general`, `scanners` or `archiveContext`. `contextTagsAdded` says that the tags of the context are in `tags`, so a missing one was removed on purpose | |
-| `correspondents`, `document-types` | `id`, `name` | |
+| `correspondents`, `document-types` | `id`, `name`; correspondent records may additionally contain normalized identity, revision, merged identity, aliases, exclusions, consolidation/undo history and unresolved match decisions | |
 | `fields` | Custom fields with `kind`: `Text`, `Date`, `WholeNumber`, `Number`, `Boolean`, `Money` | |
 | `tags` | Tags with rule, reach, mode and ordered subjects | |
 | `jobs` | Scans and uploads. Files are in `files/jobs/<id>/` | `originalFile`, `documentId` |

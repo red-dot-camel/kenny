@@ -109,12 +109,6 @@ internal static class DocumentModel
                 .HasPrincipalKey(p => new { p.DocumentId, p.Id });
         });
 
-        model.Entity<Correspondent>(correspondent =>
-        {
-            correspondent.ToTable("correspondents");
-            correspondent.Property(c => c.Name).HasMaxLength(128);
-            correspondent.HasIndex(c => c.Name).IsUnique();
-        });
         model.Entity<DocumentType>(type =>
         {
             type.ToTable("document_types");
