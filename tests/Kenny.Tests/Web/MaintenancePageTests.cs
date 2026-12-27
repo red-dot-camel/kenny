@@ -69,6 +69,8 @@ public sealed class MaintenancePageTests
         context.Services.AddKennyLocalization();
         var sessions = app.Services.GetRequiredService<MaintenanceSessionService>();
         context.Services.AddSingleton(sessions);
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentResolutionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentConsolidationService>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         var page = context.Render<MaintenancePage>(p => p.AddCascadingValue(authentication));
         const string unavailable = "One or more previewed documents are no longer available. No correction was applied.";
