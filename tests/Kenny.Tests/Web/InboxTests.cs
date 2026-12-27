@@ -33,7 +33,7 @@ public sealed class InboxTests
         var emptyNav = Assert.Single(empty.QuerySelectorAll("nav[aria-label='Kenny']"));
         var emptyInbox = Assert.Single(emptyNav.QuerySelectorAll("a[href='inbox']"));
         Assert.Equal("Inbox", emptyInbox.TextContent.Trim());
-        Assert.Empty(emptyInbox.QuerySelectorAll("span"));
+        Assert.Empty(emptyInbox.QuerySelectorAll("span:not(.hidden)"));
         Assert.Equal(["", "inbox", "research", "inbox/history", "trash"],
             emptyNav.QuerySelectorAll("a").Select(link => link.GetAttribute("href")));
         foreach (var (href, label) in new[] { ("inbox/history", "Filing history"), ("trash", "Trash") })
@@ -72,7 +72,7 @@ public sealed class InboxTests
         var populated = await parser.ParseDocumentAsync(populatedHtml, Ct);
         var nav = Assert.Single(populated.QuerySelectorAll("nav[aria-label='Kenny']"));
         var inbox = Assert.Single(nav.QuerySelectorAll("a[href='inbox']"));
-        Assert.Equal("2", Assert.Single(inbox.QuerySelectorAll("span")).TextContent);
+        Assert.Equal("2", Assert.Single(inbox.QuerySelectorAll("span:not(.hidden)")).TextContent);
         var tabs = await InboxTabsAsync(parser, populatedHtml);
         Assert.Equal("3", Assert.Single(Assert.Single(tabs.QuerySelectorAll("a[href='inbox']")).QuerySelectorAll("span")).TextContent);
         Assert.Equal("1", Assert.Single(Assert.Single(tabs.QuerySelectorAll("a[href='inbox/ready']")).QuerySelectorAll("span")).TextContent);
