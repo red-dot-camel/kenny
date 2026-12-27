@@ -1,10 +1,12 @@
 # Builds and tests Kenny and its production image on the self-hosted omnombuild runner. Publishes nothing to GHCR.
-# - called by release.yml on push to main: the release-eligible build. Its tested image artifact stays in that run.
+# - push to main: the release-eligible build. Only its tested image artifact is found by publish.yml.
 # - workflow_dispatch from dev: a manual validation, never release-eligible.
 # - workflow_call from ci.yml: validates a same-repository pull request, never release-eligible.
 name: Build and test
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -36,7 +38,7 @@ jobs:
     name: Solution and tests
     # Pull requests from forks never reach this runner, whatever ci.yml decided.
     if: >-
-      github.event_name == 'workflow_call' ||
+      github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, omnombuild]
@@ -145,7 +147,7 @@ jobs:
     # Pull requests from forks never reach this runner, whatever ci.yml decided.
     if: >-
       needs.test.outputs.passed == 'true' && (
-      github.event_name == 'workflow_call' ||
+      github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
       (github.event_name == 'pull_request' && inputs.scope == 'full' &&
         github.event.pull_request.head.repo.full_name == github.repository))
@@ -221,7 +223,7 @@ jobs:
           echo "passed=true" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Keep the tested image for publishing
-        if: github.event_name == 'workflow_call'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-v${{ env.VERSION }}
