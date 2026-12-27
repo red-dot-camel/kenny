@@ -177,7 +177,7 @@ enable [background embeddings](security/access-and-data.md#external-requests). F
 bash -c 'umask 077; mkdir -p ~/.config/kenny; read -rsp "Mistral API key: " k; printf "%s" "$k" > ~/.config/kenny/mistral_key; echo'
 ```
 
-Check *Settings → Usage & costs* and the [shared budget](design.md#costs).
+Check *Settings → AI usage & limits* and the [shared budget](design.md#costs).
 The [paid live checks](testing/verification.md#paid-live-checks) are opt-in.
 
 ### OpenAI-compatible local model

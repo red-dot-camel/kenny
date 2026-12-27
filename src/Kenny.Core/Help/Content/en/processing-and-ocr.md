@@ -20,7 +20,7 @@ Only one job is processed at a time. Others wait their turn and start by themsel
 
 ## Optional online services
 
-Depending on how your Kenny is set up, an AI service may read the text to propose the details and may also be used for text recognition. If it is not available, you can still fill in the details by hand. Estimated costs are shown under *Usage & costs*, and a daily limit protects against surprises; see [General settings](help:general-settings). What is sent where is explained in [Privacy and data handling](help:privacy-and-data).
+Depending on how your Kenny is set up, an AI service may read the text to propose the details and may also be used for text recognition. If it is not available, you can still fill in the details by hand. Estimated costs are shown under *AI usage & limits*, and a daily limit protects against surprises; see [General settings](help:general-settings). What is sent where is explained in [Privacy and data handling](help:privacy-and-data).
 
 ## When it does not work
 

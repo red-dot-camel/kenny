@@ -34,9 +34,15 @@ public sealed class InboxTests
         var emptyInbox = Assert.Single(emptyNav.QuerySelectorAll("a[href='inbox']"));
         Assert.Equal("Inbox", emptyInbox.TextContent.Trim());
         Assert.Empty(emptyInbox.QuerySelectorAll("span"));
-        Assert.Equal(3, emptyNav.QuerySelectorAll("a").Length);
-        Assert.Single(emptyNav.QuerySelectorAll("a[href='']"));
-        Assert.Single(emptyNav.QuerySelectorAll("a[href='research']"));
+        Assert.Equal(["", "inbox", "research", "inbox/history", "trash"],
+            emptyNav.QuerySelectorAll("a").Select(link => link.GetAttribute("href")));
+        foreach (var (href, label) in new[] { ("inbox/history", "Filing history"), ("trash", "Trash") })
+        {
+            var icon = Assert.Single(emptyNav.QuerySelectorAll($"a[href='{href}']"));
+            Assert.Equal(label, icon.GetAttribute("aria-label"));
+            Assert.Equal(label, icon.GetAttribute("title"));
+            Assert.Single(icon.QuerySelectorAll("svg[aria-hidden='true']"));
+        }
         Assert.Single(empty.QuerySelectorAll("header a[href='help']"));
         Assert.Equal("page", emptyInbox.GetAttribute("aria-current"));
         Assert.Empty(emptyNav.QuerySelectorAll("a[href='continue']"));
@@ -50,15 +56,10 @@ public sealed class InboxTests
         Assert.DoesNotContain("Review next document", empty.Body?.TextContent, StringComparison.Ordinal);
         var menu = Assert.Single(empty.QuerySelectorAll("header details"));
         Assert.Single(menu.QuerySelectorAll("summary"));
-        Assert.Single(menu.QuerySelectorAll("a[href='account']"));
-        Assert.Single(menu.QuerySelectorAll("a[href='settings']"));
-        Assert.Single(menu.QuerySelectorAll("a[href='trash']"));
-        Assert.Single(menu.QuerySelectorAll("a[href='inbox/history']"));
-        Assert.Empty(menu.QuerySelectorAll("a[href='help']"));
-        Assert.Single(menu.QuerySelectorAll("a[href='settings#usage']"));
-        Assert.Single(menu.QuerySelectorAll("a[href='maintenance']"));
+        Assert.Equal(["account", "settings", "help"], menu.QuerySelectorAll("a").Select(link => link.GetAttribute("href")));
         Assert.Single(menu.QuerySelectorAll("form[method='post'][action='sign-out']"));
         var emptyTabs = await InboxTabsAsync(parser, emptyHtml);
+        Assert.Equal("Filing history", Assert.Single(emptyTabs.QuerySelectorAll("a[href='inbox/history']")).TextContent.Trim());
         Assert.All(emptyTabs.QuerySelectorAll("a"), tab => Assert.Empty(tab.QuerySelectorAll("span")));
         Assert.Contains("All caught up!", emptyHtml, StringComparison.Ordinal);
         Assert.Contains("img/kenny-sleep", emptyHtml, StringComparison.Ordinal);
@@ -121,8 +122,7 @@ public sealed class InboxTests
         Assert.DoesNotContain($"jobs/{ready.Id}", history, StringComparison.Ordinal);
         var historyDocument = await new HtmlParser().ParseDocumentAsync(history, Ct);
         var historyNav = Assert.Single(historyDocument.QuerySelectorAll("nav[aria-label='Kenny']"));
-        var historyMenu = Assert.Single(historyDocument.QuerySelectorAll("header details"));
-        Assert.Equal("page", Assert.Single(historyMenu.QuerySelectorAll("a[href='inbox/history']")).GetAttribute("aria-current"));
+        Assert.Equal("page", Assert.Single(historyNav.QuerySelectorAll("a[href='inbox/history']")).GetAttribute("aria-current"));
         Assert.Null(Assert.Single(historyNav.QuerySelectorAll("a[href='inbox']")).GetAttribute("aria-current"));
         var unknown = await client.GetStringAsync(new Uri("/inbox/unknown", UriKind.Relative), Ct);
         Assert.Contains("This inbox view does not exist", unknown, StringComparison.Ordinal);

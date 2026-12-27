@@ -29,7 +29,7 @@ If a scan stopped early, the pages scanned so far are kept. You can add the miss
 
 ## History
 
-*History* in the menu lists documents you and others already accepted, newest first, with a link to each archived document.
+Open *Filing history* from the Inbox or use the clock icon after *Research*. It lists documents you and others already accepted, newest first, with a link to each archived document.
 
 ## Unfinished jobs expire
 

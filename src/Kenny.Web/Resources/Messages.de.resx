@@ -180,11 +180,11 @@
   <data name="Navigation.Inbox" xml:space="preserve"><value>Posteingang</value></data>
   <data name="Navigation.Research" xml:space="preserve"><value>Recherche</value></data>
   <data name="Navigation.Trash" xml:space="preserve"><value>Papierkorb</value></data>
-  <data name="Navigation.History" xml:space="preserve"><value>Verlauf</value></data>
+  <data name="Navigation.History" xml:space="preserve"><value>Ablageverlauf</value></data>
   <data name="Navigation.MyAccount" xml:space="preserve"><value>Mein Konto</value></data>
   <data name="Navigation.Settings" xml:space="preserve"><value>Einstellungen</value></data>
   <data name="Navigation.UsageCosts" xml:space="preserve"><value>Nutzung &amp; Kosten</value></data>
-  <data name="Navigation.Maintenance" xml:space="preserve"><value>Wartung</value></data>
+  <data name="Navigation.Maintenance" xml:space="preserve"><value>Archivvorschläge prüfen</value></data>
   <data name="Navigation.SignOut" xml:space="preserve"><value>Abmelden</value></data>
   <data name="Pwa.Install" xml:space="preserve"><value>Kenny installieren</value></data>
   <data name="Pwa.InstructionsTitle" xml:space="preserve"><value>Kenny installieren</value></data>
@@ -222,7 +222,10 @@
   <data name="Settings.NavLabel" xml:space="preserve"><value>Einstellungen</value></data>
   <data name="Settings.General" xml:space="preserve"><value>Allgemein</value></data>
   <data name="Settings.ArchiveContext" xml:space="preserve"><value>Archivkontext</value></data>
-  <data name="Settings.Accounts" xml:space="preserve"><value>Konten</value></data>
+  <data name="Settings.Accounts" xml:space="preserve"><value>Konten verwalten</value></data>
+  <data name="Settings.ArchiveSetup" xml:space="preserve"><value>Archiveinrichtung</value></data>
+  <data name="Settings.Administration" xml:space="preserve"><value>Verwaltung</value></data>
+  <data name="Settings.AiUsage" xml:space="preserve"><value>KI-Nutzung &amp; Limits</value></data>
   <data name="Settings.About" xml:space="preserve"><value>Über Kenny</value></data>
   <data name="About.BuildDate" xml:space="preserve"><value>Erstellungsdatum</value></data>
   <data name="About.Commit" xml:space="preserve"><value>Quellcode-Commit</value></data>
@@ -1104,7 +1107,7 @@
   <data name="RestoreBlockerKind.MaintenanceReviews" xml:space="preserve"><value>Pflegevorschläge: {0}</value></data>
   <data name="RestoreBlockerKind.AiHistory" xml:space="preserve"><value>KI-Anfragen: {0}</value></data>
   <data name="RestoreBlockerKind.JobFiles" xml:space="preserve"><value>Scans oder Uploads aus dieser Datei, deren Dateien schon in Kennys Datenordner liegen: {0}</value></data>
-  <data name="Navigation.Help" xml:space="preserve"><value>Hilfe</value></data>
+  <data name="Navigation.Help" xml:space="preserve"><value>Hilfezentrum</value></data>
   <data name="Help.Title" xml:space="preserve"><value>Hilfe</value></data>
   <data name="Help.Intro" xml:space="preserve"><value>Antworten zur Nutzung von Kenny. Neu hier? Beginne mit „Erste Schritte“.</value></data>
   <data name="Help.SearchLabel" xml:space="preserve"><value>Hilfe durchsuchen</value></data>

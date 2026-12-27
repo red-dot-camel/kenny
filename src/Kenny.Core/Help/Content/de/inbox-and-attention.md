@@ -25,7 +25,7 @@ Ist ein Scan früher abgebrochen, bleiben die bisher gescannten Seiten erhalten.
 
 ## Verlauf
 
-Der *Verlauf* im Menü listet Dokumente, die du und andere bereits angenommen haben, das neueste zuerst, mit Link zum archivierten Dokument.
+Öffne den *Ablageverlauf* im Posteingang oder über das Uhrsymbol neben *Recherche*. Er listet Dokumente, die du und andere bereits angenommen haben, das neueste zuerst, mit Link zum archivierten Dokument.
 
 ## Unfertige Aufträge verfallen
 

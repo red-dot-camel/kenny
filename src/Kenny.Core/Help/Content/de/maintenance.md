@@ -5,7 +5,7 @@ summary: Kennys Vorschläge zum Aufräumen des Archivs Schritt für Schritt abar
 keywords: aufräumen, duplikate, korrespondenten, fehlendes feld, schwache texterkennung, sitzung, vorschläge, korrigieren
 ---
 
-Mit der Zeit sammeln sich in einem Archiv kleine Unstimmigkeiten. Die *Wartung* findet sie und lässt dich sie in kleinen Sitzungen beheben.
+Bei aktivierter KI findest du unter *Recherche → Archivvorschläge prüfen* Unstimmigkeiten in abgelegten Dokumenten und kannst sie in kleinen Sitzungen beheben.
 
 ## So läuft eine Sitzung
 
