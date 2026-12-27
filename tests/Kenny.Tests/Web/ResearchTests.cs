@@ -228,6 +228,61 @@ public sealed class ResearchTests
     }
 
     [Fact]
+    public async Task Results_show_the_passage_as_text_link_to_the_page_and_say_when_they_are_only_close()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var document = new Document { OwnerId = 42, Source = "synthetic-web", SourceItemId = "passage", Title = "Synthetic policy" };
+        for (var number = 1; number <= 3; number++)
+        {
+            var page = new DocumentPage { Number = number, SourceNumber = number };
+            page.Texts.Add(new() { Engine = PageTextEngine.Embedded, Text = number == 1 ? "Contents" : $"<img src=x onerror=alert({number})> Gebäudeversicherung" });
+            document.Pages.Add(page);
+        }
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account { Id = 42, Username = TestUser.Username, NormalizedUsername = "TESTER", DisplayName = "Test User", IsAdmin = true, SecurityStamp = "test" });
+            db.Documents.Add(document);
+            for (var index = 0; index < 30; index++)
+                db.Documents.Add(new Document { OwnerId = 42, Source = "synthetic-web", SourceItemId = $"many-{index}", Title = "Synthetic series" });
+            await db.SaveChangesAsync(Ct);
+        }
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(app.Services.GetRequiredService<ResearchWorkspaceService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
+        context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        var research = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
+        research.WaitForElement("#research-search");
+        async Task SearchAsync(string text)
+        {
+            research.Find("#research-search").Input(text);
+            await research.Find("form").SubmitAsync();
+        }
+
+        await SearchAsync("Versicherung");
+        Assert.Equal("<img src=x onerror=alert(2)> Gebäudeversicherung", research.Find(".research-passage").TextContent.Trim());
+        Assert.Equal("versicherung", research.Find(".research-passage mark").TextContent);
+        Assert.Empty(research.FindAll(".research-passage img"));
+        Assert.Equal($"archive/{document.Id}?page={document.Pages[1].Id}", research.Find(".research-page a").GetAttribute("href"));
+        Assert.Contains("2 matching pages", research.Markup, StringComparison.Ordinal);
+        Assert.Contains("1 document<", research.Markup, StringComparison.Ordinal);
+        Assert.Empty(research.FindAll("[data-close-matches]"));
+
+        await SearchAsync("Versichrung");
+        Assert.Contains("These come close", research.Find("[data-close-matches]").TextContent, StringComparison.Ordinal);
+
+        await SearchAsync("series");
+        Assert.Contains("1–25 of 30 documents", research.Markup, StringComparison.Ordinal);
+        await research.FindAll("button").Single(b => b.TextContent == "Next").ClickAsync();
+        Assert.Contains("26–30 of 30 documents", research.Markup, StringComparison.Ordinal);
+        Assert.True(research.FindAll("button").Single(b => b.TextContent == "Next").HasAttribute("disabled"));
+    }
+
+    [Fact]
     public async Task Delete_moves_only_own_documents_to_the_trash_and_the_trash_page_restores_them()
     {
         await using var app = new KennyWebFactory(Settings);
