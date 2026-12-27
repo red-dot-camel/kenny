@@ -226,6 +226,7 @@
   <data name="Settings.About" xml:space="preserve"><value>Über Kenny</value></data>
   <data name="About.BuildDate" xml:space="preserve"><value>Erstellungsdatum</value></data>
   <data name="About.Commit" xml:space="preserve"><value>Quellcode-Commit</value></data>
+  <data name="About.Version" xml:space="preserve"><value>Release-Version</value></data>
   <data name="About.Unavailable" xml:space="preserve"><value>Nicht verfügbar</value></data>
   <data name="NotFound.Title" xml:space="preserve"><value>Nicht gefunden</value></data>
   <data name="NotFound.Heading" xml:space="preserve"><value>Kenny hat überall geschnüffelt…</value></data>
