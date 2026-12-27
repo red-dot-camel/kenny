@@ -32,6 +32,7 @@ public sealed class ArchiveRoundTripTests
         ["accounts.daily_spend_floor_date"] = "guards the budget of one installation after a reset",
         ["document_embeddings.id"] = "a number that nothing refers to",
         ["pending_removals.*"] = "unfinished file deletions of one installation",
+        ["search_words.*"] = "derived from the documents, which bring their words along",
     };
 
     static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -134,6 +135,7 @@ public sealed class ArchiveRoundTripTests
         Assert.Equal(SyntheticArchive.Invoice, hits[0].DocumentId);
         Assert.Equal((await a.Get<DocumentSearch>().SearchAsync(new() { Text = SyntheticArchive.UniqueWord }, a.Admin, Ct)).Select(h => h.DocumentId),
             hits.Select(h => h.DocumentId));
+        Assert.Equal(SyntheticArchive.Invoice, (await search.SearchAsync(new() { Text = "Zwiebelkuchenrezpt" }, b.Admin, Ct))[0].DocumentId);
         Assert.DoesNotContain(await search.SearchAsync(new() { Text = "Privater" }, b.Admin, Ct), h => h.DocumentId == SyntheticArchive.Letter);
         Assert.Null(await b.Get<DocumentReader>().GetAsync(SyntheticArchive.Letter, b.Admin, Ct));
         var document = await b.Get<DocumentReader>().GetAsync(SyntheticArchive.Invoice, b.Admin, Ct);

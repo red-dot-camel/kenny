@@ -65,7 +65,7 @@ Kenny checks this first and always leaves 1 GiB free.
 | The administrator role | It is recorded, but a restore never grants it: an archive must not decide who controls a Kenny |
 | API keys, tokens, database password | Never in the database, and secrets of one installation |
 | Configuration files, environment, folder paths | They describe one server. Values never changed in Settings come from there |
-| Search indexes, thumbnails | Rebuilt locally |
+| Search indexes and word list, thumbnails | Rebuilt locally, also from older archives |
 | Scanner capabilities | Found again when the scanner is checked |
 | Spending floor after a reset, pending file removals, work folders of a running Paperless import, logs | State of one installation |
 

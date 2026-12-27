@@ -142,6 +142,22 @@ public sealed class DatabaseTests
     }
 
     [Fact]
+    public async Task The_command_rebuilds_the_search_data_and_reports_counts_only()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        db.Add(new Kenny.Core.Documents.Correspondent { Name = "Geheimer Absender" });
+        await db.SaveChangesAsync(Ct);
+        await db.Database.ExecuteSqlRawAsync("TRUNCATE search_words", Ct);
+        using var output = new StringWriter();
+
+        Assert.Equal(0, await new DatabaseCommand(Startup(database.Connection, database), database.Connection, output).RunAsync(["rebuild-search"], Ct));
+
+        Assert.Equal(2, await db.Set<Kenny.Core.Documents.SearchWord>().CountAsync(Ct));
+        Assert.StartsWith("Rebuilt the search data of 0 documents (2 words) in ", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_database_newer_than_kenny_is_refused_unless_kenny_migrates_on_startup()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();

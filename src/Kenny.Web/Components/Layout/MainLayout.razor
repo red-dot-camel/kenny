@@ -1,14 +1,20 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Navigation
 @inject IOptions<KennyOptions> Options
+@inject BuildInformation Build
 
-<header class="bg-ink-950 text-white shadow-md">
+<header class="relative z-30 bg-ink-950 text-white shadow-md">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-3 md:px-8">
         <a href="" class="group flex items-center gap-3 no-underline hover:no-underline" aria-label="@Text["Layout.HomeLink"]">
             <span class="grid size-12 place-items-center rounded-full bg-lagoon-100 ring-2 ring-lagoon-400/60 transition group-hover:rotate-[-6deg] group-hover:bg-lagoon-200">
                 <img src="@Assets["img/kenny-128.webp"]" alt="" width="40" height="40" class="size-10" />
             </span>
-            <span class="font-display text-xl font-bold text-white">Kenny</span>
+            <span class="flex items-center gap-2">
+                <span class="font-display text-xl font-bold text-white">Kenny</span>
+                <span class="rounded-full bg-lagoon-100 px-2 py-0.5 text-xs font-bold text-lagoon-700" title="@BetaLabel">
+                    @BetaLabel
+                </span>
+            </span>
         </a>
         <AuthorizeView>
             <Authorized>
@@ -19,12 +25,9 @@
                         <InboxBadge />
                     </a>
                     <a href="research" aria-current="@(IsActive("research") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("research") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">@Text["Navigation.Research"]</a>
-                    <a href="trash" aria-current="@(IsActive("trash") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("trash") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">@Text["Navigation.Trash"]</a>
-                    <a href="inbox/history" aria-current="@(IsActive("history") ? "page" : null)" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline @(IsActive("history") ? "bg-white/10 ring-1 ring-lagoon-200" : "")">
-                        @Text["Navigation.History"]
-                    </a>
                 </nav>
                 <div class="ml-auto flex items-center gap-1">
+                <a href="help" class="rounded-lg px-3 py-1.5 font-semibold text-cream-200 no-underline hover:bg-white/10 hover:text-white hover:no-underline">@Text["Navigation.Help"]</a>
                 <HelpContext />
                 <details class="relative">
                     <summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-1.5 font-semibold text-cream-200 hover:bg-white/10 hover:text-white">
@@ -35,12 +38,13 @@
                     <div class="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-cream-200 bg-white p-2 text-ink-900 shadow-lg">
                         <a href="account" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.MyAccount"]</a>
                         <a href="settings" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Settings"]</a>
+                        <a href="trash" aria-current="@(IsActive("trash") ? "page" : null)" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Trash"]</a>
+                        <a href="inbox/history" aria-current="@(IsActive("history") ? "page" : null)" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.History"]</a>
                         @if (AiEnabled)
                         {
                             <a href="settings#usage" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.UsageCosts"]</a>
                             <a href="maintenance" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Maintenance"]</a>
                         }
-                        <a href="help" class="block rounded-lg px-3 py-2 text-ink-900 no-underline hover:bg-lagoon-50">@Text["Navigation.Help"]</a>
                         <form method="post" action="sign-out">
                             <AntiforgeryToken />
                             <button type="submit" class="w-full cursor-pointer rounded-lg px-3 py-2 text-left hover:bg-lagoon-50">@Text["Navigation.SignOut"]</button>
@@ -67,6 +71,7 @@
 
 @code {
     bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+    string BetaLabel => Build.Version is { Length: > 0 } version ? $"Beta · {version}" : "Beta";
 
     static string Initial(string name) => name.Length > 0 ? name[..1].ToUpperInvariant() : "?";
 

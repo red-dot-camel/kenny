@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Kenny.Tests.Web;
 
+[Trait("Area", "help")]
 public sealed partial class HelpTests
 {
     static readonly IReadOnlyDictionary<string, string?> Settings = new Dictionary<string, string?>

@@ -101,6 +101,8 @@ public sealed class ArchiveCompatibilityTests
             await db.Set<Core.Paperless.PaperlessImportCheckpoint>().CountAsync(Ct), await db.Set<Core.Paperless.PaperlessImportIssueRow>().CountAsync(Ct),
             await db.AiTaskRuns.CountAsync(Ct), await db.AiTaskChecks.CountAsync(Ct), await db.Costs.CountAsync(Ct),
             await db.ResearchWorkspaces.CountAsync(Ct), await db.MaintenanceSessions.CountAsync(Ct)));
+        Assert.Equal(invoice.Id, Assert.Single(await kenny.Get<Core.Documents.DocumentSearch>()
+            .SearchAsync(new() { Text = "Ueberlandwerk 1.234,50" }, kenny.Admin, includeSemantic: false, Ct)).DocumentId);
         Assert.Equal(0, kenny.Requests.Count + kenny.Embeddings.Calls);
     }
 
@@ -131,6 +133,7 @@ public sealed class ArchiveCompatibilityTests
     /// KENNY_REFERENCE_ARCHIVE. Never point it at an existing fixture.
     /// </summary>
     [Fact]
+    [Trait("Run", "Manual")]
     public async Task Write_a_reference_archive()
     {
         var folder = Environment.GetEnvironmentVariable("KENNY_REFERENCE_ARCHIVE");

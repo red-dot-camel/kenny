@@ -4,6 +4,7 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Jobs;
 using Kenny.Core.Maintenance;
+using Kenny.Core.Research;
 using Kenny.Core.Settings;
 using Kenny.Web;
 using Kenny.Web.Access;
@@ -12,6 +13,7 @@ using Kenny.Web.Endpoints;
 using Kenny.Web.Health;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
@@ -137,6 +139,7 @@ builder.Services.AddHealthChecks()
     .AddCheck<StorageHealthCheck>("storage", tags: ["ready"]);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddSingleton<PersistentComponentStateSerializer<ResearchWorkspaceSnapshot>, ResearchSnapshotSerializer>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 builder.Services.Configure<FormOptions>(form => form.MultipartBodyLengthLimit = 1_000_000_000);
 

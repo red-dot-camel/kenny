@@ -13,6 +13,10 @@
         <h2 id="about">@Text["Settings.About"]</h2>
         <dl class="mt-5 grid gap-4">
             <div>
+                <dt class="font-semibold">@Text["About.Version"]</dt>
+                <dd>@(Build.Version ?? Text["About.Unavailable"])</dd>
+            </div>
+            <div>
                 <dt class="font-semibold">@Text["About.BuildDate"]</dt>
                 <dd>@(Build.BuiltAt is { } date ? Dates.DateTime(date) : Text["About.Unavailable"])</dd>
             </div>

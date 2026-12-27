@@ -56,8 +56,8 @@ Job changes lock their row from read to save. Private folders retain working fil
 the [archive store](../design.md#archive-blob-storage) keeps SHA-256-addressed originals and derivatives
 separately. One process writes an archive root. The database and files must be recovered together.
 
-[Classic search](../design.md#classic-archive-search) uses German and English full text, `pg_trgm`
-and structured filters. Background indexing adds `pgvector` similarity when available; missing
+[Classic search](../design.md#classic-archive-search) uses PostgreSQL full text, a derived word list for German and
+English inflections, compounds and typos (`pg_trgm`), and structured filters. Background indexing adds `pgvector` similarity when available; missing
 vectors do not block classic search. Retrieval applies [document access](../security/access-and-data.md#archive-access)
 before ranking. *Ask Kenny* scopes evidence to the saved workspace, checks page citations and computes
 arithmetic locally. Maintenance ranks suggestions and applies confirmed corrections through the same

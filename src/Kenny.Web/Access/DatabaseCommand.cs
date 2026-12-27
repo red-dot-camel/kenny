@@ -1,10 +1,15 @@
+using System.Diagnostics;
+using System.Globalization;
 using Kenny.Core.Data;
+using Kenny.Core.Documents;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Kenny.Web.Access;
 
 /// <summary>
-/// <c>kenny database migrate|status</c>: the explicit migration step of a deployment (docs/deployment.md,
-/// "Database migrations"). It prints migration names only.
+/// <c>kenny database migrate|status|rebuild-search</c>: the explicit migration step of a deployment (docs/deployment.md,
+/// "Database migrations") and the repair of the search data. It prints migration names and counts only.
 /// </summary>
 public sealed class DatabaseCommand(DatabaseStartup startup, DatabaseConnection connection, TextWriter output)
 {
@@ -12,15 +17,16 @@ public sealed class DatabaseCommand(DatabaseStartup startup, DatabaseConnection 
 
     const string Usage = """
         Usage:
-          kenny database migrate   apply pending migrations
-          kenny database status    show applied and pending migrations
+          kenny database migrate          apply pending migrations
+          kenny database status           show applied and pending migrations
+          kenny database rebuild-search   rebuild the search data from the documents
         """;
 
     /// <summary>Runs the command after <c>database</c>; returns the exit code (0 current, 1 not current or failed, 2 usage).</summary>
     public async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(args);
-        if (args is not (["migrate"] or ["status"]))
+        if (args is not (["migrate"] or ["status"] or ["rebuild-search"]))
         {
             await output.WriteLineAsync(Usage).ConfigureAwait(false);
             return 2;
@@ -30,9 +36,12 @@ public sealed class DatabaseCommand(DatabaseStartup startup, DatabaseConnection 
         if (connected != DatabaseStartResult.Ready)
             return await FailedAsync(connected).ConfigureAwait(false);
         var schema = await startup.ReadSchemaAsync(cancellationToken).ConfigureAwait(false);
-        return args[0] == "status"
-            ? await StatusAsync(schema).ConfigureAwait(false)
-            : await MigrateAsync(schema, cancellationToken).ConfigureAwait(false);
+        return args[0] switch
+        {
+            "status" => await StatusAsync(schema).ConfigureAwait(false),
+            "rebuild-search" => await RebuildSearchAsync(schema, cancellationToken).ConfigureAwait(false),
+            _ => await MigrateAsync(schema, cancellationToken).ConfigureAwait(false),
+        };
     }
 
     async Task<int> StatusAsync(DatabaseSchema schema)
@@ -65,6 +74,29 @@ public sealed class DatabaseCommand(DatabaseStartup startup, DatabaseConnection 
         {
             if (lease is not null)
                 await lease.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    // Safe beside a running Kenny: PostgreSQL holds back its writes, and its searches, until the rebuild is complete.
+    async Task<int> RebuildSearchAsync(DatabaseSchema schema, CancellationToken cancellationToken)
+    {
+        if (!schema.IsCurrent)
+            return await StatusAsync(schema).ConfigureAwait(false);
+        var started = Stopwatch.GetTimestamp();
+        var options = new DbContextOptionsBuilder<KennyDb>();
+        KennyDb.Configure(options, connection.ConnectionString);
+        await using var db = new KennyDb(options.Options);
+        try
+        {
+            var (documents, words) = await DocumentSearchIndex.RebuildAsync(db, cancellationToken).ConfigureAwait(false);
+            await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
+                $"Rebuilt the search data of {documents} documents ({words} words) in {Stopwatch.GetElapsedTime(started).TotalSeconds:F1} s.")).ConfigureAwait(false);
+            return 0;
+        }
+        catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException)
+        {
+            await output.WriteLineAsync($"Failed: {exception.GetType().Name}. The previous search data is unchanged.").ConfigureAwait(false);
+            return 1;
         }
     }
 

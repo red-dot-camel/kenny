@@ -29,6 +29,8 @@ public sealed class TrashCollectorTests
         await using var fixture = new Fixture();
         var admin = await fixture.CreateUserAsync("admin", true);
         var removed = await fixture.FileAsync(admin, new("test", "removed", 1), "synthetic removed"u8.ToArray(), 1, []);
+        await using (var titles = fixture.Database.CreateDbContext())
+            await titles.Documents.ExecuteUpdateAsync(set => set.SetProperty(d => d.Title, "Schlafapnoe"), Ct);
         await fixture.TrashAsync(removed);
         var kept = await fixture.FileAsync(admin, new("test", "kept", 1), "synthetic kept"u8.ToArray(), 2, []);
         var preview = await fixture.Collector.PreviewAsync(admin, Ct);
@@ -51,6 +53,8 @@ public sealed class TrashCollectorTests
             Assert.Equal(2, generator.Calls);
             await using var db = fixture.Database.CreateDbContext();
             Assert.Equal(kept, Assert.Single(await db.Documents.Select(d => d.Id).ToListAsync(Ct)));
+            Assert.False(await db.Set<SearchWord>().AnyAsync(w => w.Word == "schlafapnoe", Ct));
+            Assert.True(await db.Set<SearchWord>().AnyAsync(w => w.Word == "synthetic", Ct));
             Assert.Equal(2, await db.DocumentEmbeddings.CountAsync(e => e.DocumentId == kept, Ct));
             var costs = await db.Costs.Where(c => c.Kind == CostKind.Embedding && c.Model == InterruptibleEmbeddingGenerator.Model)
                 .OrderBy(c => c.Id).ToListAsync(Ct);

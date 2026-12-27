@@ -85,7 +85,7 @@ columns and returned uploading, finishing or failed-upload jobs to `Review`.
 
 For PDF intake, acceptance files the retained `original.pdf` once, linking every source page to its position in that PDF, and keeps embedded page text alongside any OCR text. Rendered page images are previews, never substitutes for a missing original; restoring the original allows the same saved review to be accepted again.
 
-**Job inbox.** The main navigation is *Home*, *Inbox*, *Research* and *History*. The account menu holds account settings, application settings, usage and costs, maintenance and sign-out. The Inbox badge counts ready reviews and jobs needing attention, not processing. Inbox views group all unfinished work, ready reviews, scanning and processing, and work needing attention; History shows accepted jobs. The inbox offers *Review next document* when a review is ready, opening the oldest one so a second browser or device can resume without searching the list. Failed processing and interrupted scans stay in attention with their reason; cancelled jobs are not listed. Old inbox links remain usable. The shared inbox reads the persisted job rows, so it follows restarted work and does not depend on a browser session.
+**Job inbox.** The main navigation is *Home*, *Inbox*, *Research* and *Help*. The title link shows a Beta badge with the running release version. *Trash* and *History* live in the right-hand account menu, which also holds account settings, application settings, usage and costs, maintenance and sign-out. The Inbox badge counts ready reviews and jobs needing attention, not processing. Inbox views group all unfinished work, ready reviews, scanning and processing, and work needing attention; History shows accepted jobs. The inbox offers *Review next document* when a review is ready, opening the oldest one so a second browser or device can resume without searching the list. Failed processing and interrupted scans stay in attention with their reason; cancelled jobs are not listed. Old inbox links remain usable. The shared inbox reads the persisted job rows, so it follows restarted work and does not depend on a browser session.
 
 **Home.** The *How can Kenny help?* page gives Scan, Upload and Research equal card space, stacking them on narrow screens. Scan offers the signed-in account's last supported scanner and preset, or automatically selects the only supported pair; its one-click action stays visible, and the user can choose another scanner or preset in *Scan options*, which also explains unavailable presets. The selected scanner's status is shown, with feeder state only for a feeder preset. Upload accepts multiple PDFs by dropping or choosing files; *Add to inbox* appears when files are selected, along with *About your PDFs*. Each result remains independent, and failed files stay selected. If an upload cannot be confirmed, Kenny asks the user to check the inbox before retrying. Research links directly to the archive search, and remains in the main navigation. A conditional inbox activity strip appears below the cards while work is pending. The Inbox badge and views refresh when a job changes. The strip shows ready, scanning, processing and attention counts together; it reports an AI limit only when a job records one. Daily estimated costs and the limit are available in *Settings → Usage & costs*.
 
@@ -148,24 +148,73 @@ D8 opens `/archive/{document-id}` independently of a source job. The preview reu
 
 ## Classic archive search
 
-`DocumentSearch.SearchAsync` searches archive documents with the same access predicate as
-`DocumentReader`. Permissions and metadata are checked in the query. Results contain only
-visible hits, with no global counts and at most one passage per hit. Jobs and drafts are excluded.
-The classic path (R1) requires no provider. [Hybrid retrieval](#hybrid-archive-retrieval) can
-supplement it when vectors are available.
+`DocumentSearch.FindAsync` finds archive documents by whatever a person remembers, with PostgreSQL alone
+([decision 32](architecture/decisions/owner-decisions.md)). Access and filters are checked in the query; results, totals and
+passages contain only visible documents. Jobs and drafts are excluded. The classic path (R1) requires no provider.
+[Hybrid retrieval](#hybrid-archive-retrieval) can supplement it when vectors are available.
 
-- **Text:** title, summary and any retained Paperless document text form one source; each engine's text on each page is another. PostgreSQL indexes each source in both German and English. Plain search terms must match within one source in either configuration; they do not span pages or engines. Full-text, case-insensitive literal substring and fuzzy-word matches are independent candidate paths, so fuzzy similarity is scored only after the fuzzy trigram index narrows the sources. Case-insensitive literal substrings need at least three consecutive letters/digits; fuzzy single words need at least four letters/digits and use `pg_trgm` GIN indexes with PostgreSQL's default strict word-similarity threshold (0.5). A blank query browses by filters alone.
-- **Filters:** correspondent, type, every selected tag, and inclusive document-date and custom numeric ranges are combined with AND. Filter by field ID; missing values do not match. Integer bounds retain bigint precision, decimals stay decimal, and money ranges require a specific currency, with no conversion. Labels and custom fields are structured filters, not part of the text index.
-- **Order and passages:** relevance sorts stemmed full-text matches above literal substrings, then fuzzy matches, using the best source score rather than counting duplicate engines. Equal-scoring sources prefer title/summary, then page order and engine name. Date sorts put undated documents last; title sorts use the database collation. All sorts break ties by document ID, with offset paging (25 by default, at most 100 per request); an intervening edit can move a result between requests. Highlights are plain-text spans, not HTML, with a stable page ID and current page number for page matches. Render all spans as text. PostgreSQL chooses the full-text fragment; literal and fuzzy fragments center on the substring or best matching word.
-- **Updates and rebuilds:** the EF migration installs `pg_trgm`, stored generated vectors, GIN and filter indexes, and the passage function. Existing rows are indexed by the migration; PostgreSQL maintains the generated values and indexes in the same transaction as a write or delete, including bulk imports and corrections. There is no search queue, backfill command or derived table to reconcile. To rebuild the physical search indexes with unchanged dictionaries, use `REINDEX TABLE CONCURRENTLY documents` and `REINDEX TABLE CONCURRENTLY document_page_texts` as separate database maintenance statements outside a transaction. A future dictionary or indexed-text change must regenerate the vectors in a migration; reindexing alone does not change stored vectors.
+**What is searched.** Title, summary, correspondent, type, tags, text fields, the uploaded file name, the text of every page
+and any retained Paperless text. Words may be spread over all of these and over different pages. A year, month or date also
+matches the document date, an amount also a number field.
 
-See [the synthetic benchmark method](testing/verification.md#classic-search-benchmark) for measuring the research latency target.
+**How words are indexed**
+
+- `kenny_search_fold` writes text in lower case without accents, umlauts as `ae`, `oe`, `ue` and `ß` as `ss`, and joins words
+  that a line break divided. `kenny_search_vector` divides the result into words and numbers and keeps their positions.
+  Identifiers, IBANs and hyphenated words are added once more without punctuation, marked with `=`.
+- Generated `search` columns hold these vectors: one per page text and engine, one for title and summary, one for the
+  Paperless text, and one each for names, text fields and file names. Names are matched when searching, so renaming a tag or
+  correspondent needs no reindexing.
+- `search_words` lists every word of three to 40 letters with its German and English stem. Triggers add new words in the
+  transaction that writes them. The list resolves inflections, compounds and typos to words that are then looked up in the
+  word indexes; no trigram index covers whole pages. It may name a word twice or keep an unused one, which changes no result,
+  so that writers never wait for each other.
+- [`SearchText`](../src/Kenny.Core/Documents/SearchText.cs) folds queries and highlights in C#. It must equal the SQL functions;
+  a test compares them. A changed rule needs a migration that computes the columns again.
+
+**How a query is read** ([`SearchQuery`](../src/Kenny.Core/Documents/SearchQuery.cs))
+
+| Typed | Meaning |
+| --- | --- |
+| `Telekom Rechnung` | Both words, anywhere in the document. Words such as *die* or *the* are left out. |
+| `"Deutsche Telekom"` | Exactly these words in this order |
+| `Heizung -Wartung` | Without documents that contain the second word |
+| `Strom OR Gas`, `Strom oder Gas` | Either |
+| `RE-2025-004231`, `RE2025004231` | An identifier with any punctuation. Leading zeros count. Never matched approximately. |
+| `1.249,95 €`, `24.12.2025` | An amount or date in its usual spellings. A minus before a digit excludes nothing. |
+
+**Close matches.** With no direct match, or fewer than three for a single word, similar words are tried: one typing error, or two
+from eight letters on. Failing that, an unknown compound is divided into two words that the archive has
+(*Brillenrechnung*), and finally one word may be missing. Identifiers, amounts, full dates and phrases are never given up.
+The result says whether matches are direct or close, and direct ones always come first.
+
+**Order.** Each word counts once per field with the weight of that field: title 25, correspondent and date 20, tags and fields 15,
+type 12, summary 10, file name 5, text 3; an identifier or amount 100. An inflection counts 0.9 of that, a compound 0.7
+to 0.35, a corrected word 0.35 or less. A title or correspondent equal to the query gets 50 or 40 more. A repeated word adds
+nothing, so long documents have no advantage. Equal results are ordered by date, newest first, then by ID. The weights are
+constants, not settings. Paging uses an offset (25 by default, at most 100 per request); an intervening edit can move a result.
+
+**Passages** are cut from the original text of the page with most of the words, with its number and the number of matching pages.
+They are plain-text spans, never HTML; render them as text.
+
+**Filters** for correspondent, type, every selected tag, and inclusive date and numeric ranges are combined with AND. Missing
+values do not match. Integer bounds retain bigint precision, decimals stay decimal, and money ranges require a currency.
+A blank query browses by filters alone.
+
+**Known limits.** Search knows words, not meanings: *Strafzettel* does not find a *Bußgeldbescheid*. Part of a number is not
+found inside a longer one. At most 400 inflections and compounds that end with or contain a word are considered, closest first;
+compounds that begin with it are not limited. A single text above 250 kB is searchable by word and identifier but not by phrase, and only its first
+800 kB of distinct words are indexed. Emptying the trash also removes the words that no document has any more; editing alone does not.
+
+All of this is derived data. PostgreSQL maintains it with every write, and
+[`kenny database rebuild-search`](deployment.md#search-data) restores it from the documents. See
+[search quality and speed](testing/verification.md#search-quality-and-speed) for measurements.
 
 ## Resumable research workspace
 
 R2 adds `/research` on top of the archive-only R1 query. One `research_workspaces` row per account stores the complete search request, grouping choice, grid/list preference and ordered selected document IDs as `jsonb` in PostgreSQL. Search and selection saves replace that account's state atomically, so signing in from another browser resumes the same filters, view and selection. The state is independent of cookies, browser storage and scan jobs; accounts and access still come from the current signed-in session.
 
-Results use the same current-account, enabled-account, security-stamp and owner/household predicate as `DocumentSearch` and D8. Research uses the immediate classic path, so opening or filtering the explorer never waits for a provider to embed the query; Ask Kenny still uses hybrid retrieval. Review jobs and unaccepted drafts are never queried, by default or by an optional flag. The compact explorer offers searchable correspondent and match-all tag controls, date presets or a custom inclusive range, removable filter chips and a sticky search toolbar. Choosing a filter immediately updates and saves the results without submitting any pending search text; Search or Enter applies that text. Invalid custom date ranges remain unsaved until corrected. Initial SSR streams the loading state before refreshing the saved workspace, including enhanced navigation back to the page. Grid cards and list rows show document metadata and tags; Space previews a focused document, Escape closes the preview and Ctrl+K focuses search. Results default to no grouping; optional document type or document month groups can be collapsed. Older workspaces grouped by correspondent revert to no grouping. A selection may include documents from other result pages and remains present when filters change. IDs that are no longer visible are removed when the workspace is refreshed; export and download refuse to silently continue if the saved selection changes after that refresh.
+Results use the same current-account, enabled-account, security-stamp and owner/household predicate as `DocumentSearch` and D8. Research uses the immediate classic path, so opening or filtering the explorer never waits for a provider to embed the query; Ask Kenny still uses hybrid retrieval. Review jobs and unaccepted drafts are never queried, by default or by an optional flag. The compact explorer offers searchable correspondent and match-all tag controls, date presets or a custom inclusive range, removable filter chips and a sticky search toolbar. Typing searches without Enter: after a pause of 150 ms, at once when a word ends with a space, and on Enter, paste, choosing a suggestion or clearing the text. A single letter waits for more. Every change, a filter, the order, the view or the selection, saves the text typed so far together with it, and a new search replaces one that is still running, so its late reply is dropped and the last change wins. Results stay visible and controls stay usable while a search runs; only a search that takes longer than 300 ms dims the results and says *Searching…*. Invalid custom date ranges remain unsaved until corrected, and the dates in force stay while other filters change. Initial SSR streams the loading state before refreshing the saved workspace, including enhanced navigation back to the page. The prerendered result is handed to the interactive page (compressed and protected by Data Protection, at most 16 KB), so opening or returning to Research searches once; a larger result or a reconnected circuit searches again. The search box is focused when Research opens, except on touch screens, and text typed before the page is interactive is kept and searched. Grid cards and list rows show document metadata, tags and, for a text search, the matching passage with a link to its page. The result count covers all pages of results, and a notice marks [close matches](#classic-archive-search). Space previews a focused document, Escape closes the preview and Ctrl+K focuses search. Results default to no grouping; optional document type or document month groups can be collapsed. Older workspaces grouped by correspondent revert to no grouping. A selection may include documents from other result pages and remains present when filters change. IDs that are no longer visible are removed when the workspace is refreshed; export and download refuse to silently continue if the saved selection changes after that refresh.
 
 Grid cards use lazily loaded JPEG thumbnails bounded by 240 × 320 pixels, not full-size previews. The selected preview remains the one with the lowest asset ID; documents without a preview show a placeholder. Each thumbnail request checks the current account and document access with an asset-only database query and responds `private, no-store`. A bounded background worker warms existing previews at startup and new previews after filing; a periodic sweep retries missed work. A request can generate a missing thumbnail without waiting for the sweep, and concurrent generation is limited. The full archive preview and original routes retain their existing content and cache policy.
 
@@ -198,6 +247,7 @@ Decision 29. Deleting a document is two steps: its owner moves it to a trash, an
 - Only recorded files are deleted; the archive root is never swept ([archive blob storage](#archive-blob-storage)). The records cover assets of removed documents and uploaded originals of removed jobs. A blob stays while a remaining document asset of its namespace or any job's uploaded original refers to it, so an upload still in progress keeps its original.
 - A scan job is removed only if it is `Done` and every document linked to it (job links, `jobs.document_id`, or the `scan/<job-id>` source key) is removed in the same run. Its row and whole folder go; a job in any other state, or linked to a remaining document, stays. Job folders accept only valid job IDs and refuse symbolic links, as the reset does.
 - Maintenance session items keep evidence and document IDs, and their changes keep drafts, without a foreign key. An item that names a removed document is deleted with its changes; a session whose remaining items are all decided completes. An open session still loads.
+- The [word list of the search](#classic-archive-search) is collected again in the same transaction, so words that only removed documents contained go with them.
 - `costs` and `ai_task_runs` stay: they hold no content, and removing costs would let a run bypass the daily spending limit. Correction rules and vocabulary (correspondents, document types, tags and fields) stay.
 - Copies can remain in retained job folders, in an original still used by a job, in external Paperless exports and in backups. Retained correction rules can include values or reasons taken from a document. Research workspaces can retain document IDs; import checkpoints retain source IDs and digests, not document content.
 - The log holds counts, durations and exception type names only.

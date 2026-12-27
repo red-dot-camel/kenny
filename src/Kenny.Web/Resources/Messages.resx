@@ -226,6 +226,7 @@
   <data name="Settings.About" xml:space="preserve"><value>About</value></data>
   <data name="About.BuildDate" xml:space="preserve"><value>Build date</value></data>
   <data name="About.Commit" xml:space="preserve"><value>Source commit</value></data>
+  <data name="About.Version" xml:space="preserve"><value>Release version</value></data>
   <data name="About.Unavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="NotFound.Title" xml:space="preserve"><value>Not found</value></data>
   <data name="NotFound.Heading" xml:space="preserve"><value>Kenny sniffed everywhere…</value></data>
@@ -664,10 +665,11 @@
   <data name="Research.Opening" xml:space="preserve"><value>Opening the research workspace…</value></data>
   <data name="Research.Unavailable" xml:space="preserve"><value>This research workspace is not available to the signed-in account.</value></data>
   <data name="Research.SearchDocuments" xml:space="preserve"><value>Search documents</value></data>
-  <data name="Research.SearchPlaceholder" xml:space="preserve"><value>Search titles, summaries and document text</value></data>
+  <data name="Research.SearchPlaceholder" xml:space="preserve"><value>Company, year, amount, number or any words</value></data>
   <data name="Research.ClearSearch" xml:space="preserve"><value>Clear search text</value></data>
   <data name="Research.Search" xml:space="preserve"><value>Search</value></data>
   <data name="Research.UnsavedChanges" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="Research.Searching" xml:space="preserve"><value>Searching…</value></data>
   <data name="Research.Saved" xml:space="preserve"><value>✓ Saved</value></data>
   <data name="Research.FindCorrespondent" xml:space="preserve"><value>Find a correspondent</value></data>
   <data name="Research.AnyCorrespondent" xml:space="preserve"><value>Any correspondent</value></data>
@@ -688,7 +690,14 @@
   <data name="Research.NumericFilters" xml:space="preserve"><value>Numeric filters</value></data>
   <data name="Research.ClearAll" xml:space="preserve"><value>Clear all</value></data>
   <data name="Research.SelectPage" xml:space="preserve"><value>Select this page</value></data>
-  <data name="Research.DocumentsOnPage" xml:space="preserve"><value>{0} documents on this page</value></data>
+  <data name="Research.OneResult" xml:space="preserve"><value>1 document</value></data>
+  <data name="Research.ResultCount" xml:space="preserve"><value>{0} documents</value></data>
+  <data name="Research.ResultRange" xml:space="preserve"><value>{0}–{1} of {2} documents</value></data>
+  <data name="Research.CloseMatches" xml:space="preserve"><value>No document contains all of this. These come close.</value></data>
+  <data name="Research.DirectThenCloseMatches" xml:space="preserve"><value>Exact matches come first, followed by documents with similar words.</value></data>
+  <data name="Research.SearchFailed" xml:space="preserve"><value>Kenny could not search just now. Please try again.</value></data>
+  <data name="Research.OpenPage" xml:space="preserve"><value>Open page {0} of {1}</value></data>
+  <data name="Research.MatchingPages" xml:space="preserve"><value>{0} matching pages</value></data>
   <data name="Research.SelectedCount" xml:space="preserve"><value>{0} selected</value></data>
   <data name="Research.Actions" xml:space="preserve"><value>Actions</value></data>
   <data name="Research.ExportSelection" xml:space="preserve"><value>Export selection</value></data>
@@ -700,7 +709,7 @@
   <data name="Research.Grid" xml:space="preserve"><value>Grid</value></data>
   <data name="Research.List" xml:space="preserve"><value>List</value></data>
   <data name="Research.NoMatches" xml:space="preserve"><value>No matches found</value></data>
-  <data name="Research.NoMatchesHint" xml:space="preserve"><value>Try another phrase or remove one of the filters.</value></data>
+  <data name="Research.NoMatchesHint" xml:space="preserve"><value>Try fewer or other words, or remove one of the filters. Kenny finds numbers only as they are written in the document.</value></data>
   <data name="Research.SelectNamed" xml:space="preserve"><value>Select {0}</value></data>
   <data name="Research.NoCorrespondent" xml:space="preserve"><value>No correspondent</value></data>
   <data name="Research.Undated" xml:space="preserve"><value>Undated</value></data>
@@ -1046,7 +1055,7 @@
   <data name="RestoreBlockerKind.MaintenanceReviews" xml:space="preserve"><value>Maintenance suggestions: {0}</value></data>
   <data name="RestoreBlockerKind.AiHistory" xml:space="preserve"><value>AI requests: {0}</value></data>
   <data name="RestoreBlockerKind.JobFiles" xml:space="preserve"><value>Files of scans or uploads from this file that are already in Kenny's data folder: {0}</value></data>
-  <data name="Navigation.Help" xml:space="preserve"><value>Help center</value></data>
+  <data name="Navigation.Help" xml:space="preserve"><value>Help</value></data>
   <data name="Help.Title" xml:space="preserve"><value>Help</value></data>
   <data name="Help.Intro" xml:space="preserve"><value>Answers about using Kenny. New here? Start with Getting started.</value></data>
   <data name="Help.SearchLabel" xml:space="preserve"><value>Search help</value></data>
