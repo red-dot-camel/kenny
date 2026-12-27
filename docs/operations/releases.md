@@ -90,6 +90,8 @@ from commits since the latest stable tag but requires owner confirmation before 
 Set [VERSION](../../VERSION) in the release PR to the intended new version, without `v`,
 such as `0.4.1` or `0.5.0-rc.1`. The main build bakes it into the image; the GitHub release tag
 must match it with a leading `v`. Publication cannot substitute an image from another commit or version.
+Use the normal push to `main` and the standalone *Build and test* workflow as the release build.
+Do not use a separate release orchestration workflow or a workflow dispatch to create the publishable image.
 
 1. Start the **Release** workflow manually on `dev` with the version. It verifies `VERSION`,
    verifies dev is ahead of main and opens or updates one owner-reviewed `dev` → `main` PR.
