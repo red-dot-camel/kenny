@@ -157,6 +157,9 @@ public static class KennyServices
         services.AddSingleton<JobStore>();
         services.AddSingleton<DocumentReader>();
         services.AddSingleton<DocumentEditor>();
+        services.AddSingleton<CorrespondentResolutionService>();
+        services.AddSingleton<CorrespondentConsolidationService>();
+        services.AddSingleton<CorrespondentDuplicateService>();
         services.AddSingleton<DocumentDeletionService>();
         services.AddSingleton<DocumentVisibilityService>();
         services.AddSingleton<TrashCollector>();

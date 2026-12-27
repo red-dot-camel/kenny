@@ -1,8 +1,6 @@
 @page "/maintenance"
 @rendermode InteractiveServer
 @inject MaintenanceSessionService Sessions
-@inject IOptions<KennyOptions> Options
-@inject NavigationManager Navigation
 
 <PageTitle>@Text["Maintenance.Title"] – Kenny</PageTitle>
 
@@ -12,6 +10,17 @@
         <h1>@Text["Maintenance.Heading"]</h1>
         <p class="muted mt-1">@Text["Maintenance.Intro"]</p>
     </div>
+
+    @if (_isAdmin)
+    {
+        <section class="card mt-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h2>@Text["CorrespondentCleanup.Title"]</h2>
+                <p class="muted mt-1 text-sm">@Text["Maintenance.CorrespondentCleanupHint"]</p>
+            </div>
+            <a class="btn btn-primary" href="maintenance/correspondents">@Text["Maintenance.CorrespondentCleanupOpen"]</a>
+        </section>
+    }
     @if (_session?.State == MaintenanceSessionState.Active)
     {
         <button class="btn" disabled="@_busy" @onclick="StopAsync">@Text["Maintenance.StopSession"]</button>
@@ -207,6 +216,7 @@ else
     readonly Dictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<string>>> _errors = [];
     Guid? _selectedId;
     bool _loaded;
+    bool _isAdmin;
     bool _busy;
     bool _previewUnavailable;
     bool _stopAfter;
@@ -220,12 +230,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        if (!AiProvider.Enabled(Options.Value.Ai.Provider))
-        {
-            Navigation.NavigateTo("");
-            return;
-        }
         var caller = await CallerAsync();
+        _isAdmin = caller?.IsAdmin == true;
         _session = await Sessions.LatestAsync(caller, CancellationToken.None);
         _loaded = true;
         await LoadCurrentAsync();

@@ -105,6 +105,8 @@ public sealed class ArchiveDocumentTests
         context.Services.AddSingleton(editor);
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentResolutionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentConsolidationService>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         var page = context.Render<ArchiveDocumentPage>(p => p.Add(c => c.Id, id).AddCascadingValue(authentication));
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#title")));
@@ -174,6 +176,8 @@ public sealed class ArchiveDocumentTests
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentEditor>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentResolutionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentConsolidationService>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
         var nonOwnerPage = context.Render<ArchiveDocumentPage>(
             p => p.Add(c => c.Id, document.Id).AddCascadingValue(authentication));

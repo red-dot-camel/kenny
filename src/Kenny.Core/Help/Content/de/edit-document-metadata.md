@@ -20,6 +20,7 @@ Ein abgelegtes Dokument hat eine eigene Seite mit den Seitenbildern, dem erkannt
 - Beim Speichern ändern sich nur die Angaben. Die gescannten Seiten, die Originaldatei und der erkannte Text bleiben unverändert.
 - Der *Korrekturverlauf* listet jede frühere Version mit den Werten davor und danach, einschließlich Sichtbarkeitsänderungen, sodass sich ein Fehler durch erneutes Korrigieren beheben lässt.
 - Wurde das Dokument in einem anderen Fenster oder von einer anderen Person geändert, überschreibt Kenny es nicht. Wähle *Neueste Version laden* und mache deine Änderung erneut.
+- Ähnelt eine Korrespondentenschreibweise einem bekannten Namen, zeigt Kenny lokale, optionale Vorschläge. Verwende einen vorhandenen Korrespondenten und behalte die Schreibweise als Alias oder fahre mit zwei Identitäten fort. Das funktioniert ohne KI.
 
 ## Ein Dokument entfernen
 

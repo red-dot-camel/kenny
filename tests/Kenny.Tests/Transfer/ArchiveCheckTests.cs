@@ -19,7 +19,7 @@ public sealed class ArchiveCheckTests(ArchiveCheckTests.Instances instances) : I
     {
         var summary = await CheckAsync(_ => { });
 
-        Assert.Equal((4, 1, 3, 1), (summary.Documents, summary.TrashedDocuments, summary.Pages, summary.Correspondents));
+        Assert.Equal((4, 1, 3, 2), (summary.Documents, summary.TrashedDocuments, summary.Pages, summary.Correspondents));
         Assert.Equal((4, 2), (summary.Jobs, summary.OpenJobs));
         Assert.Equal(ArchiveFormat.CurrentVersion, summary.FormatVersion);
         Assert.Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "VERSION")).Trim(), summary.KennyVersion);

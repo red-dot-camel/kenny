@@ -24,6 +24,7 @@ Change the title, date, correspondent, document type, tags, summary or other fie
 - Saving changes only the details. The scanned pages, the original file and the recognized text stay as they are.
 - *Correction history* lists every earlier version with the values before and after, including visibility changes, so a mistake can be reversed by correcting it again.
 - If the document was changed in another window or by another person, Kenny does not overwrite it. Choose *Reload latest version* and make your change again.
+- When a correspondent spelling resembles a known name, Kenny shows local, optional suggestions. Use an existing correspondent to remember the spelling as an alias, or continue with both identities. This works without AI.
 
 ## Remove a document
 

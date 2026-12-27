@@ -35,6 +35,8 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public DbSet<PaperlessImportJob> PaperlessImportJobs => Set<PaperlessImportJob>();
     public DbSet<ResearchWorkspace> ResearchWorkspaces => Set<ResearchWorkspace>();
     public DbSet<MaintenanceSession> MaintenanceSessions => Set<MaintenanceSession>();
+    public DbSet<CorrespondentConsolidation> CorrespondentConsolidations => Set<CorrespondentConsolidation>();
+    public DbSet<CorrespondentPendingMatch> CorrespondentPendingMatches => Set<CorrespondentPendingMatch>();
 
     /// <summary>The provider and conventions, shared by the host, <c>dotnet ef</c> and the tests.</summary>
     public static void Configure(DbContextOptionsBuilder builder, string connectionString)
@@ -80,6 +82,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         configurationBuilder.Properties<MaintenanceSessionItemState>().HaveConversion<string>();
         configurationBuilder.Properties<MaintenanceSessionDecision>().HaveConversion<string>();
         configurationBuilder.Properties<MaintenanceSessionChangeState>().HaveConversion<string>();
+        configurationBuilder.Properties<CorrespondentPendingMatchState>().HaveConversion<string>();
         // DateTimeOffset maps to timestamptz. Npgsql accepts only offset zero there, so every stored time comes from
         // TimeProvider.GetUtcNow (or is converted to UTC before a query).
     }
@@ -91,6 +94,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
         DocumentSearchModel.Configure(modelBuilder);
         CorrectionReuseModel.Configure(modelBuilder);
         MaintenanceSessionModel.Configure(modelBuilder);
+        CorrespondentModel.Configure(modelBuilder);
         PaperlessImportModel.Configure(modelBuilder);
         ResearchWorkspaceModel.Configure(modelBuilder);
         modelBuilder.Entity<Job>(job =>

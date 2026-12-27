@@ -52,6 +52,7 @@ public sealed partial class DocumentSearch(
         Validate(request, text);
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         db.Database.SetCommandTimeout(s_timeout);
+        request = await ResolveCorrespondentAsync(db, request, cancellationToken).ConfigureAwait(false);
         var documents = Filter(DocumentReader.VisibleTo(db, caller), request);
         if (text.Length == 0)
             return await BrowseAsync(documents, request, cancellationToken).ConfigureAwait(false);
@@ -417,6 +418,11 @@ public sealed partial class DocumentSearch(
                 SELECT p.grp, d.id, 'correspondent', p.fixed + p.factor * 20
                 FROM probes AS p JOIN correspondents AS c ON c.search @@ p.query JOIN documents AS d ON d.correspondent_id = c.id
                 UNION ALL
+                SELECT p.grp, d.id, 'correspondent', p.fixed + p.factor * 18
+                FROM probes AS p JOIN correspondent_aliases AS a ON a.search @@ p.query
+                JOIN correspondents AS c ON c.id = a.correspondent_id
+                JOIN documents AS d ON d.correspondent_id = COALESCE(c.merged_into_id, c.id)
+                UNION ALL
                 SELECT p.grp, d.id, 'type', p.fixed + p.factor * 12
                 FROM probes AS p JOIN document_types AS t ON t.search @@ p.query JOIN documents AS d ON d.type_id = t.id
                 UNION ALL
@@ -456,6 +462,17 @@ public sealed partial class DocumentSearch(
             )
             SELECT document_id, groups, score FROM scored
             """);
+    }
+
+    static async Task<DocumentSearchRequest> ResolveCorrespondentAsync(
+        KennyDb db, DocumentSearchRequest request, CancellationToken cancellationToken)
+    {
+        if (request.CorrespondentId is not int id)
+            return request;
+        var active = await db.Set<Correspondent>().AsNoTracking().Where(c => c.Id == id)
+            .Select(c => (int?)(c.MergedIntoId ?? c.Id)).SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return active is null ? request : request with { CorrespondentId = active.Value };
     }
 
     static (int[] Groups, double[] Factors, double[] FixedScores, string[] Queries) Columns(IReadOnlyList<SearchProbe> probes) =>

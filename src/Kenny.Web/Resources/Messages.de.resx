@@ -769,6 +769,8 @@
   <data name="Trash.Succeeded" xml:space="preserve"><value>Die ausgewählten Dokumente wurden wiederhergestellt.</value></data>
   <data name="Maintenance.Title" xml:space="preserve"><value>Wartung</value></data>
   <data name="Maintenance.Heading" xml:space="preserve"><value>Archivwartung</value></data>
+  <data name="Maintenance.CorrespondentCleanupHint" xml:space="preserve"><value>Doppelte Namen zusammenführen und Aliase sowie Rückgängig-Verlauf erhalten.</value></data>
+  <data name="Maintenance.CorrespondentCleanupOpen" xml:space="preserve"><value>Korrespondenten prüfen</value></data>
   <data name="Maintenance.Intro" xml:space="preserve"><value>Eine gewichtete Momentaufnahme prüfen, Vorschläge einzeln entscheiden und später fortfahren, ohne Entscheidungen zu wiederholen.</value></data>
   <data name="Maintenance.StopSession" xml:space="preserve"><value>Sitzung stoppen</value></data>
   <data name="Maintenance.Loading" xml:space="preserve"><value>Deine Sitzung wird geladen…</value></data>
@@ -805,6 +807,52 @@
   <data name="Maintenance.Skip" xml:space="preserve"><value>Überspringen</value></data>
   <data name="Maintenance.KeepSeparate" xml:space="preserve"><value>Datensätze getrennt halten</value></data>
   <data name="Maintenance.ConfirmHint" xml:space="preserve"><value>Bestätigen schreibt nur die obigen Entwürfe über D8. Überspringen und Getrennt halten ändern das Archiv nicht.</value></data>
+  <data name="CorrespondentCleanup.Title" xml:space="preserve"><value>Korrespondenten bereinigen</value></data>
+  <data name="CorrespondentCleanup.Back" xml:space="preserve"><value>Zurück zur Wartung</value></data>
+  <data name="CorrespondentCleanup.Heading" xml:space="preserve"><value>Korrespondenten bereinigen</value></data>
+  <data name="CorrespondentCleanup.Intro" xml:space="preserve"><value>Mögliche Duplikate prüfen, einen Anzeigenamen wählen und bestätigte Alternativen für neue Dokumente behalten.</value></data>
+  <data name="CorrespondentCleanup.Refresh" xml:space="preserve"><value>Erneut prüfen</value></data>
+  <data name="CorrespondentCleanup.Remaining" xml:space="preserve"><value>Vorschläge</value></data>
+  <data name="CorrespondentCleanup.Completed" xml:space="preserve"><value>Hier bereinigt</value></data>
+  <data name="CorrespondentCleanup.AffectedDocuments" xml:space="preserve"><value>Gewählte Dokumente</value></data>
+  <data name="CorrespondentCleanup.Manual" xml:space="preserve"><value>Manuell finden und zusammenführen</value></data>
+  <data name="CorrespondentCleanup.ManualHint" xml:space="preserve"><value>Auch Identitäten auswählen, die Kenny nicht vorgeschlagen hat.</value></data>
+  <data name="CorrespondentCleanup.Search" xml:space="preserve"><value>Namen und Aliase durchsuchen</value></data>
+  <data name="CorrespondentCleanup.DocumentCount" xml:space="preserve"><value>{0} Dokumente</value></data>
+  <data name="CorrespondentCleanup.CanonicalName" xml:space="preserve"><value>Kanonischer Anzeigename</value></data>
+  <data name="CorrespondentCleanup.Rename" xml:space="preserve"><value>Umbenennen</value></data>
+  <data name="CorrespondentCleanup.ChooseCanonical" xml:space="preserve"><value>Kanonische Identität wählen</value></data>
+  <data name="CorrespondentCleanup.Confirm" xml:space="preserve"><value>Zusammenführung bestätigen</value></data>
+  <data name="CorrespondentCleanup.Reset" xml:space="preserve"><value>Getrennt-Entscheidung zurücksetzen</value></data>
+  <data name="CorrespondentCleanup.Suggestions" xml:space="preserve"><value>Vorgeschlagene Duplikate</value></data>
+  <data name="CorrespondentCleanup.SuggestionHint" xml:space="preserve"><value>Kenny schlägt Paare vor, führt aufgrund von Ähnlichkeit aber nie automatisch zusammen.</value></data>
+  <data name="CorrespondentCleanup.RemainingCount" xml:space="preserve"><value>{0} offen</value></data>
+  <data name="CorrespondentCleanup.NoSuggestionsHint" xml:space="preserve"><value>Keine begrenzten Duplikatpaare verfügbar. Über die manuelle Suche Identitäten auswählen.</value></data>
+  <data name="CorrespondentCleanup.UseCanonical" xml:space="preserve"><value>Diese Identität verwenden</value></data>
+  <data name="CorrespondentCleanup.AffectedCount" xml:space="preserve"><value>Dokumentvorschau ({0})</value></data>
+  <data name="CorrespondentCleanup.History" xml:space="preserve"><value>Letzte Zusammenführungen</value></data>
+  <data name="CorrespondentCleanup.NoHistory" xml:space="preserve"><value>Noch keine Zusammenführungen aufgezeichnet.</value></data>
+  <data name="CorrespondentCleanup.HistorySummary" xml:space="preserve"><value>{0} Identitäten, {1} Dokumente</value></data>
+  <data name="CorrespondentCleanup.Undo" xml:space="preserve"><value>Rückgängig</value></data>
+  <data name="CorrespondentCleanup.Undone" xml:space="preserve"><value>Rückgängig gemacht</value></data>
+  <data name="CorrespondentCleanup.Strength.Strong" xml:space="preserve"><value>Starker Formatabgleich</value></data>
+  <data name="CorrespondentCleanup.Strength.Possible" xml:space="preserve"><value>Mögliche Identitätsübereinstimmung</value></data>
+  <data name="CorrespondentCleanup.Reason.Formatting" xml:space="preserve"><value>Die normalisierten Namen unterscheiden sich nur in der Formatierung.</value></data>
+  <data name="CorrespondentCleanup.Reason.Alias" xml:space="preserve"><value>Ein bereits bestätigter Alias entspricht dem normalisierten Namen.</value></data>
+  <data name="CorrespondentCleanup.Reason.LegalSuffix" xml:space="preserve"><value>Die Namen stimmen ohne übliche Rechtsformzusätze überein.</value></data>
+  <data name="CorrespondentCleanup.Reason.Reordered" xml:space="preserve"><value>Die gleichen Namensteile stehen in anderer Reihenfolge.</value></data>
+  <data name="CorrespondentCleanup.Reason.Spelling" xml:space="preserve"><value>Die Schreibweise ist ähnlich. Vor dem Zusammenführen sorgfältig prüfen.</value></data>
+  <data name="CorrespondentCleanup.Confirmed" xml:space="preserve"><value>Korrespondenten zusammengeführt. Die bisherigen Namen bleiben als Aliase erhalten.</value></data>
+  <data name="CorrespondentCleanup.Renamed" xml:space="preserve"><value>Korrespondent umbenannt und der bisherige Name als Alias behalten.</value></data>
+  <data name="CorrespondentCleanup.KeptSeparate" xml:space="preserve"><value>Kenny merkt sich, dass diese Korrespondenten verschieden sind.</value></data>
+  <data name="CorrespondentCleanup.ResetDone" xml:space="preserve"><value>Die Getrennt-Entscheidung wurde zurückgesetzt.</value></data>
+  <data name="CorrespondentCleanup.Undid" xml:space="preserve"><value>Die Zusammenführung wurde rückgängig gemacht.</value></data>
+  <data name="CorrespondentCleanup.Conflict" xml:space="preserve"><value>Eine spätere Korrespondenten- oder Dokumentänderung steht entgegen. Es wurde nichts geändert.</value></data>
+  <data name="CorrespondentSuggestion.Heading" xml:space="preserve"><value>Vielleicht ein vorhandener Korrespondent</value></data>
+  <data name="CorrespondentSuggestion.Reason" xml:space="preserve"><value>Ähnliche Schreibweise oder Namensvariante</value></data>
+  <data name="CorrespondentSuggestion.UseExisting" xml:space="preserve"><value>Verwenden und Alias merken</value></data>
+  <data name="CorrespondentSuggestion.RenameExisting" xml:space="preserve"><value>Vorhandenen umbenennen</value></data>
+  <data name="CorrespondentSuggestion.KeepNew" xml:space="preserve"><value>Mit dieser Schreibweise fortfahren</value></data>
   <data name="Maintenance.PartialReportHint" xml:space="preserve"><value>Keine späteren Einträge wurden angewendet. Prüfe vor dem Fortfahren einen teilweise vorhandenen Änderungsbericht.</value></data>
   <data name="Maintenance.PreviewUnavailable" xml:space="preserve"><value>Mindestens ein vorgeschautes Dokument ist nicht mehr verfügbar. Es wurde nichts korrigiert.</value></data>
   <data name="Maintenance.Command.NotFound" xml:space="preserve"><value>Die Sitzung oder eines ihrer vorgeschauten Dokumente ist nicht mehr verfügbar.</value></data>

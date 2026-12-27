@@ -17,8 +17,17 @@ public sealed class DoneJobBackfill(
     JobStore jobs,
     JobFolders folders,
     DocumentWriter writer,
-    ArchiveContextProvider contexts)
+    ArchiveContextProvider contexts,
+    CorrespondentResolutionService correspondents)
 {
+    public DoneJobBackfill(
+        IDbContextFactory<KennyDb> databases,
+        JobStore jobs,
+        JobFolders folders,
+        DocumentWriter writer,
+        ArchiveContextProvider contexts)
+        : this(databases, jobs, folders, writer, contexts, new CorrespondentResolutionService(databases)) { }
+
     static readonly JsonSerializerOptions Json = new();
 
     /// <summary>Files every Done job once and reports only IDs, artifact names and missing field names.</summary>
@@ -102,6 +111,10 @@ public sealed class DoneJobBackfill(
                 JobIds = [job.Id],
             };
             var documentId = await writer.FileAsync(filing, cancellationToken).ConfigureAwait(false);
+            if (metadata.Correspondent is { } resolution)
+                await correspondents.RememberPendingAsync(
+                    resolution, "backfill", job.Id, documentId, draft.CorrespondentKeepSeparate,
+                    cancellationToken).ConfigureAwait(false);
             return Entry(job.Id, DoneJobBackfillReport.FilingOutcome.Filed, documentId, issues);
         }
         finally
@@ -294,17 +307,13 @@ public sealed class DoneJobBackfill(
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         int? correspondentId = null;
+        CorrespondentResolution? correspondentResolution = null;
         if (correspondent.Length > 0)
         {
-            var target = await db.Set<Correspondent>().SingleOrDefaultAsync(item => item.Name == correspondent, cancellationToken)
-                .ConfigureAwait(false);
-            if (target is null)
-            {
-                target = new Correspondent { Name = correspondent };
-                db.Add(target);
-            }
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            correspondentId = target.Id;
+            correspondentResolution = await correspondents.ResolveAsync(
+                correspondent, cancellationToken, create: true, keepSeparate: true).ConfigureAwait(false);
+            correspondentId = correspondentResolution.CorrespondentId
+                ?? throw new InvalidOperationException("A backfilled correspondent name did not resolve to an identity.");
         }
 
         int? typeId = null;
@@ -378,7 +387,8 @@ public sealed class DoneJobBackfill(
             return null;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return new(date, correspondentId, typeId, existingTags.Select(tag => tag.Id).ToList(), values);
+        return new(date, correspondentId, typeId, existingTags.Select(tag => tag.Id).ToList(), values,
+            correspondentResolution);
     }
 
     static bool TryMapField(DocumentField definition, string value, out DocumentFiling.Field mapped)
@@ -435,5 +445,5 @@ public sealed class DoneJobBackfill(
     sealed record AssetInput(DocumentAssetKind Kind, string MediaType, string Path,
         IReadOnlyList<DocumentFiling.AssetPage> Pages);
     sealed record Metadata(DateOnly? Date, int? CorrespondentId, int? TypeId, IReadOnlyList<int> TagIds,
-        IReadOnlyList<DocumentFiling.Field> Fields);
+        IReadOnlyList<DocumentFiling.Field> Fields, CorrespondentResolution? Correspondent);
 }

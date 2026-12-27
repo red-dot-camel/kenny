@@ -12,8 +12,16 @@ public sealed class PaperlessImporter(
     IDbContextFactory<KennyDb> databases,
     DocumentWriter writer,
     TimeProvider time,
+    CorrespondentResolutionService correspondents,
     IPaperlessImportEnricher? enricher = null)
 {
+    public PaperlessImporter(
+        IDbContextFactory<KennyDb> databases,
+        DocumentWriter writer,
+        TimeProvider time,
+        IPaperlessImportEnricher? enricher = null)
+        : this(databases, writer, time, new CorrespondentResolutionService(databases), enricher) { }
+
     readonly PaperlessImportStore _store = new(databases, time);
 
     /// <summary>Prepares or reopens the stable job for this source namespace and exact P2 plan.</summary>
@@ -205,7 +213,7 @@ public sealed class PaperlessImporter(
                     var aiVocabulary = await ResolveAiVocabularyAsync(
                         enrichment.UseAiCorrespondent ? enrichment.Correspondent : null,
                         enrichment.UseAiDocumentType ? enrichment.DocumentType : null,
-                        cancellationToken).ConfigureAwait(false);
+                        entry.Source.ItemId, cancellationToken).ConfigureAwait(false);
                     if (enrichment.UseAiCorrespondent)
                         correspondentId = aiVocabulary.CorrespondentId;
                     if (enrichment.UseAiDocumentType)
@@ -292,8 +300,9 @@ public sealed class PaperlessImporter(
             var id = entry.Kind switch
             {
                 PaperlessImportReport.SourceKind.Correspondent =>
-                    await GetOrAddAsync(db, db.Set<Correspondent>(), entry.Name, c => c.Name, c => c.Id, () =>
-                        new Correspondent { Name = entry.Name }, cancellationToken),
+                    await ResolveImportedCorrespondentAsync(
+                        entry.Name, entry.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), cancellationToken)
+                        .ConfigureAwait(false),
                 PaperlessImportReport.SourceKind.DocumentType =>
                     await GetOrAddAsync(db, db.Set<DocumentType>(), entry.Name, t => t.Name, t => t.Id, () =>
                         new DocumentType { Name = entry.Name }, cancellationToken),
@@ -344,17 +353,31 @@ public sealed class PaperlessImporter(
     }
 
     async Task<(int? CorrespondentId, int? TypeId)> ResolveAiVocabularyAsync(
-        string? correspondent, string? type, CancellationToken cancellationToken)
+        string? correspondent, string? type, string sourceItemId, CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
-        var correspondentId = correspondent is null ? (int?)null : await GetOrAddAsync(
-            db, db.Set<Correspondent>(), correspondent, row => row.Name, row => row.Id,
-            () => new Correspondent { Name = correspondent }, cancellationToken);
+        var correspondentId = correspondent is null
+            ? (int?)null
+            : await ResolveImportedCorrespondentAsync(correspondent, sourceItemId, cancellationToken)
+                .ConfigureAwait(false);
         var typeId = type is null ? (int?)null : await GetOrAddAsync(
             db, db.Set<DocumentType>(), type, row => row.Name, row => row.Id,
             () => new DocumentType { Name = type }, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         return (correspondentId, typeId);
+    }
+
+    async Task<int> ResolveImportedCorrespondentAsync(
+        string name, string sourceItemId, CancellationToken cancellationToken)
+    {
+        var resolution = await correspondents.ResolveAsync(
+            name, cancellationToken, create: true, keepSeparate: true).ConfigureAwait(false);
+        if (resolution.CorrespondentId is not int id)
+            throw new InvalidOperationException("An imported correspondent name did not resolve to an identity.");
+        await correspondents.RememberPendingAsync(
+            resolution, "paperless-import", sourceItemId, documentId: null, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return id;
     }
 
     static DocumentFiling Filing(PaperlessImportJob job, PaperlessImportPlan.DocumentEntry entry,

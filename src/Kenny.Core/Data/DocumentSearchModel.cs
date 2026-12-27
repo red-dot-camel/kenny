@@ -27,6 +27,7 @@ internal static class DocumentSearchModel
         ConfigureVector(model.Entity<DocumentFieldValue>(), Vector, "kenny_search_vector(text)", indexed: true);
         // A household has few names, so these are matched when searching and a rename needs no reindexing.
         ConfigureVector(model.Entity<Correspondent>(), Vector, "kenny_search_vector(name)", indexed: false);
+        ConfigureVector(model.Entity<CorrespondentAlias>(), Vector, "kenny_search_vector(name)", indexed: false);
         ConfigureVector(model.Entity<DocumentType>(), Vector, "kenny_search_vector(name)", indexed: false);
         ConfigureVector(model.Entity<DocumentTag>(), Vector, "kenny_search_vector(name)", indexed: false);
         ConfigureVector(model.Entity<Job>(), Vector, "kenny_search_vector(original_file_name)", indexed: false);

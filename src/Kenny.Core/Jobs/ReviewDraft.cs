@@ -20,6 +20,7 @@ public sealed class ReviewDraft
     public string Date { get; set; } = "";
 
     public string Correspondent { get; set; } = "";
+    public bool CorrespondentKeepSeparate { get; set; }
     public string DocumentType { get; set; } = "";
     public List<string> Tags { get; init; } = [];
 
