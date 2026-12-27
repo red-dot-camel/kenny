@@ -5,7 +5,7 @@ summary: Kennys Vorschläge zum Aufräumen des Archivs Schritt für Schritt abar
 keywords: aufräumen, duplikate, korrespondenten, fehlendes feld, schwache texterkennung, sitzung, vorschläge, korrigieren
 ---
 
-Mit der Zeit sammeln sich in einem Archiv kleine Unstimmigkeiten. Die *Wartung* findet sie und lässt dich sie in kleinen Sitzungen beheben.
+Bei aktivierter KI findest du unter *Recherche → Archivvorschläge prüfen* Unstimmigkeiten in abgelegten Dokumenten und kannst sie in kleinen Sitzungen beheben.
 
 ## So läuft eine Sitzung
 
@@ -22,6 +22,14 @@ Mit *Sitzung stoppen* kannst du jederzeit aufhören und später weitermachen; fr
 - **Uneinheitliche Korrespondenten:** Derselbe Absender ist unterschiedlich geschrieben.
 - **Fehlendes typisiertes Feld:** Ein Feld, das ähnliche Dokumente haben, etwa ein Betrag.
 - **Schwache Texterkennung:** Der erkannte Text einer Seite ist größtenteils unlesbar.
+
+## Korrespondenten bereinigen
+
+Administratoren können *Korrespondenten bereinigen* unabhängig von einer normalen Wartungssitzung öffnen. Kenny zeigt jeweils ein mögliches Duplikatpaar, die Dokumentzahlen, eine Vorschau und den Grund des Vorschlags. Ähnliche Schreibweise ist nur ein Vorschlag: Zusammenführungen erfolgen nie automatisch.
+
+Identitäten auswählen, die kanonische Identität bestimmen und den Anzeigenamen bearbeiten. Beim Bestätigen werden die ausgewählten Dokumente in einem Vorgang neu zugeordnet; alle bisherigen Schreibweisen bleiben als durchsuchbare Aliase erhalten. *Getrennt halten* wird gemerkt, *Überspringen* verlässt nur den aktuellen Vorschlag. Letzte Zusammenführungen können rückgängig gemacht werden, sofern sich danach weder Korrespondent noch betroffene Dokumente geändert haben.
+
+Im manuellen Bereich nach Namen oder Alias suchen, beliebige Identitäten auswählen, einen einzelnen Korrespondenten umbenennen oder mehrere zusammenführen. Eine Getrennt-Entscheidung kann zurückgesetzt werden, damit das Paar wieder vorgeschlagen wird.
 
 ## Gut zu wissen
 

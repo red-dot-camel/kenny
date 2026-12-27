@@ -51,7 +51,11 @@ internal static class SyntheticArchive
             .SetProperty(x => x.LastPreset, "simplex").SetProperty(x => x.DailySpendFloorDate, new DateOnly(2024, 2, 29))
             .SetProperty(x => x.Disabled, x => x.Id == other.Id), Ct);
 
-        var correspondent = new Correspondent { Name = "Überlandwerk \"Nord\" & Söhne" };
+        var correspondent = new Correspondent
+        {
+            Name = "Überlandwerk \"Nord\" & Söhne",
+            NormalizedName = CorrespondentNames.Normalize("Überlandwerk \"Nord\" & Söhne"),
+        };
         var insured = new DocumentTag
         {
             Name = "Haushalt/Straße",
@@ -63,6 +67,15 @@ internal static class SyntheticArchive
             Subjects = { new() { Position = 0, Name = "Haus", Terms = ["Hauptstraße 1", "Hauptstr."] }, new() { Position = 1, Name = "Garten", Terms = [] } },
         };
         db.AddRange(correspondent, insured);
+        await db.SaveChangesAsync(Ct);
+        var retiredCorrespondent = new Correspondent
+        {
+            Name = "Überlandwerk Nord",
+            NormalizedName = CorrespondentNames.Normalize("Überlandwerk Nord"),
+            Revision = 2,
+            MergedIntoId = correspondent.Id,
+        };
+        db.Add(retiredCorrespondent);
         await db.SaveChangesAsync(Ct);
         // Gaps in the numbers must survive, because saved filters and corrections refer to them.
         var number = new DocumentField { Name = "Zählerstand", Kind = DocumentFieldKind.WholeNumber };
@@ -154,6 +167,70 @@ internal static class SyntheticArchive
             Embedding(Letter, null, null, "metadata", 1, 0.5f), Embedding(Letter, letter.Pages[0].Id, PageTextEngine.Tesseract, $"page/{letter.Pages[0].Id:N}/Tesseract", 1, 0.75f),
             Embedding(Bare, null, null, "metadata", 1, 0.1f));
         db.Add(new DeletedDocumentSource { Id = Id(20), Source = "paperless:development", SourceItemId = "99", SourcePart = 1, DeletedAt = s_time });
+        var consolidation = new CorrespondentConsolidation
+        {
+            Id = Id(30),
+            CanonicalId = correspondent.Id,
+            CanonicalNameBefore = "Überlandwerk Nord",
+            CanonicalNormalizedNameBefore = CorrespondentNames.Normalize("Überlandwerk Nord"),
+            CanonicalNameAfter = correspondent.Name,
+            CanonicalRevisionAfter = correspondent.Revision,
+            CreatedById = owner,
+            Created = s_time,
+            Undone = s_time.AddHours(1),
+            UndoneById = other.Id,
+        };
+        consolidation.Members.Add(new()
+        {
+            ConsolidationId = consolidation.Id,
+            CorrespondentId = retiredCorrespondent.Id,
+            NameBefore = retiredCorrespondent.Name,
+            NormalizedNameBefore = retiredCorrespondent.NormalizedName,
+            RevisionBefore = 1,
+        });
+        consolidation.Documents.Add(new()
+        {
+            ConsolidationId = consolidation.Id,
+            DocumentId = Invoice,
+            CorrespondentIdBefore = retiredCorrespondent.Id,
+            RevisionAfter = invoice.Revision,
+        });
+        db.CorrespondentConsolidations.Add(consolidation);
+        db.Set<CorrespondentAlias>().AddRange(
+            new()
+            {
+                CorrespondentId = retiredCorrespondent.Id,
+                Name = retiredCorrespondent.Name,
+                NormalizedName = retiredCorrespondent.NormalizedName,
+                Created = s_time,
+                ConsolidationId = consolidation.Id,
+            },
+            new()
+            {
+                CorrespondentId = correspondent.Id,
+                Name = "Überlandwerk Nord & Söhne",
+                NormalizedName = CorrespondentNames.Normalize("Überlandwerk Nord & Söhne"),
+                Created = s_time,
+            });
+        db.Set<CorrespondentMatchExclusion>().Add(new()
+        {
+            LeftCorrespondentId = correspondent.Id,
+            RightCorrespondentId = retiredCorrespondent.Id,
+            Created = s_time,
+        });
+        db.CorrespondentPendingMatches.Add(new()
+        {
+            CorrespondentId = retiredCorrespondent.Id,
+            InputName = retiredCorrespondent.Name,
+            NormalizedName = retiredCorrespondent.NormalizedName,
+            CandidateIds = [correspondent.Id],
+            Source = "synthetic-import",
+            SourceItemId = "30",
+            DocumentId = Invoice,
+            State = CorrespondentPendingMatchState.Confirmed,
+            Created = s_time,
+            Resolved = s_time,
+        });
         db.Add(new CorrectionRule { Id = Id(21), OwnerId = owner, HouseholdVisible = true, Target = CorrectionRuleTarget.CustomField, TargetName = money.Name, Match = "EUR1", Replacement = "EUR2", Reason = "Tippfehler", CreatedAt = s_time });
         SeedHistory(db, owner);
         db.ResearchWorkspaces.Add(new()

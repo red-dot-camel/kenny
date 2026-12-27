@@ -53,8 +53,9 @@ Kenny       Home       Inbox       Research       History       Account
 Inbox       2 processing    5 ready for review    1 needs attention
 ```
 
-The primary navigation is Home, Inbox, Research and History. The account menu
-holds settings, usage and costs, maintenance and sign-out. The three workflows
+The primary navigation is Home, Inbox and Research, followed by Filing history and Trash icons.
+The account menu holds My account, Settings, Help center and Sign out. Research offers
+archive suggestions, and Settings contains AI usage and limits. The three workflows
 remain useful ways to organise the product, not navigation labels.
 Correspondents, tags, custom fields, scanners and models appear where they help
 accomplish a task.

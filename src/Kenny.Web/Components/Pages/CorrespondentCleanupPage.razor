@@ -1,0 +1,408 @@
+@page "/maintenance/correspondents"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = KennyClaims.AdminRole)]
+@inject CorrespondentDuplicateService Duplicates
+@inject CorrespondentConsolidationService Consolidations
+
+<PageTitle>@Text["CorrespondentCleanup.Title"] – Kenny</PageTitle>
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <p class="mb-2 text-sm"><a href="maintenance">← @Text["CorrespondentCleanup.Back"]</a></p>
+        <h1>@Text["CorrespondentCleanup.Heading"]</h1>
+        <p class="muted mt-1 max-w-2xl">@Text["CorrespondentCleanup.Intro"]</p>
+    </div>
+    <button class="btn" disabled="@_busy" @onclick="LoadAsync">@Text["CorrespondentCleanup.Refresh"]</button>
+</div>
+
+@if (!_loaded)
+{
+    <p class="muted mt-8 flex items-center gap-2" role="status"><span class="spinner"></span> @Text["Maintenance.Loading"]</p>
+}
+else
+{
+    @if (_message is { } message)
+    {
+        <p class="alert mt-6 @(_problem ? "alert-problem" : "alert-info")" role="@(_problem ? "alert" : "status")">@message</p>
+    }
+
+    <section class="mt-7 grid gap-4 sm:grid-cols-3" aria-label="@Text["Maintenance.SessionProgress"]">
+        <div class="card"><p class="muted text-sm">@Text["CorrespondentCleanup.Remaining"]</p><p class="mt-1 text-2xl font-bold">@_groups.Count</p></div>
+        <div class="card"><p class="muted text-sm">@Text["CorrespondentCleanup.Completed"]</p><p class="mt-1 text-2xl font-bold">@_completed</p></div>
+        <div class="card"><p class="muted text-sm">@Text["CorrespondentCleanup.AffectedDocuments"]</p><p class="mt-1 text-2xl font-bold">@_selected.Sum(id => _items.GetValueOrDefault(id)?.DocumentCount ?? 0)</p></div>
+    </section>
+
+    <div class="mt-8 grid items-start gap-7 xl:grid-cols-[minmax(20rem,0.9fr)_minmax(0,1.4fr)]">
+        <section class="card" aria-labelledby="manual-correspondents">
+            <h2 id="manual-correspondents">@Text["CorrespondentCleanup.Manual"]</h2>
+            <p class="muted mt-1 text-sm">@Text["CorrespondentCleanup.ManualHint"]</p>
+            <label class="label mt-4 block font-medium" for="correspondent-cleanup-search">@Text["CorrespondentCleanup.Search"]</label>
+            <input id="correspondent-cleanup-search" class="input w-full" type="search" @bind="_search" @bind:event="oninput"
+                   placeholder="@Text["Research.FindCorrespondent"]" />
+            <ul class="mt-3 max-h-96 space-y-2 overflow-auto">
+                @foreach (var item in FilteredItems)
+                {
+                    <li>
+                        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-cream-200 p-3 hover:bg-cream-50">
+                            <input type="checkbox" checked="@_selected.Contains(item.Id)" @onchange="() => Toggle(item)" />
+                            <span class="min-w-0">
+                                <span class="block font-semibold">@item.Name</span>
+                                <span class="muted text-sm">@Text.Format("CorrespondentCleanup.DocumentCount", item.DocumentCount)</span>
+                                @if (item.Aliases.Count > 0)
+                                {
+                                    <span class="muted mt-1 block truncate text-xs">@string.Join(" · ", item.Aliases)</span>
+                                }
+                            </span>
+                        </label>
+                    </li>
+                }
+            </ul>
+            @if (_selected.Count == 1)
+            {
+                <label class="label mt-4 block font-medium" for="single-rename">@Text["CorrespondentCleanup.CanonicalName"]</label>
+                <div class="flex gap-2">
+                    <input id="single-rename" class="input min-w-0 flex-1" @bind="_canonicalName" />
+                    <button class="btn" disabled="@_busy" @onclick="RenameAsync">@Text["CorrespondentCleanup.Rename"]</button>
+                </div>
+            }
+            @if (_selected.Count >= 2)
+            {
+                <div class="mt-5">
+                    <p class="font-semibold">@Text["CorrespondentCleanup.ChooseCanonical"]</p>
+                    <div class="mt-2 space-y-2">
+                        @foreach (var id in _selected.Order())
+                        {
+                            var item = _items[id];
+                            <label class="flex cursor-pointer items-center gap-2 text-sm">
+                                <input type="radio" name="canonical" checked="@(_canonicalId == id)" @onchange="() => ChooseCanonical(id)" />
+                                <span>@item.Name</span>
+                            </label>
+                        }
+                    </div>
+                    <label class="label mt-3 block font-medium" for="manual-canonical-name">@Text["CorrespondentCleanup.CanonicalName"]</label>
+                    <input id="manual-canonical-name" class="input w-full" @bind="_canonicalName" />
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <button class="btn btn-primary" disabled="@_busy" @onclick="MergeAsync">@Text["CorrespondentCleanup.Confirm"]</button>
+                        <button class="btn" disabled="@_busy" @onclick="KeepSeparateAsync">@Text["Maintenance.KeepSeparate"]</button>
+                        <button class="btn" disabled="@_busy" @onclick="ResetExclusionAsync">@Text["CorrespondentCleanup.Reset"]</button>
+                    </div>
+                </div>
+            }
+        </section>
+
+        <section aria-labelledby="suggestions">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h2 id="suggestions">@Text["CorrespondentCleanup.Suggestions"]</h2>
+                    <p class="muted mt-1 text-sm">@Text["CorrespondentCleanup.SuggestionHint"]</p>
+                </div>
+                <span class="badge">@Text.Format("CorrespondentCleanup.RemainingCount", _groups.Count)</span>
+            </div>
+
+            @if (Current is not { } current)
+            {
+                <div class="card">
+                    <h3>@Text["Maintenance.NoSuggestions"]</h3>
+                    <p class="muted mt-2">@Text["CorrespondentCleanup.NoSuggestionsHint"]</p>
+                </div>
+            }
+            else
+            {
+                <div class="card md:p-7">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-semibold text-lagoon-700">@Text.Format("Maintenance.SuggestionPosition", _index + 1, _groups.Count)</p>
+                            <h3 class="mt-1">@current.First.Name · @current.Second.Name</h3>
+                        </div>
+                        <span class="badge">@Strength(current.Strength)</span>
+                    </div>
+                    <p class="alert alert-info mt-4 text-sm">@Reason(current.Reason)</p>
+                    <div class="mt-5 grid gap-3 sm:grid-cols-2">
+                        @foreach (var member in new[] { current.First, current.Second })
+                        {
+                            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-cream-200 p-4 @(_canonicalId == member.CorrespondentId ? "ring-2 ring-lagoon-400" : "")">
+                                <input type="checkbox" checked="@_selected.Contains(member.CorrespondentId)"
+                                       @onchange="() => ToggleId(member.CorrespondentId)" />
+                                <span class="min-w-0">
+                                    <span class="block font-semibold">@member.Name</span>
+                                    <span class="muted block text-sm">@Text.Format("CorrespondentCleanup.DocumentCount", member.DocumentCount)</span>
+                                    @if (member.Aliases.Count > 0)
+                                    {
+                                        <span class="muted mt-2 block text-xs">@string.Join(" · ", member.Aliases)</span>
+                                    }
+                                    <button type="button" class="mt-2 cursor-pointer text-sm font-semibold text-lagoon-700"
+                                            @onclick="() => ChooseCanonical(member.CorrespondentId)">@Text["CorrespondentCleanup.UseCanonical"]</button>
+                                </span>
+                            </label>
+                        }
+                    </div>
+
+                    <label class="label mt-5 block font-medium" for="suggested-canonical-name">@Text["CorrespondentCleanup.CanonicalName"]</label>
+                    <input id="suggested-canonical-name" class="input w-full" @bind="_canonicalName" />
+
+                    <p class="mt-5 font-semibold">@Text.Format(
+                        "CorrespondentCleanup.AffectedCount", _selected.Sum(id => _items.GetValueOrDefault(id)?.DocumentCount ?? 0))</p>
+                    <ul class="mt-2 space-y-2 text-sm">
+                        @foreach (var document in _previews)
+                        {
+                            <li class="flex flex-wrap justify-between gap-2 rounded-lg bg-cream-50 px-3 py-2">
+                                <a href="archive/@document.Id" target="_blank" rel="noopener">@document.Title ↗</a>
+                                <span class="muted">@document.DocumentDate</span>
+                            </li>
+                        }
+                    </ul>
+
+                    <div class="mt-6 flex flex-wrap gap-3">
+                        <button class="btn btn-primary" disabled="@(_busy || _selected.Count < 2)" @onclick="MergeAsync">@Text["CorrespondentCleanup.Confirm"]</button>
+                        <button class="btn" disabled="@_busy" @onclick="SkipAsync">@Text["Maintenance.Skip"]</button>
+                        <button class="btn" disabled="@_busy" @onclick="KeepSeparateAsync">@Text["Maintenance.KeepSeparate"]</button>
+                    </div>
+                </div>
+            }
+
+            <div class="card mt-5">
+                <h3>@Text["CorrespondentCleanup.History"]</h3>
+                @if (_history.Count == 0)
+                {
+                    <p class="muted mt-2 text-sm">@Text["CorrespondentCleanup.NoHistory"]</p>
+                }
+                else
+                {
+                    <ul class="mt-3 space-y-2">
+                        @foreach (var consolidation in _history)
+                        {
+                            <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-cream-50 px-3 py-2 text-sm">
+                                <span>
+                                    <strong>@consolidation.CanonicalName</strong>
+                                    · @Text.Format("CorrespondentCleanup.HistorySummary", consolidation.MemberCount, consolidation.DocumentCount)
+                                </span>
+                                @if (consolidation.Undone is null)
+                                {
+                                    <button class="btn btn-small" disabled="@_busy" @onclick="() => UndoAsync(consolidation.Id)">@Text["CorrespondentCleanup.Undo"]</button>
+                                }
+                                else
+                                {
+                                    <span class="badge">@Text["CorrespondentCleanup.Undone"]</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    [CascadingParameter] Task<AuthenticationState>? Authentication { get; set; }
+
+    readonly HashSet<int> _selected = [];
+    readonly Dictionary<int, CorrespondentManagementItem> _items = [];
+    List<CorrespondentDuplicateGroup> _groups = [];
+    IReadOnlyList<CorrespondentDocumentPreview> _previews = [];
+    IReadOnlyList<CorrespondentConsolidationHistory> _history = [];
+    string _search = "";
+    string _canonicalName = "";
+    int? _canonicalId;
+    int _index;
+    int _completed;
+    bool _loaded;
+    bool _busy;
+    bool _problem;
+    string? _message;
+
+    CorrespondentDuplicateGroup? Current => _groups.Count == 0 ? null : _groups[Math.Clamp(_index, 0, _groups.Count - 1)];
+    IEnumerable<CorrespondentManagementItem> FilteredItems => _items.Values
+        .Where(item => string.IsNullOrWhiteSpace(_search) || item.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || item.Aliases.Any(alias => alias.Contains(_search, StringComparison.OrdinalIgnoreCase)))
+        .OrderBy(item => item.Name, StringComparer.Ordinal).Take(100);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    async Task LoadAsync()
+    {
+        _busy = true;
+        try
+        {
+            var caller = await CallerAsync();
+            var items = await Duplicates.ListAsync(caller, CancellationToken.None);
+            _items.Clear();
+            foreach (var item in items)
+                _items[item.Id] = item;
+            _groups = [.. await Duplicates.GetAsync(caller, CancellationToken.None)];
+            _history = await Consolidations.HistoryAsync(caller, CancellationToken.None);
+            _completed = _history.Count(item => item.Undone is null);
+            _loaded = true;
+            await ShowCurrentAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    async Task ShowCurrentAsync()
+    {
+        _selected.Clear();
+        _previews = [];
+        if (Current is not { } current)
+        {
+            _canonicalId = null;
+            _canonicalName = "";
+            return;
+        }
+        _selected.Add(current.First.CorrespondentId);
+        _selected.Add(current.Second.CorrespondentId);
+        ChooseCanonical(current.Strength == CorrespondentMatchStrength.Strong
+            ? current.First.CorrespondentId : current.First.CorrespondentId);
+        _previews = await Duplicates.PreviewAsync(_selected, await CallerAsync(), CancellationToken.None);
+    }
+
+    async Task MergeAsync()
+    {
+        if (_canonicalId is not int canonical || _selected.Count < 2)
+            return;
+        _busy = true;
+        try
+        {
+            var result = await Consolidations.MergeAsync(canonical, [.. _selected], _canonicalName, await CallerAsync(), CancellationToken.None);
+            if (Show(result, "CorrespondentCleanup.Confirmed"))
+            {
+                _completed++;
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    async Task RenameAsync()
+    {
+        if (_selected.Count != 1)
+            return;
+        _busy = true;
+        try
+        {
+            var result = await Consolidations.RenameAsync(_selected.First(), _canonicalName, await CallerAsync(), CancellationToken.None);
+            if (Show(result, "CorrespondentCleanup.Renamed"))
+                await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    async Task KeepSeparateAsync()
+    {
+        if (_selected.Count < 2)
+            return;
+        var ids = _selected.Order().ToArray();
+        _busy = true;
+        try
+        {
+            var result = await Consolidations.ExcludeAsync(ids[0], ids[1], await CallerAsync(), CancellationToken.None);
+            if (Show(result, "CorrespondentCleanup.KeptSeparate"))
+                await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    async Task ResetExclusionAsync()
+    {
+        if (_selected.Count < 2)
+            return;
+        var ids = _selected.Order().ToArray();
+        var result = await Consolidations.ResetExclusionAsync(ids[0], ids[1], await CallerAsync(), CancellationToken.None);
+        if (Show(result, "CorrespondentCleanup.ResetDone"))
+            await LoadAsync();
+    }
+
+    async Task UndoAsync(Guid id)
+    {
+        _busy = true;
+        try
+        {
+            var result = await Consolidations.UndoAsync(id, await CallerAsync(), CancellationToken.None);
+            if (Show(result, "CorrespondentCleanup.Undid"))
+                await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    async Task SkipAsync()
+    {
+        if (_groups.Count > 0)
+            _groups.RemoveAt(Math.Clamp(_index, 0, _groups.Count - 1));
+        _index = Math.Min(_index, Math.Max(0, _groups.Count - 1));
+        await ShowCurrentAsync();
+    }
+
+    void Toggle(CorrespondentManagementItem item)
+    {
+        ToggleId(item.Id);
+        if (_selected.Count == 1)
+            ChooseCanonical(item.Id);
+    }
+
+    async void ToggleId(int id)
+    {
+        if (!_selected.Remove(id))
+            _selected.Add(id);
+        if (_canonicalId == id && !_selected.Contains(id))
+            _canonicalId = null;
+        _previews = await Duplicates.PreviewAsync(_selected, await CallerAsync(), CancellationToken.None);
+        StateHasChanged();
+    }
+
+    void ChooseCanonical(int id)
+    {
+        if (!_selected.Contains(id))
+            _selected.Add(id);
+        _canonicalId = id;
+        _canonicalName = _items.GetValueOrDefault(id)?.Name ?? (
+            Current?.First.CorrespondentId == id ? Current.First.Name : Current?.Second.Name) ?? "";
+    }
+
+    bool Show(CorrespondentCommandResult result, string success)
+    {
+        _problem = result.Status != CorrespondentCommandStatus.Saved;
+        _message = result.Status switch
+        {
+            CorrespondentCommandStatus.Saved => Text[success],
+            CorrespondentCommandStatus.Conflict => Text["CorrespondentCleanup.Conflict"],
+            CorrespondentCommandStatus.Forbidden or CorrespondentCommandStatus.NotFound => Text["Maintenance.Command.NotFound"],
+            _ => Text["Maintenance.Command.Invalid"],
+        };
+        return !_problem;
+    }
+
+    async Task<SignedInUser?> CallerAsync()
+    {
+        var state = Authentication is null ? null : await Authentication;
+        return state is null ? null : KennyClaims.SignedIn(state.User);
+    }
+
+    string Strength(CorrespondentMatchStrength strength) => strength switch
+    {
+        CorrespondentMatchStrength.Strong => Text["CorrespondentCleanup.Strength.Strong"],
+        _ => Text["CorrespondentCleanup.Strength.Possible"],
+    };
+
+    string Reason(CorrespondentDuplicateReason reason) => reason switch
+    {
+        CorrespondentDuplicateReason.Formatting => Text["CorrespondentCleanup.Reason.Formatting"],
+        CorrespondentDuplicateReason.Alias => Text["CorrespondentCleanup.Reason.Alias"],
+        CorrespondentDuplicateReason.LegalSuffix => Text["CorrespondentCleanup.Reason.LegalSuffix"],
+        CorrespondentDuplicateReason.ReorderedTokens => Text["CorrespondentCleanup.Reason.Reordered"],
+        _ => Text["CorrespondentCleanup.Reason.Spelling"],
+    };
+}

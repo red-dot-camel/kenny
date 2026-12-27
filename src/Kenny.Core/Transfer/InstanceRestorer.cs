@@ -635,6 +635,10 @@ internal sealed partial class InstanceRestorer(
         await CompareAsync<DocumentEmbedding>().ConfigureAwait(false);
         await CompareAsync<Job>().ConfigureAwait(false);
         await CompareAsync<Correspondent>().ConfigureAwait(false);
+        await CompareAsync<CorrespondentAlias>().ConfigureAwait(false);
+        await CompareAsync<CorrespondentMatchExclusion>().ConfigureAwait(false);
+        await CompareAsync<CorrespondentConsolidation>().ConfigureAwait(false);
+        await CompareAsync<CorrespondentPendingMatch>().ConfigureAwait(false);
         await CompareAsync<DocumentTag>().ConfigureAwait(false);
         await CompareAsync<DocumentType>().ConfigureAwait(false);
         await CompareAsync<DocumentField>().ConfigureAwait(false);

@@ -1,3 +1,4 @@
+using AngleSharp.Html.Parser;
 using Kenny.Core.Configuration;
 using Kenny.Core.Settings;
 using Kenny.Tests.Data;
@@ -97,6 +98,13 @@ public sealed class SettingsTests
         Assert.DoesNotContain("Sign-in group", html, StringComparison.Ordinal);
         Assert.Contains("AI limit per day", html, StringComparison.Ordinal);
         Assert.Contains("href=\"settings/about\"", html, StringComparison.Ordinal);
+        var page = await new HtmlParser().ParseDocumentAsync(html, Ct);
+        Assert.Equal(["settings/scanners", "settings/tags", "settings/archive-context"],
+            page.QuerySelectorAll("ul[aria-labelledby='archive-setup'] a").Select(link => link.GetAttribute("href")));
+        Assert.Equal(["settings/accounts", "settings/export-import", "settings/garbage-collection", "settings/dev-support"],
+            page.QuerySelectorAll("ul[aria-labelledby='administration'] a").Select(link => link.GetAttribute("href")));
+        Assert.Single(page.QuerySelectorAll("nav a[href='settings#usage']"));
+        Assert.Single(page.QuerySelectorAll("#usage #daily-limit"));
     }
 
     [Fact]

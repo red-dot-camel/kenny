@@ -180,11 +180,11 @@
   <data name="Navigation.Inbox" xml:space="preserve"><value>Inbox</value></data>
   <data name="Navigation.Research" xml:space="preserve"><value>Research</value></data>
   <data name="Navigation.Trash" xml:space="preserve"><value>Trash</value></data>
-  <data name="Navigation.History" xml:space="preserve"><value>History</value></data>
+  <data name="Navigation.History" xml:space="preserve"><value>Filing history</value></data>
   <data name="Navigation.MyAccount" xml:space="preserve"><value>My account</value></data>
   <data name="Navigation.Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Navigation.UsageCosts" xml:space="preserve"><value>Usage &amp; costs</value></data>
-  <data name="Navigation.Maintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="Navigation.Maintenance" xml:space="preserve"><value>Review archive suggestions</value></data>
   <data name="Navigation.SignOut" xml:space="preserve"><value>Sign out</value></data>
   <data name="Pwa.Install" xml:space="preserve"><value>Install Kenny</value></data>
   <data name="Pwa.InstructionsTitle" xml:space="preserve"><value>Install Kenny</value></data>
@@ -222,7 +222,10 @@
   <data name="Settings.NavLabel" xml:space="preserve"><value>Settings</value></data>
   <data name="Settings.General" xml:space="preserve"><value>General</value></data>
   <data name="Settings.ArchiveContext" xml:space="preserve"><value>Archive context</value></data>
-  <data name="Settings.Accounts" xml:space="preserve"><value>Accounts</value></data>
+  <data name="Settings.Accounts" xml:space="preserve"><value>Manage accounts</value></data>
+  <data name="Settings.ArchiveSetup" xml:space="preserve"><value>Archive setup</value></data>
+  <data name="Settings.Administration" xml:space="preserve"><value>Administration</value></data>
+  <data name="Settings.AiUsage" xml:space="preserve"><value>AI usage &amp; limits</value></data>
   <data name="Settings.About" xml:space="preserve"><value>About</value></data>
   <data name="About.BuildDate" xml:space="preserve"><value>Build date</value></data>
   <data name="About.Commit" xml:space="preserve"><value>Source commit</value></data>
@@ -769,6 +772,8 @@
   <data name="Trash.Succeeded" xml:space="preserve"><value>The selected documents were restored.</value></data>
   <data name="Maintenance.Title" xml:space="preserve"><value>Maintenance</value></data>
   <data name="Maintenance.Heading" xml:space="preserve"><value>Archive maintenance</value></data>
+  <data name="Maintenance.CorrespondentCleanupHint" xml:space="preserve"><value>Consolidate duplicate names while retaining aliases and undo history.</value></data>
+  <data name="Maintenance.CorrespondentCleanupOpen" xml:space="preserve"><value>Review correspondents</value></data>
   <data name="Maintenance.Intro" xml:space="preserve"><value>Preview a ranked snapshot, decide one suggestion at a time, and return later without repeating decisions.</value></data>
   <data name="Maintenance.StopSession" xml:space="preserve"><value>Stop session</value></data>
   <data name="Maintenance.Loading" xml:space="preserve"><value>Loading your session…</value></data>
@@ -805,6 +810,52 @@
   <data name="Maintenance.Skip" xml:space="preserve"><value>Skip</value></data>
   <data name="Maintenance.KeepSeparate" xml:space="preserve"><value>Keep records separate</value></data>
   <data name="Maintenance.ConfirmHint" xml:space="preserve"><value>Confirm writes only the drafts above through D8. Skip and keep separate make no archive changes.</value></data>
+  <data name="CorrespondentCleanup.Title" xml:space="preserve"><value>Clean up correspondents</value></data>
+  <data name="CorrespondentCleanup.Back" xml:space="preserve"><value>Back to maintenance</value></data>
+  <data name="CorrespondentCleanup.Heading" xml:space="preserve"><value>Clean up correspondents</value></data>
+  <data name="CorrespondentCleanup.Intro" xml:space="preserve"><value>Review possible duplicates, choose one display name, and keep confirmed alternatives for future intake.</value></data>
+  <data name="CorrespondentCleanup.Refresh" xml:space="preserve"><value>Check again</value></data>
+  <data name="CorrespondentCleanup.Remaining" xml:space="preserve"><value>Suggestions</value></data>
+  <data name="CorrespondentCleanup.Completed" xml:space="preserve"><value>Consolidated here</value></data>
+  <data name="CorrespondentCleanup.AffectedDocuments" xml:space="preserve"><value>Selected documents</value></data>
+  <data name="CorrespondentCleanup.Manual" xml:space="preserve"><value>Find and merge manually</value></data>
+  <data name="CorrespondentCleanup.ManualHint" xml:space="preserve"><value>Select identities even when Kenny did not suggest a match.</value></data>
+  <data name="CorrespondentCleanup.Search" xml:space="preserve"><value>Search names and aliases</value></data>
+  <data name="CorrespondentCleanup.DocumentCount" xml:space="preserve"><value>{0} documents</value></data>
+  <data name="CorrespondentCleanup.CanonicalName" xml:space="preserve"><value>Canonical display name</value></data>
+  <data name="CorrespondentCleanup.Rename" xml:space="preserve"><value>Rename</value></data>
+  <data name="CorrespondentCleanup.ChooseCanonical" xml:space="preserve"><value>Choose the canonical identity</value></data>
+  <data name="CorrespondentCleanup.Confirm" xml:space="preserve"><value>Confirm consolidation</value></data>
+  <data name="CorrespondentCleanup.Reset" xml:space="preserve"><value>Reset keep-separate decision</value></data>
+  <data name="CorrespondentCleanup.Suggestions" xml:space="preserve"><value>Suggested duplicates</value></data>
+  <data name="CorrespondentCleanup.SuggestionHint" xml:space="preserve"><value>Kenny suggests pairs, but similarity never merges automatically.</value></data>
+  <data name="CorrespondentCleanup.RemainingCount" xml:space="preserve"><value>{0} remaining</value></data>
+  <data name="CorrespondentCleanup.NoSuggestionsHint" xml:space="preserve"><value>No bounded duplicate pairs are available. Use manual search to select identities.</value></data>
+  <data name="CorrespondentCleanup.UseCanonical" xml:space="preserve"><value>Use this identity</value></data>
+  <data name="CorrespondentCleanup.AffectedCount" xml:space="preserve"><value>Document preview ({0})</value></data>
+  <data name="CorrespondentCleanup.History" xml:space="preserve"><value>Recent consolidations</value></data>
+  <data name="CorrespondentCleanup.NoHistory" xml:space="preserve"><value>No consolidations have been recorded.</value></data>
+  <data name="CorrespondentCleanup.HistorySummary" xml:space="preserve"><value>{0} identities, {1} documents</value></data>
+  <data name="CorrespondentCleanup.Undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="CorrespondentCleanup.Undone" xml:space="preserve"><value>Undone</value></data>
+  <data name="CorrespondentCleanup.Strength.Strong" xml:space="preserve"><value>Strong formatting match</value></data>
+  <data name="CorrespondentCleanup.Strength.Possible" xml:space="preserve"><value>Possible identity match</value></data>
+  <data name="CorrespondentCleanup.Reason.Formatting" xml:space="preserve"><value>The normalized names differ only in formatting.</value></data>
+  <data name="CorrespondentCleanup.Reason.Alias" xml:space="preserve"><value>An existing confirmed alias matches the normalized name.</value></data>
+  <data name="CorrespondentCleanup.Reason.LegalSuffix" xml:space="preserve"><value>The names match after common legal company suffixes are ignored.</value></data>
+  <data name="CorrespondentCleanup.Reason.Reordered" xml:space="preserve"><value>The same name tokens occur in a different order.</value></data>
+  <data name="CorrespondentCleanup.Reason.Spelling" xml:space="preserve"><value>The spelling is similar. Review it carefully before merging.</value></data>
+  <data name="CorrespondentCleanup.Confirmed" xml:space="preserve"><value>Correspondents consolidated. The previous names remain aliases.</value></data>
+  <data name="CorrespondentCleanup.Renamed" xml:space="preserve"><value>Correspondent renamed and the previous name retained as an alias.</value></data>
+  <data name="CorrespondentCleanup.KeptSeparate" xml:space="preserve"><value>Kenny will remember that these correspondents are different.</value></data>
+  <data name="CorrespondentCleanup.ResetDone" xml:space="preserve"><value>The keep-separate decision has been reset.</value></data>
+  <data name="CorrespondentCleanup.Undid" xml:space="preserve"><value>The consolidation was undone.</value></data>
+  <data name="CorrespondentCleanup.Conflict" xml:space="preserve"><value>This operation conflicts with a later correspondent or document change. Nothing was changed.</value></data>
+  <data name="CorrespondentSuggestion.Heading" xml:space="preserve"><value>Maybe an existing correspondent</value></data>
+  <data name="CorrespondentSuggestion.Reason" xml:space="preserve"><value>Similar spelling or name variant</value></data>
+  <data name="CorrespondentSuggestion.UseExisting" xml:space="preserve"><value>Use and remember alias</value></data>
+  <data name="CorrespondentSuggestion.RenameExisting" xml:space="preserve"><value>Rename existing</value></data>
+  <data name="CorrespondentSuggestion.KeepNew" xml:space="preserve"><value>Continue with this spelling</value></data>
   <data name="Maintenance.PartialReportHint" xml:space="preserve"><value>No later item was applied. Review any partial changed-record report before continuing.</value></data>
   <data name="Maintenance.PreviewUnavailable" xml:space="preserve"><value>One or more previewed documents are no longer available. No correction was applied.</value></data>
   <data name="Maintenance.Command.NotFound" xml:space="preserve"><value>The session or one of its previewed documents is no longer available.</value></data>
@@ -1056,7 +1107,7 @@
   <data name="RestoreBlockerKind.MaintenanceReviews" xml:space="preserve"><value>Maintenance suggestions: {0}</value></data>
   <data name="RestoreBlockerKind.AiHistory" xml:space="preserve"><value>AI requests: {0}</value></data>
   <data name="RestoreBlockerKind.JobFiles" xml:space="preserve"><value>Files of scans or uploads from this file that are already in Kenny's data folder: {0}</value></data>
-  <data name="Navigation.Help" xml:space="preserve"><value>Help</value></data>
+  <data name="Navigation.Help" xml:space="preserve"><value>Help center</value></data>
   <data name="Help.Title" xml:space="preserve"><value>Help</value></data>
   <data name="Help.Intro" xml:space="preserve"><value>Answers about using Kenny. New here? Start with Getting started.</value></data>
   <data name="Help.SearchLabel" xml:space="preserve"><value>Search help</value></data>

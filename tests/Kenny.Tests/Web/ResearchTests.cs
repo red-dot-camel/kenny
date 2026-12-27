@@ -116,6 +116,7 @@ public sealed class ResearchTests
         Assert.Contains("Synthetic research page", html, StringComparison.Ordinal);
         Assert.Contains("Synthetic tag", html, StringComparison.Ordinal);
         Assert.Contains("Search documents", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"maintenance\">Review archive suggestions</a>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Search and save", html, StringComparison.Ordinal);
         Assert.Contains("Export selection", html, StringComparison.Ordinal);
         Assert.Contains("Download originals", html, StringComparison.Ordinal);

@@ -6,4 +6,5 @@ namespace Kenny.Core.Research;
 public sealed record ResearchFilterOptions(
     IReadOnlyList<DocumentDetails.Label> Correspondents,
     IReadOnlyList<DocumentDetails.Label> Types,
-    IReadOnlyList<DocumentDetails.Label> Tags);
+    IReadOnlyList<DocumentDetails.Label> Tags,
+    IReadOnlyDictionary<int, IReadOnlyList<string>>? CorrespondentAliases = null);

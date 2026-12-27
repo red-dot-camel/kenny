@@ -47,6 +47,7 @@ else
         @Tab(Text["Inbox.Ready"], "inbox/ready", _snapshot.Ready.Count, IsReady)
         @Tab(Text["Inbox.Processing"], "inbox/processing", _snapshot.Working.Count, IsWorking)
         @Tab(Text["Inbox.Attention"], "inbox/attention", _snapshot.Recovery.Count, IsAttention)
+        <a href="inbox/history" class="btn">@Text["Navigation.History"]</a>
     </nav>
 
     @if (IsAll && _snapshot.Ready.Count + _snapshot.Working.Count + _snapshot.Recovery.Count == 0)

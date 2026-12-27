@@ -15,7 +15,8 @@ public sealed class ReviewDocumentFiler(
     JobProcessor processor,
     JobFolders folders,
     ArchiveContextProvider contexts,
-    DocumentWriter writer)
+    DocumentWriter writer,
+    CorrespondentResolutionService correspondents)
 {
     /// <summary>Files the current draft, or recovers the first committed filing for the job's source key.</summary>
     public async Task<FiledReview> FileAsync(
@@ -119,6 +120,10 @@ public sealed class ReviewDocumentFiler(
                 ReviewChecks = evidence,
             };
             var id = await writer.FileAsync(filing, cancellationToken).ConfigureAwait(false);
+            if (vocabulary.Correspondent is { } resolution)
+                await correspondents.RememberPendingAsync(
+                    resolution, "review", job.Id, id, draft.CorrespondentKeepSeparate, cancellationToken)
+                    .ConfigureAwait(false);
             return new(id, reviewer, reviewedAt);
         }
         finally
@@ -154,7 +159,7 @@ public sealed class ReviewDocumentFiler(
         var owner = await db.Accounts.Where(a => a.NormalizedUsername == username).Select(a => (int?)a.Id)
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidDataException($"The owner of job {job.Id} is not in the account list.");
-        var correspondent = await ResolveCorrespondentAsync(db, draft.Correspondent, cancellationToken).ConfigureAwait(false);
+        var correspondent = await ResolveCorrespondentAsync(draft.Correspondent, cancellationToken).ConfigureAwait(false);
         var type = await ResolveTypeAsync(db, draft.DocumentType, cancellationToken).ConfigureAwait(false);
         var tags = new List<int>();
         foreach (var tag in draft.Tags.Select(Text.Clean).Where(t => t.Length > 0).Distinct(StringComparer.Ordinal))
@@ -170,7 +175,7 @@ public sealed class ReviewDocumentFiler(
             var id = await ResolveFieldAsync(db, input.Name, kind, cancellationToken).ConfigureAwait(false);
             fields.Add(ParseField(id, kind, input.Value.Trim()));
         }
-        return new(owner, correspondent, type, tags, fields);
+        return new(owner, correspondent?.CorrespondentId, type, tags, fields, correspondent);
     }
 
     static DocumentFiling.Field ParseField(int id, DocumentFieldKind kind, string value)
@@ -201,14 +206,16 @@ public sealed class ReviewDocumentFiler(
             _ => DocumentFieldKind.Text,
         };
 
-    static async Task<int?> ResolveCorrespondentAsync(KennyDb db, string value, CancellationToken cancellationToken)
+    async Task<CorrespondentResolution?> ResolveCorrespondentAsync(string value, CancellationToken cancellationToken)
     {
         var name = Text.Clean(value);
         if (name.Length == 0)
             return null;
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"INSERT INTO correspondents (name) VALUES ({name}) ON CONFLICT (name) DO NOTHING", cancellationToken);
-        return await db.Set<Correspondent>().Where(c => c.Name == name).Select(c => c.Id).SingleAsync(cancellationToken);
+        var resolution = await correspondents.ResolveAsync(
+            name, cancellationToken, create: true, keepSeparate: true).ConfigureAwait(false);
+        if (resolution.CorrespondentId is null)
+            throw new InvalidOperationException("A reviewed correspondent name did not resolve to an identity.");
+        return resolution;
     }
 
     static async Task<int?> ResolveTypeAsync(KennyDb db, string value, CancellationToken cancellationToken)
@@ -265,7 +272,8 @@ public sealed class ReviewDocumentFiler(
         int? CorrespondentId,
         int? TypeId,
         IReadOnlyList<int> TagIds,
-        IReadOnlyList<DocumentFiling.Field> Fields);
+        IReadOnlyList<DocumentFiling.Field> Fields,
+        CorrespondentResolution? Correspondent);
 
     /// <summary>The committed document and the acceptance values to recover in the job row.</summary>
     public sealed record FiledReview(Guid DocumentId, string ReviewedBy, DateTimeOffset ReviewedAt);
