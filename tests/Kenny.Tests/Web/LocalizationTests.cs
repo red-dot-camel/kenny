@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Kenny.Tests.Web;
 
+[Trait("Area", "ui-copy")]
 public sealed class LocalizationTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;

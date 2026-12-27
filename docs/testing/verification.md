@@ -7,36 +7,40 @@ uses xUnit v3 with Microsoft.Testing.Platform. Run commands from the repository 
 
 ## Choose a check
 
-For a code change, build first, then choose a namespace or class. For example:
+For a code change, build once after editing, then choose a namespace, class or xUnit trait.
+The VS Code default test task prompts for a namespace. Use MTP options directly:
 
 ```bash
 dotnet build
-dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-namespace "Kenny.Tests.Jobs*"
-dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-class Kenny.Tests.Tags.TagCatalogTests
-dotnet format --verify-no-changes
+dotnet test --no-build --project tests/Kenny.Tests/Kenny.Tests.csproj --filter-namespace "Kenny.Tests.Jobs*"
+dotnet test --no-build --project tests/Kenny.Tests/Kenny.Tests.csproj --filter-class Kenny.Tests.Tags.TagCatalogTests
+dotnet test --no-build --project tests/Kenny.Tests/Kenny.Tests.csproj --filter-trait Area=display --minimum-expected-tests 1
+dotnet format --verify-no-changes --no-restore
 ```
 
 Run `Kenny.Tests.Data` for changes to the data model, migrations or database queries. Its tests
 include applying migrations to an empty database, comparing the model with its snapshot,
 UTC round trips, concurrent job updates, startup and schema failures, and the NAS image pin.
-Other namespaces also use PostgreSQL, including the job and web harnesses. For a broader
-development check when warranted, the reduced suite is:
+Other namespaces also use PostgreSQL, including the job and web harnesses. Excluding `Data` is **not**
+a Docker-free check. For help content use `Area=help` (catalog and HTTP checks, including PostgreSQL).
+For changes spanning components, run their integration and regression tests together. Broaden for schema,
+backup/restore and transfer, document processing, access, privacy, AI providers, shared infrastructure,
+dependencies or containers. When the impact is unclear, use the complete mandatory suite:
 
 ```bash
-dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
-  --filter-not-namespace Kenny.Tests.Data \
-  --filter-not-class Kenny.Tests.Live.LiveMistralTests
+dotnet test --no-build --filter-not-trait Run=Manual --fail-skips on
 ```
 
-This is a namespace exclusion, **not** a guarantee of no Docker use. The VS Code task
-*test (fast, no Docker)* uses these filters; *test (namespace)* selects the changed area.
-Run the relevant checks locally before opening a PR; the [pull request gates](../operations/releases.md#pull-request-gates)
-then repeat them on the self-hosted runner, and the same build runs again after a merge to `main`. The CI-only extras reproduce with:
+Run that command on Linux as a non-root user with Docker and OCR/PDF tools available.
+`Run=Manual` marks only live-provider exercises and the reference-archive **writer**, not the
+archive compatibility tests. CI treats other skips (including missing prerequisites) as failures.
+For the release-equivalent build **and image** on `omnombuild`, run `gh workflow run build.yml --ref dev`.
+See the [PR and release gates](../operations/releases.md#pull-request-gates). Other checks:
 
 ```bash
 tools/check-workflows.sh                                   # actionlint in a pinned container
 dotnet format --verify-no-changes --no-restore             # after dotnet build
-python3 -m unittest discover -s tests -p 'test_*.py'       # dev database and release promotion tooling
+python3 -m unittest discover -s tests -p 'test_*.py'       # selector and tooling; Python deps below
 ```
 Report skipped prerequisites rather than counting skipped tests as evidence.
 
@@ -130,7 +134,7 @@ With `~/git/omnom-intelligence` available, regenerate the expected results from 
 
 ```bash
 python3 -I tools/omnom-parity/generate.py
-dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-namespace "Kenny.Tests.Rules*"
+dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj --filter-namespace "Kenny.Tests.Rules*"
 ```
 
 Commit [expected.json](../../tests/Kenny.Tests/Rules/Parity/expected.json) with the case. The fixture
@@ -164,7 +168,7 @@ default tags on English and German letters, and embeddings, hybrid retrieval and
 Select just the relevant case when possible. The whole class is opt-in:
 
 ```bash
-KENNY_LIVE_MISTRAL=1 dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-class Kenny.Tests.Live.LiveMistralTests
+KENNY_LIVE_MISTRAL=1 dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj --filter-class Kenny.Tests.Live.LiveMistralTests
 ```
 
 The default-tag check is the relevant live experiment after changing a default tag.
@@ -177,7 +181,7 @@ endpoint. It sends only three synthetic documents and checks valid required meta
 KENNY_LIVE_OPENAI_COMPATIBLE=1 \
 KENNY_OPENAI_COMPATIBLE_URL=http://localhost:11434/v1/ \
 KENNY_OPENAI_COMPATIBLE_MODEL=local-model \
-dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
+dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj \
   --filter-class Kenny.Tests.Live.LiveOpenAiCompatibleTests
 ```
 

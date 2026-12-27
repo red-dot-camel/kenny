@@ -42,25 +42,15 @@
       "group": "test"
     },
     {
-      "label": "test (fast, no Docker)",
-      "type": "process",
-      "command": "dotnet",
-      "args": [
-        "test", "--project", "${workspaceFolder}/tests/Kenny.Tests/Kenny.Tests.csproj",
-        "--", "--filter-not-namespace", "Kenny.Tests.Data", "--filter-not-class", "Kenny.Tests.Live.LiveMistralTests"
-      ],
-      "problemMatcher": "$msCompile",
-      "group": { "kind": "test", "isDefault": true }
-    },
-    {
       "label": "test (namespace)",
       "type": "process",
       "command": "dotnet",
       "args": [
         "test", "--project", "${workspaceFolder}/tests/Kenny.Tests/Kenny.Tests.csproj",
-        "--", "--filter-namespace", "${input:testNamespace}*"
+        "--minimum-expected-tests", "1", "--filter-namespace", "${input:testNamespace}*"
       ],
-      "problemMatcher": "$msCompile"
+      "problemMatcher": "$msCompile",
+      "group": { "kind": "test", "isDefault": true }
     },
     {
       "label": "format check",

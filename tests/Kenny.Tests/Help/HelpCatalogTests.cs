@@ -3,6 +3,7 @@ using Kenny.Core.Help;
 
 namespace Kenny.Tests.Help;
 
+[Trait("Area", "help")]
 public sealed class HelpCatalogTests
 {
     static readonly CultureInfo En = CultureInfo.GetCultureInfo("en");

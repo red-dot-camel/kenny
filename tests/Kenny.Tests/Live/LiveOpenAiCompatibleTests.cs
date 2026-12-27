@@ -5,6 +5,7 @@ using Kenny.Tests.Jobs;
 namespace Kenny.Tests.Live;
 
 /// <summary>Synthetic prompt/JSON-schema checks for an explicitly enabled local OpenAI-compatible model.</summary>
+[Trait("Run", "Manual")]
 public sealed class LiveOpenAiCompatibleTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;

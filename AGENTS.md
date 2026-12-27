@@ -45,17 +45,21 @@ Build the Docker image locally only on request.
 
 ## Tests
 
-Run only the [affected tests](docs/testing/verification.md), e.g.:
+Start with the [affected tests](docs/testing/verification.md), not a full run after every edit. Broaden
+for shared infrastructure, security/privacy, ingestion, persistence, transfer, provider or delivery changes.
+The mandatory release gates are not a substitute for a local regression test. After `dotnet build`, e.g.:
 
 ```bash
-dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-namespace "Kenny.Tests.Jobs*"
-dotnet format --verify-no-changes
+dotnet test --no-build --project tests/Kenny.Tests/Kenny.Tests.csproj --filter-namespace "Kenny.Tests.Jobs*"
+dotnet format --verify-no-changes --no-restore
 ```
 
 - Before database-backed tests on rootless Docker, [set both socket variables](docs/testing/verification.md#rootless-docker)
   (`DOCKER_HOST`, `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE`); keep Ryuk enabled.
 - Name xUnit v3 tests after behaviour, using underscores. Every bug fix needs a failing regression case.
   Preserve the ported OmNom rules; document deliberate differences and [regenerate parity fixtures](docs/testing/verification.md#parity-fixtures).
+- Developers explicitly initiate AI-assisted review in their development environment. Do not request,
+  assign or retry a GitHub AI reviewer; keep human reviews and conventional CI.
 
 ## Implementation rules
 

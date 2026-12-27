@@ -10,6 +10,7 @@ using Microsoft.Extensions.Localization;
 
 namespace Kenny.Tests.Web;
 
+[Trait("Area", "display")]
 public sealed class AboutTests : BunitContext
 {
     public AboutTests()
