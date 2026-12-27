@@ -1055,7 +1055,7 @@
   <data name="RestoreBlockerKind.MaintenanceReviews" xml:space="preserve"><value>Maintenance suggestions: {0}</value></data>
   <data name="RestoreBlockerKind.AiHistory" xml:space="preserve"><value>AI requests: {0}</value></data>
   <data name="RestoreBlockerKind.JobFiles" xml:space="preserve"><value>Files of scans or uploads from this file that are already in Kenny's data folder: {0}</value></data>
-  <data name="Navigation.Help" xml:space="preserve"><value>Help center</value></data>
+  <data name="Navigation.Help" xml:space="preserve"><value>Help</value></data>
   <data name="Help.Title" xml:space="preserve"><value>Help</value></data>
   <data name="Help.Intro" xml:space="preserve"><value>Answers about using Kenny. New here? Start with Getting started.</value></data>
   <data name="Help.SearchLabel" xml:space="preserve"><value>Search help</value></data>
