@@ -72,6 +72,8 @@ Being an administrator grants no read override in Kenny, with one deliberate exc
 an [export](#exports) contains the documents of every account. Missing, inaccessible and trashed documents
 are indistinguishable to the reader. Apply this scope to assets, search, research selections
 and evidence, and maintenance. Knowing an ID or SHA-256 is not authorization.
+The [word list of the search](../design.md#classic-archive-search) contains words from every account's documents. Use it only to look up documents that
+the caller may see; never show, suggest or log an entry. Search text and passages are not logged.
 
 Private job folders contain source pages, working text, provider replies and review drafts.
 Acceptance retains the job and stores reviewed metadata, text and evidence in PostgreSQL with

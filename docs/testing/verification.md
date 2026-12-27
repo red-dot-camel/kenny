@@ -207,24 +207,58 @@ after `dotnet run --project tools/Kenny.RecoveryRehearsal --`, with `KENNY_RECOV
 set to a disposable synthetic database. Never seed live data. This does **not** exercise the
 [owner-run NAS restore](../operations/nas.md#restore-rehearsal-before-cutover) or an application backup UI.
 
-## Classic search benchmark
+## Search quality and speed
 
-Measure the [R1 contract](../design.md#classic-archive-search) on a disposable database with the
-pinned development image. This is a method, not a reported measurement.
+[HouseholdCorpus](../../tests/Kenny.Tests/Search/HouseholdCorpus.cs) is a synthetic household archive of 182 German and
+English documents, and [HouseholdQueries](../../tests/Kenny.Tests/Search/HouseholdQueries.cs) holds 248 queries with
+the documents a person would accept. `SearchRelevanceTests` runs them in a few seconds with the normal tests and fails below the
+targets of #250. `HouseholdSearchTests` covers behaviour, access, migration and rebuild. To see every figure and miss:
 
-1. Record the generator revision and seed. Start with 10,000 synthetic documents of 1–8 pages,
-   roughly half German and half English. Include labels, dates, typed fields, varied term frequencies
-   and lengths, multiple engines and private and household-visible documents across at least two
-   accounts. Repeat at representative scale. Run `ANALYZE` after seeding.
-2. Fix the caller, first 25 results and request list. Check IDs, order and citations for rare and
-   common stems, a substring, a one-edit typo, combined tag/date/numeric filters, filter-only date
-   order, a no-hit query and a private-only term.
-3. In Release, time `DocumentSearch.SearchAsync` with `Stopwatch` on the server, including the database
-   round trip, sorting and passage materialization, excluding UI and startup. Warm up each request
-   20 times, then collect at least 100 samples each, cycling serially. Repeat during synthetic batch
-   writes using unrelated terms and filters; record batch size and rate.
-4. Record CPU, memory, PostgreSQL version and locale, row counts for documents, pages and texts,
-   table/index sizes and per-request median and p95 for both runs. Compare typical queries with the
-   [200 ms target](../vision.md#8-speed-and-friction-budgets). Diagnose with `EXPLAIN (ANALYZE, BUFFERS)`
-   on parameterized synthetic SQL with normal planner settings. The integration test checks GIN
-   eligibility, not an index plan on a tiny dataset or production latency.
+```bash
+KENNY_SEARCH_REPORT=/tmp/search.txt dotnet test --project tests/Kenny.Tests/Kenny.Tests.csproj -- --filter-class Kenny.Tests.Search.SearchRelevanceTests
+```
+
+Measured on 2026-12-27 against the search it replaced (`fd81caa`), with the same documents and queries:
+
+| Queries | Known document first | In the first three | Right first result for an identifier | Answerable, but nothing found |
+| --- | --- | --- | --- | --- |
+| `All` (153) | 67.4 → 98.9 % | 67.4 → 100 % | 77.3 → 100 % | 28.8 → 0 % |
+| `Later` (50) | 31.0 → 85.7 % (first run 73.8 %) | 31.0 → 90.5 % (first run 78.6 %) | 60.0 → 100 % | 66.0 → 4.3 % |
+| `Validation` (45) | 37.5 → 97.5 % | 37.5 → 97.5 % | 66.7 → 100 % (first run 66.7 %) | 60.5 → 2.3 % |
+
+The search was improved after looking at `All` and `Later`, so `Validation` is the most honest figure; one defect with identifiers
+beside an unknown word was corrected after its first run. The same author wrote the documents, queries and search, so expect less from a real archive.
+The remaining misses need knowledge of meaning, such as *Strafzettel* or *GEZ*. Label a new query from the documents,
+not from the results, and never change a label to improve a figure.
+
+### Search benchmark
+
+`SearchBenchmark` is explicit and never runs with the other tests. It fills a PostgreSQL that you start for it, or migrates and
+measures an existing benchmark database. Never point it at an archive.
+
+```bash
+docker run -d --name kenny-search-bench --memory 1g --cpus 4 -e POSTGRES_USER=kenny -e POSTGRES_DB=kenny -e POSTGRES_PASSWORD=bench \
+  -p 127.0.0.1:5499:5432 "$(grep -oP 'image:\s*\K\S+' deploy/dev/compose.yml)"
+KENNY_BENCH_SERVER='Host=127.0.0.1;Port=5499;Username=kenny;Password=bench' KENNY_BENCH_DATABASE=bench KENNY_BENCH_DOCUMENTS=10000 \
+  KENNY_SEARCH_REPORT=/tmp/bench.txt dotnet test -c Release --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
+  --explicit only --filter-class Kenny.Tests.Search.SearchBenchmark
+docker rm -fv kenny-search-bench
+```
+
+Measured on 2026-12-27 on a 16-core Linux workstation with PostgreSQL 19.0 limited to 4 cores and 1 GiB, .NET 10 in Release, warm
+cache, one person, including passages (milliseconds, p50 / p95):
+
+| | 2,000 before | 2,000 | 10,000 before | 10,000 | 25,000 |
+| --- | --- | --- | --- | --- | --- |
+| All queries | 64 / 2,862 | 5 / 39 | 5 / 12,777 | 7 / 76 | 13 / 130 |
+| Misspelled | 63 / 3,528 | 11 / 56 | 5 / 16,798 | 24 / 132 | 51 / 247 |
+| Common words | 3,183 / 3,259 | 76 / 107 | 15,556 / 15,908 | 177 / 204 | 336 / 369 |
+| Filtered | – | 11 / 147 | – | 22 / 358 | 59 / 633 |
+| Four people at once | – | 5 / 39 | – | 7 / 81 | 15 / 168 |
+| Filing one document | 2.4 / 16 | 3.8 / 29 | 2.8 / 26 | 4.3 / 29 | 3.8 / 15 |
+| Database size | 104 MB | 87 MB | 421 MB | 338 MB | 763 MB |
+
+*Before* ran each query once, because a full run would have taken hours. *Filtered* often excludes the wanted document and then tries every
+fallback; at 10,000 documents this misses the goal of 300 ms. PostgreSQL used at most 276 MB. With a quarter of one core, 2,000 documents
+took 7 / 169 ms. This is not a measurement on the NAS, and a cold disk cache was not measured. The synthetic text repeats
+common words on every page and has an artificially large vocabulary, which makes it harder than most archives.
