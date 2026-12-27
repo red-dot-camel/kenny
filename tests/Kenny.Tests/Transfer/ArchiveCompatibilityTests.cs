@@ -131,6 +131,7 @@ public sealed class ArchiveCompatibilityTests
     /// KENNY_REFERENCE_ARCHIVE. Never point it at an existing fixture.
     /// </summary>
     [Fact]
+    [Trait("Run", "Manual")]
     public async Task Write_a_reference_archive()
     {
         var folder = Environment.GetEnvironmentVariable("KENNY_REFERENCE_ARCHIVE");

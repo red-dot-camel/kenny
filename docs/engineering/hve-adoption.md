@@ -13,8 +13,8 @@ Try the following steps incrementally on ordinary Kenny issues:
    work, identify dependencies, data at risk and recovery options before editing.
 3. **Implement:** follow the [branch workflow](working-agreements.md#git) and run the
    [affected checks](../testing/verification.md).
-4. **Independent review:** try a second reader or a separate agent context against the criteria,
-   diff and evidence, rather than relying on the implementer's summary.
+4. **Independent review:** try a second reader or explicitly start a separate agent context in
+   the developer's environment against the criteria, diff and evidence. Do not trigger GitHub AI reviews.
 
 For a wording fix, reading the source and checking the link may suffice. A change to archive filing
 is a better candidate for all four steps, including review of retry and data-loss cases.

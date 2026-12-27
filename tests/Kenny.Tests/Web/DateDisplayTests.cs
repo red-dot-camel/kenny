@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Web;
 
+[Trait("Area", "display")]
 public sealed class DateDisplayTests
 {
     static DateDisplay Display(DisplayOptions display, TimeZoneInfo zone) =>

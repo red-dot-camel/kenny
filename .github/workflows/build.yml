@@ -10,10 +10,10 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      image:
-        description: Also build and test the production image.
-        type: boolean
-        default: true
+      scope:
+        description: PR validation scope (display, help, ui-copy, solution or full).
+        type: string
+        default: full
     outputs:
       tests-passed:
         description: "true when every test-job check ran and passed."
@@ -44,6 +44,8 @@ jobs:
       passed: ${{ steps.result.outputs.passed }}
     env:
       KENNY_LIVE_MISTRAL: "0" # no paid requests
+      KENNY_LIVE_OPENAI_COMPATIBLE: "0"
+      SCOPE: ${{ github.event_name == 'pull_request' && inputs.scope || 'full' }}
     steps:
       - name: Prepare the runner
         id: timing
@@ -74,29 +76,39 @@ jobs:
           global-json-file: global.json
           skip-lts-prepass: true
       - name: Verify preinstalled OCR and PDF tools
+        if: env.SCOPE == 'full' || env.SCOPE == 'solution'
         run: |
-          for tool in tesseract ocrmypdf gs pdftotext pdftoppm; do
+          for tool in tesseract ocrmypdf gs pdfinfo pdftotext pdftoppm; do
             command -v "$tool"
           done
           languages=$(tesseract --list-langs)
           grep -Fx deu <<< "$languages"
           grep -Fx eng <<< "$languages"
       - name: Verify Docker is available # without it the database tests would skip
+        if: env.SCOPE != 'display'
         run: docker info
       - name: Test the Python tools without external services
+        if: env.SCOPE == 'full'
         run: |
-          python3 -m unittest discover -s tests -p test_dev_database.py
           python3 -m venv "$RUNNER_TEMP/promotion-tools"
           "$RUNNER_TEMP/promotion-tools/bin/pip" install --disable-pip-version-check -r tools/release-promotion-requirements.txt
-          "$RUNNER_TEMP/promotion-tools/bin/python" -m unittest discover -s tests -p test_release_promotion.py
+          "$RUNNER_TEMP/promotion-tools/bin/python" -m unittest discover -s tests -p 'test_*.py'
       - name: Lint the workflows
+        if: env.SCOPE == 'full'
         run: tools/check-workflows.sh
       - run: dotnet build
       - name: Verify formatting
         run: dotnet format --verify-no-changes --no-restore
       - name: Run the solution tests
         run: |
-          TMPDIR=$KENNY_TEST_TMP dotnet test --no-build
+          export TMPDIR="$KENNY_TEST_TMP"
+          case "$SCOPE" in
+            display|help) filter=(--filter-trait "Area=$SCOPE") ;;
+            ui-copy) filter=(--filter-trait Area=ui-copy Area=display Area=help) ;;
+            solution|full) filter=(--filter-not-trait Run=Manual) ;;
+            *) echo "::error::Unknown validation scope"; exit 1 ;;
+          esac
+          dotnet test --no-build --minimum-expected-tests 1 --fail-skips on "${filter[@]}"
       - name: Record the result
         id: result
         run: echo "passed=true" >> "$GITHUB_OUTPUT"
@@ -128,12 +140,14 @@ jobs:
 
   image:
     name: Production image
+    needs: test # don't build or retain an artifact if required solution validation didn't finish
     # Pull requests from forks never reach this runner, whatever ci.yml decided.
     if: >-
+      needs.test.outputs.passed == 'true' && (
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
-      (github.event_name == 'pull_request' && inputs.image &&
-        github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name == 'pull_request' && inputs.scope == 'full' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, omnombuild]
     timeout-minutes: 20
     outputs:

@@ -5,26 +5,60 @@
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | [ci.yml](../../.github/workflows/ci.yml) | Pull requests into `dev` or `main` | Chooses the validation for the change, calls `build.yml` and ends in one gate check. Uploads and publishes nothing. |
-| [build.yml](../../.github/workflows/build.yml) | Push to `main` after a release PR is merged; called by `ci.yml`; manual on `dev` | The single implementation of build and test: workflow lint, Python tests, build, `dotnet format --verify-no-changes`, the full .NET suite with `KENNY_LIVE_MISTRAL=0`, then the production image and its [image tests](../deployment.md#testing-the-image). Only a push to `main` keeps the image as an artifact for seven days. Does not publish to GHCR. |
+| [build.yml](../../.github/workflows/build.yml) | Push to `main`; called by `ci.yml`; manual on `dev` | Builds once, formats without restore and tests without rebuilding. `full` includes workflow lint, Python tests and the [production image tests](../deployment.md#testing-the-image); only a successful `main` push keeps its tested image for seven days. |
 | [publish.yml](../../.github/workflows/publish.yml) | Published GitHub release | Publishes the existing tested image from the successful `main` run for the tagged commit, then proposes stable releases in an infrastructure PR. Does not build an image or run tests. |
+| [runner-smoke-test.yml](../../.github/workflows/runner-smoke-test.yml) | Manual on `dev` | Runner diagnosis: isolated cold restore, disposable Docker/PostgreSQL and synthetic OCR probes. Not an application gate. |
 
 ### Pull request gates
 
 Feature branch pushes run nothing; validate locally while developing, and CI runs once the pull request exists.
 Both build jobs run on the self-hosted `omnombuild` runner, one at a time, and newer pushes cancel superseded PR runs.
 
-| Pull request | Validation | Required check |
+| Trigger / change | Before #244 | Now |
 | --- | --- | --- |
-| Into `dev`, documentation or agent instructions only | None; the gate passes in seconds | `Dev gate` |
-| Into `dev`, other changes | Workflow lint, Python tests, build, formatting, full .NET suite including PostgreSQL migrations and OCR/PDF tests | `Dev gate` |
-| Into `dev`, changes to Dockerfile, `.dockerignore`, props, projects, `deploy/`, image tooling, migrations, web assets or the build workflows | The above plus production image build, compatibility tests and private-file canary | `Dev gate` |
-| Into `main` | Everything, always, including the image | `Release gate` |
+| Push to feature or `dev` | No push build | Unchanged. Updates to an open PR run PR CI once; newer runs cancel older ones for that PR. |
+| `dev` PR, repository prose or agent instructions | Skip build for any `.md` | `docs`: no application/image job. Only known non-runtime documentation qualifies. |
+| `dev` PR, About page/date presentation | Whole solution suite | `display`: build, format, xUnit display and bUnit regressions. No Docker or OCR. |
+| `dev` PR, shipped help Markdown | Incorrectly skipped as prose | `help`: build, format, catalog and web/DB help regressions. No image or OCR. |
+| `dev` PR, localized catalogs or mixed display/help edits | Whole solution suite | `ui-copy`: localization, help and display tests together, including German/English resources and request culture. |
+| `dev` PR, known application logic or a presentation change mixed with it | Full .NET, Python and workflow lint | `solution`: full mandatory .NET suite (including PostgreSQL, migration, archive, provider and OCR checks), build and format; no unrelated tooling or image job. |
+| `dev` PR, schema/shared build inputs, containers, workflow/tool edits or unknown impact | Image only for a matched path; otherwise solution only | `full`: solution plus Python, workflow lint and production image compatibility, migration and private-file checks. |
+| `main` PR / `main` push | Full / full plus retained image | Both still full: the PR merge ref is not the eventual main commit. No artifact from PR code is promoted. |
+| Manual `Build and test` on `dev` | Full | Full; `gh workflow run build.yml --ref dev`. Never release-eligible. |
+| Published release | Download and promote tested main artifact | Unchanged: exact successful main push, tag/version, OCI revision and digest checks. No rebuild. |
+| Manual runner smoke / schedule | Manual only / none | Unchanged. No automatic retry or nightly repetition. |
 
-The gate fails when the needed validation failed, was cancelled, never ran, or the pull request comes from a fork.
-A skipped job is never a pass. Unknown changes, an unreadable file list and workflow edits get the full validation.
-Ordinary C# changes reach the image tests at the release PR; the `main` build still validates the exact merged commit.
-Branch protection should require `Dev gate` for `dev` and `Release gate` for `main`. GitHub Copilot code review
-remains a separate, advisory ruleset review and must not be a required approval.
+The [selector](../../tools/ci_scope.py) uses both sides of renames in the tested merge diff. Add a narrow
+case only with an identified test boundary. An empty or unreadable diff gets full validation; a failed
+classifier, untrusted fork, missing mandatory test result or missing mandatory image fails the gate.
+Only the explicitly classified documentation skip counts as success without tests. The stable check
+names are `Dev gate` and `Release gate`; require only the corresponding gate if enabling protection.
+At the #244 audit neither branch had required checks. Release publication is independently gated even
+without a branch rule. The image job cannot start until the solution job reports success.
+
+**Cost baseline.** In [a dev PR](https://github.com/red-dot-camel/kenny/actions/runs/52012789870)
+CI took 7m55s: build 56s, format 75s, .NET tests 308s. In the [release PR](https://github.com/red-dot-camel/kenny/actions/runs/52017437941)
+CI took 13m56s, including image build 171s and image validation 163s. The
+[main run](https://github.com/red-dot-camel/kenny/actions/runs/52019064408) took 14m46s (64s to retain
+the tested image). On the workstation the no-build display/help/combined UI selections took
+2.6s/18.2s/20.6s (8/24/51 tests), versus 5m03s for all 898 mandatory cases. Holding
+build/format constant, estimate **about five minutes saved per display PR**; not a runner benchmark
+or a project-wide percentage. Shipped help deliberately gains checks rather than saving time.
+Most recent features crossed high-risk boundaries. No equivalent substitute was found for the database
+template tests, OCR pipeline, portable archive round trip or Engine 24 image rehearsal. Browser install
+checks are manual. Keep a single runner slot (smoke run: 4 CPUs, 7.7 GiB); reuse tier-separated NuGet
+packages, not PR binaries or image layers in release builds. The historical `trial.yml` has no workflow
+file on either integration branch and is not a current gate.
+
+**GitHub AI review.** Kenny is personal-account owned. The review-only `Copilot review for default
+branch` ruleset was disabled in #244; do not re-enable it. There is no repository review workflow,
+CODEOWNERS assignment, required AI approval or review webhook. The historical dynamic Copilot workflow
+is not itself an automatic trigger. Do not disable unrelated Copilot features. When auditing, check
+**Settings → Rules → Rulesets**, **Branches**, **Webhooks**, and **Settings → Integrations → GitHub Apps**.
+For an installed reviewer, configure its Kenny-specific automatic review, update and retry settings
+off (or remove Kenny from that review integration). Account installations are not exhaustively
+enumerated by the repository API. Each contributor must also check **profile → Copilot settings →
+Code review → Automatic Copilot code review** is off; personal settings are independent of rulesets.
 
 Intentionally deferred until the runner is profiled, as scheduled or on-demand workflows: dependency vulnerability
 audit (restore already audits and fails on advisories), large synthetic document batches and extended OCR,

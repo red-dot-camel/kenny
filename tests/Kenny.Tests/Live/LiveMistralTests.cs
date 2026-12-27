@@ -20,6 +20,7 @@ namespace Kenny.Tests.Live;
 /// Paid requests against the real Mistral API (OCR and chat), on a synthetic page of the fake scanner, synthetic letters and the synthetic example context. They run only with
 /// <c>KENNY_LIVE_MISTRAL=1</c> and the key in <c>~/.config/kenny/mistral_key</c>, so a normal test run costs nothing.
 /// </summary>
+[Trait("Run", "Manual")]
 public sealed class LiveMistralTests
 {
     const string KeyFile = "~/.config/kenny/mistral_key";

@@ -47,6 +47,12 @@ The owner separately controls [release publication and production promotion](../
 
 ## Agent collaboration
 
+Select local tests by [scope and risk](../testing/verification.md#choose-a-check); full validation
+is mandatory at the release boundary, not after every implementation iteration. Review the diff
+against the acceptance criteria. Developers may explicitly initiate AI assistance in their own
+environment. To control costs, do not assign AI reviewers on GitHub or enable automatic review,
+push reviews or bot follow-ups. Human review, CI, scanning and development tools are unaffected.
+
 - Give parallel workers independent issues, linked branches and isolated worktrees. Serialize changes
   to the EF model snapshot; coordinate shared files, ports and the development database.
 - Agree who publishes. A worker assigned publication stops after reporting its verified PR.
