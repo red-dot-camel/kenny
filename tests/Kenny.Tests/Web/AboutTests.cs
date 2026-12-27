@@ -36,6 +36,7 @@ public sealed class AboutTests : BunitContext
         Assert.Contains(Services.GetRequiredService<DateDisplay>().DateTime(date), page.Markup, StringComparison.Ordinal);
         Assert.Contains("0123456789abcdef0123456789abcdef01234567", page.Markup, StringComparison.Ordinal);
         Assert.Contains("href=\"settings/about\"", page.Markup, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("nav #administration, nav a[href='settings/accounts']"));
     }
 
     [Fact]

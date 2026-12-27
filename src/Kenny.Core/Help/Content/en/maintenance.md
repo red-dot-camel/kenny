@@ -9,7 +9,7 @@ related: edit-document-metadata, processing-and-ocr, search-and-research
 pages: /maintenance
 ---
 
-Over time an archive collects small inconsistencies. *Maintenance* finds them and lets you fix them in small sessions.
+With AI enabled, open *Research → Review archive suggestions* to find inconsistencies in filed documents and fix them in small sessions.
 
 ## How a session works
 

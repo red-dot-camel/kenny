@@ -17,7 +17,7 @@ Es wird immer nur ein Auftrag verarbeitet. Die anderen warten und starten von se
 
 ## Optionale Online-Dienste
 
-Je nach Einrichtung deines Kenny kann ein KI-Dienst den Text lesen, um die Angaben vorzuschlagen, und auch für die Texterkennung genutzt werden. Ist er nicht verfügbar, kannst du die Angaben von Hand ausfüllen. Geschätzte Kosten siehst du unter *Nutzung & Kosten*, und ein Tageslimit schützt vor Überraschungen; siehe [Allgemeine Einstellungen](help:general-settings). Was wohin gesendet wird, steht unter [Datenschutz und Datenverarbeitung](help:privacy-and-data).
+Je nach Einrichtung deines Kenny kann ein KI-Dienst den Text lesen, um die Angaben vorzuschlagen, und auch für die Texterkennung genutzt werden. Ist er nicht verfügbar, kannst du die Angaben von Hand ausfüllen. Geschätzte Kosten siehst du unter *KI-Nutzung & Limits*, und ein Tageslimit schützt vor Überraschungen; siehe [Allgemeine Einstellungen](help:general-settings). Was wohin gesendet wird, steht unter [Datenschutz und Datenverarbeitung](help:privacy-and-data).
 
 ## Wenn es nicht klappt
 

@@ -14,7 +14,7 @@ pages: /settings, /settings/about
 ## General
 
 - **Date format and time format** control how dates appear. A live example shows the result.
-- **Mistral limit per day** caps the estimated cost per day. A request that would exceed it is not sent. *Usage & costs* shows what has been used today.
+- When AI is enabled, **AI usage & limits** shows today's estimated spend alongside the daily limit. A request that would exceed the limit is not sent.
 - **Keep abandoned empty jobs** sets how long untouched, empty jobs stay in the Inbox. Scanned pages and saved drafts never expire.
 - **Stay signed in** sets for how many days after your last visit you stay signed in.
 
@@ -22,7 +22,7 @@ Every setting shows whether it is at its default. Use *Use the default* to go ba
 
 ## Other settings pages
 
-The list on the left leads to [Scanners](help:scanner-settings), [Tags](help:tags) and [Archive context](help:archive-context). Administrators also see [Accounts](help:accounts-and-administration), [Export & import](help:export-import), [Emptying the Trash](help:empty-trash) and [Development](help:development-tools). Settings for your own name, language and password are under *My account*.
+Under *Archive setup* you'll find [Scanners](help:scanner-settings), [Tags](help:tags) and [Archive context](help:archive-context). Under *Administration*, administrators can [manage accounts](help:accounts-and-administration), [export and import](help:export-import), [empty the Trash](help:empty-trash) and open [development tools](help:development-tools). Change your own name, language and password under *My account* instead.
 
 ## About
 

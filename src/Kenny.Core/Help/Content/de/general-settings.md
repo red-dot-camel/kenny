@@ -10,7 +10,7 @@ Die *Einstellungen* (im Kontomenü) bündeln alles, was du ändern kannst, währ
 ## Allgemein
 
 - **Datums- und Zeitformat** bestimmen, wie Datumsangaben erscheinen. Ein Live-Beispiel zeigt das Ergebnis.
-- **Mistral-Limit pro Tag** begrenzt die geschätzten Kosten pro Tag. Eine Anfrage, die es überschreiten würde, wird nicht gesendet. *Nutzung & Kosten* zeigt, was heute verbraucht ist.
+- Bei aktivierter KI zeigt **KI-Nutzung & Limits** die geschätzten Kosten für heute neben dem Tageslimit. Eine Anfrage, die das Limit überschreiten würde, wird nicht gesendet.
 - **Aufgegebene leere Aufträge behalten** legt fest, wie lange unberührte, leere Aufträge im Posteingang bleiben. Gescannte Seiten und gespeicherte Entwürfe verfallen nie.
 - **Angemeldet bleiben** legt fest, für wie viele Tage nach deinem letzten Besuch du angemeldet bleibst.
 
@@ -18,7 +18,7 @@ Jede Einstellung zeigt, ob sie auf dem Standard steht. Mit *Standard verwenden* 
 
 ## Weitere Einstellungsseiten
 
-Die Liste links führt zu [Scanner](help:scanner-settings), [Tags](help:tags) und [Archivkontext](help:archive-context). Administratoren sehen außerdem [Konten](help:accounts-and-administration), [Export & Import](help:export-import), [Papierkorb leeren](help:empty-trash) und [Entwicklung](help:development-tools). Name, Sprache und Passwort änderst du unter *Mein Konto*.
+Unter *Archiveinrichtung* findest du [Scanner](help:scanner-settings), [Tags](help:tags) und [Archivkontext](help:archive-context). Unter *Verwaltung* können Administratoren [Konten verwalten](help:accounts-and-administration), [exportieren und importieren](help:export-import), [den Papierkorb leeren](help:empty-trash) und [Entwicklungswerkzeuge](help:development-tools) öffnen. Deinen eigenen Namen, deine Sprache und dein Passwort änderst du unter *Mein Konto*.
 
 ## Über Kenny
 
