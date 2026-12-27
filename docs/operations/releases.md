@@ -4,9 +4,10 @@
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| [ci.yml](../../.github/workflows/ci.yml) | Pull requests into `dev` or `main` | Chooses the validation for the change, calls `build.yml` and ends in one gate check. Uploads and publishes nothing. |
-| [build.yml](../../.github/workflows/build.yml) | Push to `main`; called by `ci.yml`; manual on `dev` | Builds once, formats without restore and tests without rebuilding. `full` includes workflow lint, Python tests and the [production image tests](../deployment.md#testing-the-image); only a successful `main` push keeps its tested image for seven days. |
-| [publish.yml](../../.github/workflows/publish.yml) | Published GitHub release | Publishes the existing tested image from the successful `main` run for the tagged commit, then proposes stable releases in an infrastructure PR. Does not build an image or run tests. |
+| [ci.yml](../../.github/workflows/ci.yml) | Pull requests into `dev` or `main` | Chooses the validation for `dev` PRs and calls `build.yml`; `main` PRs use a merge gate. Both end in one gate check and publish nothing. |
+| [release.yml](../../.github/workflows/release.yml) | Manual preparation on `dev`; push to `main` | Opens or updates the owner-reviewed `dev` → `main` PR, or performs the one release build and publishes/promotes the exact merge commit. |
+| [build.yml](../../.github/workflows/build.yml) | Called by `ci.yml` or `release.yml`; manual on `dev` | Builds once, formats without restore and tests without rebuilding. `full` includes workflow lint, Python tests and the [production image tests](../deployment.md#testing-the-image). |
+| [publish.yml](../../.github/workflows/publish.yml) | Manual retry dispatch | Publishes or retries the existing tested image from a successful `release.yml` run, then proposes stable releases in an infrastructure PR. It never builds or tests. |
 | [runner-smoke-test.yml](../../.github/workflows/runner-smoke-test.yml) | Manual on `dev` | Runner diagnosis: isolated cold restore, disposable Docker/PostgreSQL and synthetic OCR probes. Not an application gate. |
 
 ### Pull request gates
@@ -23,9 +24,9 @@ Both build jobs run on the self-hosted `omnombuild` runner, one at a time, and n
 | `dev` PR, localized catalogs or mixed display/help edits | Whole solution suite | `ui-copy`: localization, help and display tests together, including German/English resources and request culture. |
 | `dev` PR, known application logic or a presentation change mixed with it | Full .NET, Python and workflow lint | `solution`: full mandatory .NET suite (including PostgreSQL, migration, archive, provider and OCR checks), build and format; no unrelated tooling or image job. |
 | `dev` PR, schema/shared build inputs, containers, workflow/tool edits or unknown impact | Image only for a matched path; otherwise solution only | `full`: solution plus Python, workflow lint and production image compatibility, migration and private-file checks. |
-| `main` PR / `main` push | Full / full plus retained image | Both still full: the PR merge ref is not the eventual main commit. No artifact from PR code is promoted. |
+| `main` PR / `main` push | Merge gate / one full release build plus retained image | The PR gate validates the full classified change without rebuilding. The exact merge commit is built, tested and retained once by the push to `main`. |
 | Manual `Build and test` on `dev` | Full | Full; `gh workflow run build.yml --ref dev`. Never release-eligible. |
-| Published release | Download and promote tested main artifact | Unchanged: exact successful main push, tag/version, OCI revision and digest checks. No rebuild. |
+| Stable or pre-release publication | Publish the tested main artifact | The push-to-main release run creates the release and promotes stable releases. Manual retries reuse the exact artifact and never rebuild or retest. |
 | Manual runner smoke / schedule | Manual only / none | Unchanged. No automatic retry or nightly repetition. |
 
 The [selector](../../tools/ci_scope.py) uses both sides of renames in the tested merge diff. Add a narrow
@@ -86,19 +87,16 @@ Set [VERSION](../../VERSION) in the release PR to the intended new version, with
 such as `0.4.1` or `0.5.0-rc.1`. The main build bakes it into the image; the GitHub release tag
 must match it with a leading `v`. Publication cannot substitute an image from another commit or version.
 
-1. Follow the [owner-controlled merge and backup](../engineering/working-agreements.md#releases).
-   Wait for *Build and test* to succeed for the exact merge commit on `main`.
-2. Within seven days of that build, publish the version from the merge commit. Replace the example
-   version, title and full merge SHA, and add `--prerelease` for a pre-release:
-
-   ```bash
-   merge_sha=REPLACE_WITH_FULL_MERGE_SHA
-   gh release create v0.4.1 --target "$merge_sha" --title "Kenny 0.4.1" --generate-notes
-   ```
-
-3. Check the image digest in the corresponding *Publish image* run summary. After the private-package check, stable releases
-   can propose that digest in an infrastructure PR. A GitHub pre-release flag **or** a version
-   suffix excludes promotion, not publication.
+1. Start the **Release** workflow manually on `dev` with the version. It verifies `VERSION`,
+   verifies dev is ahead of main and opens or updates one owner-reviewed `dev` → `main` PR.
+   It never merges the PR.
+2. The owner reviews and merges the release PR with a merge commit. No application build or image
+   job runs in the release PR; the exact merge commit is built once by the **Release** workflow
+   on its push to `main`.
+3. Wait for the **Build release commit once** job, private-package check and release creation.
+   The publish job copies that exact tested OCI artifact byte for byte to GHCR and creates
+   `v<version>` at the merge SHA. Stable releases then propose the exact digest in an infrastructure PR.
+   A version suffix creates a pre-release and excludes promotion, not publication.
 4. Review the infrastructure PR's **current head**, [back up production](nas.md#backup-and-restore),
    then have the owner approve and merge it when ready. Doco-CD deploys only after the infrastructure
    default branch changes. Kenny's workflow never merges that PR or connects to the NAS.
@@ -106,11 +104,11 @@ must match it with a leading `v`. Publication cannot substitute an image from an
 The image is tagged with the version (`0.1.0`) and commit (`sha-<full SHA>`); there is no `latest`.
 The publisher refuses to overwrite a version. Fix a bad release with a new version. Only the digest is immutable.
 
-If publishing fails, use *Re-run failed jobs* while the main build's artifact is available.
-If it expired and that version was not published, the owner can re-run the original *Build and test*
-run on `main` before retrying publication. A rebuild may produce a different digest and cannot
-replace a published version. If only promotion fails, *Re-run failed jobs* reuses the successful
-publisher's digest without downloading the artifact or resolving a mutable tag.
+If publishing fails, use *Re-run failed jobs* on the **Release** run while the tested artifact is available.
+If only promotion fails, rerun the **Release** promotion job or the manual **Publish image** retry
+workflow; neither path rebuilds or retests. If the artifact expired, rerun the release from the merge
+commit, producing a fresh digest only for a genuinely unpublished version. A rebuild never replaces
+an already-published version.
 
 The workflow copies the image tested on Docker Engine 24.0.2 byte for byte to GHCR.
 To check the published manifest after signing in to GHCR, replace `<digest>` with the hex digest:

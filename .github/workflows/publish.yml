@@ -1,9 +1,17 @@
-# Publishes a release image and proposes its production digest in a review-only infrastructure PR.
+# Manually retries publication of a release image and proposes its production digest in a review-only infrastructure PR.
 name: Publish image
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: "Release tag, such as v0.7.1"
+        required: true
+        type: string
+      release-run-id:
+        description: "Optional release.yml run ID; defaults to the successful run for this commit"
+        required: false
+        type: string
 
 permissions: {}
 
@@ -33,12 +41,16 @@ jobs:
         id: build
         env:
           GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN: ${{ inputs.release-run-id }}
         run: |
-          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs" \
-            -X GET -f branch=main -f event=push -f status=success -f head_sha="$GITHUB_SHA" -F per_page=1 \
-            --jq '.workflow_runs[0].id // empty')
+          run_id="$REQUESTED_RUN"
           if [[ -z "$run_id" ]]; then
-            echo "::error::No successful main build for $GITHUB_SHA"
+            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs" \
+              -X GET -f branch=main -f event=push -f status=success -f head_sha="$GITHUB_SHA" -F per_page=1 \
+              --jq '.workflow_runs[0].id // empty')
+          fi
+          if [[ -z "$run_id" ]]; then
+            echo "::error::No successful release run for $GITHUB_SHA"
             exit 1
           fi
           echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
@@ -47,13 +59,13 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.build.outputs.run-id }}
-          name: image-${{ github.event.release.tag_name }}
+          name: image-${{ inputs.release-tag }}
           path: ${{ runner.temp }}
       - name: Publish the tested image
         id: image
         env:
           GHCR_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ inputs.release-tag }}
         run: |
           VERSION=${TAG#v}
           trap 'skopeo logout ghcr.io' EXIT
@@ -85,7 +97,7 @@ jobs:
   promote:
     name: Propose production deployment
     needs: publish
-    if: ${{ !github.event.release.prerelease && !contains(needs.publish.outputs.version, '-') }}
+    if: ${{ !contains(needs.publish.outputs.version, '-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -117,7 +129,7 @@ jobs:
           VERSION: ${{ needs.publish.outputs.version }}
           DIGEST: ${{ needs.publish.outputs.digest }}
           SOURCE_COMMIT: ${{ github.sha }}
-          RELEASE_URL: ${{ github.event.release.html_url }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ inputs.release-tag }}
         run: |
           trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
           skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"

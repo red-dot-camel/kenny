@@ -1,0 +1,189 @@
+# Prepares an owner-controlled dev-to-main release PR, then performs one release build and promotes it.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Stable or pre-release semantic version, without v"
+        required: true
+        type: string
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: kenny-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare release merge
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the requested release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          number='(0|[1-9][0-9]*)'
+          if [[ ! "$REQUESTED" =~ ^$number\.$number\.$number(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error::Version must be semantic without v, for example 0.7.1 or 0.7.1-rc.1"
+            exit 1
+          fi
+          version=$(cat VERSION)
+          [[ "$version" == "$REQUESTED" ]] || {
+            echo "::error::VERSION on dev is $version, not $REQUESTED"
+            exit 1
+          }
+          ahead=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...dev" --jq '.ahead_by')
+          [[ "$ahead" =~ ^[1-9][0-9]*$ ]] || {
+            echo "::error::dev does not contain commits to merge into main"
+            exit 1
+          }
+          echo "Release merge: dev is $ahead commit(s) ahead of main."
+      - name: Open or update the owner-reviewed release PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          existing=$(gh pr list --base main --head dev --state open --json number --jq '.[0].number // empty')
+          title="release: Kenny $VERSION"
+          body=$(printf "## Kenny %s\n\nRelease merge from dev to main.\n\n- Set VERSION to %s.\n- The main push runs one full build, test and production-image validation.\n- The tested OCI artifact is published and stable releases are proposed to the infrastructure repository.\n\n**Owner merge required.**" "$VERSION" "$VERSION")
+          if [[ -n "$existing" ]]; then
+            gh pr edit "$existing" --title "$title" --body "$body"
+            gh pr view "$existing" --json url --jq '"Release PR: \(.url)"'
+          else
+            gh pr create --base main --head dev --title "$title" --body "$body"
+          fi
+
+  build:
+    name: Build release commit once
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/build.yml
+    with:
+      scope: full
+
+  publish:
+    name: Publish and promote release
+    if: github.event_name == 'push' && needs.build.result == 'success' &&
+        needs.build.outputs.tests-passed == 'true' && needs.build.outputs.image-passed == 'true'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+      pull-requests: write
+    env:
+      IMAGE: ghcr.io/red-dot-camel/kenny
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+      version: ${{ steps.image.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the verified release version
+        env:
+          BUILT_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          version=$(cat VERSION)
+          [[ "$BUILT_VERSION" == "$version" ]] || {
+            echo "::error::Built version $BUILT_VERSION differs from checkout version $version"
+            exit 1
+          }
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Download the tested image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-v${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}
+      - name: Publish the tested image
+        id: image
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          trap 'skopeo logout ghcr.io' EXIT
+          skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"
+          digest=$(tools/publish-image.sh "$RUNNER_TEMP/kenny.tar" "$IMAGE" "$VERSION" "$GITHUB_SHA")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Published image::$IMAGE:$VERSION@$digest"
+      - name: Require a private package
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' "https://ghcr.io/token?service=ghcr.io&scope=repository:${IMAGE#ghcr.io/}:pull")
+          if [[ "$status" != 401 && "$status" != 403 ]]; then
+            echo "::error::Private package verification failed (HTTP $status); anonymous access must be refused with 401 or 403."
+            exit 1
+          fi
+          echo "Anonymous access is refused (HTTP $status)"
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            target=$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)
+            [[ "$target" == "$GITHUB_SHA" ]] || {
+              echo "::error::Release $TAG already targets another commit"
+              exit 1
+            }
+          else
+            prerelease_args=()
+            [[ "$VERSION" != *-* ]] || prerelease_args+=(--prerelease)
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Kenny $VERSION" --generate-notes "${prerelease_args[@]}"
+          fi
+
+  promote:
+    name: Propose production deployment
+    needs: publish
+    if: needs.publish.result == 'success' && !contains(needs.publish.outputs.version, '-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install promotion dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/promotion-tools"
+          "$RUNNER_TEMP/promotion-tools/bin/pip" install --disable-pip-version-check -r tools/release-promotion-requirements.txt
+      - name: Create infrastructure-only installation token
+        id: infrastructure
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.KENNY_PROMOTION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.KENNY_PROMOTION_APP_PRIVATE_KEY }}
+          owner: red-dot-camel
+          repositories: omnom-infrastructure
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Propose the verified immutable image
+        env:
+          GH_TOKEN: ${{ steps.infrastructure.outputs.token }}
+          GHCR_TOKEN: ${{ github.token }}
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/promotion-registry-auth.json
+          VERSION: ${{ needs.publish.outputs.version }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v${{ needs.publish.outputs.version }}
+        run: |
+          trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
+          skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"
+          "$RUNNER_TEMP/promotion-tools/bin/python" tools/promote-release.py
