@@ -9,7 +9,7 @@ Die *Recherche* durchsucht dein Archiv. Sie zeigt nie Dokumente, die noch im Pos
 
 ## Dokumente finden
 
-- Gib in das Suchfeld ein, woran du dich erinnerst, und wähle *Suchen*: eine Firma, ein Jahr, ein Produkt, einen Betrag oder eine Nummer aus einem Brief. Kenny durchsucht Titel, Absender, Tags, Typen, Datum und den Text jeder Seite.
+- Gib in das Suchfeld ein, woran du dich erinnerst: eine Firma, ein Jahr, ein Produkt, einen Betrag oder eine Nummer aus einem Brief. Die Ergebnisse folgen beim Tippen; mit der *Eingabetaste* oder *Suchen* suchst du sofort. Kenny durchsucht Titel, Absender, Tags, Typen, Datum und den Text jeder Seite.
 - Jeder Treffer zeigt, wo deine Wörter stehen. Wähle die Seitenzahl, um das Dokument auf dieser Seite zu öffnen.
 - Grenze die Ergebnisse mit den Filtern für Korrespondent, Dokumenttyp, Tags und Datum ein. Mehrere Tags müssen **alle** zutreffen. Jeder Filter wirkt sofort und erscheint als Chip, den du entfernen kannst.
 - Mit *Sortierung*, *Gruppieren nach* und der Raster- oder Listenansicht ordnest du die Ergebnisse. Wähle ein Dokument für die Vorschau und *Dokument öffnen*, um es zu lesen und zu korrigieren.

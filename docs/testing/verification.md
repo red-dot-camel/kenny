@@ -190,6 +190,73 @@ Optional key-file and capability overrides are `KENNY_OPENAI_COMPATIBLE_KEY_FILE
 `KENNY_OPENAI_COMPATIBLE_REASONING`; set a capability value to `0` to omit that request field.
 No prompt, OCR or model reply report is written.
 
+### Research page benchmark
+
+The search benchmark measures `DocumentSearch` alone. The Research page benchmark measures what a person waits for in a
+browser: from the key, click or navigation to painted results, through the Blazor circuit, the workspace service,
+PostgreSQL, rendering and thumbnails. It is explicit and synthetic, and is not part of `dotnet test` or CI.
+
+Fill a disposable database and archive folder, set a password for `anna` with Kenny's own command, and start a published
+build against them without AI. Use the same PostgreSQL limits as above and a size of 500, 2000 or 10000:
+
+```bash
+docker run -d --name kenny-research-bench --memory 1g --cpus 4 -e POSTGRES_USER=kenny -e POSTGRES_DB=kenny -e POSTGRES_PASSWORD=bench \
+  -p 127.0.0.1:5499:5432 "$(grep -oP 'image:\s*\K\S+' deploy/dev/compose.yml)"
+KENNY_BENCH_SERVER='Host=127.0.0.1;Port=5499;Username=kenny;Password=bench' KENNY_BENCH_DATABASE=bench_2000 KENNY_BENCH_DOCUMENTS=2000 \
+  KENNY_BENCH_ARCHIVE=/tmp/kenny-bench/archive_2000 dotnet test -c Release --project tests/Kenny.Tests/Kenny.Tests.csproj -- \
+  --explicit only --filter-class Kenny.Tests.Search.ResearchBenchmarkData
+dotnet publish src/Kenny.Web -c Release -o /tmp/kenny-bench/publish
+```
+
+Run the published `Kenny.Web.dll` with `ASPNETCORE_ENVIRONMENT=Production`, `ASPNETCORE_URLS=http://127.0.0.1:5090`,
+`Kenny__Ai__Provider=None`, `Kenny__Ai__Embeddings__Provider=None`, the `Kenny__Database__*` settings of the container
+(a password file containing `bench`) and `Kenny__Archive__Folder`, `Kenny__Jobs__Folder`, `Kenny__Transfer__Folder` and
+`Kenny__SignIn__KeyFolder` below `/tmp/kenny-bench`. The seeded vocabulary differs from the example archive context, so
+store it as already imported before the first start:
+`INSERT INTO settings VALUES ('archive-context', '<examples/context.example.json>'::jsonb, 'import', now())`.
+Set the password with `accounts set-password anna` (two lines on standard input from a mode-600 file), then measure:
+
+```bash
+KENNY_BENCH_PASSWORD_FILE=~/.config/kenny/bench_password node tools/research-benchmark/research-benchmark.mjs \
+  --url http://127.0.0.1:5090 --rounds 5 --out /tmp/kenny-bench/desktop.json
+# --enter presses Enter after typing; --mobile --cpu 4 --network 4g emulates a slower phone; --only load,search,filter,return,memory
+```
+
+The script starts its own headless Chrome through the DevTools protocol, signs in and reports p50/p95 for loading Research
+(empty and warm browser cache, from Home), typing searches (about 8 characters per second, measured from the last key),
+pasting, a tag filter, returning from a document and 100 mixed interactions with heap, DOM and listener counts. Results
+contain timings and counts, never document content. Measure the base and the change with the same database, saved search
+and options. For a closer look, open the same build in Chrome DevTools (or Chrome DevTools MCP): record a trace while
+reloading Research or typing, and check LCP, long tasks and the circuit messages in the network panel.
+
+Measured on 2026-12-27 against `dev` (`59a3007`) on the workstation of the search benchmark, Chrome 159, Release,
+warm server, p50 / p95 in ms. *Typing* is measured from the last key, including the 150 ms pause; the base needed Enter:
+
+| | 2,000 before | 2,000 after | 10,000 before | 10,000 after | 10,000 phone before | 10,000 phone after |
+| --- | --- | --- | --- | --- | --- | --- |
+| Open Research: LCP | 136 / 144 | 92 / 108 | 180 / 184 | 132 / 156 | 116 / 132 | 104 / 128 |
+| Open Research: search box ready | 119 / 129 | 93 / 95 | 163 / 175 | 115 / 186 | 526 / 540 | 575 / 577 |
+| From Home: page complete | 113 / 120 | 84 / 86 | 152 / 164 | 103 / 110 | 431 / 436 | 428 / 430 |
+| Typical search, typing | – | 176 / 209 | – | 178 / 237 | – | 238 / 280 |
+| Typical search, Enter | 31 / 64 | 25 / 57 | 34 / 106 | 26 / 84 | 112 / 143 | 115 / 129 |
+| Misspelled, typing / Enter | 40 / 170 (Enter) | 181 / 225, 30 / 78 | 55 / 193 (Enter) | 196 / 338, 44 / 183 | 117 / 246 (Enter) | 253 / 380, 115 / 346 |
+| Common words, typing / Enter | 69 / 77 (Enter) | 214 / 295, 65 / 167 | 180 / 195 (Enter) | 325 / 340, 173 / 187 | 240 / 250 (Enter) | 375 / 376, 226 / 227 |
+| Pasted query | 29 / 33 (Enter) | 26 / 35 | 30 / 42 (Enter) | 30 / 34 | 88 / 99 (Enter) | 101 / 101 |
+| Tag filter with text | 69 / 78 | 68 / 74 | 160 / 174 | 153 / 171 | 232 / 235 | 220 / 229 |
+| Back from a document | 120 / 122 | 81 / 88 | 299 / 300 | 163 / 182 | 537 / 558 | 450 / 464 |
+
+Before, opening or returning to Research searched twice and showed *Opening…* between the prerendered and the interactive
+results (the result list was replaced two or three times); now it searches once and renders once. CLS was 0 and no long
+task occurred in either version. 100 interactions left the heap at 3.1 MB and the DOM within five nodes. Two people
+searching at once while all thumbnails were regenerated measured the same as one. On the throttled phone the search box
+becomes ready about 50 ms later: the 16 KB handed-over result goes back over the slow upload when the circuit starts;
+on a NAS, whose search takes longer, the saved search should outweigh it. Thumbnails stay `no-store`: lazy loading
+already limits a phone to about seven (42 kB) that load after the text, and returning reuses them.
+
+Targets of #252 missed here: a typed search is 150 ms plus the search, so typical typing searches reach 209–280 ms at
+p95 (goal 150–200 ms) and misspelled ones 338–380 ms (goal 300 ms); Enter meets them. Phone loading is above 500 ms
+to a usable box. Not measured: the NAS, a real phone, a cold disk cache, 25,000 documents in the browser.
+
 ## Local recovery rehearsal
 
 ```bash

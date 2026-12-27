@@ -11,9 +11,11 @@ using Kenny.Core.Research;
 using Kenny.FakeScanner;
 using Kenny.Web;
 using Kenny.Web.Access;
+using Kenny.Web.Components;
 using Kenny.Web.Components.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -118,6 +120,26 @@ public sealed class ResearchTests
         Assert.Contains("Export selection", html, StringComparison.Ordinal);
         Assert.Contains("Download originals", html, StringComparison.Ordinal);
         Assert.Contains($"archive/{document.Id}/assets/{previewAsset.Id}/thumbnail", html, StringComparison.Ordinal);
+        // The prerendered result goes, encrypted, to the interactive page, which then does not search again.
+        var handedOver = System.Text.RegularExpressions.Regex.Match(html, "<!--Blazor-Server-Component-State:([^-]+)-->");
+        Assert.True(handedOver.Success);
+        var state = app.Services.GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector("Microsoft.AspNetCore.Components.Server.State")
+            .Unprotect(Convert.FromBase64String(handedOver.Groups[1].Value));
+        var entries = Assert.IsType<Dictionary<string, byte[]>>(JsonSerializer.Deserialize<Dictionary<string, byte[]>>(state));
+        var serializer = new ResearchSnapshotSerializer();
+        var snapshots = entries.Values.Select(value =>
+        {
+            try
+            {
+                return serializer.Restore(new System.Buffers.ReadOnlySequence<byte>(value));
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException or JsonException)
+            {
+                return null;
+            }
+        }).OfType<ResearchWorkspaceSnapshot>().ToArray();
+        Assert.Equal("Synthetic research page", Assert.Single(Assert.Single(snapshots).Groups).Previews.Single().Title);
 
         using var export = await client.GetAsync(new Uri("/research/selection.json", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.OK, export.StatusCode);
@@ -133,7 +155,7 @@ public sealed class ResearchTests
     }
 
     [Fact]
-    public async Task Explorer_keeps_unsubmitted_filters_when_selection_and_view_are_saved()
+    public async Task Explorer_searches_typed_text_after_a_pause_and_saves_it_with_every_other_change()
     {
         await using var app = new KennyWebFactory(Settings);
         var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
@@ -170,20 +192,29 @@ public sealed class ResearchTests
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
         page.WaitForAssertion(() => Assert.Contains("Synthetic explorer document", page.Markup, StringComparison.Ordinal));
 
-        page.Find("#research-search").Input("not yet submitted");
-        Assert.Empty(page.FindAll("[aria-label='Active filters']"));
+        // One letter waits for more; a pause searches without Enter.
+        page.Find("#research-search").Input("S");
+        page.Find("#research-search").Input("Synthetic explorer");
+        page.WaitForAssertion(() => Assert.Contains("Synthetic explorer", page.Find("[aria-label='Active filters']").TextContent,
+            StringComparison.Ordinal));
+        var saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Equal("Synthetic explorer", saved.State.Filters.Text);
+        Assert.Contains("Synthetic explorer document", page.Markup, StringComparison.Ordinal);
+
+        // A change during the pause takes the typed text along, so neither is lost.
+        page.Find("#research-search").Input("Synthetic");
         await page.Find("input[aria-label='Select Synthetic explorer document']").ChangeAsync(true);
         await page.Find("button[aria-pressed='false']").ClickAsync();
-
-        var saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
-        Assert.Null(saved.State.Filters.Text);
+        saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Equal("Synthetic", saved.State.Filters.Text);
         Assert.Single(saved.State.SelectedIds);
         Assert.Equal(ResearchView.List, saved.State.View);
-        Assert.Contains("Unsaved changes", page.Markup, StringComparison.Ordinal);
-        Assert.Equal("not yet submitted", page.Find("#research-search").GetAttribute("value"));
+        Assert.Contains("Saved", page.Markup, StringComparison.Ordinal);
+        Assert.Equal("Synthetic", page.Find("#research-search").GetAttribute("value"));
         Assert.Contains("+1", page.Markup, StringComparison.Ordinal);
 
         await page.Find("[data-research-preview]").ClickAsync();
@@ -206,25 +237,26 @@ public sealed class ResearchTests
         await beta.ChangeAsync(true);
         Assert.Contains("Tags (1)", page.Markup, StringComparison.Ordinal);
         saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
-        Assert.Null(saved.State.Filters.Text);
+        Assert.Equal("Synthetic", saved.State.Filters.Text);
         Assert.Equal(new DateOnly(2026, 2, 1), saved.State.Filters.FromDate);
         Assert.Single(saved.State.Filters.TagIds);
 
+        // Enter searches at once, and clearing the text shows everything again without waiting.
+        page.Find("#research-search").Input("another draft");
         await page.Find("form").SubmitAsync();
         saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
-        Assert.Equal("not yet submitted", saved.State.Filters.Text);
+        Assert.Equal("another draft", saved.State.Filters.Text);
         Assert.Equal(new DateOnly(2026, 2, 1), saved.State.Filters.FromDate);
         Assert.Equal(new DateOnly(2026, 2, 28), saved.State.Filters.ThroughDate);
         Assert.Single(saved.State.Filters.TagIds);
         Assert.Single(saved.State.SelectedIds);
-
-        page.Find("#research-search").Input("another draft");
-        Assert.Contains("not yet submitted", page.Find("[aria-label='Active filters']").TextContent, StringComparison.Ordinal);
+        await page.Find("button[aria-label='Clear search text']").ClickAsync();
+        saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Null(saved.State.Filters.Text);
         await page.Find("button[aria-label='Remove Beta tag filter']").ClickAsync();
         saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
-        Assert.Equal("not yet submitted", saved.State.Filters.Text);
         Assert.Empty(saved.State.Filters.TagIds);
-        Assert.Equal("another draft", page.Find("#research-search").GetAttribute("value"));
+        Assert.Equal(new DateOnly(2026, 2, 1), saved.State.Filters.FromDate);
     }
 
     [Fact]
@@ -255,6 +287,7 @@ public sealed class ResearchTests
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         var research = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
         research.WaitForElement("#research-search");
         async Task SearchAsync(string text)
@@ -331,6 +364,7 @@ public sealed class ResearchTests
         context.Services.AddOptions<KennyOptions>();
         context.Services.AddSingleton<DateDisplay>();
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
         page.WaitForAssertion(() => Assert.Contains("2 selected", page.Markup, StringComparison.Ordinal));
 
@@ -425,6 +459,7 @@ public sealed class ResearchTests
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         var page = context.Render<ResearchPage>(p => p.AddCascadingValue(
             Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)))));
         page.WaitForAssertion(() => Assert.Contains("2 selected", page.Markup, StringComparison.Ordinal));
@@ -493,6 +528,7 @@ public sealed class ResearchTests
         context.Services.AddOptions<KennyOptions>();
         context.Services.AddSingleton<DateDisplay>();
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         IRenderedComponent<IComponent> page =
             restore ? context.Render<TrashPage>(p => p.AddCascadingValue(authentication))
                 : context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
@@ -523,7 +559,7 @@ public sealed class ResearchTests
     }
 
     [Fact]
-    public async Task Changing_filters_immediately_updates_results_and_preserves_pending_text_and_selection()
+    public async Task Changing_filters_immediately_updates_results_with_the_typed_text_and_keeps_the_selection()
     {
         await using var app = new KennyWebFactory(Settings);
         var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
@@ -576,16 +612,17 @@ public sealed class ResearchTests
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
         context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
         page.WaitForAssertion(() => Assert.Contains("Synthetic result A", page.Markup, StringComparison.Ordinal));
         await page.Find("input[aria-label='Select Synthetic result A']").ChangeAsync(true);
-        page.Find("#research-search").Input("pending query");
+        page.Find("#research-search").Input("Synthetic result");
 
         await page.FindAll("button").Single(b => b.TextContent == "Synthetic sender A").ClickAsync();
         Assert.Contains("Synthetic result A", page.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Synthetic result B", page.Markup, StringComparison.Ordinal);
         var saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
-        Assert.Null(saved.State.Filters.Text);
+        Assert.Equal("Synthetic result", saved.State.Filters.Text);
         Assert.NotNull(first.Correspondent);
         Assert.Equal(first.Correspondent.Id, saved.State.Filters.CorrespondentId);
         Assert.Equal([first.Id], saved.State.SelectedIds);
@@ -626,8 +663,70 @@ public sealed class ResearchTests
         saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
         Assert.Equal(new DateOnly(2026, 3, 1), saved.State.Filters.FromDate);
         Assert.Equal(new DateOnly(2026, 3, 31), saved.State.Filters.ThroughDate);
-        Assert.Null(saved.State.Filters.Text);
+        Assert.Equal("Synthetic result", saved.State.Filters.Text);
         Assert.Equal([first.Id], saved.State.SelectedIds);
-        Assert.Equal("pending query", page.Find("#research-search").GetAttribute("value"));
+        Assert.Equal("Synthetic result", page.Find("#research-search").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Selecting_on_a_later_page_keeps_the_page_while_unsent_drafts_do_not_change_the_results()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 42,
+                Username = TestUser.Username,
+                NormalizedUsername = "TESTER",
+                DisplayName = "Test User",
+                IsAdmin = true,
+                SecurityStamp = "test",
+            });
+            for (var index = 1; index <= 30; index++)
+                db.Documents.Add(new Document
+                {
+                    OwnerId = 42,
+                    Source = "synthetic-web",
+                    SourceItemId = $"paged-{index}",
+                    Title = $"Synthetic paged document {index}",
+                    DocumentDate = new DateOnly(2026, 2, 1).AddDays(index - 1),
+                });
+            await db.SaveChangesAsync(Ct);
+        }
+        var workspace = app.Services.GetRequiredService<ResearchWorkspaceService>();
+        await workspace.SaveAsync(new() { Filters = new DocumentSearchRequest { Text = "Synthetic", Sort = DocumentSearchSort.Newest } }, caller, Ct);
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(workspace);
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentDeletionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
+        context.Services.AddSingleton<TimeProvider>(new FixedTime(new(2026, 3, 15, 12, 0, 0, TimeSpan.Zero)));
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+        var page = context.Render<ResearchPage>(p => p.AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.Contains("1–25 of 30 documents", page.Markup, StringComparison.Ordinal));
+        await page.FindAll("button").Single(b => b.TextContent == "Next").ClickAsync();
+        Assert.Contains("26–30 of 30 documents", page.Markup, StringComparison.Ordinal);
+
+        // A new filter starts at the first page.
+        await page.FindAll("button").Single(b => b.TextContent == "Custom range…").ClickAsync();
+        await page.FindAll("input[type=date]")[0].ChangeAsync("2026-01-01");
+        Assert.Contains("1–25 of 30 documents", page.Markup, StringComparison.Ordinal);
+        await page.FindAll("button").Single(b => b.TextContent == "Next").ClickAsync();
+
+        // A trailing space and an unfinished custom range change nothing that is searched.
+        page.Find("#research-search").Input("Synthetic ");
+        await page.FindAll("input[type=date]")[1].ChangeAsync("2025-12-01");
+        await page.Find("input[aria-label='Select Synthetic paged document 1']").ChangeAsync(true);
+
+        var saved = Assert.IsType<ResearchWorkspaceSnapshot>(await workspace.GetAsync(caller, Ct));
+        Assert.Equal(25, saved.State.Filters.Offset);
+        Assert.Single(saved.State.SelectedIds);
+        Assert.Equal(new DateOnly(2026, 1, 1), saved.State.Filters.FromDate);
+        Assert.Null(saved.State.Filters.ThroughDate);
+        Assert.Contains("26–30 of 30 documents", page.Markup, StringComparison.Ordinal);
     }
 }

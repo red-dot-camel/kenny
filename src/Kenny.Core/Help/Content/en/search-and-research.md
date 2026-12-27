@@ -13,7 +13,7 @@ pages: /research
 
 ## Find documents
 
-- Type whatever you remember into the search box and choose *Search*: a company, a year, a product, an amount or a number from a letter. Kenny looks at titles, senders, tags, types, dates and the text of every page.
+- Type whatever you remember into the search box: a company, a year, a product, an amount or a number from a letter. The results follow as you type; *Enter* or *Search* searches at once. Kenny looks at titles, senders, tags, types, dates and the text of every page.
 - Each result shows where your words occur. Choose the page number to open the document at that page.
 - Narrow the results with the filters for correspondent, document type, tags and date. Several tags must **all** match. Each filter takes effect at once and appears as a chip you can remove.
 - Use *Order* (best match, newest, oldest, title), *Group by*, and the grid or list view to arrange results. Choose a document to preview it and *Open document* to read and correct it.
