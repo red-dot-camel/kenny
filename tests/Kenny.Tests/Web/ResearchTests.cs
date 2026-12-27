@@ -221,6 +221,9 @@ public sealed class ResearchTests
         Assert.NotNull(page.Find(".research-view-switcher"));
         Assert.Equal("Grid", page.Find("button[aria-label='Grid']").GetAttribute("title"));
         Assert.Equal("List", page.Find("button[aria-label='List']").GetAttribute("title"));
+        var statusSlot = Assert.Single(page.FindAll("[role='status'].ml-auto"));
+        Assert.Contains("w-40", statusSlot.ClassName, StringComparison.Ordinal);
+        Assert.Contains("shrink-0", statusSlot.ClassName, StringComparison.Ordinal);
 
         await page.Find("[data-research-preview]").ClickAsync();
         Assert.Contains("No preview is available", page.Markup, StringComparison.Ordinal);
