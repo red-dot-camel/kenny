@@ -149,6 +149,25 @@ class PrivatePackageTests(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, status in ("401", "403"))
 
 
+class ReleaseWorkflowTests(unittest.TestCase):
+    def test_release_flow_builds_once_and_reuses_the_artifact(self):
+        build = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())
+        release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
+        ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+
+        build_text = (ROOT / ".github/workflows/build.yml").read_text()
+        release_text = (ROOT / ".github/workflows/release.yml").read_text()
+        self.assertNotIn("  push:\n", build_text)
+        self.assertIn("  push:\n", release_text)
+        self.assertIn("  workflow_dispatch:\n", release_text)
+        self.assertEqual("./.github/workflows/build.yml", release["jobs"]["build"]["uses"])
+        self.assertEqual("full", release["jobs"]["build"]["with"]["scope"])
+
+        self.assertIn("github.base_ref != 'main'", ci["jobs"]["build"]["if"])
+        gate_text = ci["jobs"]["gate"]["steps"][0]["run"]
+        self.assertIn("do not rebuild", gate_text)
+
+
 class PromotionTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

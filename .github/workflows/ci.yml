@@ -41,7 +41,7 @@ jobs:
   build:
     name: Build
     needs: changes
-    if: needs.changes.outputs.scope != 'docs'
+    if: github.base_ref != 'main' && needs.changes.outputs.scope != 'docs'
     uses: ./.github/workflows/build.yml
     with:
       scope: ${{ needs.changes.outputs.scope }}
@@ -65,7 +65,13 @@ jobs:
         run: |
           fail() { echo "::error::$1"; exit 1; }
           [[ "$CHANGES" == success ]] || fail "Classification $CHANGES (forks are not trusted)."
-          [[ "$BASE" != main || "$SCOPE" == full ]] || fail "Release PRs require full validation."
+          [[ "$BASE" != main || "$SCOPE" == full ]] || fail "Release PRs require a full change classification."
+          if [[ "$BASE" == main ]]; then
+            [[ "$BUILD" == skipped ]] || fail "Release PRs do not rebuild; main push performs the single release build."
+            [[ "$SCOPE" == full ]] || fail "Release PR classification changed."
+            echo "Release merge is ready for the single main-push build."
+            exit 0
+          fi
           case "$SCOPE" in
             docs) [[ "$BUILD" == skipped ]] || fail "Expected a documentation-only skip." ;;
             full|solution|display|help|ui-copy)

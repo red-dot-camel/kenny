@@ -48,8 +48,9 @@ class ScopeTests(unittest.TestCase):
             ({"SCOPE": "solution", "BUILD": "success"}, False),
             ({"SCOPE": "ui-copy", "BUILD": "success", "TESTS_PASSED": "true"}, True),
             ({"BASE": "main"}, False),
-            ({"BASE": "main", "SCOPE": "full", "BUILD": "success", "TESTS_PASSED": "true"}, False),
-            ({"BASE": "main", "SCOPE": "full", "BUILD": "success", "TESTS_PASSED": "true", "IMAGE_PASSED": "true"}, True),
+            ({"BASE": "main", "SCOPE": "full", "BUILD": "skipped"}, True),
+            ({"BASE": "main", "SCOPE": "full", "BUILD": "success", "TESTS_PASSED": "true", "IMAGE_PASSED": "true"}, False),
+            ({"BASE": "main", "SCOPE": "solution", "BUILD": "skipped"}, False),
         ]:
             with self.subTest(overrides=overrides):
                 result = subprocess.run(["bash", "-eu", "-c", gate["run"]], env=os.environ | baseline | overrides,
