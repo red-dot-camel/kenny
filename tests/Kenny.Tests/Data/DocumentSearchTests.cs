@@ -39,7 +39,7 @@ public sealed class DocumentSearchTests
         Assert.Equal(document.Id, de.DocumentId);
         AssertPassage(de, german, "Versicherungen");
         var en = Assert.Single(await search.SearchAsync(new() { Text = "run bridge" }, Session(owner), Ct));
-        AssertPassage(en, english, "running", "bridge");
+        AssertPassage(en, english, "run", "running", "bridge");
     }
 
     [Fact]
@@ -84,8 +84,8 @@ public sealed class DocumentSearchTests
             s => !s.Highlighted && s.Text.Contains("<script>", StringComparison.Ordinal));
         var fuzzy = Assert.Single(await search.SearchAsync(new() { Text = "Versicherungsnummre" }, Session(owner), Ct));
         AssertPassage(fuzzy, page, "Versicherungsnummer");
-        var literal = Assert.Single(await search.SearchAsync(new() { Text = "100%_test" }, Session(owner), Ct));
-        AssertPassage(literal, page, "100%_test");
+        var literal = Assert.Single(await search.SearchAsync(new() { Text = "A100%_testz" }, Session(owner), Ct));
+        AssertPassage(literal, page, "A100%_testz");
     }
 
     [Fact]
@@ -265,31 +265,35 @@ public sealed class DocumentSearchTests
     }
 
     [Fact]
-    public async Task Candidate_query_can_use_GIN_indexes_for_both_languages_and_trigram_operators()
+    public async Task Candidate_query_uses_the_word_indexes_and_the_word_list_its_trigram_indexes()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
         await using var db = database.CreateDbContext();
         await using var transaction = await db.Database.BeginTransactionAsync(Ct);
-        await db.Database.ExecuteSqlRawAsync("SET LOCAL enable_seqscan = off; SET LOCAL enable_indexscan = off;", Ct);
-        await using var command = DocumentSearch.Matches(db, "Versicherungsnummer").CreateDbCommand();
-        command.Transaction = transaction.GetDbTransaction();
-        command.CommandText = "EXPLAIN (COSTS OFF) " + command.CommandText;
-        await using var reader = await command.ExecuteReaderAsync(Ct);
-        var plan = new List<string>();
-        while (await reader.ReadAsync(Ct))
-            plan.Add(reader.GetString(0));
-        var explanation = string.Join('\n', plan);
-        TestContext.Current.TestOutputHelper?.WriteLine(explanation);
-        foreach (var table in new[] { "documents", "document_page_texts" })
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL enable_seqscan = off; SET LOCAL enable_indexscan = off; SET LOCAL enable_indexonlyscan = off;", Ct);
+        async Task<string> ExplainAsync(System.Data.Common.DbCommand command)
         {
-            foreach (var suffix in new[] { "english", "german", "trgm" })
-                Assert.Contains($"Bitmap Index Scan on ix_{table}_search_{suffix}", explanation, StringComparison.Ordinal);
+            command.Transaction = transaction.GetDbTransaction();
+            command.CommandText = "EXPLAIN (COSTS OFF) " + command.CommandText;
+            await using var reader = await command.ExecuteReaderAsync(Ct);
+            var plan = new List<string>();
+            while (await reader.ReadAsync(Ct))
+                plan.Add(reader.GetString(0));
+            return string.Join('\n', plan);
         }
-        Assert.Contains("~~*", explanation, StringComparison.Ordinal);
-        Assert.Contains("%>>", explanation, StringComparison.Ordinal);
-        Assert.Contains("Append", explanation, StringComparison.Ordinal);
-        Assert.Equal(2, Regex.Count(explanation, "Bitmap Index Scan on ix_documents_search_trgm"));
-        Assert.Equal(2, Regex.Count(explanation, "Bitmap Index Scan on ix_document_page_texts_search_trgm"));
+
+        var query = SearchQuery.Parse("Versicherungsnummer");
+        var lookups = new SearchPlan(query, await SearchVocabulary.ExpandAsync(db, query.VaryingWords(), Ct), new Dictionary<string, SearchVariants[]>());
+        await using var candidates = DocumentSearch.Matches(db, lookups, lookups.All).CreateDbCommand();
+        var explanation = await ExplainAsync(candidates);
+        foreach (var index in new[] { "ix_documents_search", "ix_documents_search_source", "ix_document_page_texts_search", "ix_document_field_values_search" })
+            Assert.Contains($"Bitmap Index Scan on {index}\n", explanation, StringComparison.Ordinal);
+
+        await using var words = db.Database.GetDbConnection().CreateCommand();
+        words.CommandText = "SELECT word FROM search_words WHERE word LIKE '%sicherung%' OR german LIKE '%sicher%' OR word % 'versichrung'";
+        explanation = await ExplainAsync(words);
+        Assert.Contains("Bitmap Index Scan on ix_search_words_word_trgm", explanation, StringComparison.Ordinal);
+        Assert.Contains("Bitmap Index Scan on ix_search_words_german_trgm", explanation, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -534,7 +538,7 @@ public sealed class DocumentSearchTests
         Assert.Equal(2, await index.IndexAsync(other.Id, caller, Ct));
         var search = new DocumentSearch(database, tasks);
         var request = new DocumentSearchRequest { Text = "rooftop module" };
-        Assert.Empty(await new DocumentSearch(database).SearchAsync(request, caller, Ct));
+        Assert.Equal(DocumentSearchPrecision.Close, (await new DocumentSearch(database).FindAsync(request, caller, false, Ct)).Precision);
         Assert.Equal(2, (await search.SearchAsync(request, caller, Ct)).Count);
 
         var workspace = new ResearchWorkspaceService(database, search,

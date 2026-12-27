@@ -401,6 +401,13 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("name");
 
+                    b.Property<NpgsqlTsVector>("search")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search")
+                        .HasComputedColumnSql("kenny_search_vector(name)", true);
+
                     b.HasKey("Id")
                         .HasName("pk_correspondents");
 
@@ -529,26 +536,19 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("type_id");
 
-                    b.Property<NpgsqlTsVector>("search_english")
+                    b.Property<NpgsqlTsVector>("search")
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("tsvector")
-                        .HasColumnName("search_english")
-                        .HasComputedColumnSql("to_tsvector('pg_catalog.english'::regconfig, title || ' ' || summary || ' ' || coalesce(source_metadata_json ->> 'Content', ''))", true);
+                        .HasColumnName("search")
+                        .HasComputedColumnSql("setweight(kenny_search_vector(title), 'A') || setweight(kenny_search_vector(summary), 'B')", true);
 
-                    b.Property<NpgsqlTsVector>("search_german")
+                    b.Property<NpgsqlTsVector>("search_source")
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("tsvector")
-                        .HasColumnName("search_german")
-                        .HasComputedColumnSql("to_tsvector('pg_catalog.german'::regconfig, title || ' ' || summary || ' ' || coalesce(source_metadata_json ->> 'Content', ''))", true);
-
-                    b.Property<string>("search_text")
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("text")
-                        .HasColumnName("search_text")
-                        .HasComputedColumnSql("title || ' ' || summary || ' ' || coalesce(source_metadata_json ->> 'Content', '')", true);
+                        .HasColumnName("search_source")
+                        .HasComputedColumnSql("kenny_search_vector(source_metadata_json ->> 'Content')", true);
 
                     b.HasKey("Id")
                         .HasName("pk_documents");
@@ -565,21 +565,15 @@ namespace Kenny.Core.Data.Migrations
                     b.HasIndex("TypeId")
                         .HasDatabaseName("ix_documents_type_id");
 
-                    b.HasIndex("search_english")
-                        .HasDatabaseName("ix_documents_search_english");
+                    b.HasIndex("search")
+                        .HasDatabaseName("ix_documents_search");
 
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_english"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search"), "gin");
 
-                    b.HasIndex("search_german")
-                        .HasDatabaseName("ix_documents_search_german");
+                    b.HasIndex("search_source")
+                        .HasDatabaseName("ix_documents_search_source");
 
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_german"), "gin");
-
-                    b.HasIndex("search_text")
-                        .HasDatabaseName("ix_documents_search_trgm");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_text"), "gin");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("search_text"), new[] { "gin_trgm_ops" });
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_source"), "gin");
 
                     b.HasIndex("DocumentDate", "Id")
                         .HasDatabaseName("ix_documents_document_date_id");
@@ -864,8 +858,20 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("whole_number");
 
+                    b.Property<NpgsqlTsVector>("search")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search")
+                        .HasComputedColumnSql("kenny_search_vector(text)", true);
+
                     b.HasKey("DocumentId", "FieldId")
                         .HasName("pk_document_field_values");
+
+                    b.HasIndex("search")
+                        .HasDatabaseName("ix_document_field_values_search");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search"), "gin");
 
                     b.HasIndex("FieldId", "Kind")
                         .HasDatabaseName("ix_document_field_values_field_id_kind");
@@ -958,38 +964,20 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("text");
 
-                    b.Property<NpgsqlTsVector>("search_english")
+                    b.Property<NpgsqlTsVector>("search")
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("tsvector")
-                        .HasColumnName("search_english")
-                        .HasComputedColumnSql("to_tsvector('pg_catalog.english'::regconfig, text)", true);
-
-                    b.Property<NpgsqlTsVector>("search_german")
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("tsvector")
-                        .HasColumnName("search_german")
-                        .HasComputedColumnSql("to_tsvector('pg_catalog.german'::regconfig, text)", true);
+                        .HasColumnName("search")
+                        .HasComputedColumnSql("kenny_search_vector(text)", true);
 
                     b.HasKey("PageId", "Engine")
                         .HasName("pk_document_page_texts");
 
-                    b.HasIndex("Text")
-                        .HasDatabaseName("ix_document_page_texts_search_trgm");
+                    b.HasIndex("search")
+                        .HasDatabaseName("ix_document_page_texts_search");
 
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Text"), "gin");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Text"), new[] { "gin_trgm_ops" });
-
-                    b.HasIndex("search_english")
-                        .HasDatabaseName("ix_document_page_texts_search_english");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_english"), "gin");
-
-                    b.HasIndex("search_german")
-                        .HasDatabaseName("ix_document_page_texts_search_german");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search_german"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("search"), "gin");
 
                     b.ToTable("document_page_texts", null, t =>
                         {
@@ -1102,6 +1090,13 @@ namespace Kenny.Core.Data.Migrations
                         .HasDefaultValue("")
                         .HasColumnName("rule");
 
+                    b.Property<NpgsqlTsVector>("search")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search")
+                        .HasComputedColumnSql("kenny_search_vector(name)", true);
+
                     b.HasKey("Id")
                         .HasName("pk_document_tags");
 
@@ -1170,6 +1165,13 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("name");
 
+                    b.Property<NpgsqlTsVector>("search")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search")
+                        .HasComputedColumnSql("kenny_search_vector(name)", true);
+
                     b.HasKey("Id")
                         .HasName("pk_document_types");
 
@@ -1178,6 +1180,57 @@ namespace Kenny.Core.Data.Migrations
                         .HasDatabaseName("ix_document_types_name");
 
                     b.ToTable("document_types", (string)null);
+                });
+
+            modelBuilder.Entity("Kenny.Core.Documents.SearchWord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("English")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("english");
+
+                    b.Property<string>("German")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("german");
+
+                    b.Property<string>("Word")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("word");
+
+                    b.HasKey("Id")
+                        .HasName("pk_search_words");
+
+                    b.HasIndex("English")
+                        .HasDatabaseName("ix_search_words_english");
+
+                    b.HasIndex("German")
+                        .HasDatabaseName("ix_search_words_german");
+
+                    b.HasIndex("Word")
+                        .HasDatabaseName("ix_search_words_word");
+
+                    b.HasIndex(new[] { "German" }, "german_trgm")
+                        .HasDatabaseName("ix_search_words_german_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "German" }, "german_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "German" }, "german_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Word" }, "word_trgm")
+                        .HasDatabaseName("ix_search_words_word_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Word" }, "word_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Word" }, "word_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.ToTable("search_words", (string)null);
                 });
 
             modelBuilder.Entity("Kenny.Core.Jobs.Job", b =>
@@ -1331,6 +1384,13 @@ namespace Kenny.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("user_name");
+
+                    b.Property<NpgsqlTsVector>("search")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search")
+                        .HasComputedColumnSql("kenny_search_vector(original_file_name)", true);
 
                     b.HasKey("Id")
                         .HasName("pk_jobs");

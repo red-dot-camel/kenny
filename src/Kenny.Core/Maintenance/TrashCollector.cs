@@ -169,6 +169,8 @@ public sealed partial class TrashCollector(
         var jobIds = jobs.Select(j => j.Id).ToArray();
         if (jobIds.Length > 0)
             await db.Jobs.Where(j => jobIds.Contains(j.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        // The words of the removed documents go with them.
+        await DocumentSearchIndex.CollectWordsAsync(db, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return (documents, jobIds);
     }
