@@ -83,6 +83,10 @@ Release images are built without a layer cache, with current packages.
 
 ## Publishing a release
 
+Use the [release-kenny skill](../../.github/skills/release-kenny/SKILL.md) to calculate the
+next SemVer, prepare `VERSION`, and follow the release workflow. It derives patch/minor/major
+from commits since the latest stable tag but requires owner confirmation before version or release changes.
+
 Set [VERSION](../../VERSION) in the release PR to the intended new version, without `v`,
 such as `0.4.1` or `0.5.0-rc.1`. The main build bakes it into the image; the GitHub release tag
 must match it with a leading `v`. Publication cannot substitute an image from another commit or version.
