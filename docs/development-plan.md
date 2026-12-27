@@ -76,7 +76,7 @@ Grouping independent jobs into sessions remains a separate product choice.
 
 **Stage exit:** disconnect AI, find a known synthetic document by text and typed fields, follow
 its matching passage, resume and export exactly the selection. Run the
-[classic search benchmark](testing/verification.md#classic-search-benchmark) against the
+[search benchmark](testing/verification.md#search-benchmark) against the
 [latency target][budgets]. Do not mix drafts into archive results.
 
 ## 4. Maintenance: bring the Paperless archive home

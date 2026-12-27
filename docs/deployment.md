@@ -102,3 +102,17 @@ docker compose logs migrate                        # what the last deployment di
 ```
 
 See [upgrades and rollback](operations/nas.md#upgrades-and-rollback) before changing the image.
+
+### Search data
+
+The search indexes and the word list are derived from the documents. PostgreSQL keeps them current; no regular maintenance is needed.
+If search misses documents that are there, for example after damage to an index, rebuild them:
+
+```bash
+docker compose run --rm migrate database rebuild-search
+```
+
+It changes no document, can be repeated, and leaves the previous state when interrupted. Searches and saving wait while it runs.
+The migration `ImproveDocumentSearch` (#250) computes the search data of all documents once, in one transaction: about 5 s for 2,000 and
+25 s for 10,000 synthetic documents on a workstation; expect a multiple on a NAS. Until it commits, PostgreSQL needs free space for a second copy of the page text
+table. If it is interrupted, the database is unchanged and the next start applies it again.

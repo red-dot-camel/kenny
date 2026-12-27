@@ -112,8 +112,9 @@ public sealed class ResearchWorkspaceService(
         Validate(state);
         var supported = state.GroupBy == ResearchGroupBy.Correspondent ? state with { GroupBy = ResearchGroupBy.None } : state;
         var normalized = await NormalizeSelectionAsync(supported, caller, cancellationToken).ConfigureAwait(false);
-        var hits = await search.SearchAsync(
+        var found = await search.FindAsync(
             normalized.Filters, caller, includeSemantic: false, cancellationToken).ConfigureAwait(false);
+        var hits = found.Hits;
         if (persist)
             await SaveStateAsync(normalized, caller.Id, cancellationToken).ConfigureAwait(false);
 
@@ -154,7 +155,7 @@ public sealed class ResearchWorkspaceService(
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
         var selectedById = selected.ToDictionary(document => document.Id);
         var orderedSelection = normalized.SelectedIds.Where(selectedById.ContainsKey).Select(id => selectedById[id]).ToArray();
-        return new(normalized, options, Group(previews, normalized.GroupBy), previews.Length, orderedSelection);
+        return new(normalized, options, Group(previews, normalized.GroupBy), previews.Length, found.Total, found.Precision, orderedSelection);
     }
 
     async Task<ResearchWorkspaceState> NormalizeSelectionAsync(

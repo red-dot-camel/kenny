@@ -1,4 +1,5 @@
 @page "/research"
+@using System.Data.Common
 @rendermode InteractiveServer
 @attribute [StreamRendering]
 @inject ResearchWorkspaceService Workspace
@@ -6,6 +7,7 @@
 @inject DocumentVisibilityService Visibility
 @inject TimeProvider Time
 @inject IOptions<KennyOptions> Options
+@implements IDisposable
 
 <PageTitle>@Text["Navigation.Research"] – Kenny</PageTitle>
 
@@ -28,6 +30,10 @@
 {
     <p class="muted flex items-center gap-2" role="status"><span class="spinner"></span> @Text["Research.Opening"]</p>
 }
+else if (_snapshot is null && _failed)
+{
+    <p class="alert alert-problem" role="alert">@Text["Research.SearchFailed"]</p>
+}
 else if (_snapshot is null)
 {
     <p class="alert alert-problem">@Text["Research.Unavailable"]</p>
@@ -39,14 +45,14 @@ else
             <form class="flex flex-wrap items-center gap-2" @onsubmit="ApplyAsync" @onsubmit:preventDefault>
                 <div class="relative min-w-48 flex-1">
                     <input id="research-search" class="input w-full pr-10" type="search" aria-label="@Text["Research.SearchDocuments"]"
-                           placeholder="@Text["Research.SearchPlaceholder"]" @bind="_text" @bind:event="oninput" />
+                           placeholder="@Text["Research.SearchPlaceholder"]" maxlength="256" @bind="_text" @bind:event="oninput" />
                     @if (!string.IsNullOrEmpty(_text))
                     {
                         <button type="button" class="absolute inset-y-0 right-2 px-2 text-ink-700" aria-label="@Text["Research.ClearSearch"]"
                                 @onclick="() => _text = null">×</button>
                     }
                 </div>
-                <button class="btn btn-primary" type="submit" disabled="@(_busy || InvalidDates)">@Text["Research.Search"]</button>
+                <button class="btn btn-primary" type="submit" disabled="@((_busy && _search is null) || InvalidDates)">@Text["Research.Search"]</button>
                 @if (AiEnabled)
                 {
                     <a class="btn no-underline hover:no-underline" href="research/ask">✧ @Text["AskKenny.Title"]</a>
@@ -153,7 +159,7 @@ else
 
         <div class="my-3 flex flex-wrap items-center gap-3 border-b border-cream-300 pb-3 text-sm">
             <button class="btn btn-small" disabled="@(_busy || _snapshot.ResultCount == 0)" @onclick="SelectPageAsync">@Text["Research.SelectPage"]</button>
-            <span class="font-semibold">@Text.Format("Research.DocumentsOnPage", _snapshot.ResultCount)</span>
+            <span class="font-semibold" role="status">@ResultCount(_snapshot)</span>
             @if (_selected.Count > 0)
             {
                 <span>@Text.Format("Research.SelectedCount", _selected.Count)</span>
@@ -192,6 +198,16 @@ else
             </div>
         </div>
 
+        @if (_failed)
+        {
+            <p class="alert alert-problem mb-3" role="alert">@Text["Research.SearchFailed"]</p>
+        }
+        @if (_snapshot.Groups.Count > 0 && _snapshot.Precision != DocumentSearchPrecision.Direct)
+        {
+            <p class="alert alert-info mb-3" role="status" data-close-matches>
+                @Text[_snapshot.Precision == DocumentSearchPrecision.Close ? "Research.CloseMatches" : "Research.DirectThenCloseMatches"]
+            </p>
+        }
         @if (_snapshot.Groups.Count == 0)
         {
             <section class="card text-center">
@@ -249,6 +265,32 @@ else
                                                 <span class="badge" title="@string.Join(", ", preview.Tags.Skip(2))">+@(preview.Tags.Count - 2)</span>
                                             }
                                         </span>
+                                        @if (preview.Match is { } match)
+                                        {
+                                            <p class="research-passage">
+                                                @foreach (var span in match.Spans)
+                                                {
+                                                    if (span.Highlighted)
+                                                    {
+                                                        <mark>@span.Text</mark>
+                                                    }
+                                                    else
+                                                    {
+                                                        @span.Text
+                                                    }
+                                                }
+                                            </p>
+                                            @if (match.PageId is { } pageId)
+                                            {
+                                                <span class="research-page">
+                                                    <a href="archive/@preview.DocumentId?page=@pageId" aria-label="@Text.Format("Research.OpenPage", match.PageNumber!, preview.Title)">@Text.Format("Research.Page", match.PageNumber!)</a>
+                                                    @if (match.MatchingPages > 1)
+                                                    {
+                                                        <text> · @Text.Format("Research.MatchingPages", match.MatchingPages)</text>
+                                                    }
+                                                </span>
+                                            }
+                                        }
                                     </div>
                                     <button class="sr-only" data-research-preview @onclick="() => _preview = preview">@Text.Format("Research.PreviewNamed", preview.Title)</button>
                                 </article>
@@ -262,7 +304,7 @@ else
         <div class="mt-4 flex items-center justify-between">
             <button class="btn btn-small" disabled="@(_busy || _snapshot.State.Filters.Offset == 0)" @onclick="PreviousAsync">@Text["Research.Previous"]</button>
             <span class="text-sm text-ink-500">@Text.Format("Research.Page", (_snapshot.State.Filters.Offset / _snapshot.State.Filters.Limit) + 1)</span>
-            <button class="btn btn-small" disabled="@(_busy || _snapshot.ResultCount < _snapshot.State.Filters.Limit)" @onclick="NextAsync">@Text["Research.Next"]</button>
+            <button class="btn btn-small" disabled="@(_busy || _snapshot.State.Filters.Offset + _snapshot.ResultCount >= _snapshot.Total)" @onclick="NextAsync">@Text["Research.Next"]</button>
         </div>
         @if (_preview is { } current)
         {
@@ -338,7 +380,8 @@ else
     List<Guid> _selected = [];
     HashSet<int> _tagIds = [];
     readonly HashSet<string> _collapsed = [];
-    bool _loaded, _busy, _customDates, _deleteModal, _visibilityModal;
+    CancellationTokenSource? _search;
+    bool _loaded, _busy, _failed, _customDates, _deleteModal, _visibilityModal;
     DocumentDeletionStatus? _deletionStatus;
     DocumentVisibilityStatus? _visibilityStatus;
     int _visibilityChanged;
@@ -376,7 +419,23 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _snapshot = await Workspace.GetAsync(await CallerAsync(), CancellationToken.None);
+        using var search = _search = new CancellationTokenSource();
+        try
+        {
+            _snapshot = await Workspace.GetAsync(await CallerAsync(), search.Token);
+        }
+        catch (OperationCanceledException) when (search.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception exception) when (exception is DbException or TimeoutException)
+        {
+            _failed = true;
+        }
+        finally
+        {
+            _search = null;
+        }
         if (_snapshot is { } snapshot)
         {
             var state = snapshot.State;
@@ -523,14 +582,27 @@ else
             _busy = false;
         }
     }
+    string ResultCount(ResearchWorkspaceSnapshot snapshot) =>
+        snapshot.Total == 1
+            ? Text["Research.OneResult"]
+            : snapshot.Total == snapshot.ResultCount || snapshot.ResultCount == 0
+            ? Text.Format("Research.ResultCount", snapshot.Total)
+            : Text.Format("Research.ResultRange", snapshot.State.Filters.Offset + 1, snapshot.State.Filters.Offset + snapshot.ResultCount, snapshot.Total);
+
+    public void Dispose() => _search?.Cancel();
+
     Task PreviousAsync() => SaveAsync(Math.Max(0, (_snapshot?.State.Filters.Offset ?? 0) - (_snapshot?.State.Filters.Limit ?? 25)), applyFilters: false);
     Task NextAsync() => SaveAsync((_snapshot?.State.Filters.Offset ?? 0) + (_snapshot?.State.Filters.Limit ?? 25), applyFilters: false);
 
     async Task SaveAsync(int offset, bool applyFilters = true, DocumentSearchSort? sort = null,
         DocumentSearchRequest? filtersOverride = null)
     {
-        if (_busy || (applyFilters && InvalidDates) || _snapshot is null) return;
+        // A new search replaces the one still running; everything else waits for it.
+        if ((_busy && !(applyFilters && _search is not null)) || (applyFilters && InvalidDates) || _snapshot is null) return;
+        _search?.Cancel();
+        using var search = _search = new CancellationTokenSource();
         _busy = true;
+        _failed = false;
         try
         {
             var state = new ResearchWorkspaceState
@@ -543,7 +615,9 @@ else
                 } : (filtersOverride ?? _snapshot.State.Filters) with { Offset = offset, Sort = sort ?? _snapshot.State.Filters.Sort },
                 SelectedIds = _selected.ToArray(), GroupBy = _groupBy, View = _view,
             };
-            _snapshot = await Workspace.SaveAsync(state, await CallerAsync(), CancellationToken.None);
+            var snapshot = await Workspace.SaveAsync(state, await CallerAsync(), search.Token);
+            if (_search != search) return;
+            _snapshot = snapshot;
             if (_snapshot is not null)
             {
                 _selected = [.. _snapshot.State.SelectedIds];
@@ -554,7 +628,16 @@ else
                 }
             }
         }
-        finally { _busy = false; }
+        catch (OperationCanceledException) when (search.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is DbException or TimeoutException) { _failed = _search == search; }
+        finally
+        {
+            if (_search == search)
+            {
+                _search = null;
+                _busy = false;
+            }
+        }
     }
     async Task<SignedInUser?> CallerAsync()
     {

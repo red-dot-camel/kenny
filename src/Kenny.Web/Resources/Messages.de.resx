@@ -665,7 +665,7 @@
   <data name="Research.Opening" xml:space="preserve"><value>Der Recherchearbeitsbereich wird geöffnet…</value></data>
   <data name="Research.Unavailable" xml:space="preserve"><value>Dieser Recherchearbeitsbereich ist für das angemeldete Konto nicht verfügbar.</value></data>
   <data name="Research.SearchDocuments" xml:space="preserve"><value>Dokumente durchsuchen</value></data>
-  <data name="Research.SearchPlaceholder" xml:space="preserve"><value>Titel, Zusammenfassungen und Dokumenttext durchsuchen</value></data>
+  <data name="Research.SearchPlaceholder" xml:space="preserve"><value>Firma, Jahr, Betrag, Nummer oder beliebige Wörter</value></data>
   <data name="Research.ClearSearch" xml:space="preserve"><value>Suchtext löschen</value></data>
   <data name="Research.Search" xml:space="preserve"><value>Suchen</value></data>
   <data name="Research.UnsavedChanges" xml:space="preserve"><value>Ungespeicherte Änderungen</value></data>
@@ -689,7 +689,14 @@
   <data name="Research.NumericFilters" xml:space="preserve"><value>Zahlenfilter</value></data>
   <data name="Research.ClearAll" xml:space="preserve"><value>Alle löschen</value></data>
   <data name="Research.SelectPage" xml:space="preserve"><value>Diese Seite auswählen</value></data>
-  <data name="Research.DocumentsOnPage" xml:space="preserve"><value>{0} Dokumente auf dieser Seite</value></data>
+  <data name="Research.OneResult" xml:space="preserve"><value>1 Dokument</value></data>
+  <data name="Research.ResultCount" xml:space="preserve"><value>{0} Dokumente</value></data>
+  <data name="Research.ResultRange" xml:space="preserve"><value>{0}–{1} von {2} Dokumenten</value></data>
+  <data name="Research.CloseMatches" xml:space="preserve"><value>Kein Dokument enthält alles davon. Diese kommen dem am nächsten.</value></data>
+  <data name="Research.DirectThenCloseMatches" xml:space="preserve"><value>Zuerst kommen genaue Treffer, danach Dokumente mit ähnlichen Wörtern.</value></data>
+  <data name="Research.SearchFailed" xml:space="preserve"><value>Kenny konnte gerade nicht suchen. Bitte versuche es noch einmal.</value></data>
+  <data name="Research.OpenPage" xml:space="preserve"><value>Seite {0} von {1} öffnen</value></data>
+  <data name="Research.MatchingPages" xml:space="preserve"><value>{0} Seiten mit Treffern</value></data>
   <data name="Research.SelectedCount" xml:space="preserve"><value>{0} ausgewählt</value></data>
   <data name="Research.Actions" xml:space="preserve"><value>Aktionen</value></data>
   <data name="Research.ExportSelection" xml:space="preserve"><value>Auswahl exportieren</value></data>
@@ -701,7 +708,7 @@
   <data name="Research.Grid" xml:space="preserve"><value>Raster</value></data>
   <data name="Research.List" xml:space="preserve"><value>Liste</value></data>
   <data name="Research.NoMatches" xml:space="preserve"><value>Keine Treffer</value></data>
-  <data name="Research.NoMatchesHint" xml:space="preserve"><value>Versuche einen anderen Ausdruck oder entferne einen Filter.</value></data>
+  <data name="Research.NoMatchesHint" xml:space="preserve"><value>Versuche weniger oder andere Wörter oder entferne einen Filter. Nummern findet Kenny nur so, wie sie im Dokument stehen.</value></data>
   <data name="Research.SelectNamed" xml:space="preserve"><value>{0} auswählen</value></data>
   <data name="Research.NoCorrespondent" xml:space="preserve"><value>Kein Korrespondent</value></data>
   <data name="Research.Undated" xml:space="preserve"><value>Ohne Datum</value></data>

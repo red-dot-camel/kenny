@@ -48,7 +48,8 @@ public sealed class HybridResearchEvidenceRetriever(DocumentSearch search, Docum
             var document = await reader.GetAsync(hit.DocumentId, caller, cancellationToken).ConfigureAwait(false);
             if (document is null)
                 continue;
-            IEnumerable<DocumentDetails.Page> matches = hit.Match?.PageId is Guid pageId
+            // A question may match a page only in part, with the rest of its words elsewhere in the document.
+            IEnumerable<DocumentDetails.Page> matches = hit.Match is { IsComplete: true, PageId: Guid pageId }
                 ? document.Pages.Where(p => p.Id == pageId)
                 : document.Pages;
             foreach (var page in matches)
