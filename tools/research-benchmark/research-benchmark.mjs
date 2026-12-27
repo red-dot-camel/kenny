@@ -255,7 +255,9 @@ async function search(page, label, text, { enter, typingDelay = 120, paste = fal
     await page.eval("window.__kb.batches = []; window.__kb.longTasks = []");
     page.frames = [];
     page.requests.clear();
-    if (paste) await page.send("Input.insertText", { text });
+    // A paste replaces the text in one input event, as the browser reports it.
+    if (paste) await page.eval(`(() => { const b = document.querySelector('#research-search'); b.value = ${JSON.stringify(text)};
+        b.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: ${JSON.stringify(text)} })); })()`);
     else for (const character of text) { await page.key(character); await sleep(typingDelay); }
     const lastKey = await page.eval("window.__kb.input");
     let start = lastKey;
@@ -330,6 +332,9 @@ try {
     forgetWarmUp();
 
     if (want("load")) {
+        // Opening Research resumes the saved search; the same one is used for every build.
+        await search(page, "warm-up", "Telekom Rechnung", { enter: true });
+        forgetWarmUp();
         for (let round = 0; round < rounds; round++) {
             await page.send("Network.clearBrowserCache");
             await researchLoad(page, "Load, empty browser cache", "direct");
