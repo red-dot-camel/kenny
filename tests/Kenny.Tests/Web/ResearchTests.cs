@@ -218,6 +218,7 @@ public sealed class ResearchTests
         Assert.Contains("+1", page.Markup, StringComparison.Ordinal);
         Assert.NotNull(page.Find("[data-research-clear]"));
         Assert.Equal("Clear search text", page.Find("[data-research-clear]").GetAttribute("aria-label"));
+        Assert.NotNull(page.Find(".research-view-switcher"));
         Assert.Equal("Grid", page.Find("button[aria-label='Grid']").GetAttribute("title"));
         Assert.Equal("List", page.Find("button[aria-label='List']").GetAttribute("title"));
 
