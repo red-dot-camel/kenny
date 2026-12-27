@@ -84,8 +84,9 @@ the caller may see; never show, suggest or log an entry. Search text and passage
 Private job folders contain source pages, working text, provider replies and review drafts.
 Acceptance retains the job and stores reviewed metadata, text and evidence in PostgreSQL with
 references to [immutable archive assets](../design.md#archive-blob-storage). Discarding a job
-does not delete an uploaded original from the blob store. Only document owners can trash or
-restore; [permanent collection](../design.md#trash-and-garbage-collection) is separate. Visibility mutations use the
+does not delete an uploaded original from the blob store. Document owners and current administrators can trash
+documents; only the owner can restore them. This does not broaden the normal read policy. [Permanent
+collection](../design.md#trash-and-garbage-collection) is separate. Visibility mutations use the
 same owner boundary, increment the document revision and write an actor/action/time before/after record without
 changing metadata, ownership, bytes or OCR text.
 Copies may remain in other jobs, shared blobs, exports and backups.
