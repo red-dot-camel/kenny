@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Kenny.Core.Documents;
 
 /// <summary>
-/// Moves owned documents to the trash and restores them. Only the owner may do either; an administrator gets no
-/// exception. Permanent removal is the administrator's garbage collection (<see cref="Maintenance.TrashCollector"/>).
+/// Moves owned documents and administrators' selected documents to the trash, and restores owned documents. Permanent
+/// removal is the administrator's garbage collection (<see cref="Maintenance.TrashCollector"/>).
 /// </summary>
 public sealed class DocumentDeletionService(IDbContextFactory<KennyDb> databases, TimeProvider time)
 {
@@ -40,14 +40,16 @@ public sealed class DocumentDeletionService(IDbContextFactory<KennyDb> databases
 
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        if (!await CurrentAccountAsync(db, caller, cancellationToken).ConfigureAwait(false))
+        var current = await CurrentAccountAsync(db, caller, cancellationToken).ConfigureAwait(false);
+        if (current is null)
             return new(DocumentDeletionStatus.NotFound);
         var workspace = await LoadWorkspaceAsync(db, caller.Id, cancellationToken).ConfigureAwait(false);
         if (workspace is null || !SameSelection(ResearchWorkspaceService.ReadState(workspace.StateJson).SelectedIds, selection))
             return new(DocumentDeletionStatus.SelectionChanged);
         var documents = await LockDocumentsAsync(db, selection.Select(item => item.DocumentId).ToArray(), cancellationToken)
             .ConfigureAwait(false);
-        var invalid = ValidateDocuments(documents, selection, caller.Id, trashed: false);
+        var invalid = ValidateDocuments(
+            documents, selection, caller.Id, trashed: false, canIgnoreOwnership: current.IsAdmin);
         if (invalid is { } invalidStatus)
             return new(invalidStatus);
 
@@ -75,11 +77,11 @@ public sealed class DocumentDeletionService(IDbContextFactory<KennyDb> databases
             return new(DocumentDeletionStatus.NotFound);
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        if (!await CurrentAccountAsync(db, caller, cancellationToken).ConfigureAwait(false))
+        if (await CurrentAccountAsync(db, caller, cancellationToken).ConfigureAwait(false) is null)
             return new(DocumentDeletionStatus.NotFound);
         var documents = await LockDocumentsAsync(db, selection.Select(item => item.DocumentId).ToArray(), cancellationToken)
             .ConfigureAwait(false);
-        var invalid = ValidateDocuments(documents, selection, caller.Id, trashed: true);
+        var invalid = ValidateDocuments(documents, selection, caller.Id, trashed: true, canIgnoreOwnership: false);
         if (invalid is { } invalidStatus)
             return new(invalidStatus);
         foreach (var document in documents)
@@ -104,11 +106,12 @@ public sealed class DocumentDeletionService(IDbContextFactory<KennyDb> databases
         List<Document> documents,
         IReadOnlyList<DocumentMutationSelection> expected,
         int ownerId,
-        bool trashed)
+        bool trashed,
+        bool canIgnoreOwnership)
     {
         if (documents.Count != expected.Count)
             return DocumentDeletionStatus.SelectionChanged;
-        if (documents.Any(document => document.OwnerId != ownerId))
+        if (!canIgnoreOwnership && documents.Any(document => document.OwnerId != ownerId))
             return DocumentDeletionStatus.NotOwned;
         if (trashed && documents.Any(document => document.TrashedAt is null))
             return DocumentDeletionStatus.NotTrashed;
@@ -120,10 +123,10 @@ public sealed class DocumentDeletionService(IDbContextFactory<KennyDb> databases
     }
 
     // The row lock keeps the account from being disabled or signed out while the selection changes.
-    static Task<bool> CurrentAccountAsync(KennyDb db, SignedInUser caller, CancellationToken cancellationToken) =>
+    static Task<Account?> CurrentAccountAsync(KennyDb db, SignedInUser caller, CancellationToken cancellationToken) =>
         db.Accounts.FromSql(
             $"SELECT * FROM accounts WHERE id = {caller.Id} AND NOT disabled AND security_stamp = {caller.SecurityStamp} FOR UPDATE")
-            .AnyAsync(cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
 
     static bool TryNormalize(
         IReadOnlyList<DocumentMutationSelection> expected, out IReadOnlyList<DocumentMutationSelection> selection)

@@ -229,11 +229,11 @@ Export and download add no permanent tags and change no document metadata. The g
 
 ## Trash and garbage collection
 
-Decision 29. Deleting a document is two steps: its owner moves it to a trash, and an administrator later removes the trash permanently.
+Decision 29. Deleting a document is two steps: its owner or an administrator moves it to a trash, and an administrator later removes the trash permanently.
 
 **Trash.** A document with `trashed_at` set is in the trash. `DocumentReader.VisibleTo` excludes it, so search, Research, the document page and its files, export, download, tags, maintenance and Ask Kenny all treat it as missing. Paths that query `documents` directly decide deliberately: the thumbnail warmer skips trashed documents; `TagStore` still counts them as using a tag, so an assigned tag cannot be removed while it is still used by a trashed document; source-key lookups still find them, so acceptance, backfill and import do not file them again.
 
-- Only the owner can trash or restore a document. A selection that contains a household document of someone else is refused as a whole; an administrator gets no exception. The Research dialog moves exactly the persisted selection in one transaction, checks each document's revision and the saved selection, and clears the selection; anything changed since it was shown refuses the whole request and changes nothing. A stale or disabled account changes nothing.
+- Owners can trash their own documents, and administrators can trash any document in an exact persisted Research selection regardless of ownership. The normal read policy still determines which documents appear in Research; administrators receive no read override. Only the owner can restore a document. The Research dialog moves exactly the persisted selection in one transaction, checks each document's revision and the saved selection, and clears the selection; anything changed since it was shown refuses the whole request and changes nothing. A stale or disabled account changes nothing.
 - *Trash* in the header lists the signed-in account's own trashed documents and restores selected ones in the same all-or-nothing way, without changing their metadata revision. The list refreshes after a restore attempt, and the result remains visible even if the trash is empty. The page offers no permanent deletion and says that an administrator can remove the trash.
 - A finished job whose archived document is not visible to the viewer shows a generic unavailable message instead of the document ID, without distinguishing another account's private document from a trashed or permanently removed one.
 - A pending maintenance suggestion that names a trashed document cannot be previewed; the only decision available is *Skip*.

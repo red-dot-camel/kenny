@@ -739,9 +739,10 @@
   <data name="Deletion.Open" xml:space="preserve"><value>Löschen…</value></data>
   <data name="Deletion.Title" xml:space="preserve"><value>Ausgewählte Dokumente löschen</value></data>
   <data name="Deletion.SelectedCount" xml:space="preserve"><value>Ausgewählte Dokumente: {0}</value></data>
-  <data name="Deletion.TrashHint" xml:space="preserve"><value>Sie kommen in den Papierkorb und verschwinden aus Suche, Recherche und Frag Kenny. Du kannst sie dort jederzeit wiederherstellen, bis eine Administratorin oder ein Administrator den Papierkorb leert.</value></data>
+  <data name="Deletion.TrashHint" xml:space="preserve"><value>Sie kommen in den Papierkorb und verschwinden aus Suche, Recherche und Frag Kenny. Ihre Eigentümerinnen und Eigentümer können sie dort jederzeit wiederherstellen, bis eine Administratorin oder ein Administrator den Papierkorb leert.</value></data>
   <data name="Deletion.MoveToTrash" xml:space="preserve"><value>In den Papierkorb</value></data>
-  <data name="Deletion.OwnerOnly" xml:space="preserve"><value>Nur die Eigentümerin oder der Eigentümer kann ein Dokument in den Papierkorb verschieben oder wiederherstellen, und die Auswahl enthält ein Dokument einer anderen Person. Nichts wurde geändert.</value></data>
+  <data name="Deletion.OwnerOnly" xml:space="preserve"><value>Nur die Eigentümerin oder der Eigentümer kann ein Dokument wiederherstellen, und die Auswahl enthält ein Dokument einer anderen Person. Nichts wurde geändert.</value></data>
+  <data name="Deletion.AdminOrOwnerOnly" xml:space="preserve"><value>Nur eine Administratorin oder ein Administrator beziehungsweise die Eigentümerin oder der Eigentümer kann ein Dokument in den Papierkorb verschieben, und die Auswahl enthält ein Dokument einer anderen Person. Nichts wurde geändert.</value></data>
   <data name="Deletion.SelectionChanged" xml:space="preserve"><value>Die Auswahl hat sich geändert oder auf ein Dokument kann nicht mehr zugegriffen werden. Auswahl prüfen und erneut versuchen. Nichts wurde geändert.</value></data>
   <data name="Deletion.NotTrashed" xml:space="preserve"><value>Ein ausgewähltes Dokument ist nicht mehr im Papierkorb. Nichts wurde geändert.</value></data>
   <data name="Deletion.Unavailable" xml:space="preserve"><value>Die Dokumente konnten nicht verschoben werden. Nichts wurde geändert.</value></data>

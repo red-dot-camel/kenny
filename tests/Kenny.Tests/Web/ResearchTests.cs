@@ -324,7 +324,7 @@ public sealed class ResearchTests
     }
 
     [Fact]
-    public async Task Delete_moves_only_own_documents_to_the_trash_and_the_trash_page_restores_them()
+    public async Task Delete_allows_an_admin_to_trash_other_owners_documents_and_the_trash_page_lists_only_own_documents()
     {
         await using var app = new KennyWebFactory(Settings);
         var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
@@ -380,25 +380,19 @@ public sealed class ResearchTests
         var dialog = page.Find("[data-delete-modal]");
         Assert.Contains("Selected documents: 2", dialog.TextContent, StringComparison.Ordinal);
         Assert.Contains("They go to the trash", dialog.TextContent, StringComparison.Ordinal);
-        Assert.Contains("Only the owner can move a document to the trash", dialog.TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("permanent", dialog.TextContent, StringComparison.OrdinalIgnoreCase);
-        Assert.True(page.Find("[data-move-to-trash]").HasAttribute("disabled"));
-        await page.Find("[data-delete-cancel]").ClickAsync();
-        Assert.Empty(page.FindAll("[data-delete-modal]"));
-
-        await page.Find("input[aria-label='Select Synthetic household document']").ChangeAsync(false);
-        await page.FindAll("button").Single(b => b.TextContent == "Delete…").ClickAsync();
-        Assert.Contains("Selected documents: 1", page.Find("[data-delete-modal]").TextContent, StringComparison.Ordinal);
+        Assert.False(page.Find("[data-move-to-trash]").HasAttribute("disabled"));
         await page.Find("[data-move-to-trash]").ClickAsync();
 
         page.WaitForAssertion(() => Assert.Contains("The selected documents were moved to the trash.", page.Markup,
             StringComparison.Ordinal));
         Assert.Empty(page.FindAll("[data-delete-modal]"));
         Assert.DoesNotContain("Synthetic own document", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Synthetic household document", page.Markup, StringComparison.Ordinal);
         await using (var db = await databases.CreateDbContextAsync(Ct))
         {
             Assert.NotNull((await db.Documents.SingleAsync(d => d.Id == own.Id, Ct)).TrashedAt);
-            Assert.Null((await db.Documents.SingleAsync(d => d.Id == shared.Id, Ct)).TrashedAt);
+            Assert.NotNull((await db.Documents.SingleAsync(d => d.Id == shared.Id, Ct)).TrashedAt);
         }
 
         var trash = context.Render<TrashPage>(p => p.AddCascadingValue(authentication));
@@ -413,6 +407,7 @@ public sealed class ResearchTests
         Assert.Contains("The selected documents were restored.", trash.Find("p[role='status']").TextContent, StringComparison.Ordinal);
         await using var after = await databases.CreateDbContextAsync(Ct);
         Assert.Null((await after.Documents.SingleAsync(d => d.Id == own.Id, Ct)).TrashedAt);
+        Assert.NotNull((await after.Documents.SingleAsync(d => d.Id == shared.Id, Ct)).TrashedAt);
     }
 
     [Fact]

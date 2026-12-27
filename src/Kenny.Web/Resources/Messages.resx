@@ -739,9 +739,10 @@
   <data name="Deletion.Open" xml:space="preserve"><value>Delete…</value></data>
   <data name="Deletion.Title" xml:space="preserve"><value>Delete selected documents</value></data>
   <data name="Deletion.SelectedCount" xml:space="preserve"><value>Selected documents: {0}</value></data>
-  <data name="Deletion.TrashHint" xml:space="preserve"><value>They go to the trash and disappear from search, research and Ask Kenny. You can restore them from the trash at any time until an administrator empties it.</value></data>
+  <data name="Deletion.TrashHint" xml:space="preserve"><value>They go to the trash and disappear from search, research and Ask Kenny. Their owners can restore them from the trash at any time until an administrator empties it.</value></data>
   <data name="Deletion.MoveToTrash" xml:space="preserve"><value>Move to trash</value></data>
-  <data name="Deletion.OwnerOnly" xml:space="preserve"><value>Only the owner can move a document to the trash or restore it, and the selection contains a document of someone else. Nothing was changed.</value></data>
+  <data name="Deletion.OwnerOnly" xml:space="preserve"><value>Only the owner can restore a document, and the selection contains a document of someone else. Nothing was changed.</value></data>
+  <data name="Deletion.AdminOrOwnerOnly" xml:space="preserve"><value>Only an administrator or the owner can move a document to the trash, and the selection contains a document of someone else. Nothing was changed.</value></data>
   <data name="Deletion.SelectionChanged" xml:space="preserve"><value>The selection changed or a document can no longer be accessed. Check the selection and try again. Nothing was changed.</value></data>
   <data name="Deletion.NotTrashed" xml:space="preserve"><value>A selected document is no longer in the trash. Nothing was changed.</value></data>
   <data name="Deletion.Unavailable" xml:space="preserve"><value>The documents could not be moved. Nothing was changed.</value></data>
