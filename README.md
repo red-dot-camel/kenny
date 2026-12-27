@@ -84,8 +84,9 @@ is synthetic. Keep the real context outside Git.
 
 ## Deployment on the NAS
 
-[Publishing a release](docs/operations/releases.md#publishing-a-release) publishes the tested
-image privately to GHCR. A stable release proposes its digest in an infrastructure PR. Doco-CD
+[Publishing a release](docs/operations/releases.md#publishing-a-release) runs the single main-push
+build, publishes the tested image privately to GHCR and creates the release. A stable release proposes
+its digest in an infrastructure PR. Doco-CD
 deploys after the owner merges that PR. See [first installation](docs/operations/nas.md#first-installation)
 for the account and backfill commands. [Back up before upgrading](docs/operations/nas.md#upgrades-and-rollback).
 The [local restore check](docs/testing/verification.md#local-recovery-rehearsal) uses synthetic data;

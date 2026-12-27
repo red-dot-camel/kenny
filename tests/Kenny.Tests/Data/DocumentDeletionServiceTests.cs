@@ -15,7 +15,7 @@ public sealed class DocumentDeletionServiceTests
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Trash_rejects_stale_or_non_owned_selection_without_changing_any_document()
+    public async Task Trash_rejects_stale_or_non_owned_selection_but_allows_a_current_admin()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
         using var archive = new TempFolder();
@@ -24,13 +24,14 @@ public sealed class DocumentDeletionServiceTests
         var admin = Account("admin");
         admin.IsAdmin = true;
         var own = Document(owner.Id, "owned");
-        var shared = Document(other.Id, "shared", householdVisible: true);
+        var shared = Document(other.Id, "shared");
         await SeedAsync(database, [owner, other, admin], [own, shared]);
         var service = Service(database);
         await SaveSelectionAsync(database, owner.Id, [own.Id, shared.Id]);
 
         var expected = Selection(own, shared);
-        var refused = await service.MoveSelectionToTrashAsync(expected, Session(owner), Ct);
+        var refused = await service.MoveSelectionToTrashAsync(
+            expected, Session(owner) with { IsAdmin = true }, Ct);
         Assert.Equal(DocumentDeletionStatus.NotOwned, refused.Status);
         Assert.Null((await ReadAsync(database, own.Id)).TrashedAt);
         Assert.Null((await ReadAsync(database, shared.Id)).TrashedAt);
@@ -43,8 +44,11 @@ public sealed class DocumentDeletionServiceTests
         Assert.Null((await ReadAsync(database, own.Id)).TrashedAt);
 
         await SaveSelectionAsync(database, admin.Id, [shared.Id]);
-        var adminRefused = await service.MoveSelectionToTrashAsync(Selection(shared), Session(admin), Ct);
-        Assert.Equal(DocumentDeletionStatus.NotOwned, adminRefused.Status);
+        var adminDeleted = await service.MoveSelectionToTrashAsync(Selection(shared), Session(admin), Ct);
+        Assert.Equal(DocumentDeletionStatus.Succeeded, adminDeleted.Status);
+        Assert.NotNull((await ReadAsync(database, shared.Id)).TrashedAt);
+        Assert.Equal(DocumentDeletionStatus.NotOwned,
+            (await service.RestoreAsync(Selection(shared), Session(admin), Ct)).Status);
     }
 
     [Fact]
