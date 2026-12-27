@@ -234,6 +234,10 @@
     padding: 0.5rem 0;
 }
 
+#research-search::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+}
+
 .research-menu { position: relative; }
 .research-menu > summary { list-style: none; }
 .research-menu > summary::-webkit-details-marker { display: none; }

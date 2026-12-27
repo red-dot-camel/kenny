@@ -216,6 +216,10 @@ public sealed class ResearchTests
         Assert.Contains("Saved", page.Markup, StringComparison.Ordinal);
         Assert.Equal("Synthetic", page.Find("#research-search").GetAttribute("value"));
         Assert.Contains("+1", page.Markup, StringComparison.Ordinal);
+        Assert.NotNull(page.Find("[data-research-clear]"));
+        Assert.Equal("Clear search text", page.Find("[data-research-clear]").GetAttribute("aria-label"));
+        Assert.Equal("Grid", page.Find("button[aria-label='Grid']").GetAttribute("title"));
+        Assert.Equal("List", page.Find("button[aria-label='List']").GetAttribute("title"));
 
         await page.Find("[data-research-preview]").ClickAsync();
         Assert.Contains("No preview is available", page.Markup, StringComparison.Ordinal);
