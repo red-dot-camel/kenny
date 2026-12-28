@@ -128,7 +128,7 @@ destination contracts rather than introduce another archive format.
 ## Later work
 
 Reversible page edits and mixed-stack splitting need editable boundaries; never discard a page
-on AI judgement. Future mail, folder and API sources should reuse intake. Share ownership,
+on AI judgement. Future mail and API sources should reuse the watched-folder intake contract. Share ownership,
 progress, cancellation, recovery and history, not a universal state machine. Lumo and local
 models follow demonstrated need.
 

@@ -91,6 +91,8 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 builder.Services.PostConfigure<KennyOptions>(options =>
 {
     options.Jobs.Folder = Path.GetFullPath(HomePath.Expand(options.Jobs.Folder), builder.Environment.ContentRootPath);
+    if (!string.IsNullOrWhiteSpace(options.Intake.Folder))
+        options.Intake.Folder = Path.GetFullPath(HomePath.Expand(options.Intake.Folder), builder.Environment.ContentRootPath);
     options.Archive.Folder = Path.GetFullPath(HomePath.Expand(options.Archive.Folder), builder.Environment.ContentRootPath);
     options.Transfer.Folder = Path.GetFullPath(HomePath.Expand(options.Transfer.Folder), builder.Environment.ContentRootPath);
     options.Context.File = Path.GetFullPath(HomePath.Expand(options.Context.File), builder.Environment.ContentRootPath);

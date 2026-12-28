@@ -1,0 +1,17 @@
+# Optional watched-folder intake for deploy/docker-compose.yml.
+# The host folder must already exist and must be shared only on the trusted LAN.
+services:
+  kenny:
+    environment:
+      Kenny__Intake__Folder: /intake
+      Kenny__Intake__DefaultAccount: ${KENNY_INTAKE_ACCOUNT:?set KENNY_INTAKE_ACCOUNT to the default Kenny username}
+      Kenny__Intake__PollSeconds: ${KENNY_INTAKE_POLL_SECONDS:-10}
+      Kenny__Intake__SettleSeconds: ${KENNY_INTAKE_SETTLE_SECONDS:-15}
+    group_add:
+      - "${KENNY_INTAKE_GID:-1654}"
+    volumes:
+      - type: bind
+        source: ${KENNY_INTAKE_DIR:?set KENNY_INTAKE_DIR to an existing shared folder}
+        target: /intake
+        bind:
+          create_host_path: false
