@@ -121,8 +121,7 @@ public sealed class ResearchWorkspaceService(
         await using (var lookupDb = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
             if (state.Filters.CorrespondentId is int correspondentId)
             {
-                var activeId = await lookupDb.Set<Correspondent>().AsNoTracking().Where(c => c.Id == correspondentId)
-                    .Select(c => (int?)(c.MergedIntoId ?? c.Id)).SingleOrDefaultAsync(cancellationToken)
+                var activeId = await CorrespondentChains.ActiveAsync(lookupDb, correspondentId, cancellationToken)
                     .ConfigureAwait(false);
                 if (activeId is int resolved && resolved != correspondentId)
                     state = state with { Filters = state.Filters with { CorrespondentId = resolved } };
@@ -159,24 +158,8 @@ public sealed class ResearchWorkspaceService(
         }).ToArray();
         var correspondentLabels = await correspondents.ListAsync(caller, cancellationToken).ConfigureAwait(false);
         var correspondentIds = correspondentLabels.Select(label => label.Id).ToArray();
-        var aliases = await db.Set<CorrespondentAlias>().AsNoTracking()
-            .Join(db.Set<Correspondent>(), alias => alias.CorrespondentId, correspondent => correspondent.Id,
-                (alias, correspondent) => new
-                {
-                    CorrespondentId = correspondent.MergedIntoId ?? correspondent.Id,
-                    alias.Name,
-                })
-            .Where(alias => correspondentIds.Contains(alias.CorrespondentId))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var aliasesForMerged = await db.Set<Correspondent>().AsNoTracking()
-            .Where(c => c.MergedIntoId != null && correspondentIds.Contains(c.MergedIntoId.Value))
-            .Select(c => new { CorrespondentId = c.MergedIntoId!.Value, Name = c.Name }).ToListAsync(cancellationToken)
+        var aliasMap = await CorrespondentDuplicateService.AliasesAsync(db, correspondentIds, cancellationToken)
             .ConfigureAwait(false);
-        var aliasMap = aliases.Select(row => (row.CorrespondentId, row.Name))
-            .Concat(aliasesForMerged.Select(row => (row.CorrespondentId, row.Name)))
-            .GroupBy(row => row.CorrespondentId)
-            .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(row => row.Name)
-                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
         var options = new ResearchFilterOptions(
             correspondentLabels,
             await db.Set<DocumentType>().AsNoTracking().OrderBy(t => t.Name)

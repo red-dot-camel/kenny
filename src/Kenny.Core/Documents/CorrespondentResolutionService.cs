@@ -151,9 +151,8 @@ public sealed class CorrespondentResolutionService(IDbContextFactory<KennyDb> da
             return new(CorrespondentCommandStatus.Forbidden);
         var collision = await db.Set<Correspondent>().AnyAsync(c => c.MergedIntoId == null
                 && c.Id != correspondentId && c.NormalizedName == normalized, cancellationToken).ConfigureAwait(false)
-            || await db.Set<CorrespondentAlias>().Where(a => a.NormalizedName == normalized)
-                .Join(db.Set<Correspondent>(), a => a.CorrespondentId, c => c.Id, (a, c) => c.MergedIntoId ?? c.Id)
-                .AnyAsync(owner => owner != correspondentId, cancellationToken).ConfigureAwait(false);
+            || await CorrespondentConsolidationService.AliasOwnedByOtherAsync(
+                db, normalized, [correspondentId], cancellationToken).ConfigureAwait(false);
         if (collision)
             return new(CorrespondentCommandStatus.Conflict);
         if (!await db.Set<CorrespondentAlias>().AnyAsync(a => a.CorrespondentId == correspondentId && a.Name == clean,
@@ -181,8 +180,8 @@ public sealed class CorrespondentResolutionService(IDbContextFactory<KennyDb> da
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var ids = await DocumentReader.VisibleTo(db, caller).Where(d => d.CorrespondentId != null)
             .Select(d => d.CorrespondentId!.Value).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var activeIds = await db.Set<Correspondent>().AsNoTracking().Where(c => ids.Contains(c.Id))
-            .Select(c => c.MergedIntoId ?? c.Id).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var chains = await CorrespondentChains.LoadAsync(db, cancellationToken).ConfigureAwait(false);
+        var activeIds = ids.Select(chains.Active).Distinct().ToList();
         return await db.Set<Correspondent>().AsNoTracking().Where(c => activeIds.Contains(c.Id) && c.MergedIntoId == null)
             .OrderBy(c => c.Name)
             .Select(c => new DocumentDetails.Label(c.Id, c.Name))
@@ -201,20 +200,24 @@ public sealed class CorrespondentResolutionService(IDbContextFactory<KennyDb> da
                 : c.NormalizedName == lookup || c.Aliases.Any(alias => alias.NormalizedName == lookup))
             .Select(c => new
             {
-                Id = c.MergedIntoId ?? c.Id,
-                c.Name,
+                c.Id,
                 AliasName = c.Aliases.Where(alias => exactName ? alias.Name == lookup : alias.NormalizedName == lookup)
                     .OrderBy(alias => alias.Id).Select(alias => alias.Name).FirstOrDefault(),
-                MergedName = c.MergedInto == null ? null : c.MergedInto.Name,
             })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. rows.GroupBy(row => row.Id).Select(group =>
+        if (rows.Count == 0)
+            return [];
+        var chains = await CorrespondentChains.LoadAsync(db, cancellationToken).ConfigureAwait(false);
+        var activeIds = rows.Select(row => chains.Active(row.Id)).Distinct().ToArray();
+        var activeNames = await db.Set<Correspondent>().AsNoTracking().Where(c => activeIds.Contains(c.Id))
+            .Select(c => new { c.Id, c.Name }).ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken)
+            .ConfigureAwait(false);
+        return [.. rows.GroupBy(row => chains.Active(row.Id)).Select(group =>
         {
-            var first = group.First();
             var alias = group.Select(row => row.AliasName).FirstOrDefault(value => value is not null);
             return new CorrespondentCandidate(
-                first.Id,
-                first.MergedName ?? first.Name,
+                group.Key,
+                activeNames.GetValueOrDefault(group.Key, ""),
                 CorrespondentMatchStrength.Exact,
                 alias is null ? (exactName ? "Exact canonical name" : "Exact normalized canonical name")
                     : exactName ? "Exact alias" : "Exact normalized alias",
@@ -228,17 +231,27 @@ public sealed class CorrespondentResolutionService(IDbContextFactory<KennyDb> da
         if (normalized.Length < 4)
             return [];
         var rows = await db.Database.SqlQuery<SimilarRow>($"""
-            WITH names AS MATERIALIZED (
-                SELECT c.merged_into_id, c.id AS correspondent_id, c.name, c.normalized_name
+            WITH RECURSIVE chain AS (
+                SELECT c.id, c.id AS active_id, c.merged_into_id AS parent_id, 0 AS depth
+                FROM correspondents AS c
+                UNION ALL
+                SELECT chain.id, c.id, c.merged_into_id, chain.depth + 1
+                FROM chain
+                JOIN correspondents AS c ON c.id = chain.parent_id
+                WHERE chain.depth < 64
+            ), roots AS (
+                SELECT id, active_id FROM chain WHERE parent_id IS NULL
+            ), names AS MATERIALIZED (
+                SELECT c.id AS active_id, c.id AS correspondent_id, c.name, c.normalized_name
                 FROM correspondents AS c
                 WHERE c.merged_into_id IS NULL AND c.normalized_name <> {normalized}
                 UNION ALL
-                SELECT COALESCE(c.merged_into_id, c.id), c.id, a.name, a.normalized_name
+                SELECT roots.active_id, a.correspondent_id, a.name, a.normalized_name
                 FROM correspondent_aliases AS a
-                JOIN correspondents AS c ON c.id = a.correspondent_id
+                JOIN roots ON roots.id = a.correspondent_id
                 WHERE a.normalized_name <> {normalized}
             ), scored AS (
-                SELECT names.*, coalesce(names.merged_into_id, names.correspondent_id) AS active_id,
+                SELECT names.*,
                     greatest(similarity(normalized_name, {normalized}),
                         word_similarity({normalized}, normalized_name),
                         word_similarity(normalized_name, {normalized})) AS score
