@@ -275,6 +275,29 @@ public sealed class CorrespondentConsolidationTests
     }
 
     [Fact]
+    public async Task Merging_only_some_identities_with_the_same_normalized_name_reports_the_ones_left_out()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var admin = Account();
+        var first = Correspondent("AGS Test GmbH");
+        var second = Correspondent("AGS-Test GmbH");
+        var third = Correspondent("AGS Test GmbH.");
+        await using (var db = database.CreateDbContext())
+        {
+            db.AddRange(admin, first, second, third);
+            await db.SaveChangesAsync(Ct);
+        }
+        var service = new CorrespondentConsolidationService(database, FixedTime);
+
+        var refused = await service.MergeAsync(first.Id, [first.Id, second.Id], first.Name, Session(admin), Ct);
+        var merged = await service.MergeAsync(first.Id, [first.Id, second.Id, third.Id], first.Name, Session(admin), Ct);
+
+        Assert.Equal(CorrespondentCommandStatus.Conflict, refused.Status);
+        Assert.Equal([third.Id], refused.NameTakenBy);
+        Assert.Equal(CorrespondentCommandStatus.Saved, merged.Status);
+    }
+
+    [Fact]
     public async Task Learning_an_alias_ignores_aliases_of_identities_merged_into_the_same_correspondent()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();

@@ -23,7 +23,15 @@ else
 {
     @if (_message is { } message)
     {
-        <p class="alert mt-6 @(_problem ? "alert-problem" : "alert-info")" role="@(_problem ? "alert" : "status")">@message</p>
+        <div class="alert mt-6 @(_problem ? "alert-problem" : "alert-info")" role="@(_problem ? "alert" : "status")">
+            <p>@message</p>
+            @foreach (var id in _nameTakenBy.Where(_items.ContainsKey))
+            {
+                <button class="btn mt-3 mr-2" disabled="@_busy" @onclick="() => AddToSelectionAsync(id)">
+                    @Text.Format("CorrespondentCleanup.AddToSelection", _items[id].Name)
+                </button>
+            }
+        </div>
     }
 
     <section class="mt-7 grid gap-4 sm:grid-cols-3" aria-label="@Text["Maintenance.SessionProgress"]">
@@ -210,6 +218,7 @@ else
     bool _busy;
     bool _problem;
     string? _message;
+    IReadOnlyList<int> _nameTakenBy = [];
 
     CorrespondentDuplicateGroup? Current => _groups.Count == 0 ? null : _groups[Math.Clamp(_index, 0, _groups.Count - 1)];
     IEnumerable<CorrespondentManagementItem> FilteredItems => _items.Values
@@ -372,12 +381,26 @@ else
             Current?.First.CorrespondentId == id ? Current.First.Name : Current?.Second.Name) ?? "";
     }
 
+    async Task AddToSelectionAsync(int id)
+    {
+        if (!_items.ContainsKey(id))
+            return;
+        if (_selected.Add(id))
+            _previews = await Duplicates.PreviewAsync(_selected, await CallerAsync(), CancellationToken.None);
+        _nameTakenBy = [.. _nameTakenBy.Where(other => other != id)];
+        if (_nameTakenBy.Count == 0)
+            _message = null;
+    }
+
     bool Show(CorrespondentCommandResult result, string success)
     {
         _problem = result.Status != CorrespondentCommandStatus.Saved;
+        _nameTakenBy = result.Status == CorrespondentCommandStatus.Conflict ? result.NameTakenBy ?? [] : [];
         _message = result.Status switch
         {
             CorrespondentCommandStatus.Saved => Text[success],
+            CorrespondentCommandStatus.Conflict when _nameTakenBy.Count > 0 => Text.Format("CorrespondentCleanup.NameTaken",
+                string.Join(", ", _nameTakenBy.Select(id => _items.TryGetValue(id, out var item) ? item.Name : $"#{id}"))),
             CorrespondentCommandStatus.Conflict => Text["CorrespondentCleanup.Conflict"],
             CorrespondentCommandStatus.Forbidden or CorrespondentCommandStatus.NotFound => Text["Maintenance.Command.NotFound"],
             _ => Text["Maintenance.Command.Invalid"],

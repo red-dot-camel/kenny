@@ -59,8 +59,9 @@ public sealed class CorrespondentConsolidationService(
         if (others.Length == 0)
             return new(CorrespondentCommandStatus.Invalid);
 
-        if (await NameCollisionAsync(db, normalized, ids, cancellationToken).ConfigureAwait(false))
-            return new(CorrespondentCommandStatus.Conflict);
+        var taken = await NameOwnersAsync(db, normalized, ids, cancellationToken).ConfigureAwait(false);
+        if (taken.Count > 0)
+            return new(CorrespondentCommandStatus.Conflict, NameTakenBy: taken);
 
         var now = time.GetUtcNow();
         var consolidation = new CorrespondentConsolidation
@@ -153,8 +154,9 @@ public sealed class CorrespondentConsolidationService(
             return new(CorrespondentCommandStatus.NotFound);
         if (correspondent.Name == name)
             return new(CorrespondentCommandStatus.Saved);
-        if (await NameCollisionAsync(db, normalized, [correspondentId], cancellationToken).ConfigureAwait(false))
-            return new(CorrespondentCommandStatus.Conflict);
+        var taken = await NameOwnersAsync(db, normalized, [correspondentId], cancellationToken).ConfigureAwait(false);
+        if (taken.Count > 0)
+            return new(CorrespondentCommandStatus.Conflict, NameTakenBy: taken);
         await AddAliasAsync(db, correspondent, correspondent.Name, time.GetUtcNow(), null, cancellationToken)
             .ConfigureAwait(false);
         correspondent.Name = name;
@@ -320,28 +322,32 @@ public sealed class CorrespondentConsolidationService(
             : db.Accounts.AnyAsync(a => a.Id == caller.Id && !a.Disabled && a.IsAdmin
                 && a.SecurityStamp == caller.SecurityStamp, cancellationToken);
 
-    static async Task<bool> NameCollisionAsync(
+    /// <summary>The active identities outside <paramref name="allowedIds"/> that already hold this normalized name, directly or as an alias.</summary>
+    static async Task<IReadOnlyList<int>> NameOwnersAsync(
         KennyDb db, string normalized, int[] allowedIds, CancellationToken cancellationToken)
     {
-        var canonical = await db.Set<Correspondent>().AnyAsync(c => c.MergedIntoId == null
-            && c.NormalizedName == normalized && !allowedIds.Contains(c.Id), cancellationToken)
-            .ConfigureAwait(false);
-        if (canonical)
-            return true;
-        return await AliasOwnedByOtherAsync(db, normalized, allowedIds, cancellationToken).ConfigureAwait(false);
+        var direct = await db.Set<Correspondent>().AsNoTracking().Where(c => c.MergedIntoId == null
+                && c.NormalizedName == normalized && !allowedIds.Contains(c.Id)).Select(c => c.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var aliased = await AliasOwnersOutsideAsync(db, normalized, allowedIds, cancellationToken).ConfigureAwait(false);
+        return [.. direct.Concat(aliased).Distinct().Order()];
     }
 
     /// <summary>Whether an alias with this normalized name belongs to an active identity outside <paramref name="allowedIds"/>.</summary>
     internal static async Task<bool> AliasOwnedByOtherAsync(
+        KennyDb db, string normalized, int[] allowedIds, CancellationToken cancellationToken) =>
+        (await AliasOwnersOutsideAsync(db, normalized, allowedIds, cancellationToken).ConfigureAwait(false)).Count > 0;
+
+    static async Task<List<int>> AliasOwnersOutsideAsync(
         KennyDb db, string normalized, int[] allowedIds, CancellationToken cancellationToken)
     {
         var holders = await db.Set<CorrespondentAlias>().AsNoTracking()
             .Where(a => a.NormalizedName == normalized).Select(a => a.CorrespondentId).Distinct()
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         if (holders.Count == 0)
-            return false;
+            return [];
         var chains = await CorrespondentChains.LoadAsync(db, cancellationToken).ConfigureAwait(false);
-        return holders.Any(holder => !allowedIds.Contains(chains.Active(holder)));
+        return [.. holders.Select(chains.Active).Distinct().Where(owner => !allowedIds.Contains(owner))];
     }
 
     static async Task AddAliasAsync(
