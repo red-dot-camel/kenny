@@ -851,6 +851,8 @@
   <data name="CorrespondentCleanup.ResetDone" xml:space="preserve"><value>Die Getrennt-Entscheidung wurde zurückgesetzt.</value></data>
   <data name="CorrespondentCleanup.Undid" xml:space="preserve"><value>Die Zusammenführung wurde rückgängig gemacht.</value></data>
   <data name="CorrespondentCleanup.Conflict" xml:space="preserve"><value>Eine spätere Korrespondenten- oder Dokumentänderung steht entgegen. Es wurde nichts geändert.</value></data>
+  <data name="CorrespondentCleanup.NameTaken" xml:space="preserve"><value>Eine andere Identität verwendet diesen Namen bereits: {0}. Zur Auswahl hinzufügen, um sie mitzuführen. Es wurde nichts geändert.</value></data>
+  <data name="CorrespondentCleanup.AddToSelection" xml:space="preserve"><value>Zur Auswahl hinzufügen: {0}</value></data>
   <data name="CorrespondentSuggestion.Heading" xml:space="preserve"><value>Vielleicht ein vorhandener Korrespondent</value></data>
   <data name="CorrespondentSuggestion.Reason" xml:space="preserve"><value>Ähnliche Schreibweise oder Namensvariante</value></data>
   <data name="CorrespondentSuggestion.UseExisting" xml:space="preserve"><value>Verwenden und Alias merken</value></data>

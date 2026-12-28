@@ -11,4 +11,5 @@ public enum CorrespondentCommandStatus
 
 public sealed record CorrespondentCommandResult(
     CorrespondentCommandStatus Status,
-    Guid? ConsolidationId = null);
+    Guid? ConsolidationId = null,
+    IReadOnlyList<int>? NameTakenBy = null);
