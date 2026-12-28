@@ -150,28 +150,19 @@ public sealed class CorrespondentDuplicateService(IDbContextFactory<KennyDb> dat
         new(correspondent.Id, correspondent.Name, counts.GetValueOrDefault(correspondent.Id),
             aliases.GetValueOrDefault(correspondent.Id, []));
 
-    static async Task<Dictionary<int, IReadOnlyList<string>>> AliasesAsync(
+    internal static async Task<Dictionary<int, IReadOnlyList<string>>> AliasesAsync(
         KennyDb db, int[] activeIds, CancellationToken cancellationToken)
     {
-        var rows = await db.Set<CorrespondentAlias>().AsNoTracking()
-            .Join(db.Set<Correspondent>(), alias => alias.CorrespondentId, correspondent => correspondent.Id,
-                (alias, correspondent) => new
-                {
-                    CorrespondentId = correspondent.MergedIntoId ?? correspondent.Id,
-                    alias.Name,
-                })
-            .Where(row => activeIds.Contains(row.CorrespondentId))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var historical = await db.Set<Correspondent>().AsNoTracking()
-            .Where(correspondent => correspondent.MergedIntoId != null
-                && activeIds.Contains(correspondent.MergedIntoId.Value))
-            .Select(correspondent => new
-            {
-                CorrespondentId = correspondent.MergedIntoId!.Value,
-                correspondent.Name,
-            }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return rows.Select(row => (row.CorrespondentId, row.Name))
-            .Concat(historical.Select(row => (row.CorrespondentId, row.Name)))
+        var chains = await CorrespondentChains.LoadAsync(db, cancellationToken).ConfigureAwait(false);
+        var aliasRows = await db.Set<CorrespondentAlias>().AsNoTracking()
+            .Select(alias => new { alias.CorrespondentId, alias.Name }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var merged = await db.Set<Correspondent>().AsNoTracking().Where(correspondent => correspondent.MergedIntoId != null)
+            .Select(correspondent => new { correspondent.Id, correspondent.Name }).ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var active = activeIds.ToHashSet();
+        return aliasRows.Select(row => (CorrespondentId: chains.Active(row.CorrespondentId), row.Name))
+            .Concat(merged.Select(row => (CorrespondentId: chains.Active(row.Id), row.Name)))
+            .Where(row => active.Contains(row.CorrespondentId))
             .GroupBy(row => row.CorrespondentId)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(row => row.Name)
                 .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
