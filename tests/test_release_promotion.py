@@ -136,7 +136,7 @@ class ImageEditingTests(unittest.TestCase):
 
 class PrivatePackageTests(unittest.TestCase):
     def test_only_explicit_anonymous_access_refusal_allows_promotion(self):
-        workflow = yaml.safe_load((ROOT / ".github/workflows/publish.yml").read_text())
+        workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
         verify = next(step["run"] for step in workflow["jobs"]["publish"]["steps"]
                       if step.get("name") == "Require a private package")
         for status in ("401", "403", "200", "429", "500", "000"):
@@ -159,10 +159,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
         release_text = (ROOT / ".github/workflows/release.yml").read_text()
         self.assertNotIn("  push:\n", build_text)
         self.assertEqual({"contents": "read"}, release["jobs"]["build"]["permissions"])
-        self.assertIn("  push:\n", release_text)
+        self.assertNotIn("  push:\n", release_text)
         self.assertIn("  workflow_dispatch:\n", release_text)
         self.assertEqual("./.github/workflows/build.yml", release["jobs"]["build"]["uses"])
         self.assertEqual("full", release["jobs"]["build"]["with"]["scope"])
+        self.assertTrue(release["jobs"]["build"]["with"]["release"])
+        self.assertEqual("${{ needs.prepare.outputs.sha }}", release["jobs"]["build"]["with"]["ref"])
 
         self.assertIn("github.base_ref != 'main'", ci["jobs"]["build"]["if"])
         gate_text = ci["jobs"]["gate"]["steps"][0]["run"]

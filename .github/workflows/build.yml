@@ -12,6 +12,14 @@ on:
         description: PR validation scope (display, help, ui-copy, solution or full).
         type: string
         default: full
+      ref:
+        description: Exact commit to build; empty builds the triggering commit.
+        type: string
+        default: ""
+      release:
+        description: Keep the tested image for publishing (set only by release.yml).
+        type: boolean
+        default: false
     outputs:
       tests-passed:
         description: "true when every test-job check ran and passed."
@@ -36,7 +44,7 @@ jobs:
     name: Solution and tests
     # Pull requests from forks never reach this runner, whatever ci.yml decided.
     if: >-
-      github.event_name == 'push' ||
+      inputs.release ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, omnombuild]
@@ -70,6 +78,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       # No cache: the runner keeps its packages, and saving them would upload them to GitHub on every run.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -145,7 +154,7 @@ jobs:
     # Pull requests from forks never reach this runner, whatever ci.yml decided.
     if: >-
       needs.test.outputs.passed == 'true' && (
-      github.event_name == 'push' ||
+      inputs.release ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
       (github.event_name == 'pull_request' && inputs.scope == 'full' &&
         github.event.pull_request.head.repo.full_name == github.repository))
@@ -168,6 +177,7 @@ jobs:
           docker buildx ls --format '{{.Name}}' | grep -E '^builder-[0-9a-f-]{36}$' | xargs -r -n1 docker buildx rm --force || true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Verify image-test host tools
         run: |
@@ -208,20 +218,20 @@ jobs:
           provenance: false
           sbom: false
           build-args: |
-            SOURCE_REVISION=${{ github.sha }}
+            SOURCE_REVISION=${{ inputs.ref || github.sha }}
           labels: |
             org.opencontainers.image.version=${{ env.VERSION }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ inputs.ref || github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
       - name: Test the image in Docker Engine 24.0.2
-        run: tools/image-test/run.sh "$RUNNER_TEMP/kenny.tar" "$VERSION" "$GITHUB_SHA"
+        run: tools/image-test/run.sh "$RUNNER_TEMP/kenny.tar" "$VERSION" "${{ inputs.ref || github.sha }}"
       - name: Record the result
         id: result
         run: |
           echo "passed=true" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Keep the tested image for publishing
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: inputs.release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-v${{ env.VERSION }}
@@ -265,5 +275,5 @@ jobs:
               printf -- '- Elapsed: %ss\n' "$(($(date +%s) - STARTED))"
             fi
             printf -- '- Runner: %s\n' "$RUNNER_NAME"
-            echo "- Artifact upload: ${{ github.event_name == 'push' && 'kept for publishing' || 'none (validation only)' }}"
+            echo "- Artifact upload: ${{ inputs.release && 'kept for publishing' || 'none (validation only)' }}"
           } >> "$GITHUB_STEP_SUMMARY"

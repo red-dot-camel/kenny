@@ -5,9 +5,8 @@
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | [ci.yml](../../.github/workflows/ci.yml) | Pull requests into `dev` or `main` | Chooses the validation for `dev` PRs and calls `build.yml`; `main` PRs use a merge gate. Both end in one gate check and publish nothing. |
-| [release.yml](../../.github/workflows/release.yml) | Manual preparation on `dev`; push to `main` | Opens or updates the owner-reviewed `dev` → `main` PR, or performs the one release build and publishes/promotes the exact merge commit. |
+| [release.yml](../../.github/workflows/release.yml) | Manual dispatch on `dev` | The whole release in one run: chooses the version, merges `dev` into `main`, builds and tests that exact commit once, publishes the image, tags the release and promotes stable releases to production. |
 | [build.yml](../../.github/workflows/build.yml) | Called by `ci.yml` or `release.yml`; manual on `dev` | Builds once, formats without restore and tests without rebuilding. `full` includes workflow lint, Python tests and the [production image tests](../deployment.md#testing-the-image). |
-| [publish.yml](../../.github/workflows/publish.yml) | Manual retry dispatch | Publishes or retries the existing tested image from a successful `release.yml` run, then proposes stable releases in an infrastructure PR. It never builds or tests. |
 | [runner-smoke-test.yml](../../.github/workflows/runner-smoke-test.yml) | Manual on `dev` | Runner diagnosis: isolated cold restore, disposable Docker/PostgreSQL and synthetic OCR probes. Not an application gate. |
 
 ### Pull request gates
@@ -83,36 +82,30 @@ Release images are built without a layer cache, with current packages.
 
 ## Publishing a release
 
-Use the [release-kenny skill](../../.github/skills/release-kenny/SKILL.md) to calculate the
-next SemVer, prepare `VERSION`, and follow the release workflow. It derives patch/minor/major
-from commits since the latest stable tag but requires owner confirmation before version or release changes.
+Use the [release-kenny skill](../../.github/skills/release-kenny/SKILL.md) to preview the next SemVer and
+dispatch the release workflow, which derives patch/minor/major from commits since the latest stable tag.
 
-Set [VERSION](../../VERSION) in the release PR to the intended new version, without `v`,
-such as `0.4.1` or `0.5.0-rc.1`. The main build bakes it into the image; the GitHub release tag
-must match it with a leading `v`. Publication cannot substitute an image from another commit or version.
-The push to `main` runs **Release**, which calls *Build and test* once; `build.yml` has no push trigger of its own.
+[VERSION](../../VERSION) holds the version without `v`, such as `0.4.1` or `0.5.0-rc.1`; the release run sets it.
+The build bakes it into the image and the GitHub release tag matches it with a leading `v`.
+Publication cannot substitute an image from another commit or version. `dev` must accept pushes from the workflow token.
+**Release** calls *Build and test* once; `build.yml` has no push trigger of its own.
 Do not use a separate release orchestration workflow or a workflow dispatch to create the publishable image.
 
-1. Start the **Release** workflow manually on `dev` with the version. It verifies `VERSION`,
-   verifies dev is ahead of main and opens or updates one owner-reviewed `dev` → `main` PR.
-   It never merges the PR.
-2. The owner reviews and merges the release PR with a merge commit. No application build or image
-   job runs in the release PR; the exact merge commit is built once by the **Release** workflow
-   on its push to `main`.
-3. Wait for the **Build release commit once** job, private-package check and release creation.
-   The publish job copies that exact tested OCI artifact byte for byte to GHCR and creates
-   `v<version>` at the merge SHA. Stable releases then propose the exact digest in an infrastructure PR.
-   A version suffix creates a pre-release and excludes promotion, not publication.
-4. The promotion step opens the infrastructure PR and merges it itself; there is no owner approval or
-   production backup step. Doco-CD deploys when the infrastructure default branch changes. Kenny's workflow
-   never connects to the NAS.
+1. Start the **Release** workflow on `dev` (`gh workflow run release.yml --ref dev`). Leave `version` empty to
+   derive it from the commits since the last stable tag; a breaking release or a pre-release needs an explicit version.
+2. The **Prepare** job commits the version to `VERSION` on `dev` if needed and merges `dev` into `main`
+   with a merge commit. There is no release PR and no approval.
+3. The same run builds that exact merge commit once (tests, image, Docker Engine 24.0.2 image tests), copies the tested
+   OCI artifact byte for byte to GHCR, checks the package is private, creates `v<version>` at the merge SHA and,
+   for stable releases, opens and squash-merges the infrastructure PR. A version suffix creates a pre-release and
+   excludes promotion, not publication.
+4. Doco-CD deploys when the infrastructure default branch changes. Kenny's workflow never connects to the NAS.
 
 The image is tagged with the version (`0.1.0`) and commit (`sha-<full SHA>`); there is no `latest`.
 The publisher refuses to overwrite a version. Fix a bad release with a new version. Only the digest is immutable.
 
-If publishing fails, use *Re-run failed jobs* on the **Release** run while the tested artifact is available.
-If only promotion fails, rerun the **Release** promotion job or the manual **Publish image** retry
-workflow; neither path rebuilds or retests. If the artifact expired, rerun the release from the merge
+If publishing or promotion fails, use *Re-run failed jobs* on the **Release** run while the tested artifact
+(kept 7 days) is available; this neither rebuilds nor retests. If the artifact expired, rerun the release from the merge
 commit, producing a fresh digest only for a genuinely unpublished version. A rebuild never replaces
 an already-published version.
 
@@ -162,12 +155,12 @@ files, pulling images, running containers or printing private configuration.
    | Permission | Access | Reason |
    | --- | --- | --- |
    | Contents | Read and write | Read Compose and update the reserved branch |
-   | Pull requests | Read and write | Find, create and update the review-only PR |
+   | Pull requests | Read and write | Find, create, update and squash-merge the promotion PR |
    | Metadata | Read (implicit) | Find the infrastructure default branch |
 
    Install the App on **only** `red-dot-camel/omnom-infrastructure` using *Only select repositories*.
    Do not grant Actions, Workflows, Administration, Secrets or Packages permissions. Contents
-   permissions cannot be limited to a path; the script, reserved branch and owner review narrow the edit.
+   permissions cannot be limited to a path; the script and reserved branch narrow the edit.
 3. Generate an App private key. In **Kenny's** repository settings under *Secrets and variables → Actions*,
    set `KENNY_PROMOTION_APP_CLIENT_ID` to the client ID, not the installation ID, and
    `KENNY_PROMOTION_APP_PRIVATE_KEY` to the complete PEM key. Use the settings UI or
@@ -176,8 +169,8 @@ files, pulling images, running containers or printing private configuration.
    above for one repository and revokes the short-lived token when the job ends.
 4. Reserve `promote/kenny-production` in the infrastructure repository. The PR targets its default
    branch. Where repository rules permit, restrict App pushes to the reserved branch. Never give it a
-   default-branch bypass. Keep auto-merge disabled and require owner review of the current head.
-5. On an owner-approved stable release, check the summary and infrastructure PR: one changed file,
+   default-branch bypass. The infrastructure default branch must allow the App to merge without a required review.
+5. After a stable release, check the summary and the merged infrastructure PR: one changed file,
    one image scalar, release version, source commit, exact published digest and release URL.
    Missing setup fails only promotion; the published image remains available.
    [Synthetic regression tests](../testing/verification.md#script-and-image-checks) need no live release.

@@ -35,38 +35,21 @@ Examples:
 - Latest stable tag `v0.7.0`, only `fix:` commits → propose `0.7.1`.
 - Latest stable tag `v0.7.0`, `feat!:` or `BREAKING CHANGE` → propose `1.0.0`.
 
-## Prepare the release
+## Release
 
-The skill does not bypass review or merge permissions.
+1. Confirm the working tree is clean and `dev` is pushed.
+2. Confirm the proposed version with the owner (a breaking or pre-release version must be passed explicitly).
+3. Dispatch the one workflow and watch it:
 
-1. Confirm the working tree is clean and switch to an up-to-date `dev`.
-2. Confirm the proposed version with the owner.
-3. Create the release version change on a normal feature branch, issue and PR when repository procedure requires it.
-4. Update `VERSION` to the confirmed version without `v`, commit it, push it, and merge it into `dev`.
-5. Dispatch **Release** from `dev`:
-
-   ```text
-   version=0.8.0
+   ```bash
+   gh workflow run release.yml --ref dev            # version derived from commits
+   gh workflow run release.yml --ref dev -f version=0.9.0-rc.1
+   gh run watch
    ```
 
-   The workflow verifies the version matches `VERSION` and that dev is ahead of main.
+The single **Release** run bumps `VERSION` on `dev` if needed, merges `dev` into `main`, builds and tests that exact
+commit once, tests the image on Docker Engine 24.0.2, publishes the same artifact to private GHCR, creates `v<version>`
+at the merge commit and, for stable versions, squash-merges the infrastructure promotion PR. There is no release PR,
+no owner approval and no backup step. Pre-release versions containing `-` are published but not promoted.
 
-6. The workflow creates or updates one owner-reviewed `dev` → `main` release PR.
-7. Obtain the owner merge approval for that release PR.
-
-## Unattended work after merge approval
-
-After the owner merges `dev` into `main`, the push to `main` must:
-
-- Run one full build and test gate.
-- Build one production OCI image.
-- Test the image in Docker Engine 24.0.2.
-- Retain that exact tested image artifact.
-- Publish the same artifact to private GHCR.
-- Create `v<version>` at the exact merge commit.
-
-Stable releases then create an infrastructure PR for `omnom-infrastructure` and Doco-CD promotion.
-Pre-release versions containing `-` are published but not promoted.
-
-The skill must not rebuild or retest for publication or retry. Existing promotion safeguards remain authoritative:
-immutable digests, exact revision checks, private-package checks and infrastructure review rules.
+To retry, use *Re-run failed jobs* on that run; never rebuild or retest for publication.
