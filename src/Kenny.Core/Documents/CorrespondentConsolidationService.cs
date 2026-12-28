@@ -328,12 +328,29 @@ public sealed class CorrespondentConsolidationService(
             .ConfigureAwait(false);
         if (canonical)
             return true;
-        // Aliases of previously merged identities belong to the identity they were merged into.
-        return await db.Set<CorrespondentAlias>().AsNoTracking()
-            .Where(a => a.NormalizedName == normalized)
-            .Join(db.Set<Correspondent>(), a => a.CorrespondentId, c => c.Id, (a, c) => c.MergedIntoId ?? c.Id)
-            .AnyAsync(owner => !allowedIds.Contains(owner), cancellationToken)
+        return await AliasOwnedByOtherAsync(db, normalized, allowedIds, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether an alias with this normalized name belongs to an active identity outside <paramref name="allowedIds"/>.</summary>
+    internal static async Task<bool> AliasOwnedByOtherAsync(
+        KennyDb db, string normalized, int[] allowedIds, CancellationToken cancellationToken)
+    {
+        var holders = await db.Set<CorrespondentAlias>().AsNoTracking()
+            .Where(a => a.NormalizedName == normalized).Select(a => a.CorrespondentId).Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (holders.Count == 0)
+            return false;
+        // Merged identities can themselves be merged later, so follow the whole chain to the active identity.
+        var parents = await db.Set<Correspondent>().AsNoTracking().Where(c => c.MergedIntoId != null)
+            .Select(c => new { c.Id, Parent = c.MergedIntoId!.Value }).ToDictionaryAsync(c => c.Id, c => c.Parent, cancellationToken)
             .ConfigureAwait(false);
+        return holders.Any(holder =>
+        {
+            var owner = holder;
+            for (var hops = 0; hops <= parents.Count && parents.TryGetValue(owner, out var parent); hops++)
+                owner = parent;
+            return !allowedIds.Contains(owner);
+        });
     }
 
     static async Task AddAliasAsync(
