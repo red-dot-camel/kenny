@@ -44,10 +44,12 @@ public sealed class ArchiveDocumentTests
             ]), Ct);
 
         using var client = app.CreateClient();
-        var html = await client.GetStringAsync(new Uri($"/archive/{id}", UriKind.Relative), Ct);
+        var html = await client.GetStringAsync(new Uri($"/archive/{id}?returnUrl=%2Fresearch", UriKind.Relative), Ct);
         Assert.Contains("Document details", html, StringComparison.Ordinal);
         Assert.Contains("Source page 9", html, StringComparison.Ordinal);
         Assert.Contains($"archive/{id}/assets/", html, StringComparison.Ordinal);
+        Assert.Contains("href=\"/research\"", html, StringComparison.Ordinal);
+        Assert.Contains("Back to Research", html, StringComparison.Ordinal);
         Assert.Contains("Save changes", html, StringComparison.Ordinal);
         Assert.Contains("File info", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Discard job", html, StringComparison.Ordinal);
@@ -221,6 +223,7 @@ public sealed class ArchiveDocumentTests
         using var file = await client.GetAsync(new Uri($"/archive/{id}/assets/{assetId}", UriKind.Relative), Ct);
 
         Assert.Contains("Document not found", page, StringComparison.Ordinal);
+        Assert.Contains("Back to Home", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Private specimen", page, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, file.StatusCode);
     }
