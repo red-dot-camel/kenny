@@ -220,18 +220,18 @@ def promote(version, digest, revision, release_url, folder):
         "The published image passed private-package verification. Compose configuration "
         "was validated without reading NAS secret files. Only the shared Kenny image "
         "scalar changed; application, migration and database settings are preserved.\n\n"
-        "**Owner review required.** Take the production backup before approving and "
-        "merging. Merging lets Doco-CD deploy; this workflow never merges or contacts the NAS.\n"
+        "Merged automatically by the release workflow; Doco-CD deploys the change.\n"
     )
     payload = {"title": f"deploy: Promote Kenny {version}", "body": body}
     if opened:
         pull = api(f"/pulls/{opened[0]['number']}", method="PATCH", payload=payload)
     else:
         pull = api("/pulls", method="POST", payload={**payload, "head": BRANCH, "base": base})
-    print(f"Production promotion awaits review: {pull['html_url']}")
+    api(f"/pulls/{pull['number']}/merge", method="PUT", payload={"merge_method": "squash"})
+    print(f"Production promotion merged: {pull['html_url']}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-            summary.write(f"\nProduction promotion PR (not merged): {pull['html_url']}\n")
+            summary.write(f"\nProduction promotion PR (merged): {pull['html_url']}\n")
 
 
 def main():

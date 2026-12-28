@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copies a tested image unchanged to a registry and prints its digest (.github/workflows/publish.yml).
+# Copies a tested image unchanged to a registry and prints its digest (.github/workflows/release.yml).
 # Needs skopeo, signed in to the registry. A released version never changes: publishing other content under it fails.
 # Usage: tools/publish-image.sh <oci-archive> <repository> <version> <revision>
 set -euo pipefail
