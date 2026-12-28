@@ -58,8 +58,12 @@ jobs:
             echo "::error::v$version already exists; versions are never reused"
             exit 1
           fi
+          # A version bump alone, such as promoting a pre-release to stable, is a change worth releasing.
           ahead=$(git rev-list --count origin/main..origin/dev)
-          [[ "$ahead" -gt 0 ]] || { echo "::error::dev does not contain commits to merge into main"; exit 1; }
+          if [[ "$ahead" -eq 0 && "$(cat VERSION)" == "$version" ]]; then
+            echo "::error::dev has nothing to release: no commits ahead of main and VERSION is already $version"
+            exit 1
+          fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Bump VERSION and merge dev into main
         id: merge
