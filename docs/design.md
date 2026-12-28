@@ -34,6 +34,7 @@ The three default scanner preset labels are localized wherever shown. A preset w
 stateDiagram-v2
     [*] --> Scanning: eSCL
     [*] --> Processing: accepted PDF upload
+    [*] --> Processing: settled watched-folder PDF
     Scanning --> Scanning: next page (manual mode)
     Scanning --> Processing: Done or complete feeder batch
     Scanning --> Cancelled
@@ -67,6 +68,22 @@ before queuing the job. The row keeps the filename, digest and `ExactDuplicate` 
 reuse a blob, not a record. `pages.json` maps each page to `original.pdf` and its 1-based position;
 rendered previews are derivatives. Retries preserve the original and manifest. Embedded text or
 OCR feeds the same analysis and review queue as a scan.
+
+**Watched-folder intake.** An optional external folder accepts PDFs from network scanners and other
+clients that cannot use eSCL. `Kenny:Intake:Folder` is off by default and is never editable in the
+browser. Kenny polls the mount (file events are not reliable on network shares), waits for a file's
+size and modification time to settle, then atomically moves it below `.processing/<job-id>/
+<account>/` in the same share. Files in an account-named immediate subfolder use that enabled account;
+files at the root use `Intake:DefaultAccount`. Unknown or disabled accounts stay waiting.
+
+A crash can reconcile each processing directory with the job row: with an existing job it finishes
+the archive-side claim; without one it resumes the normal PDF intake under the same job ID. Success
+moves the source into `processed/<job-id>/`, and invalid or too-large PDFs move to `failed/<job-id>/`.
+Missing tools and unexpected storage or database errors leave a retryable claim. Processed source
+copies expire after `Jobs:RetentionDays`; failed files never expire automatically. Kenny rejects
+symlinks and ignores hidden, temporary and NAS system entries. Logs and settings status never expose
+file names or paths. No new job state, source column or portable-archive format is required: the
+existing PDF source and mandatory human review remain in use.
 
 **Retention.** At startup and every six hours, Kenny expires abandoned empty jobs untouched for `Jobs:RetentionDays`. A committed source page (including a scanner PDF) or saved `review.json` protects the whole job, regardless of the database page count or a jam, interruption or processing failure. Processing products alone do not mark a job as captured. Active scans and processing are not expired; startup treats scan flags left by a previous process as interrupted. `Done` jobs never expire; the [garbage collection](#trash-and-garbage-collection) can remove one only when it removes all linked documents in the same run. Startup removes leftover `.tmp-*` files before resuming work; periodic cleanup removes them from idle jobs past the retention interval, including retained jobs, without touching committed files. Explicit *Discard* still deletes the whole unaccepted job folder.
 
@@ -888,6 +905,8 @@ secret values. See [Compose configuration](operations/nas.md#configuration) for 
 | `Scanners` | list of `{ name, url, esclRoot? }` | Initial list; after a settings-page change the saved list takes precedence |
 | `Presets` | list as in [Presets](#presets) | |
 | `Jobs:Folder` / `Jobs:RetentionDays` | `/data/jobs` / `14` | Relative paths (development: `data/…`) are relative to `src/Kenny.Web`. Empty-job retention and idle temporary file cleanup: 1 to 365 days, editable on the settings page. Captured work and accepted jobs do not expire |
+| `Intake:Folder` / `Intake:DefaultAccount` | empty / empty | Optional external share for watched-folder PDFs and the enabled Kenny account that owns root-level files; an account-named immediate subfolder overrides the default |
+| `Intake:PollSeconds` / `Intake:SettleSeconds` | `10` / `15` | Poll and unchanged-file intervals in seconds, 1 to 3,600. Processed source copies use `Jobs:RetentionDays` |
 | `Archive:Folder` | `/data/archive` | Private immutable originals and derivatives, separate from job folders and the web root (development: `data/archive`) |
 | `Transfer:Folder` / `Transfer:RetentionHours` | `/data/transfer` / `72` | Private folder for [exports and uploaded archives](portable-archive.md), separate from the job and archive folders, and when they are deleted: 1 to 8,760 hours (development: `data/transfer`) |
 | `Transfer:MaxArchiveGb` / `Transfer:MaxFiles` | `2048` / `1000000` | Largest accepted archive, as a file and unpacked, in GiB, and most files in it. The list of files is kept in memory |

@@ -31,6 +31,8 @@ Deployment settings are environment variables for Compose: copy [deploy/.env.exa
 | `TZ` | `Europe/Berlin` | Local time: displayed times and the daily Mistral limit |
 | `KENNY_LOG_LEVEL` | `Information` | `Kenny__Logging__Level` |
 | `KENNY_SCANNER_NAME` / `KENNY_SCANNER_URL` | the HP at `192.168.178.152` | Initial eSCL scanner; the saved scanner list takes precedence |
+| `KENNY_INTAKE_DIR` / `KENNY_INTAKE_ACCOUNT` | unset | Host path and default account for the optional [watched-folder override](#watched-folder) |
+| `KENNY_INTAKE_GID` | `1654` | Supplementary group inside the container for the intake share |
 | `KENNY_UID` / `KENNY_GID` | `1654` | User of `kenny` and `migrate`; must own `data/`, `context/` and the secret files |
 | `KENNY_MEMORY_LIMIT` / `KENNY_POSTGRES_MEMORY_LIMIT` | `2g` / `1g` | Memory limits |
 
@@ -100,6 +102,67 @@ or rely on a newly created root-owned bind directory being repaired by Doco-CD.
 The same command supports [account recovery](../security/access-and-data.md#administration) with
 `accounts set-password <username>` and `accounts list`. For jobs accepted before the archive existed,
 `docker exec kenny /app/kenny archive backfill-done` runs the [repeatable backfill](../design.md#done-job-backfill).
+
+## Watched folder
+
+An optional watched folder lets a scanner or scan workstation create PDFs on an SMB share.
+Use [compose.intake.yml](../../deploy/compose.intake.yml) in addition to the normal Compose file.
+The share is a transport, **not** Kenny's archive: never put it below `$KENNY_DIR/data`,
+`context/`, `postgres/` or `secrets/`.
+
+In DSM:
+
+1. Create a shared folder such as `/volume1/kenny-inbox`; do not pre-create it inside Kenny's private
+   deployment folder.
+2. Create a DSM user dedicated to the scanner. Grant it read/write access only to this share, never
+   grant guest access, and keep the SMB service on the LAN without port forwarding. Require SMB2 or
+   later; do not enable SMB1.
+3. Create or choose a DSM group for the share. Give that group permission to create, move and delete
+   its own entries. Record only its numeric GID, then set `KENNY_INTAKE_GID` to that value.
+4. Use the optional Compose file and set `KENNY_INTAKE_DIR` to the absolute DSM path plus
+   `KENNY_INTAKE_ACCOUNT` to an existing, enabled Kenny username. The account is the owner for root
+   files. Account-named immediate subfolders select other enabled accounts.
+
+```bash
+docker compose -f docker-compose.yml -f compose.intake.yml config
+docker compose -f docker-compose.yml -f compose.intake.yml up -d --wait
+```
+
+`compose.intake.yml` mounts the share at `/intake` with `create_host_path: false`; a missing path
+stops deployment instead of creating a root-owned directory. The container creates `.processing/`,
+`processed/` and `failed/` there, so its supplementary group needs write and delete permission.
+
+Point a scanner's *scan to network folder* profile to `\\<nas-host>\kenny-inbox`. Put shared root
+files in that directory only when the default account is correct; otherwise use a path such as
+`\\<nas-host>\kenny-inbox\<kenny-username>`. Configure the scanner to produce one PDF per batch.
+
+Before enabling the feature, put a synthetic PDF in the share and verify that it reaches *Inbox*.
+Then check that a second NAS user without permission cannot enter the share. Finally, stop and
+restart Kenny while a synthetic file is waiting and confirm that it is consumed once. DSM ACLs can
+override Unix modes, so permission is an owner-verified NAS condition, not merely a container-image
+guarantee.
+
+The watched-folder [settings page](../../src/Kenny.Web/Components/Pages/Settings/WatchedFolderPage.razor)
+shows readiness and counts only. It never exposes the host path or file names. Rejected files remain
+in `failed/`; processed transport copies are removed after `Jobs:RetentionDays`.
+
+On another Linux server, the same mount can be a Samba share. Use a dedicated scanner user and a
+group shared by Samba and the Kenny container:
+
+```ini
+[kenny-inbox]
+   path = /srv/kenny-inbox
+   valid users = scanner
+   read only = no
+   force group = kenny-intake
+   create mask = 0660
+   directory mask = 2770
+```
+
+Set `server min protocol = SMB2` in Samba's global section, use mode `2770` on the host folder, and
+set `KENNY_INTAKE_GID` to the numeric GID of `kenny-intake`. If Kenny runs on another host, mount the
+share on that host first and bind-mount the resulting path. SFTP works with the same server-side
+folder, provided the client is chrooted and limited to it. Avoid guest access, FTP and SMB1.
 
 ### ASP.NET Core Data Protection keys
 

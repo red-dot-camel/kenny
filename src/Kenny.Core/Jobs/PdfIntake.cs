@@ -20,15 +20,39 @@ public sealed partial class PdfIntake(
 {
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
-    public async Task<PdfIntakeResult> IntakeAsync(
+    public Task<PdfIntakeResult> IntakeAsync(
         string user,
         string fileName,
         long length,
         Stream source,
+        CancellationToken cancellationToken) =>
+        IntakeAsync(user, fileName, length, source, JobFolders.NewId(), cancellationToken);
+
+    /// <summary>Intakes a file under a preselected ID, used to recover an atomically claimed watched-folder file.</summary>
+    internal async Task<PdfIntakeResult> IntakeAsync(
+        string user,
+        string fileName,
+        long length,
+        Stream source,
+        string jobId,
+        CancellationToken cancellationToken)
+        => await IntakeAsync(user, fileName, length, source, jobId, "PDF upload", cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Intakes a file under a preselected ID and identifies the transport that supplied it.</summary>
+    internal async Task<PdfIntakeResult> IntakeAsync(
+        string user,
+        string fileName,
+        long length,
+        Stream source,
+        string jobId,
+        string sourceLabel,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(user);
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceLabel);
+        if (!JobFolders.IsValidId(jobId))
+            throw new ArgumentException("Not a job ID.", nameof(jobId));
         LogIntakeStarted(length);
         var name = Path.GetFileName(fileName).Trim();
         if (name.Length == 0)
@@ -38,7 +62,7 @@ public sealed partial class PdfIntake(
         if (length > options.Value.Jobs.PdfMaxBytes)
             return new PdfIntakeResult(name, null, false, PdfIntakeProblem.TooLarge);
 
-        var id = JobFolders.NewId();
+        var id = jobId;
         folders.Create(id);
         try
         {
@@ -61,7 +85,7 @@ public sealed partial class PdfIntake(
             {
                 Id = id,
                 User = user,
-                Scanner = "PDF upload",
+                Scanner = sourceLabel,
                 Preset = "pdf",
                 Mode = ScanMode.PageByPage,
                 Source = JobSource.Pdf,

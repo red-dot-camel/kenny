@@ -29,6 +29,19 @@ public sealed class StartupTests
     }
 
     [Fact]
+    public async Task Watched_folder_settings_show_that_intake_is_disabled_by_default()
+    {
+        await using var app = new KennyWebFactory(Prototype);
+        using var client = app.CreateClient();
+
+        var html = await client.GetStringAsync(
+            new Uri("/settings/watched-folder", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Contains("Watched-folder intake is not configured.", html, StringComparison.Ordinal);
+        Assert.Contains("The folder, mount and default account are deployment settings", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Readiness_fails_without_writable_storage_while_liveness_still_answers()
     {
         var ct = TestContext.Current.CancellationToken;

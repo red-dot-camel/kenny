@@ -101,7 +101,7 @@ public sealed class SettingsTests
         Assert.Contains("href=\"maintenance/correspondents\"", html, StringComparison.Ordinal);
         Assert.Contains("Clean up correspondents", html, StringComparison.Ordinal);
         var page = await new HtmlParser().ParseDocumentAsync(html, Ct);
-        Assert.Equal(["settings/scanners", "settings/tags", "settings/archive-context"],
+        Assert.Equal(["settings/scanners", "settings/watched-folder", "settings/tags", "settings/archive-context"],
             page.QuerySelectorAll("ul[aria-labelledby='archive-setup'] a").Select(link => link.GetAttribute("href")));
         Assert.Equal(["settings/accounts", "settings/export-import", "settings/garbage-collection", "maintenance/correspondents", "settings/dev-support"],
             page.QuerySelectorAll("ul[aria-labelledby='administration'] a").Select(link => link.GetAttribute("href")));
