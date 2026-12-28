@@ -328,9 +328,11 @@ public sealed class CorrespondentConsolidationService(
             .ConfigureAwait(false);
         if (canonical)
             return true;
+        // Aliases of previously merged identities belong to the identity they were merged into.
         return await db.Set<CorrespondentAlias>().AsNoTracking()
-            .AnyAsync(a => a.NormalizedName == normalized
-                && !allowedIds.Contains(a.CorrespondentId), cancellationToken)
+            .Where(a => a.NormalizedName == normalized)
+            .Join(db.Set<Correspondent>(), a => a.CorrespondentId, c => c.Id, (a, c) => c.MergedIntoId ?? c.Id)
+            .AnyAsync(owner => !allowedIds.Contains(owner), cancellationToken)
             .ConfigureAwait(false);
     }
 
