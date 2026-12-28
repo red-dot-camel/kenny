@@ -202,6 +202,8 @@ public static class KennyServices
         services.AddSingleton<JobRunner>();
         services.AddSingleton<ReviewNavigator>();
         services.AddHostedService(provider => provider.GetRequiredService<JobRunner>());
+        services.AddSingleton<WatchedFolderIntake>();
+        services.AddHostedService(provider => provider.GetRequiredService<WatchedFolderIntake>());
         return services;
     }
 

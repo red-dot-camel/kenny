@@ -98,6 +98,28 @@ public sealed class KennyOptionsValidatorTests
     }
 
     [Fact]
+    public void A_watched_folder_needs_an_account_and_separate_storage()
+    {
+        var options = Valid();
+        options.Intake.Folder = options.Jobs.Folder;
+
+        var errors = KennyOptionsValidator.Check(options);
+
+        Assert.Contains(errors, e => e.Contains("Kenny:Intake:DefaultAccount", StringComparison.Ordinal));
+        Assert.Contains(errors, e => e.Contains("must be separate", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_disabled_watched_folder_ignores_poll_defaults()
+    {
+        var options = Valid();
+        options.Intake.PollSeconds = 0;
+        options.Intake.SettleSeconds = 0;
+
+        Assert.Empty(KennyOptionsValidator.Check(options));
+    }
+
+    [Fact]
     public void Embedding_configuration_must_match_the_pgvector_column_and_have_a_price()
     {
         var options = Valid();

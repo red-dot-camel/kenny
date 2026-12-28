@@ -1137,4 +1137,18 @@
   <data name="HelpCategory.settings" xml:space="preserve"><value>Einstellungen und Verwaltung</value></data>
   <data name="HelpCategory.data" xml:space="preserve"><value>Datenübernahme und Sicherung</value></data>
   <data name="HelpCategory.privacy" xml:space="preserve"><value>Datenschutz und Datenverarbeitung</value></data>
+  <data name="WatchedFolder.Title" xml:space="preserve"><value>Überwachter Ordner</value></data>
+  <data name="WatchedFolder.Intro" xml:space="preserve"><value>PDFs in einem eingebundenen Netzwerkordner gelangen in den normalen Prüfeingang.</value></data>
+  <data name="WatchedFolder.Disabled" xml:space="preserve"><value>Die Aufnahme aus dem überwachten Ordner ist nicht eingerichtet.</value></data>
+  <data name="WatchedFolder.Starting" xml:space="preserve"><value>Kenny prüft den überwachten Ordner.</value></data>
+  <data name="WatchedFolder.Ready" xml:space="preserve"><value>Der überwachte Ordner ist bereit.</value></data>
+  <data name="WatchedFolder.Unavailable" xml:space="preserve"><value>Kenny kann den überwachten Ordner nicht nutzen. Prüfe Einbindung und Berechtigungen.</value></data>
+  <data name="WatchedFolder.WaitingLabel" xml:space="preserve"><value>Warten</value></data>
+  <data name="WatchedFolder.FailedLabel" xml:space="preserve"><value>Abgelehnt</value></data>
+  <data name="WatchedFolder.LastChecked" xml:space="preserve"><value>Zuletzt geprüft</value></data>
+  <data name="WatchedFolder.Using" xml:space="preserve"><value>Ordner verwenden</value></data>
+  <data name="WatchedFolder.SinglePdf" xml:space="preserve"><value>Speichere ein PDF pro Dokument. Warte, bis Scanner oder Kopiervorgang die Datei fertiggeschrieben haben.</value></data>
+  <data name="WatchedFolder.AccountFolder" xml:space="preserve"><value>Nutze einen Unterordner mit dem Kontonamen, um die Zuordnung festzulegen, oder das eingerichtete Standardkonto direkt im Hauptordner.</value></data>
+  <data name="WatchedFolder.Review" xml:space="preserve"><value>Kenny verarbeitet jede Datei in den Eingang. Eine Person prüft sie weiterhin vor der Ablage.</value></data>
+  <data name="WatchedFolder.ConfigureOnServer" xml:space="preserve"><value>Ordner, Einbindung und Standardkonto werden bei der Bereitstellung eingerichtet und lassen sich hier nicht ändern.</value></data>
 </root>

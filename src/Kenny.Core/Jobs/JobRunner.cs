@@ -369,21 +369,24 @@ public sealed partial class JobRunner(
 
     void StartProcessing(string jobId)
     {
-        var operation = operationGate.TryEnter()
-            ?? throw new InvalidOperationException("Processing cannot start during maintenance.");
+        var operation = operationGate.TryEnter();
         var run = new RunningWork(CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token), operation);
         if (!_running.TryAdd(jobId, run))
         {
             run.Dispose();
             return;
         }
-        run.Task = Task.Run(() => RunProcessingAsync(jobId, run.Cancellation.Token), CancellationToken.None);
+        run.Task = Task.Run(() => RunProcessingAsync(jobId, run.Cancellation.Token, operation is null),
+            CancellationToken.None);
     }
 
-    async Task RunProcessingAsync(string jobId, CancellationToken cancellationToken)
+    async Task RunProcessingAsync(string jobId, CancellationToken cancellationToken, bool waitForGate = false)
     {
+        IDisposable? deferredOperation = null;
         try
         {
+            if (waitForGate)
+                deferredOperation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
             await _processing.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -404,6 +407,7 @@ public sealed partial class JobRunner(
         }
         finally
         {
+            deferredOperation?.Dispose();
             if (_running.TryRemove(jobId, out var run))
                 run.Dispose();
         }
@@ -655,14 +659,14 @@ public sealed partial class JobRunner(
         }
     }
 
-    sealed class RunningWork(CancellationTokenSource cancellation, IDisposable operation) : IDisposable
+    sealed class RunningWork(CancellationTokenSource cancellation, IDisposable? operation) : IDisposable
     {
         public CancellationTokenSource Cancellation { get; } = cancellation;
         public Task Task { get; set; } = Task.CompletedTask;
         public void Dispose()
         {
             Cancellation.Dispose();
-            operation.Dispose();
+            operation?.Dispose();
         }
     }
 

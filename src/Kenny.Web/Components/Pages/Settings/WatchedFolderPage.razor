@@ -1,0 +1,62 @@
+@page "/settings/watched-folder"
+@inject WatchedFolderIntake Intake
+@inject DateDisplay Dates
+
+<PageTitle>@Text["WatchedFolder.Title"] – Kenny</PageTitle>
+
+<h1>@Text["Navigation.Settings"]</h1>
+<p class="muted mt-1">@Text["WatchedFolder.Intro"]</p>
+
+<div class="settings-layout">
+    <SettingsNav />
+
+    <div class="max-w-3xl space-y-6">
+        <section class="card" aria-labelledby="watched-folder-status">
+            <h2 id="watched-folder-status">@Text["WatchedFolder.Title"]</h2>
+            @{
+                var status = Intake.Status;
+                var alert = status.State == WatchedFolderState.Ready ? "alert-info"
+                    : status.State == WatchedFolderState.Unavailable ? "alert-problem" : "muted";
+            }
+            <p class="@alert mt-4" role="status">@State(status.State)</p>
+            @if (status.State != WatchedFolderState.Disabled)
+            {
+                <dl class="mt-5 grid gap-4 sm:grid-cols-3">
+                    <div>
+                        <dt class="font-semibold">@Text["WatchedFolder.WaitingLabel"]</dt>
+                        <dd>@status.Waiting</dd>
+                    </div>
+                    <div>
+                        <dt class="font-semibold">@Text["WatchedFolder.FailedLabel"]</dt>
+                        <dd>@status.Failed</dd>
+                    </div>
+                    <div>
+                        <dt class="font-semibold">@Text["WatchedFolder.LastChecked"]</dt>
+                        <dd>@(status.LastChecked is { } checkedAt ? Dates.DateTime(checkedAt) : Text["About.Unavailable"])</dd>
+                    </div>
+                </dl>
+            }
+        </section>
+
+        <section class="card" aria-labelledby="watched-folder-usage">
+            <h2 id="watched-folder-usage">@Text["WatchedFolder.Using"]</h2>
+            <ul class="mt-3 list-inside list-disc space-y-2">
+                <li>@Text["WatchedFolder.SinglePdf"]</li>
+                <li>@Text["WatchedFolder.AccountFolder"]</li>
+                <li>@Text["WatchedFolder.Review"]</li>
+            </ul>
+            <p class="muted mt-4">@Text["WatchedFolder.ConfigureOnServer"]</p>
+        </section>
+    </div>
+</div>
+
+@code {
+    string State(WatchedFolderState state) => state switch
+    {
+        WatchedFolderState.Disabled => Text["WatchedFolder.Disabled"],
+        WatchedFolderState.Starting => Text["WatchedFolder.Starting"],
+        WatchedFolderState.Ready => Text["WatchedFolder.Ready"],
+        WatchedFolderState.Unavailable => Text["WatchedFolder.Unavailable"],
+        _ => Text["WatchedFolder.Unavailable"],
+    };
+}

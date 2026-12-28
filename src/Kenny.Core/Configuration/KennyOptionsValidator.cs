@@ -120,6 +120,21 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
             errors.Add("Kenny:Jobs:PdfMaxFiles must be between 1 and 100.");
         if (options.Jobs.PdfMaxPages is < 1 or > 10_000)
             errors.Add("Kenny:Jobs:PdfMaxPages must be between 1 and 10000.");
+        if (!string.IsNullOrWhiteSpace(options.Intake.Folder))
+        {
+            if (string.IsNullOrWhiteSpace(options.Intake.DefaultAccount))
+                errors.Add("Kenny:Intake:DefaultAccount is required when Kenny:Intake:Folder is configured.");
+            else if (!Access.AccountService.IsUsername(options.Intake.DefaultAccount.Trim()))
+                errors.Add("Kenny:Intake:DefaultAccount must be a valid Kenny username.");
+            if (options.Intake.PollSeconds is < 1 or > 3600)
+                errors.Add("Kenny:Intake:PollSeconds must be between 1 and 3600.");
+            if (options.Intake.SettleSeconds is < 1 or > 3600)
+                errors.Add("Kenny:Intake:SettleSeconds must be between 1 and 3600.");
+            if (new[] { options.Jobs.Folder, options.Archive.Folder, options.Transfer.Folder }
+                .Any(folder => !string.IsNullOrWhiteSpace(folder)
+                    && (IsSameOrChild(options.Intake.Folder, folder) || IsSameOrChild(folder, options.Intake.Folder))))
+                errors.Add("Kenny:Intake:Folder must be separate from Kenny:Jobs:Folder, Kenny:Archive:Folder and Kenny:Transfer:Folder.");
+        }
         if (string.IsNullOrWhiteSpace(options.Archive.Folder))
             errors.Add("Kenny:Archive:Folder is required.");
         else if (!string.IsNullOrWhiteSpace(options.Jobs.Folder)
