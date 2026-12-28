@@ -35,6 +35,7 @@ public sealed record ScanRequest(InputSource Source, bool Duplex, ColorMode Colo
         XNamespace scan = EsclNames.Scan;
         XNamespace pwg = EsclNames.Pwg;
         static string N(int value) => value.ToString(CultureInfo.InvariantCulture);
+        var feeder = Source == InputSource.Feeder;
         var settings = new XElement(scan + "ScanSettings",
             new XAttribute(XNamespace.Xmlns + "scan", scan),
             new XAttribute(XNamespace.Xmlns + "pwg", pwg),
@@ -51,10 +52,15 @@ public sealed record ScanRequest(InputSource Source, bool Duplex, ColorMode Colo
             new XElement(scan + "ColorMode", Color.ToString()),
             new XElement(scan + "XResolution", N(Resolution)),
             new XElement(scan + "YResolution", N(Resolution)),
-            new XElement(pwg + "DocumentFormat", Format),
             new XElement(scan + "DocumentFormatExt", Format));
-        if (Source == InputSource.Feeder)
-            settings.Add(new XElement(scan + "Duplex", Duplex ? "true" : "false"));
+        if (feeder)
+        {
+            settings.Add(new XElement(scan + "CompressionFactor", 0));
+            if (Duplex)
+                settings.Add(new XElement(scan + "Duplex", true));
+        }
+        else
+            settings.Add(new XElement(pwg + "DocumentFormat", Format));
         return new XDocument(new XDeclaration("1.0", "UTF-8", null), settings).ToString(SaveOptions.DisableFormatting);
     }
 }

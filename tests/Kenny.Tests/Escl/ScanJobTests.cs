@@ -59,7 +59,13 @@ public sealed class ScanJobTests
         var request = ScanRequest.For(new PresetOptions { Id = "simplex", Mode = ScanMode.Simplex });
         var xml = request.ToXml();
         Assert.Contains("<pwg:InputSource>Feeder</pwg:InputSource>", xml, StringComparison.Ordinal);
-        Assert.Contains("<scan:Duplex>false</scan:Duplex>", xml, StringComparison.Ordinal);
+        Assert.Contains("<scan:Intent>Document</scan:Intent>", xml, StringComparison.Ordinal);
+        Assert.Contains("<scan:CompressionFactor>0</scan:CompressionFactor>", xml, StringComparison.Ordinal);
+        Assert.Contains("<pwg:Version>2.63</pwg:Version>", xml, StringComparison.Ordinal);
+        Assert.Contains("pwg:MustHonor=\"false\"", xml, StringComparison.Ordinal);
+        Assert.Contains("<scan:DocumentFormatExt>image/jpeg</scan:DocumentFormatExt>", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("<pwg:DocumentFormat>", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("<scan:Duplex>", xml, StringComparison.Ordinal);
         var start = await client.StartJobAsync(request, Ct);
         Assert.NotNull(start.Job);
 
@@ -139,7 +145,11 @@ public sealed class ScanJobTests
         Assert.Contains("<pwg:InputSource>Platen</pwg:InputSource>", xml, StringComparison.Ordinal);
         Assert.Contains("<scan:XResolution>300</scan:XResolution>", xml, StringComparison.Ordinal);
         Assert.Contains("<pwg:Width>2480</pwg:Width>", xml, StringComparison.Ordinal);
+        Assert.Contains("<pwg:Version>2.63</pwg:Version>", xml, StringComparison.Ordinal);
+        Assert.Contains("pwg:MustHonor=\"false\"", xml, StringComparison.Ordinal);
+        Assert.Contains("<pwg:DocumentFormat>image/jpeg</pwg:DocumentFormat>", xml, StringComparison.Ordinal);
         Assert.DoesNotContain("Duplex", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("CompressionFactor", xml, StringComparison.Ordinal);
     }
 
     [Theory]
