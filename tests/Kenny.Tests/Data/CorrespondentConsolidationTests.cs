@@ -192,6 +192,54 @@ public sealed class CorrespondentConsolidationTests
     }
 
     [Fact]
+    public async Task Aliases_of_earlier_merged_identities_do_not_block_a_later_merge_into_their_canonical()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var admin = Account();
+        var first = Correspondent("AGS Verwaltungs GmbH");
+        var second = Correspondent("AGS-Verwaltungs GmbH");
+        var third = Correspondent("AGS Verwaltungs  GmbH");
+        await using (var db = database.CreateDbContext())
+        {
+            db.AddRange(admin, first, second);
+            await db.SaveChangesAsync(Ct);
+        }
+        var service = new CorrespondentConsolidationService(database, FixedTime);
+        var earlier = await service.MergeAsync(first.Id, [first.Id, second.Id], first.Name, Session(admin), Ct);
+        Assert.Equal(CorrespondentCommandStatus.Saved, earlier.Status);
+        await using (var db = database.CreateDbContext())
+        {
+            db.Add(third);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var merged = await service.MergeAsync(first.Id, [first.Id, third.Id], second.Name, Session(admin), Ct);
+
+        Assert.Equal(CorrespondentCommandStatus.Saved, merged.Status);
+    }
+
+    [Fact]
+    public async Task Learning_an_alias_ignores_aliases_of_identities_merged_into_the_same_correspondent()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var admin = Account();
+        var first = Correspondent("First");
+        var second = Correspondent("Second");
+        await using (var db = database.CreateDbContext())
+        {
+            db.AddRange(admin, first, second);
+            await db.SaveChangesAsync(Ct);
+        }
+        await new CorrespondentConsolidationService(database, FixedTime)
+            .MergeAsync(first.Id, [first.Id, second.Id], "First", Session(admin), Ct);
+
+        var learned = await new CorrespondentResolutionService(database)
+            .LearnAliasAsync(first.Id, "SECOND", Session(admin), Ct);
+
+        Assert.Equal(CorrespondentCommandStatus.Saved, learned.Status);
+    }
+
+    [Fact]
     public async Task Optional_ingestion_suggestion_survives_after_creation()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();

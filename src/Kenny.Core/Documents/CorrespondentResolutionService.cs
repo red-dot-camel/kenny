@@ -151,8 +151,9 @@ public sealed class CorrespondentResolutionService(IDbContextFactory<KennyDb> da
             return new(CorrespondentCommandStatus.Forbidden);
         var collision = await db.Set<Correspondent>().AnyAsync(c => c.MergedIntoId == null
                 && c.Id != correspondentId && c.NormalizedName == normalized, cancellationToken).ConfigureAwait(false)
-            || await db.Set<CorrespondentAlias>().AnyAsync(a => a.CorrespondentId != correspondentId
-                && a.NormalizedName == normalized, cancellationToken).ConfigureAwait(false);
+            || await db.Set<CorrespondentAlias>().Where(a => a.NormalizedName == normalized)
+                .Join(db.Set<Correspondent>(), a => a.CorrespondentId, c => c.Id, (a, c) => c.MergedIntoId ?? c.Id)
+                .AnyAsync(owner => owner != correspondentId, cancellationToken).ConfigureAwait(false);
         if (collision)
             return new(CorrespondentCommandStatus.Conflict);
         if (!await db.Set<CorrespondentAlias>().AnyAsync(a => a.CorrespondentId == correspondentId && a.Name == clean,
