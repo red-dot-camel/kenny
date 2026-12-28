@@ -1,4 +1,5 @@
 using ImageMagick;
+using Kenny.Core.Imaging;
 using Microsoft.Extensions.Logging;
 
 namespace Kenny.Core.Jobs;
@@ -12,8 +13,8 @@ public sealed partial class CapturePreviews(JobFolders folders, ILogger<CaptureP
             return null;
         try
         {
-            using var source = System.IO.File.OpenRead(file);
-            using var image = new MagickImage(source);
+            var data = JpegDnl.Normalize(System.IO.File.ReadAllBytes(file));
+            using var image = new MagickImage(data);
             image.Thumbnail(new MagickGeometry(240, 320) { Greater = true });
             return image.ToByteArray(MagickFormat.Jpeg);
         }
