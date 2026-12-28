@@ -851,6 +851,8 @@
   <data name="CorrespondentCleanup.ResetDone" xml:space="preserve"><value>The keep-separate decision has been reset.</value></data>
   <data name="CorrespondentCleanup.Undid" xml:space="preserve"><value>The consolidation was undone.</value></data>
   <data name="CorrespondentCleanup.Conflict" xml:space="preserve"><value>This operation conflicts with a later correspondent or document change. Nothing was changed.</value></data>
+  <data name="CorrespondentCleanup.NameTaken" xml:space="preserve"><value>Another identity already uses this name: {0}. Add it to the selection to merge it as well. Nothing was changed.</value></data>
+  <data name="CorrespondentCleanup.AddToSelection" xml:space="preserve"><value>Add to selection: {0}</value></data>
   <data name="CorrespondentSuggestion.Heading" xml:space="preserve"><value>Maybe an existing correspondent</value></data>
   <data name="CorrespondentSuggestion.Reason" xml:space="preserve"><value>Similar spelling or name variant</value></data>
   <data name="CorrespondentSuggestion.UseExisting" xml:space="preserve"><value>Use and remember alias</value></data>
