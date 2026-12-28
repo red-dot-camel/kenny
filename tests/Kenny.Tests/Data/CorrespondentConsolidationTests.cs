@@ -219,6 +219,31 @@ public sealed class CorrespondentConsolidationTests
     }
 
     [Fact]
+    public async Task Aliases_of_identities_merged_through_a_chain_do_not_block_a_later_merge()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var admin = Account();
+        var a = Correspondent("AGS Verwaltungs GmbH");
+        var b = Correspondent("AGS Verwaltung GmbH");
+        var c = Correspondent("AGS-Verwaltungs GmbH");
+        var d = Correspondent("Other GmbH");
+        await using (var db = database.CreateDbContext())
+        {
+            db.AddRange(admin, a, b, c, d);
+            await db.SaveChangesAsync(Ct);
+        }
+        var service = new CorrespondentConsolidationService(database, FixedTime);
+        Assert.Equal(CorrespondentCommandStatus.Saved,
+            (await service.MergeAsync(b.Id, [a.Id, b.Id], b.Name, Session(admin), Ct)).Status);
+        Assert.Equal(CorrespondentCommandStatus.Saved,
+            (await service.MergeAsync(c.Id, [b.Id, c.Id], c.Name, Session(admin), Ct)).Status);
+
+        var merged = await service.MergeAsync(c.Id, [c.Id, d.Id], a.Name, Session(admin), Ct);
+
+        Assert.Equal(CorrespondentCommandStatus.Saved, merged.Status);
+    }
+
+    [Fact]
     public async Task Learning_an_alias_ignores_aliases_of_identities_merged_into_the_same_correspondent()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
