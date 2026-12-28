@@ -163,6 +163,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("  workflow_dispatch:\n", release_text)
         self.assertEqual("./.github/workflows/build.yml", release["jobs"]["build"]["uses"])
         self.assertEqual("full", release["jobs"]["build"]["with"]["scope"])
+        prepare = release["jobs"]["prepare"]
+        self.assertIn("KENNY_RELEASE_DEPLOY_KEY", prepare["steps"][0]["with"]["ssh-key"])
         self.assertTrue(release["jobs"]["build"]["with"]["release"])
         self.assertEqual("${{ needs.prepare.outputs.sha }}", release["jobs"]["build"]["with"]["ref"])
 

@@ -138,6 +138,21 @@ gh api user/packages/container/kenny --jq .visibility    # private
 Doco-CD needs its own classic personal access token with only `read:packages` on the NAS.
 Keep it out of Git and GitHub Actions.
 
+### Release merge deploy key
+
+The **Prepare** job pushes the version bump to `dev` and the merge to `main` with a repository deploy key, because the
+built-in `GITHUB_TOKEN` can never push changes to `.github/workflows/`. Create it once:
+
+```bash
+ssh-keygen -t ed25519 -N '' -f /tmp/kenny-deploy -C kenny-release
+gh secret set KENNY_RELEASE_DEPLOY_KEY -R red-dot-camel/kenny < /tmp/kenny-deploy
+shred -u /tmp/kenny-deploy   # keep only the public key for the next step
+```
+
+Add `/tmp/kenny-deploy.pub` under Kenny → **Settings → Deploy keys** with *Allow write access*, then delete it.
+The key grants write access to this repository only; rotate it by repeating these steps. Keep `dev` and `main`
+free of push protection that would block it.
+
 ### Production promotion setup
 
 [tools/promote-release.py](../../tools/promote-release.py) changes only the shared Kenny image

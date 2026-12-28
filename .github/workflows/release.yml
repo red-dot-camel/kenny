@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
     outputs:
       version: ${{ steps.merge.outputs.version }}
       sha: ${{ steps.merge.outputs.sha }}
@@ -32,6 +32,8 @@ jobs:
         with:
           ref: dev
           fetch-depth: 0
+          # The built-in token can never push workflow-file changes; a write-enabled deploy key can.
+          ssh-key: ${{ secrets.KENNY_RELEASE_DEPLOY_KEY }}
       - name: Choose the version
         env:
           REQUESTED: ${{ inputs.version }}
