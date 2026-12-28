@@ -393,6 +393,9 @@ The page can stop before or after any suggestion. A confirmed application is che
 
 ## Scanning (eSCL)
 
+Behaviour of other manufacturers' devices and the known gaps are recorded in the
+[eSCL compatibility research](research/escl-airscan-compatibility.md).
+
 ### Scanners and capabilities
 
 Scanners can be configured by address (`http://<ip>` plus the eSCL root, normally `/eSCL`) or managed under *Settings → Scanners*. A signed-in user enters an IPv4 or IPv6 address, an optional port and HTTP or HTTPS, checks the scanner, then saves its suggested or edited name. Kenny probes again before saving; it stores the parsed model, input sources, colour modes, resolutions and document formats as the last-discovered capabilities. They are not live status: Home probes the scanner again and checks presets against the current capabilities. A failed probe does not change the stored scanner. An unavailable preset shows the reason. Automatic mDNS discovery is not part of this flow.
