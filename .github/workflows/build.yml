@@ -1,12 +1,10 @@
 # Builds and tests Kenny and its production image on the self-hosted omnombuild runner. Publishes nothing to GHCR.
-# - push to main: the release-eligible build. Only its tested image artifact is found by publish.yml.
+# - workflow_call from release.yml on push to main: the release-eligible build, whose tested image artifact release.yml publishes.
 # - workflow_dispatch from dev: a manual validation, never release-eligible.
 # - workflow_call from ci.yml: validates a same-repository pull request, never release-eligible.
 name: Build and test
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
   workflow_call:
     inputs:

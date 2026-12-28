@@ -90,7 +90,7 @@ from commits since the latest stable tag but requires owner confirmation before 
 Set [VERSION](../../VERSION) in the release PR to the intended new version, without `v`,
 such as `0.4.1` or `0.5.0-rc.1`. The main build bakes it into the image; the GitHub release tag
 must match it with a leading `v`. Publication cannot substitute an image from another commit or version.
-Use the normal push to `main` and the standalone *Build and test* workflow as the release build.
+The push to `main` runs **Release**, which calls *Build and test* once; `build.yml` has no push trigger of its own.
 Do not use a separate release orchestration workflow or a workflow dispatch to create the publishable image.
 
 1. Start the **Release** workflow manually on `dev` with the version. It verifies `VERSION`,
@@ -103,9 +103,9 @@ Do not use a separate release orchestration workflow or a workflow dispatch to c
    The publish job copies that exact tested OCI artifact byte for byte to GHCR and creates
    `v<version>` at the merge SHA. Stable releases then propose the exact digest in an infrastructure PR.
    A version suffix creates a pre-release and excludes promotion, not publication.
-4. Review the infrastructure PR's **current head**, [back up production](nas.md#backup-and-restore),
-   then have the owner approve and merge it when ready. Doco-CD deploys only after the infrastructure
-   default branch changes. Kenny's workflow never merges that PR or connects to the NAS.
+4. The promotion step opens the infrastructure PR and merges it itself; there is no owner approval or
+   production backup step. Doco-CD deploys when the infrastructure default branch changes. Kenny's workflow
+   never connects to the NAS.
 
 The image is tagged with the version (`0.1.0`) and commit (`sha-<full SHA>`); there is no `latest`.
 The publisher refuses to overwrite a version. Fix a bad release with a new version. Only the digest is immutable.

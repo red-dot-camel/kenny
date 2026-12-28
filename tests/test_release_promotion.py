@@ -157,7 +157,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
 
         build_text = (ROOT / ".github/workflows/build.yml").read_text()
         release_text = (ROOT / ".github/workflows/release.yml").read_text()
-        self.assertIn("  push:\n    branches: [main]\n", build_text)
+        self.assertNotIn("  push:\n", build_text)
+        self.assertEqual({"contents": "read"}, release["jobs"]["build"]["permissions"])
         self.assertIn("  push:\n", release_text)
         self.assertIn("  workflow_dispatch:\n", release_text)
         self.assertEqual("./.github/workflows/build.yml", release["jobs"]["build"]["uses"])
@@ -178,6 +179,7 @@ class PromotionTests(unittest.TestCase):
         self.real_command = promotion.command
         self.pulls = []
         self.pushes = 0
+        self.merges = 0
         self.fail_create = False
         self.race_branch = False
         self.race_base = False
@@ -252,6 +254,9 @@ class PromotionTests(unittest.TestCase):
         if method == "PATCH":
             self.pulls[0].update(payload)
             return self.pulls[0]
+        if method == "PUT" and endpoint.endswith("/merge"):
+            self.merges += 1
+            return {"merged": True}
         self.fail(f"Unexpected API operation: {method} {endpoint}")
 
     def version(self, image):
@@ -272,6 +277,7 @@ class PromotionTests(unittest.TestCase):
         self.promote()
         self.assertEqual(self.ref(), head)
         self.assertEqual(self.pushes, 1)
+        self.assertEqual(self.merges, 2)
         self.assertEqual(self.ref("main"), base)
         self.assertEqual(len(self.pulls), 1)
         self.assertEqual(self.read() + "\n", COMPOSE.replace(
