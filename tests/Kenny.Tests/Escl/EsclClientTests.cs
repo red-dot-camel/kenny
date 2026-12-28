@@ -1,5 +1,7 @@
+using ImageMagick;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
+using Kenny.FakeScanner;
 
 namespace Kenny.Tests.Escl;
 
@@ -95,5 +97,78 @@ public sealed class EsclClientTests
         Assert.Equal([300, 600], caps.Platen.Resolutions);
         Assert.Null(caps.AdfSimplex);
         Assert.Null(caps.AdfDuplex);
+    }
+
+    [Fact]
+    public async Task Page_type_is_read_from_the_document_when_the_scanner_sends_a_generic_type()
+    {
+        using var http = new HttpClient(new PageAnswer([0xff, 0xd8, 0xff, 0x00], "application/octet-stream"))
+        {
+            BaseAddress = new Uri("http://scanner/"),
+        };
+        var client = new EsclClient(http);
+
+        var page = await client.NextDocumentAsync(new Uri("http://scanner/eSCL/ScanJobs/123"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(NextDocumentKind.Page, page.Kind);
+        Assert.Equal("image/jpeg", page.ContentType);
+    }
+
+    [Fact]
+    public async Task Unreadable_page_data_is_an_invalid_response_even_when_the_type_claims_jpeg()
+    {
+        using var http = new HttpClient(new PageAnswer("not an image"u8.ToArray(), "image/jpeg"))
+        {
+            BaseAddress = new Uri("http://scanner/"),
+        };
+        var client = new EsclClient(http);
+
+        var page = await client.NextDocumentAsync(new Uri("http://scanner/eSCL/ScanJobs/123"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(NextDocumentKind.Failed, page.Kind);
+        Assert.Null(page.Data);
+    }
+
+    [Fact]
+    public async Task Jpeg_height_from_a_dnl_marker_is_normalized_for_image_consumers()
+    {
+        var jpeg = FakePages.Jpeg(1, 300, "RGB24");
+        var frame = FindMarker(jpeg, 0xc0);
+        var height = frame + 5;
+        jpeg[height] = 0;
+        jpeg[height + 1] = 0;
+        var dnl = (byte[])[0xff, 0xdc, 0x00, 0x04, 0x0d, 0xb4];
+        var hpJpeg = jpeg[..^2].Concat(dnl).Concat(jpeg[^2..]).ToArray();
+        using var http = new HttpClient(new PageAnswer(hpJpeg, "image/jpeg"))
+        {
+            BaseAddress = new Uri("http://scanner/"),
+        };
+        var client = new EsclClient(http);
+
+        var page = await client.NextDocumentAsync(new Uri("http://scanner/eSCL/ScanJobs/123"), TestContext.Current.CancellationToken);
+
+        using var image = new MagickImage(page.Data!);
+        Assert.Equal(2480u, image.Width);
+        Assert.Equal(3508u, image.Height);
+    }
+
+    static int FindMarker(byte[] data, byte marker)
+    {
+        for (var i = 2; i < data.Length - 1; i++)
+        {
+            if (data[i] == 0xff && data[i + 1] == marker)
+                return i;
+        }
+        throw new InvalidOperationException("JPEG marker not found.");
+    }
+
+    sealed class PageAnswer(byte[] data, string contentType) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var content = new ByteArrayContent(data);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = content });
+        }
     }
 }

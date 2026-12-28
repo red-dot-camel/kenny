@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Kenny.Core.Imaging;
 
 namespace Kenny.Core.Escl;
 
@@ -67,7 +68,10 @@ public sealed class EsclClient(HttpClient http, string esclRoot = "/eSCL")
         {
             case HttpStatusCode.OK:
                 var data = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-                return new NextDocument(NextDocumentKind.Page, data, response.Content.Headers.ContentType?.MediaType, code);
+                var contentType = DocumentContentType(data);
+                return contentType is null
+                    ? new NextDocument(NextDocumentKind.Failed, null, null, code)
+                    : new NextDocument(NextDocumentKind.Page, contentType == "image/jpeg" ? JpegDnl.Normalize(data) : data, contentType, code);
             case HttpStatusCode.NotFound:
                 return new NextDocument(NextDocumentKind.Done, null, null, code);
             case HttpStatusCode.ServiceUnavailable:
@@ -106,6 +110,17 @@ public sealed class EsclClient(HttpClient http, string esclRoot = "/eSCL")
     }
 
     Uri Relative(string path) => new(_root + path, UriKind.Relative);
+
+    static string? DocumentContentType(byte[] data)
+    {
+        if (data.Length >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff)
+            return "image/jpeg";
+        if (data.AsSpan().StartsWith(new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }))
+            return "image/png";
+        if (data.AsSpan().StartsWith("%PDF-"u8))
+            return "application/pdf";
+        return null;
+    }
 
     // The Location header may be absolute (HP sends http://<ip>:80/eSCL/ScanJobs/<id>) or relative.
     // An absolute address on another host is not followed: kenny only talks to the configured scanner.

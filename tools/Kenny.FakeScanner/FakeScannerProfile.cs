@@ -37,6 +37,9 @@ public sealed class FakeScannerProfile
     /// <summary>Milliseconds before each page is ready; NextDocument answers 503 meanwhile.</summary>
     public int PageDelayMs { get; set; }
 
+    /// <summary>Content-Type sent with a valid JPEG page, including generic responses from some devices.</summary>
+    public string PageContentType { get; set; } = "image/jpeg";
+
     /// <summary>Refuse new jobs with 503, as a busy scanner does.</summary>
     public bool Busy { get; set; }
 
