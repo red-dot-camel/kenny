@@ -469,9 +469,7 @@ public sealed partial class DocumentSearch(
     {
         if (request.CorrespondentId is not int id)
             return request;
-        var active = await db.Set<Correspondent>().AsNoTracking().Where(c => c.Id == id)
-            .Select(c => (int?)(c.MergedIntoId ?? c.Id)).SingleOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
+        var active = await CorrespondentChains.ActiveAsync(db, id, cancellationToken).ConfigureAwait(false);
         return active is null ? request : request with { CorrespondentId = active.Value };
     }
 

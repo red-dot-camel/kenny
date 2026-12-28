@@ -340,17 +340,8 @@ public sealed class CorrespondentConsolidationService(
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         if (holders.Count == 0)
             return false;
-        // Merged identities can themselves be merged later, so follow the whole chain to the active identity.
-        var parents = await db.Set<Correspondent>().AsNoTracking().Where(c => c.MergedIntoId != null)
-            .Select(c => new { c.Id, Parent = c.MergedIntoId!.Value }).ToDictionaryAsync(c => c.Id, c => c.Parent, cancellationToken)
-            .ConfigureAwait(false);
-        return holders.Any(holder =>
-        {
-            var owner = holder;
-            for (var hops = 0; hops <= parents.Count && parents.TryGetValue(owner, out var parent); hops++)
-                owner = parent;
-            return !allowedIds.Contains(owner);
-        });
+        var chains = await CorrespondentChains.LoadAsync(db, cancellationToken).ConfigureAwait(false);
+        return holders.Any(holder => !allowedIds.Contains(chains.Active(holder)));
     }
 
     static async Task AddAliasAsync(
