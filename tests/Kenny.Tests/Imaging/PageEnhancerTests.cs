@@ -75,5 +75,34 @@ public sealed class PageEnhancerTests : IDisposable
         Assert.Equal((2480u, 3508u), (output.Width, output.Height));
     }
 
+    [Fact]
+    public void Page_with_jpeg_dnl_height_is_decoded_and_enhanced()
+    {
+        var jpeg = FakePages.Jpeg(1, 300, "RGB24");
+        var frame = FindMarker(jpeg, 0xc0);
+        var height = frame + 5;
+        jpeg[height] = 0;
+        jpeg[height + 1] = 0;
+        var dnl = (byte[])[0xff, 0xdc, 0x00, 0x04, 0x0d, 0xb4];
+        var hpJpeg = jpeg[..^2].Concat(dnl).Concat(jpeg[^2..]).ToArray();
+        var source = Path.Combine(_temp.Path, "hp.jpg");
+        File.WriteAllBytes(source, hpJpeg);
+
+        Enhance(source);
+
+        using var output = new MagickImage(Path.Combine(_temp.Path, "out-hp.jpg"));
+        Assert.Equal((2480u, 3508u), (output.Width, output.Height));
+    }
+
+    static int FindMarker(byte[] data, byte marker)
+    {
+        for (var i = 2; i < data.Length - 1; i++)
+        {
+            if (data[i] == 0xff && data[i + 1] == marker)
+                return i;
+        }
+        throw new InvalidOperationException("JPEG marker not found.");
+    }
+
     public void Dispose() => _temp.Dispose();
 }

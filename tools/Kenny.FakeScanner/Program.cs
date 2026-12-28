@@ -55,7 +55,7 @@ app.MapGet("/eSCL/ScanJobs/{id}/NextDocument", (string id, IOptionsSnapshot<Fake
 
     job.Delivered++;
     job.ReadyAt = time.GetUtcNow().AddMilliseconds(profile.PageDelayMs);
-    return Results.File(FakePages.Jpeg(job.Delivered, job.Resolution, job.ColorMode), "image/jpeg");
+    return Results.File(FakePages.Jpeg(job.Delivered, job.Resolution, job.ColorMode), profile.PageContentType);
 });
 
 app.MapDelete("/eSCL/ScanJobs/{id}", (string id, IOptionsSnapshot<FakeScannerProfile> options, FakeJobs jobs) =>

@@ -325,7 +325,8 @@ public sealed partial class JobFlowTests
 
         var saved = await WaitForMarkupAsync(client, path, "Capture saved: 2 pages.");
         Assert.Contains("Scan next document", saved, StringComparison.Ordinal);
-        Assert.Contains($"{path.TrimStart('/')}/thumbnails/1", saved, StringComparison.Ordinal);
+        Assert.Contains($"{path}/pages/2?v=", saved, StringComparison.Ordinal);
+        Assert.Contains($"{path}/thumbnails/1?v=", saved, StringComparison.Ordinal);
         using var thumbnail = await client.GetAsync(new Uri(path + "/thumbnails/1", UriKind.Relative), Ct);
         thumbnail.EnsureSuccessStatusCode();
         Assert.True(thumbnail.Headers.CacheControl?.NoStore);

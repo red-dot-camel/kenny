@@ -69,6 +69,21 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
+    public async Task Simplex_job_detects_jpeg_pages_labelled_as_generic_binary_data()
+    {
+        await using var kenny = await new JobHarness(null, null,
+            ("Duplex", "false"),
+            ("PagesInFeeder", "2"),
+            ("PageContentType", "application/octet-stream")).StartAsync();
+
+        var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Simplex));
+
+        Assert.Equal(2, job.Pages);
+        Assert.Null(job.ScanProblem);
+        Assert.Equal(["page-001.jpg", "page-002.jpg"], kenny.Folders.Pages(job.Id).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task Simplex_jam_keeps_pages_and_refuses_rescan()
     {
         await using var kenny = await new JobHarness(null, null, ("Duplex", "false"), ("JamAfterPage", "1")).StartAsync();

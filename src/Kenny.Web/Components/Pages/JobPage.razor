@@ -381,7 +381,7 @@ else
                             <a href="@Source(earlier)" target="_blank" rel="noopener" class="flex min-h-11 flex-col items-center gap-1">
                                 @if (earlier.HasImage)
                                 {
-                                    <img src="jobs/@_job.Id/thumbnails/@(earlier.Number)?v=@earlier.Version" alt="" loading="lazy" class="page-thumb" />
+                                    <img src="/jobs/@_job.Id/thumbnails/@(earlier.Number)?v=@earlier.Version" alt="" loading="lazy" class="page-thumb" />
                                 }
                                 <span>@Text.Format("PageViewer.Page", earlier.Number)</span>
                             </a>
@@ -480,7 +480,7 @@ else
 
     bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
 
-    string Source(CapturedPage page) => $"jobs/{Id}/pages/{page.Number}?v={page.Version}";
+    string Source(CapturedPage page) => $"/jobs/{Id}/pages/{page.Number}?v={page.Version}";
 
     protected override async Task OnParametersSetAsync()
     {

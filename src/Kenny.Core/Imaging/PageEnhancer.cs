@@ -17,7 +17,8 @@ public sealed class PageEnhancer(IOptions<KennyOptions> options)
     /// <summary>Reads <paramref name="source"/>, writes the enhanced JPEG to <paramref name="target"/> and reports what it did.</summary>
     public EnhancedPage Enhance(string source, string target, int number)
     {
-        using var image = new MagickImage(source);
+        var data = JpegDnl.Normalize(File.ReadAllBytes(source));
+        using var image = new MagickImage(data);
         var density = image.Density.X > 0 ? image.Density.X : 300;
         var (width, height) = (image.Width, image.Height);
 
