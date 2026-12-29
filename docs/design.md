@@ -318,10 +318,7 @@ it counted. Content is never stored in the task/cost record or logged.
 
 ## Ask Kenny with cited evidence
 
-The `/ask` page refreshes its indexing count while open, including after indexing completes if new documents arrive.
-The count describes background indexing, not a guarantee that the provider is available; indexing can wait for a key or budget.
-
-Q2 adds `/research/ask` to the persisted R2 workspace. Ask Kenny reloads the current account's saved filters and ordered
+`/research/ask` is part of the persisted R2 workspace. Ask Kenny reloads the current account's saved filters and ordered
 selection, normalises inaccessible IDs and keeps follow-up turns in the browser circuit. Q2 intersects the saved
 selection with the current filters, so a selected ID retained by R2 outside the current filter page is not silently
 reintroduced. With no selection, the current filtered R1 result page is the scope. The *Back to results* action returns to

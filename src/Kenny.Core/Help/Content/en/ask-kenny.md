@@ -6,13 +6,10 @@ order: 2
 summary: Ask questions about a set of documents and get answers with citations.
 keywords: question, answer, chat, citation, evidence, total, sum, average, ai
 related: search-and-research, privacy-and-data
-pages: /ask, /research/ask
+pages: /research/ask
 ---
 
 *Ask Kenny* answers questions about your documents. Every statement in an answer cites a document page, so you can check it yourself.
-
-The **Ask** page in the top bar is the quickest way in: type a question and Kenny searches everything you may see in the archive, then answers with citations.
-Its indexing count updates while the page is open. Indexing may pause if the AI service is unavailable or the daily spending limit is reached.
 
 ## Choose what Kenny may look at
 
