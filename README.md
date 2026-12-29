@@ -30,7 +30,7 @@ becoming archivists: insurance letters, tax papers, school notices, warranties, 
 
 - **Capture:** scans from the glass or feeder of a network scanner, takes several PDFs at once, or picks up files from a watched folder. Every PDF becomes a job of its own with an unchanged original; exact duplicates are flagged, never merged. Scanners are set up on *Settings → Scanners*. Two scanner backends exist: direct eSCL (AirScan/Mopria) and **SANE** (`sane-airscan`), the latter for devices that are picky about eSCL.
 - **Watched folder:** an optional shared folder on the NAS ([Compose add-on](deploy/compose.intake.yml)) turns PDFs dropped there, for example by a scanner's "scan to SMB", into review jobs for a chosen account.
-- **Read:** enhances the pages and runs OCR, or reuses the text layer of a PDF when it is usable. An AI model (Mistral today) proposes the metadata, and local rules ported from OmNom check it. A shared daily budget limits the cost.
+- **Read:** enhances the pages and runs OCR, or reuses the text layer of a PDF when it is usable. An AI model (Mistral today) proposes the metadata, and local rules check it. A shared daily budget limits the cost.
 - **Correspondents:** one clean list of senders. Rename, merge duplicates (aliases and merge chains are handled consistently) and get a clear message when a name is already taken.
 - **Tag:** decides tags by rules the household writes on *Settings → Tags*. Each tag is filled in, only suggested or left to people. Rules can be tried before saving, and a rule that is often wrong is demoted to suggestions.
 - **Review:** drafts are saved, so a review can continue on another device.
@@ -50,7 +50,7 @@ prepares the database. Everything lives in one folder you can back up.
 
 **You need:** a NAS or server with Docker Engine 24 and Compose 2.20 or later (`linux/amd64`), about 2 GB
 of free memory, a scanner on the same network (optional, PDF upload works without), an HTTPS reverse proxy
-(for the installable app and secure sign-in), and optionally a [Mistral](https://mistral.ai) API key for the AI steps.
+(for the installable app and secure sign-in), and optionally a [Mistral](https://mistral.ai) API key for the AI steps (**request Zero Data Retention for it, see below**).
 
 | Platform | How |
 | --- | --- |
@@ -86,13 +86,23 @@ docker exec -it kenny /app/kenny accounts add yourname --admin --language en
 **4. Point your reverse proxy** at `127.0.0.1:8020` and open Kenny in the browser. Add the scanner on
 *Settings → Scanners* if you did not set it in `.env`. [Install Kenny as an app](#install-kenny-as-an-app) on your phone or computer.
 
+> [!IMPORTANT]
+> **Request Zero Data Retention (ZDR) from Mistral before you scan real documents.** Kenny sends page text and images to Mistral,
+> and ZDR is not on by default. See below.
+
 **Get a Mistral API key (optional).** Mistral reads your pages and proposes titles, correspondents and tags.
 Create an account at [console.mistral.ai](https://console.mistral.ai), add billing (usage is paid per request, so set a
 modest budget there too), open *API keys* and create a key. Paste it at the hidden prompt in step 1; the prompt shows nothing
 as you type, and the key is stored only in `$K/secrets/mistral_key`, never in `.env` or Git. Kenny has its own daily cost cap
 (default 2 USD, adjustable in the settings). To replace the key later, repeat the command and restart Kenny
 (`docker compose restart kenny`). Without a key, set `Kenny__Ai__Provider=None` for Kenny's `environment:` in the Compose file; it then works with local OCR and
-manual review (see [no-AI mode](#ai-providers-local-models-and-no-ai-mode)). Document text and page images go to Mistral when it is used.
+manual review (see [no-AI mode](#ai-providers-local-models-and-no-ai-mode)). Document text and page images go to Mistral when it is used, so
+request **Zero Data Retention (ZDR)**: Mistral then does not store your requests and replies after processing. ZDR is not a switch in Kenny
+or a checkbox at sign-up. It is an agreement on your Mistral organisation, which you request from Mistral (see their
+[privacy and data-retention documentation](https://help.mistral.ai) and contact their support or sales team from the console,
+naming your organisation and the API products you use). Ask explicitly whether it covers **OCR** as well as chat completions and
+embeddings, because the scope can differ per product. Until it is confirmed, treat scanned pages as shared with a third-party processor
+and use [no-AI mode](#ai-providers-local-models-and-no-ai-mode) or a local model for sensitive documents.
 
 **The first account.** Nobody can sign in until an account exists. Step 3 creates it: replace `yourname`, use `--language de`
 for a German interface, and type the password at the prompt (it is never echoed or stored in the command history).
@@ -199,14 +209,13 @@ it does not replace the [NAS restore rehearsal](docs/operations/nas.md#restore-r
 | Path | Contents |
 | --- | --- |
 | `src/Kenny.Web` | Blazor Web App (interactive server): pages, sign-in, endpoints, hosting. No business logic |
-| `src/Kenny.Core` | Domain services and workers by namespace: capture and jobs, OCR, AI, OmNom rules, tags, archive storage, research, maintenance, read-only Paperless import, settings and accounts, portable export and import (`Transfer`). `Data` holds `KennyDb` and migrations; `Backup` is a package foundation, not an application backup workflow |
+| `src/Kenny.Core` | Domain services and workers by namespace: capture and jobs, OCR, AI, metadata rules, tags, archive storage, research, maintenance, read-only Paperless import, settings and accounts, portable export and import (`Transfer`). `Data` holds `KennyDb` and migrations; `Backup` is a package foundation, not an application backup workflow |
 | `tools/Kenny.FakeScanner` | Simulated eSCL scanner for tests and local runs |
 | `tools/Kenny.RecoveryRehearsal` | Synthetic database, job and archive restore verifier; used by `tools/recovery-rehearsal.sh` |
 | `tools/image-test`, `tools/publish-image.sh` | Test the production image on Docker Engine 24.0.2 and publish it; used by GitHub Actions |
 | `tools/check-workflows.sh` | Lints the GitHub Actions workflows with a pinned actionlint container |
 | `tools/promote-release.py` | Proposes a release for production in the infrastructure repository; used by GitHub Actions |
 | `tools/dev-database.sh` | Starts and stops the development database; used by the VS Code tasks |
-| `tools/omnom-parity` | Generates the parity fixtures from OmNom's own rule functions |
 | `tools/paperless-dev` | Creates the `kenny` user in the development Paperless |
 | `tests/Kenny.Tests` | The .NET tests |
 | `tests/test_*.py` | Tests of the release promotion and development database scripts |
