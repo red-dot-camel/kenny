@@ -2,24 +2,106 @@
 
 *Kenny – fetch that paper*
 
-Kenny is a private document archive for AirScan (eSCL) scans and PDF uploads.
-Capture a stack of documents, review them later and search the filed originals and their text.
+Kenny is a private, self-hosted document archive for your household. Scan the paper that arrives in
+the post, drop in a PDF, check what Kenny understood, and find it again years later by typing a few words.
+Your documents stay on your own NAS or server.
 
 **Status:** operational alpha. The owner [confirmed version 0.2.0 on the NAS](docs/operations/nas.md)
-on 23 December 2026. The features below describe development, not a particular release.
+on 23 December 2026; development has moved on since. The features below describe development, not a particular release.
+
+## Who Kenny is for
+
+Kenny is made for **single people, couples and families** who want their paperwork in order without
+becoming archivists: insurance letters, tax papers, school notices, warranties, medical bills.
+
+- **Single people:** one account, one inbox, one place for everything.
+- **Couples and families:** each person has an account; the household shares one archive, and admins manage the accounts.
+- **Not an enterprise system:** no teams, projects or approval chains. If you can run one Docker project, you can run Kenny.
+
+### Philosophy
+
+- **Workflow first.** Paper follows one path: *capture → read → review → archive → find*. Everything new waits in the same inbox until a person accepts it, so nothing is filed wrongly behind your back.
+- **Easy.** Press scan, check, accept. Kenny proposes titles, correspondents, dates and tags; you correct only what is wrong.
+- **You own it.** Originals are kept unchanged. The archive is yours independently of any AI provider and can be exported as one file at any time.
+- **AI helps, people decide.** AI proposes and explains with page citations. If a provider is unreachable or the budget is used up, capture, review and search keep working.
+- **Private by design.** No cloud account is needed to run Kenny. Only what an AI step needs leaves your network; you can switch AI off or point it at a local model.
 
 ## What Kenny does
 
-- **Capture:** scans over eSCL from the glass or the feeder, or takes several PDFs at once. Every PDF becomes a job of its own with an unchanged original; exact duplicates are flagged, never merged. Scanners are set up on *Settings → Scanners*.
-- **Read:** enhances the pages and runs OCR, or reuses the text layer of a PDF when it is usable. Mistral proposes the metadata, and local rules ported from OmNom check it. A shared daily budget limits the cost.
-- **Tag:** decides tags in a request of its own, by rules the household writes on *Settings → Tags*. Each tag is filled in, only suggested or left to people. Rules can be tried before saving, and a rule that is often wrong is demoted to suggestions.
-- **Review:** every new scan and upload waits in the same inbox until a person accepts it. Drafts are saved, so a review can continue on another device.
+- **Capture:** scans from the glass or feeder of a network scanner, takes several PDFs at once, or picks up files from a watched folder. Every PDF becomes a job of its own with an unchanged original; exact duplicates are flagged, never merged. Scanners are set up on *Settings → Scanners*. Two scanner backends exist: direct eSCL (AirScan/Mopria) and **SANE** (`sane-airscan`), the latter for devices that are picky about eSCL.
+- **Watched folder:** an optional shared folder on the NAS ([Compose add-on](deploy/compose.intake.yml)) turns PDFs dropped there, for example by a scanner's "scan to SMB", into review jobs for a chosen account.
+- **Read:** enhances the pages and runs OCR, or reuses the text layer of a PDF when it is usable. An AI model (Mistral today) proposes the metadata, and local rules ported from OmNom check it. A shared daily budget limits the cost.
+- **Correspondents:** one clean list of senders. Rename, merge duplicates (aliases and merge chains are handled consistently) and get a clear message when a name is already taken.
+- **Tag:** decides tags by rules the household writes on *Settings → Tags*. Each tag is filled in, only suggested or left to people. Rules can be tried before saving, and a rule that is often wrong is demoted to suggestions.
+- **Review:** drafts are saved, so a review can continue on another device.
 - **Archive:** *Accept* files the document in Kenny's own archive, with a viewer and a correction history.
-- **Research:** search with filters and saved selections, which can be exported. *Ask Kenny* answers questions about the selected or filtered documents, cites document and page, does the arithmetic locally and says when evidence is missing.
+- **Search fast:** typing searches without Enter, with filters (correspondent, type, tags, dates, amounts), typo tolerance and ranked results with the matching passage. The search data is derived inside PostgreSQL, kept current automatically and can be rebuilt with one command ([details](docs/deployment.md#search-data)). *Ask Kenny* answers questions about selected documents, cites document and page, does the arithmetic locally and says when evidence is missing.
+- **Private or shared:** each document is visible to the household by default, or private to its owner. Deleting moves a document to a trash first; only an administrator can remove it for good.
 - **Maintenance:** ranked suggestions for improving the archive, in sessions that can be interrupted and resumed.
-- **Move and keep:** exports everything into one documented ZIP file and restores it into a new Kenny, also years later ([export and import](docs/portable-archive.md)).
+- **One-file backup and move:** exports everything (documents, metadata, history) into one documented ZIP file and restores it into a new Kenny, also years later ([export and import](docs/portable-archive.md)). Keep a copy of that file somewhere safe.
 
 The web interface is in English and German. Users sign in with Kenny accounts, which admins manage on *Settings → Accounts*.
+
+## Set up Kenny on a NAS or Docker server
+
+Kenny runs as a small [Docker Compose project](deploy/docker-compose.yml) of three containers: the
+**app**, a **PostgreSQL** database (only the app can reach it) and a one-shot **migrate** step that
+prepares the database. Everything lives in one folder you can back up.
+
+**You need:** a NAS or server with Docker Engine 24 and Compose 2.20 or later (`linux/amd64`), about 2 GB
+of free memory, a scanner on the same network (optional, PDF upload works without), an HTTPS reverse proxy
+(for the installable app and secure sign-in), and optionally a [Mistral](https://mistral.ai) API key for the AI steps.
+
+| Platform | How |
+| --- | --- |
+| **Synology** (DSM 7, *Container Manager*) | The tested platform (DS918+). Enable SSH, run the commands below as root. Use *Control Panel → Login Portal → Reverse Proxy* for HTTPS. |
+| **QNAP** (*Container Station*) | The same Compose project works in Container Station or over SSH. Use a folder like `/share/Container/kenny` as `KENNY_DIR`. Not yet tested by the owner; reports welcome. |
+| **Any Linux server** | Install Docker, use a folder such as `/srv/kenny`, and put Caddy, Traefik or nginx in front for HTTPS. |
+
+**1. Prepare the folder** (Synology path shown; change `K` for QNAP or a server):
+
+```bash
+K=/volume1/docker/kenny
+mkdir -p $K/data $K/context $K/postgres $K/secrets
+(umask 077; openssl rand -hex 32 | tr -d '\n' > $K/secrets/postgres_password)
+(read -rs KEY; umask 077; printf '%s' "$KEY" > $K/secrets/mistral_key)   # paste the key; see "Get a Mistral API key"
+# No key yet? Create an empty file instead: (umask 077; : > $K/secrets/mistral_key)
+chown -R 1654:1654 $K/data $K/context $K/secrets
+chown 999:999 $K/postgres
+chmod 700 $K/data $K/context $K/secrets $K/postgres && chmod 400 $K/secrets/*
+```
+
+**2. Get the Compose files** from the [`deploy/`](deploy/) folder, copy `deploy/.env.example` to `.env`
+and set at least `KENNY_IMAGE` (a [published release](docs/operations/releases.md), pinned by digest),
+`KENNY_DIR`, `KENNY_ALLOWED_HOSTS` (your Kenny host name), `TZ` and, if you have one, `KENNY_SCANNER_URL`.
+Optional: add [`compose.intake.yml`](deploy/compose.intake.yml) for the watched folder.
+
+**3. Start and create the first account:**
+
+```bash
+docker compose up -d --wait
+docker exec -it kenny /app/kenny accounts add yourname --admin --language en
+```
+
+**4. Point your reverse proxy** at `127.0.0.1:8020` and open Kenny in the browser. Add the scanner on
+*Settings → Scanners* if you did not set it in `.env`. [Install Kenny as an app](#install-kenny-as-an-app) on your phone or computer.
+
+**Get a Mistral API key (optional).** Mistral reads your pages and proposes titles, correspondents and tags.
+Create an account at [console.mistral.ai](https://console.mistral.ai), add billing (usage is paid per request, so set a
+modest budget there too), open *API keys* and create a key. Paste it at the hidden prompt in step 1; the prompt shows nothing
+as you type, and the key is stored only in `$K/secrets/mistral_key`, never in `.env` or Git. Kenny has its own daily cost cap
+(default 2 USD, adjustable in the settings). To replace the key later, repeat the command and restart Kenny
+(`docker compose restart kenny`). Without a key, set `Kenny__Ai__Provider=None` for Kenny's `environment:` in the Compose file; it then works with local OCR and
+manual review (see [no-AI mode](#ai-providers-local-models-and-no-ai-mode)). Document text and page images go to Mistral when it is used.
+
+**The first account.** Nobody can sign in until an account exists. Step 3 creates it: replace `yourname`, use `--language de`
+for a German interface, and type the password at the prompt (it is never echoed or stored in the command history).
+Add more family members later as an administrator on *Settings → Accounts*. If an administrator password is lost,
+see [account recovery](docs/security/access-and-data.md#administration).
+
+Kenny listens on loopback only, because it trusts the proxy's forwarded headers; do not publish the port to the internet.
+Full details, upgrades, rollback, health checks and restore: [NAS runbook](docs/operations/nas.md) and
+[deployment](docs/deployment.md). Back up before every upgrade.
 
 ### Install Kenny as an app
 
@@ -50,6 +132,24 @@ Installation details and platform-dependent browser menus differ:
 **Still open:** Kenny reads Paperless-ngx for a one-time migration; it does not upload to it.
 A real development-export rehearsal and an owner-run NAS restore are still needed before
 [cutover](docs/development-plan.md#4-maintenance-bring-the-paperless-archive-home).
+
+## AI providers, local models and no-AI mode
+
+AI is optional and replaceable. The alternative backends below exist in the code but are **experimental**: they are not yet shown in the web interface (you set them through configuration) and have not been tested against real providers or local servers. Chat tasks (metadata proposals, tagging, *Ask Kenny*) run behind one provider
+setting, `Kenny:Ai:Provider` (environment variable `Kenny__Ai__Provider`, [configuration](docs/design.md#configuration)):
+
+| Provider | What it is |
+| --- | --- |
+| `Mistral` (default) | Hosted. Also used for OCR and embeddings. The key is a file secret and cost is capped by a daily budget. |
+| `OpenAiCompatible` | OpenAI itself, or **a local model** served by Ollama, llama.cpp, LM Studio or vLLM. Set `Kenny:Ai:Url` to its `/v1/` base and `Kenny:Ai:Model`; loopback and `.local` addresses need no key. Capability flags let you switch off request fields a local server rejects. Experimental, untested. |
+| `None` | **No-AI mode** (experimental, untested). No key and no AI cost. Scans still go through OCR into review with an empty draft you fill in by hand; classic full-text search works; Ask Kenny, tag proposals and AI maintenance are hidden. |
+
+Document OCR is a separate setting (`Kenny:Ocr:Provider`): local Tesseract by default in production, or Mistral OCR. With a local chat model and
+no Mistral key, page text and proposals can stay on your own hardware, at the price of speed and quality that depend on your model.
+
+**Still to come** ([vision](docs/vision.md)): choosing the provider on a settings page (and per task), real-world testing of the local-model route, more hosted providers such as
+Lumo, local embeddings (today they use Mistral or are off) and a local OCR model. Whatever the provider, every result stays a proposal that a person
+reviews, with citations, recorded provider and model, and cost limits.
 
 ## Documents
 
@@ -82,7 +182,9 @@ See the [configuration table](docs/design.md#configuration) and [saved settings]
 for precedence. Configure secret file paths, not values. The [development context](examples/context.example.json)
 is synthetic. Keep the real context outside Git.
 
-## Deployment on the NAS
+## Releases and operations
+
+The quick guide is [above](#set-up-kenny-on-a-nas-or-docker-server). For the owner's own GitOps pipeline:
 
 [Publishing a release](docs/operations/releases.md#publishing-a-release) runs the single main-push
 build, publishes the tested image privately to GHCR and creates the release. A stable release proposes
