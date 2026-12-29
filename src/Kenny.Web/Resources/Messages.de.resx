@@ -670,6 +670,8 @@
   <data name="AskKenny.Filter.From" xml:space="preserve"><value>ab {0}</value></data>
   <data name="AskKenny.Filter.Through" xml:space="preserve"><value>bis {0}</value></data>
   <data name="AskKenny.Filter.Numeric" xml:space="preserve"><value>{0} Zahlenfilter</value></data>
+  <data name="Ask.Indexing" xml:space="preserve"><value>Kenny hat bisher {0} von {1} Dokumenten gelesen. Bis die Indizierung fertig ist, beziehen sich Antworten nur auf diese.</value></data>
+  <data name="Ask.Placeholder" xml:space="preserve"><value>Frag dein Archiv etwas</value></data>
   <data name="AskKenny.AllVisible" xml:space="preserve"><value>alle sichtbaren Archivdokumente</value></data>
   <data name="Research.Opening" xml:space="preserve"><value>Der Recherchearbeitsbereich wird geöffnet…</value></data>
   <data name="Research.Unavailable" xml:space="preserve"><value>Dieser Recherchearbeitsbereich ist für das angemeldete Konto nicht verfügbar.</value></data>

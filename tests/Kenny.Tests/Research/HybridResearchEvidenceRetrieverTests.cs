@@ -44,6 +44,27 @@ public sealed class HybridResearchEvidenceRetrieverTests
         Assert.DoesNotContain(result.Pages, page => page.DocumentId == privateDocument.Id);
     }
 
+    [Fact]
+    public async Task Without_a_selection_the_question_is_answered_from_visible_passages_of_the_whole_archive()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = AddAccount(db, 1, "owner");
+        var other = AddAccount(db, 2, "other");
+        var visible = AddDocument(owner, "Boiler invoice", "boiler", "Boiler service invoice total EUR 180.00", new(2026, 1, 1));
+        var hidden = AddDocument(other, "Private boiler invoice", "hidden", "Boiler service invoice total EUR 999.00", new(2026, 1, 2));
+        var unrelated = AddDocument(owner, "Holiday", "holiday", "Beach hotel booking confirmation", new(2026, 1, 3));
+        db.Documents.AddRange(visible, hidden, unrelated);
+        await db.SaveChangesAsync(Ct);
+        var retriever = new HybridResearchEvidenceRetriever(new DocumentSearch(database), new DocumentReader(database));
+
+        var result = await retriever.RetrieveAsync(new(), "boiler invoice total", Session(owner), Ct);
+
+        var passage = Assert.Single(result.Pages);
+        Assert.Equal(visible.Id, passage.DocumentId);
+        Assert.Contains("EUR 180.00", passage.Text, StringComparison.Ordinal);
+    }
+
     static Account AddAccount(KennyDb db, int id, string name)
     {
         var account = new Account

@@ -34,7 +34,7 @@ public sealed class InboxTests
         var emptyInbox = Assert.Single(emptyNav.QuerySelectorAll("a[href='inbox']"));
         Assert.Equal("Inbox", emptyInbox.TextContent.Trim());
         Assert.Empty(emptyInbox.QuerySelectorAll("span:not(.hidden)"));
-        Assert.Equal(["", "inbox", "research", "inbox/history", "trash"],
+        Assert.Equal(["", "inbox", "research", "ask", "inbox/history", "trash"],
             emptyNav.QuerySelectorAll("a").Select(link => link.GetAttribute("href")));
         foreach (var (href, label) in new[] { ("inbox/history", "Filing history"), ("trash", "Trash") })
         {

@@ -429,9 +429,11 @@ public sealed class DocumentSearchTests
         var index = new DocumentEmbeddingIndex(database, tasks, TimeProvider.System);
         var warmer = new DocumentEmbeddingWarmer(index, TimeProvider.System, new(), NullLogger<DocumentEmbeddingWarmer>.Instance);
         Assert.Equal(filed.Id, Assert.Single(await index.PendingAsync(10, Ct)));
+        Assert.Equal((0, 1), await index.ProgressAsync(Ct));
 
         Assert.Equal(1, await warmer.SweepAsync(Ct));
         Assert.Empty(await index.PendingAsync(10, Ct));
+        Assert.Equal((1, 1), await index.ProgressAsync(Ct));
         Assert.Equal(2, await db.DocumentEmbeddings.CountAsync(e => e.DocumentId == filed.Id, Ct));
         Assert.Equal(0, await warmer.SweepAsync(Ct));
 
