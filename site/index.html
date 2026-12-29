@@ -56,7 +56,7 @@
           </ul>
           <p class="status">Kenny is an operational alpha, running daily on the author's own NAS. Expect rough edges and honest release notes.</p>
         </div>
-        <img class="portrait" src="assets/img/kenny-portrait.webp" width="380" height="380" alt="Kenny, a fluffy cream-coloured dog with a happy, slightly cheeky face">
+        <img class="fetch" src="assets/img/kenny-fetch.webp" width="1788" height="933" alt="Kenny bounding back with a letter">
       </div>
     </section>
 
@@ -89,7 +89,7 @@
         <p class="lead">Five small steps. Kenny does the fetching, you stay in charge of the filing.</p>
         <ol class="steps">
           <li>
-            <img class="art" src="assets/img/kenny-scan.webp" width="896" height="512" alt="Kenny pressing the button of a flatbed scanner">
+            <img class="art" src="assets/img/kenny-scan.webp" width="512" height="512" alt="Kenny pressing the button of a flatbed scanner">
             <h3>Capture</h3>
             <p>Scan from a network scanner, upload PDFs, or drop them in a watched folder.</p>
           </li>
@@ -109,7 +109,7 @@
             <p>Accepted documents are filed, with a viewer and a history of every correction.</p>
           </li>
           <li>
-            <img class="art" src="assets/img/kenny-research.webp" width="896" height="512" alt="Kenny holding a folder and looking through a magnifying glass">
+            <img class="art" src="assets/img/kenny-research.webp" width="512" height="512" alt="Kenny holding a folder and looking through a magnifying glass">
             <h3>Find</h3>
             <p>Type a few words. Results appear as you type, with the matching passage.</p>
           </li>
@@ -166,8 +166,8 @@
         <h2 id="features-h">Everything you need, nothing you don't</h2>
         <div class="grid cols-3" style="margin-top:2rem">
           <div class="card"><h3>Search that keeps up</h3><p>Results as you type, with filters for sender, type, tags, dates and amounts. Typos are forgiven and the matching passage is shown.</p></div>
-          <div class="card"><h3>Ask Kenny</h3><p>Ask questions about chosen documents. Answers cite document and page, the arithmetic is done locally, and Kenny says so when the evidence is missing.</p></div>
-          <div class="card"><h3>Tags by your rules</h3><p>Write simple rules for your household. Each tag is filled in automatically, only suggested, or left to you, and you can test a rule before saving it.</p></div>
+          <div class="card feature-art"><img src="assets/img/kenny-ask.webp" width="640" height="640" alt="" loading="lazy"><h3>Ask Kenny</h3><p>Ask questions about chosen documents. Answers cite document and page, the arithmetic is done locally, and Kenny says so when the evidence is missing.</p></div>
+          <div class="card feature-art"><img src="assets/img/kenny-tags.webp" width="640" height="640" alt="" loading="lazy"><h3>Tags by your rules</h3><p>Write simple rules for your household. Each tag is filled in automatically, only suggested, or left to you, and you can test a rule before saving it.</p></div>
           <div class="card"><h3>Tidy senders</h3><p>One clean list of correspondents. Rename, merge duplicates and let Kenny keep aliases straight.</p></div>
           <div class="card"><h3>Made for households</h3><p>Everyone gets an account. Documents are shared with the household by default or kept private to their owner. Deleting goes to a trash first.</p></div>
           <div class="card"><h3>Pick up anywhere</h3><p>Drafts are saved, so you can start a review on the sofa and finish it on your phone. Install Kenny as an app on your devices.</p></div>
@@ -192,7 +192,9 @@
           </ul>
           <p class="muted">If you use Mistral, please request Zero Data Retention first. <a href="https://github.com/red-dot-camel/kenny#set-up-kenny-on-a-nas-or-docker-server">The setup guide explains how.</a></p>
         </div>
-        <div class="diagram">
+        <div class="privacy-visual">
+          <img class="privacy-art" src="assets/img/kenny-privacy.webp" width="640" height="640" alt="" loading="lazy">
+          <div class="diagram">
           <svg viewBox="0 0 560 360" role="img" aria-labelledby="dia-t dia-d">
             <title id="dia-t">Where your data goes</title>
             <desc id="dia-d">Inside your home network, a scanner or PDF upload feeds Kenny, which stores documents in your own archive and database. An optional dashed connection leads out to an AI provider or a local model.</desc>
@@ -219,6 +221,7 @@
               <marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a3432c"/></marker>
             </defs>
           </svg>
+          </div>
         </div>
       </div>
     </section>
@@ -257,7 +260,8 @@
               <a class="btn secondary" href="https://github.com/red-dot-camel/kenny/releases">Releases</a>
             </div>
           </div>
-          <div>
+          <div class="start-art">
+            <img src="assets/img/kenny-home.webp" width="640" height="640" alt="" loading="lazy">
             <h3>Then it is two commands</h3>
 <pre><code>docker compose up -d --wait
 docker exec -it kenny /app/kenny \
