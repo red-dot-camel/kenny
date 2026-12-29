@@ -36,6 +36,7 @@
                         <li class="py-4">
                             <h3 class="font-semibold">@scanner.Name</h3>
                             <p class="mt-1 break-all text-sm text-ink-500">@DisplayAddress(scanner)</p>
+                            <p class="mt-1 text-sm text-ink-500">@Text.For(scanner.Backend)</p>
                             @if (scanner.Capabilities is { } caps)
                             {
                                 <p class="mt-2 text-sm text-ink-500">@Text["ScannerSettings.LastDiscovered"]</p>
@@ -96,6 +97,22 @@
                         <InputCheckbox @bind-Value="_form.Https" />
                         <span>@Text["ScannerSettings.Https"]</span>
                     </label>
+                    <div>
+                        <label for="scanner-backend" class="label">@Text["ScannerSettings.Backend"]</label>
+                        <InputSelect id="scanner-backend" class="input mt-1 block w-full max-w-sm" @bind-Value="_form.Backend">
+                            <option value="@ScannerBackend.Escl">@Text["ScannerBackend.Escl"]</option>
+                            <option value="@ScannerBackend.Sane">@Text["ScannerBackend.Sane"]</option>
+                        </InputSelect>
+                        <p class="mt-1 text-sm text-ink-500">@Text["ScannerSettings.BackendHint"]</p>
+                    </div>
+                    @if (_form.Backend == ScannerBackend.Sane)
+                    {
+                        <div>
+                            <label for="scanner-sane-device" class="label">@Text["ScannerSettings.SaneDevice"]</label>
+                            <InputText id="scanner-sane-device" class="input mt-1 w-full max-w-sm" @bind-Value="_form.SaneDevice" />
+                            <p class="mt-1 text-sm text-ink-500">@Text["ScannerSettings.SaneDeviceHint"]</p>
+                        </div>
+                    }
                     <button type="button" class="btn" disabled="@_busy" @onclick="ProbeAsync">@Text["ScannerSettings.Check"]</button>
                     @if (Checked)
                     {
@@ -125,6 +142,8 @@
     string _checkedAddress = "";
     string _checkedPort = "";
     bool _checkedHttps;
+    ScannerBackend _checkedBackend;
+    string _checkedSaneDevice = "";
     string _snapshot = "";
     string? _originalName;
     string? _removeName;
@@ -133,7 +152,8 @@
     bool _saved;
 
     bool Checked => _checked is not null && _checkedAddress == _form.Address
-        && _checkedPort == _form.Port && _checkedHttps == _form.Https;
+        && _checkedPort == _form.Port && _checkedHttps == _form.Https
+        && _checkedBackend == _form.Backend && _checkedSaneDevice == _form.SaneDevice;
 
     protected override void OnInitialized() => Load();
 
@@ -165,6 +185,8 @@
             Address = uri.IdnHost.Trim('[', ']'),
             Port = uri.IsDefaultPort ? "" : uri.Port.ToString(CultureInfo.InvariantCulture),
             Https = uri.Scheme == Uri.UriSchemeHttps,
+            Backend = scanner.Backend,
+            SaneDevice = scanner.SaneDevice ?? "",
         };
     }
 
@@ -183,6 +205,8 @@
                 _checkedAddress = _form.Address;
                 _checkedPort = _form.Port;
                 _checkedHttps = _form.Https;
+                _checkedBackend = _form.Backend;
+                _checkedSaneDevice = _form.SaneDevice;
                 if (string.IsNullOrWhiteSpace(_form.Name))
                     _form.Name = scanner.Name;
             }
@@ -202,7 +226,8 @@
         try
         {
             var user = Authentication is null ? null : (await Authentication).User.Identity?.Name;
-            _result = await Scanners.SaveAsync(_form.Address, _form.Port, _form.Https, _form.Name, _originalName, _snapshot, user ?? "unknown", CancellationToken.None);
+            _result = await Scanners.SaveAsync(_form.Address, _form.Port, _form.Https, _form.Name, _originalName, _snapshot,
+                user ?? "unknown", CancellationToken.None, _form.Backend, _form.SaneDevice);
             if (_result.Succeeded)
             {
                 Reset();
@@ -246,6 +271,8 @@
         public string Address { get; set; } = "";
         public string Port { get; set; } = "";
         public bool Https { get; set; }
+        public ScannerBackend Backend { get; set; } = ScannerBackend.Escl;
+        public string SaneDevice { get; set; } = "";
         public string Name { get; set; } = "";
     }
 }

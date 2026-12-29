@@ -55,7 +55,8 @@ public sealed class ScannerSettings(
 
     /// <summary>Probes again and saves an addition or edit if the snapshot is still current.</summary>
     public async Task<ScannerSettingsResult> SaveAsync(
-        string address, string port, bool https, string name, string? originalName, string snapshot, string changedBy, CancellationToken cancellationToken)
+        string address, string port, bool https, string name, string? originalName, string snapshot, string changedBy,
+        CancellationToken cancellationToken, ScannerBackend backend = ScannerBackend.Escl, string? saneDevice = null)
     {
         name = name.Trim();
         if (name.Length is < 1 or > 100)
@@ -69,6 +70,8 @@ public sealed class ScannerSettings(
             return checkedScanner;
         var scanner = checkedScanner.Scanner ?? throw new InvalidOperationException("A successful scanner probe returned no scanner.");
         scanner.Name = name;
+        scanner.Backend = backend;
+        scanner.SaneDevice = string.IsNullOrWhiteSpace(saneDevice) ? null : saneDevice.Trim();
 
         await gate.Semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -84,7 +87,8 @@ public sealed class ScannerSettings(
             if (scanners.Any(s => s != original && Uri.TryCreate(s.Url, UriKind.Absolute, out var existing)
                 && Uri.Compare(existing, new Uri(scanner.Url), UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0))
                 return new(Problem: ScannerSettingsProblem.DuplicateAddress);
-            if (original is not null && (original.Name != scanner.Name || original.Url != scanner.Url || original.EsclRoot != scanner.EsclRoot)
+            if (original is not null && (original.Name != scanner.Name || original.Url != scanner.Url || original.EsclRoot != scanner.EsclRoot
+                || original.Backend != scanner.Backend || original.SaneDevice != scanner.SaneDevice)
                 && await InUseAsync(original.Name, cancellationToken).ConfigureAwait(false))
                 return new(Problem: ScannerSettingsProblem.InUse);
 

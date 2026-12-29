@@ -14,6 +14,7 @@ public sealed class KennyOptions
     public ContextOptions Context { get; set; } = new();
     public IList<ScannerOptions> Scanners { get; init; } = [];
     public IList<PresetOptions> Presets { get; init; } = [];
+    public SaneOptions Sane { get; set; } = new();
     public JobsOptions Jobs { get; set; } = new();
     public IntakeOptions Intake { get; set; } = new();
     public ArchiveOptions Archive { get; set; } = new();

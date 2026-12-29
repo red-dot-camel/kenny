@@ -19,6 +19,7 @@ LABEL org.opencontainers.image.source="https://github.com/red-dot-camel/kenny" \
       org.opencontainers.image.description="Private scanning and document archive"
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ocrmypdf poppler-utils tesseract-ocr-deu tesseract-ocr-eng ghostscript \
+       sane-airscan sane-utils \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .

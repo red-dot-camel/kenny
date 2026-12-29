@@ -9,6 +9,8 @@ ls /app/wwwroot/_framework/blazor.web*.js >/dev/null 2>&1 || { echo "FAIL: blazo
 echo "ocrmypdf $(ocrmypdf --version)"
 echo "tesseract $(tesseract --version 2>&1 | head -n1)"
 echo "ghostscript $(gs --version)"
+echo "scanimage $(scanimage --version)"
+scanimage -V >/dev/null 2>&1
 for lang in deu eng; do
     tesseract --list-langs 2>/dev/null | grep -qx "$lang" || { echo "FAIL: tesseract language $lang missing"; exit 1; }
 done
@@ -19,4 +21,4 @@ gs -q -sDEVICE=pdfwrite -sPAPERSIZE=a4 -o "$dir/in.pdf" \
 ocrmypdf -q -l deu+eng --force-ocr --output-type pdfa --sidecar "$dir/text.txt" "$dir/in.pdf" "$dir/out.pdf"
 grep -q "Testdokument" "$dir/text.txt" || { echo "FAIL: OCR did not find the test text"; exit 1; }
 
-echo "OK: Blazor script and OCR tools present"
+echo "OK: Blazor script, OCR and SANE tools present"

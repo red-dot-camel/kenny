@@ -13,7 +13,14 @@ namespace Kenny.Core.Ocr;
 public sealed partial class ExternalTool(ILogger<ExternalTool> logger)
 {
     /// <summary>Runs <paramref name="fileName"/>. Throws <see cref="ToolMissingException"/> when it is not installed.</summary>
-    public async Task<ToolResult> RunAsync(string fileName, IEnumerable<string> arguments, string workingDirectory, TimeSpan timeout, CancellationToken cancellationToken)
+    public async Task<ToolResult> RunAsync(
+        string fileName,
+        IEnumerable<string> arguments,
+        string workingDirectory,
+        TimeSpan timeout,
+        CancellationToken cancellationToken,
+        IReadOnlyDictionary<string, string>? environment = null,
+        Func<CancellationToken, Task>? whileRunning = null)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         var tool = Path.GetFileName(fileName);
@@ -26,6 +33,11 @@ public sealed partial class ExternalTool(ILogger<ExternalTool> logger)
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
+        if (environment is not null)
+        {
+            foreach (var (name, value) in environment)
+                start.Environment[name] = value;
+        }
         LogStarting(tool, start.ArgumentList.Count);
 
         using var process = new Process { StartInfo = start };
@@ -55,6 +67,8 @@ public sealed partial class ExternalTool(ILogger<ExternalTool> logger)
 
         using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timer.CancelAfter(timeout);
+        using var observer = CancellationTokenSource.CreateLinkedTokenSource(timer.Token);
+        var observing = whileRunning?.Invoke(observer.Token);
         var started = Stopwatch.GetTimestamp();
         try
         {
@@ -68,6 +82,20 @@ public sealed partial class ExternalTool(ILogger<ExternalTool> logger)
             var seconds = (long)timeout.TotalSeconds;
             LogTimeout(tool, seconds);
             return new ToolResult(-1, true, stderr.ToString(), stdout.ToString());
+        }
+        finally
+        {
+            await observer.CancelAsync().ConfigureAwait(false);
+            if (observing is not null)
+            {
+                try
+                {
+                    await observing.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (observer.IsCancellationRequested)
+                {
+                }
+            }
         }
         var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         LogFinished(tool, process.ExitCode, elapsed);

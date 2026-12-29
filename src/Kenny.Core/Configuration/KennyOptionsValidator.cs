@@ -81,9 +81,15 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
                 errors.Add("Every entry of Kenny:Scanners needs a Name.");
             if (!IsHttpUrl(scanner.Url))
                 errors.Add($"Scanner '{scanner.Name}': Url must be an absolute http or https address.");
+            if (!Enum.IsDefined(scanner.Backend))
+                errors.Add($"Scanner '{scanner.Name}': Backend is not registered.");
         }
         foreach (var duplicate in options.Scanners.GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
             errors.Add($"Scanner name '{duplicate.Key}' is used more than once.");
+        if (string.IsNullOrWhiteSpace(options.Sane.Command))
+            errors.Add("Kenny:Sane:Command is required.");
+        if (options.Sane.TimeoutSeconds is < 1 or > 3600)
+            errors.Add("Kenny:Sane:TimeoutSeconds must be between 1 and 3600.");
 
         if (options.Presets.Count == 0)
             errors.Add("Kenny:Presets needs at least one preset.");
