@@ -671,6 +671,17 @@
   <data name="AskKenny.Filter.Through" xml:space="preserve"><value>through {0}</value></data>
   <data name="AskKenny.Filter.Numeric" xml:space="preserve"><value>{0} numeric filters</value></data>
   <data name="AskKenny.AllVisible" xml:space="preserve"><value>all visible archive documents</value></data>
+  <data name="AskKenny.HomeHeading" xml:space="preserve"><value>Ask anything about your archive</value></data>
+  <data name="AskKenny.HomeIntro" xml:space="preserve"><value>Answers stay tied to documents you can see, with a page citation for every factual claim.</value></data>
+  <data name="AskKenny.HomePlaceholder" xml:space="preserve"><value>For example: What did I spend on energy last year?</value></data>
+  <data name="AskKenny.Ask" xml:space="preserve"><value>Ask</value></data>
+  <data name="AskKenny.BrowserOnly" xml:space="preserve"><value>This conversation lives only in this tab.</value></data>
+  <data name="AskKenny.SearchInstead" xml:space="preserve"><value>Search instead</value></data>
+  <data name="AskKenny.Indexing" xml:space="preserve"><value>Preparing search passages: {0} of {1} documents indexed.</value></data>
+  <data name="AskKenny.CitationChip" xml:space="preserve"><value>Document {0} · page {1}</value></data>
+  <data name="AskKenny.EvidenceFooter" xml:space="preserve"><value>Searched {0} pages · used {1}.</value></data>
+  <data name="AskKenny.Planning" xml:space="preserve"><value>Planning the archive search…</value></data>
+  <data name="AskKenny.Verifying" xml:space="preserve"><value>Verifying citations…</value></data>
   <data name="Research.Opening" xml:space="preserve"><value>Opening the research workspace…</value></data>
   <data name="Research.Unavailable" xml:space="preserve"><value>This research workspace is not available to the signed-in account.</value></data>
   <data name="Research.SearchDocuments" xml:space="preserve"><value>Search documents</value></data>

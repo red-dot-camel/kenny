@@ -20,11 +20,11 @@
 {
     <h1>@Text["Job.Title"]</h1>
     <p class="muted mt-2">@(_loaded ? Text.For(JobCommandResult.NotFound) : Text["Common.Loading"])</p>
-    <p class="mt-4"><a href="">← @Text["Common.BackToScanners"]</a></p>
+    <p class="mt-4"><a href="home">← @Text["Common.BackToScanners"]</a></p>
 }
 else
 {
-    <p class="mb-2 text-sm"><a href="">← @Text["Job.Scanners"]</a></p>
+    <p class="mb-2 text-sm"><a href="home">← @Text["Job.Scanners"]</a></p>
     <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div>
             <h1>@JobLabel</h1>
@@ -341,7 +341,7 @@ else
                 {
                     <a href="jobs/@nextReview" class="btn btn-primary no-underline hover:no-underline">@Text["Queue.ReviewNext"]</a>
                 }
-                <a href="" class="btn @(_queue?.NextId is null ? "btn-primary" : "") no-underline hover:no-underline">@Text["Job.FetchNext"]</a>
+                <a href="home" class="btn @(_queue?.NextId is null ? "btn-primary" : "") no-underline hover:no-underline">@Text["Job.FetchNext"]</a>
             </div>
             @if (!_archiveMissing && _job.DocumentId is { } documentId)
             {
@@ -353,7 +353,7 @@ else
     {
         <div class="card my-6 flex flex-col items-center gap-3 py-8 text-center">
             <p class="text-ink-700">@Text["Job.Discarded"]</p>
-            <a href="" class="btn no-underline hover:no-underline">@Text["Common.BackToScanners"]</a>
+            <a href="home" class="btn no-underline hover:no-underline">@Text["Common.BackToScanners"]</a>
         </div>
     }
 

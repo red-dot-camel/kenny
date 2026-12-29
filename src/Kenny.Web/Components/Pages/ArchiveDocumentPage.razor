@@ -206,7 +206,7 @@ else
     string ReturnPage => PathWithoutQuery(ReturnLocation) switch
     {
         "/research" => Text["Navigation.Research"],
-        "/research/ask" => Text["AskKenny.Title"],
+        "/ask" or "/research/ask" => Text["AskKenny.Title"],
         "/settings/tags" => Text["Tags.Title"],
         _ => Text["Navigation.Home"],
     };
@@ -440,6 +440,7 @@ else
         return path switch
         {
             "research" or "/research" => "/research",
+            "ask" or "/ask" => "/ask",
             "research/ask" or "/research/ask" => "/research/ask",
             "settings/tags" or "/settings/tags" => "/settings/tags",
             _ => "/",

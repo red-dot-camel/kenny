@@ -22,6 +22,13 @@ public sealed class AskKenny(
     public async Task<ResearchAnswer> AskAsync(
         AskKennyRequest request,
         SignedInUser? caller,
+        CancellationToken cancellationToken) =>
+        await AskAsync(request, caller, null, cancellationToken).ConfigureAwait(false);
+
+    public async Task<ResearchAnswer> AskAsync(
+        AskKennyRequest request,
+        SignedInUser? caller,
+        IProgress<ResearchAnswerStage>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -44,6 +51,7 @@ public sealed class AskKenny(
             CheckVersion), cancellationToken).ConfigureAwait(false);
         try
         {
+            progress?.Report(ResearchAnswerStage.Planning);
             var (plan, budgetExceeded) = await planner.PlanAsync(task, request, cancellationToken).ConfigureAwait(false);
             if (budgetExceeded)
                 return await CompleteAsync(task, AiTaskState.Skipped, "DailyLimit",
@@ -56,6 +64,7 @@ public sealed class AskKenny(
                         "The AI provider could not plan a safe archive search. Classic search remains available."),
                     [], cancellationToken).ConfigureAwait(false);
 
+            progress?.Report(ResearchAnswerStage.Searching);
             var found = await RetrieveAsync(plan, request.Workspace, caller, cancellationToken).ConfigureAwait(false);
             if (found.TooLarge)
                 return await CompleteAsync(task, AiTaskState.Skipped, "ScopeTooLarge",
@@ -63,9 +72,11 @@ public sealed class AskKenny(
                     [], cancellationToken).ConfigureAwait(false);
             if (found.Pages.Count == 0)
                 return await CompleteAsync(task, AiTaskState.Skipped, "NoEvidence",
-                    CitedAnswerPolicy.Insufficient("No visible page evidence matches this question and research scope."),
+                    WithStats(CitedAnswerPolicy.Insufficient(
+                        "No visible page evidence matches this question and research scope."), found),
                     [], cancellationToken).ConfigureAwait(false);
 
+            progress?.Report(ResearchAnswerStage.Verifying);
             var messages = new List<ChatMessage> { new(ChatRole.System, ResearchPrompt.SystemMessage) };
             foreach (var turn in request.History)
             {
@@ -92,7 +103,8 @@ public sealed class AskKenny(
                     [], cancellationToken).ConfigureAwait(false);
             if (!CitedAnswerPolicy.TryValidate(content, found, out var answer, out var problem))
                 return await CompleteAsync(task, AiTaskState.Failed, problem,
-                    CitedAnswerPolicy.Insufficient("The AI response could not be tied safely to exact document and page evidence."),
+                    WithStats(CitedAnswerPolicy.Insufficient(
+                        "The AI response could not be tied safely to exact document and page evidence."), found),
                     [], cancellationToken).ConfigureAwait(false);
 
             var checks = new List<AiTaskCheck>
@@ -102,7 +114,8 @@ public sealed class AskKenny(
             };
             if (answer.Arithmetic is not null)
                 checks.Add(new() { Check = "arithmetic", Target = "answer", Decision = "Computed" });
-            return await CompleteAsync(task, AiTaskState.Succeeded, answer.Status.ToString(), answer, checks, cancellationToken)
+            return await CompleteAsync(task, AiTaskState.Succeeded, answer.Status.ToString(),
+                WithStats(answer, found), checks, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -191,6 +204,15 @@ public sealed class AskKenny(
                 return false;
         }
         return true;
+    }
+
+    static ResearchAnswer WithStats(ResearchAnswer answer, ResearchEvidenceSet evidence)
+    {
+        var searched = evidence.Pages.Select(page => page.PageId).Distinct().Count();
+        var used = answer.Claims.SelectMany(claim => claim.Citations).Select(citation => citation.PageId)
+            .Distinct()
+            .Count();
+        return answer with { SearchedPages = searched, UsedPages = used };
     }
 
     async Task<ResearchAnswer> CompleteAsync(

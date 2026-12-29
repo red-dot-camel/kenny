@@ -29,7 +29,7 @@ public static class JobEndpoints
             var start = await runner.StartAsync(user, form["scanner"].ToString(), form["preset"].ToString(), cancellationToken).ConfigureAwait(false);
             return start.JobId is { } id
                 ? Results.Redirect($"/jobs/{id}")
-                : Results.Redirect($"/?problem={start.Result}");
+                : Results.Redirect($"/home?problem={start.Result}");
         }).WithMetadata(new RequireAntiforgeryTokenAttribute());
 
         app.MapGet("/continue", async (JobInbox inbox, CancellationToken cancellationToken) =>

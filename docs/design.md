@@ -318,6 +318,13 @@ it counted. Content is never stored in the task/cost record or logged.
 
 ## Ask Kenny with cited evidence
 
+The Ask home at `/` and `/ask` is near-empty and searches the whole visible archive. It is the signed-in default when AI
+is enabled; without AI the app opens the capture page at `/home`. It refreshes the background indexing count while open,
+including after indexing completes and when new documents arrive. The count does not guarantee that the provider is
+available. Answers appear in a compact thread with page-citation chips, a phase indicator while planning, searching and
+verifying, and a searched/used page footer. The thread and follow-ups remain in the current browser tab only. *Search
+instead* opens classic Research.
+
 `/research/ask` is part of the persisted R2 workspace. Ask Kenny reloads the current account's saved filters and ordered
 selection, normalises inaccessible IDs and keeps follow-up turns in the browser circuit. Q2 intersects the saved
 selection with the current filters, so a selected ID retained by R2 outside the current filter page is not silently

@@ -39,7 +39,9 @@ public sealed class HelpCatalogTests
     }
 
     [Theory]
-    [InlineData("/", "scan-and-upload")]
+    [InlineData("/", "ask-kenny")]
+    [InlineData("/ask", "ask-kenny")]
+    [InlineData("/home", "scan-and-upload")]
     [InlineData("/inbox", "inbox-and-attention")]
     [InlineData("/inbox/history", "inbox-and-attention")]
     [InlineData("/archive/42", "edit-document-metadata")]

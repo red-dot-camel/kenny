@@ -17,7 +17,7 @@ Some features use online services, depending on how your Kenny is set up:
 - **Scanner.** Kenny talks to your scanner on your network.
 - **Text recognition.** Normally done on your server. If your Kenny is set to use Mistral OCR, the enhanced PDF is sent to Mistral.
 - **Proposals and tags.** The AI service receives the document text and relevant rules to propose details and tags. *Try rule* sends sample documents.
-- **Ask Kenny.** Your question and the relevant page text are sent to the AI service.
+- **Ask Kenny.** Your question, follow-up conversation and the relevant page text are sent to the AI service. The conversation itself is kept only in the current browser tab and is not written to Kenny's archive.
 - **Search indexing.** Kenny can send titles, summaries and page text to the AI service in the background to improve searching, and may send your query text when you search.
 
 Where text recognition happens does not change the other requests. Ask whoever runs your Kenny which services are switched on. Costs are estimated and capped by the daily limit; see [General settings](help:general-settings).
