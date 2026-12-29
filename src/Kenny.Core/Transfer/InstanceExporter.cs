@@ -290,13 +290,92 @@ internal sealed partial class InstanceExporter(
         await WriteAsync(DataFiles.MaintenanceSessions, Rows(db.MaintenanceSessions.Include(s => s.Items).ThenInclude(i => i.Changes)
             .OrderBy(s => s.Id), RecordMapping.ToRecord)).ConfigureAwait(false);
         // Vectors hardly compress; the least effort already undoes the Base64 overhead.
-        await WriteAsync(DataFiles.Embeddings, Rows(db.DocumentEmbeddings.OrderBy(e => e.DocumentId).ThenBy(e => e.Model).ThenBy(e => e.SourceId), embedding =>
-        {
-            var key = (embedding.Model, embedding.Vector.Memory.Length);
-            models[key] = models.GetValueOrDefault(key) + 1;
-            return RecordMapping.ToRecord(embedding);
-        }), CompressionLevel.Fastest).ConfigureAwait(false);
+        await WriteAsync(DataFiles.Embeddings, EmbeddingsAsync(db, models, cancellationToken), CompressionLevel.Fastest).ConfigureAwait(false);
         return data;
+    }
+
+    // The vectors of a document stand together: its titles and pages, then the passages of its page texts. One query,
+    // because the snapshot's connection can serve only one reader at a time.
+    static async IAsyncEnumerable<EmbeddingRecord> EmbeddingsAsync(
+        KennyDb db, Dictionary<(string, int), long> models, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var rows = db.DocumentEmbeddings.AsNoTracking().Select(e => new VectorRow
+        {
+            DocumentId = e.DocumentId,
+            Kind = 0,
+            PageId = e.PageId,
+            Engine = e.Engine,
+            SourceId = e.SourceId,
+            Model = e.Model,
+            DocumentRevision = e.DocumentRevision,
+            IndexedAt = e.IndexedAt,
+            Vector = e.Vector,
+            ChunkIndex = null,
+            Start = null,
+            Length = null,
+        }).Concat(db.DocumentChunks.AsNoTracking().Select(c => new VectorRow
+        {
+            DocumentId = c.DocumentId,
+            Kind = 1,
+            PageId = c.PageId,
+            Engine = c.Engine,
+            SourceId = "",
+            Model = c.Model,
+            DocumentRevision = c.DocumentRevision,
+            IndexedAt = c.IndexedAt,
+            Vector = c.Vector,
+            ChunkIndex = c.ChunkIndex,
+            Start = c.Start,
+            Length = c.Length,
+        })).OrderBy(r => r.DocumentId).ThenBy(r => r.Kind).ThenBy(r => r.Model).ThenBy(r => r.SourceId)
+            .ThenBy(r => r.PageId).ThenBy(r => r.Engine).ThenBy(r => r.ChunkIndex);
+        await foreach (var row in rows.AsAsyncEnumerable().WithCancellation(cancellationToken).ConfigureAwait(false))
+        {
+            var record = row.Kind == 0
+                ? RecordMapping.ToRecord(new DocumentEmbedding
+                {
+                    DocumentId = row.DocumentId,
+                    PageId = row.PageId,
+                    Engine = row.Engine,
+                    SourceId = row.SourceId,
+                    Model = row.Model,
+                    DocumentRevision = row.DocumentRevision,
+                    IndexedAt = row.IndexedAt,
+                    Vector = row.Vector,
+                })
+                : RecordMapping.ToRecord(new DocumentChunk
+                {
+                    DocumentId = row.DocumentId,
+                    PageId = row.PageId!.Value,
+                    Engine = row.Engine!,
+                    ChunkIndex = row.ChunkIndex!.Value,
+                    Start = row.Start!.Value,
+                    Length = row.Length!.Value,
+                    Model = row.Model,
+                    DocumentRevision = row.DocumentRevision,
+                    IndexedAt = row.IndexedAt,
+                    Vector = row.Vector,
+                });
+            var key = (record.Model, record.Vector.Length / sizeof(float));
+            models[key] = models.GetValueOrDefault(key) + 1;
+            yield return record;
+        }
+    }
+
+    sealed class VectorRow
+    {
+        public Guid DocumentId { get; init; }
+        public int Kind { get; init; }
+        public Guid? PageId { get; init; }
+        public string? Engine { get; init; }
+        public string SourceId { get; init; } = "";
+        public string Model { get; init; } = "";
+        public int DocumentRevision { get; init; }
+        public DateTimeOffset IndexedAt { get; init; }
+        public Pgvector.Vector Vector { get; init; } = null!;
+        public int? ChunkIndex { get; init; }
+        public int? Start { get; init; }
+        public int? Length { get; init; }
     }
 
     static async IAsyncEnumerable<NameRecord> CorrespondentsAsync(

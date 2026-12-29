@@ -326,6 +326,39 @@ internal static class RecordMapping
         Vector = Bytes(embedding.Vector.Memory.Span),
     };
 
+    public static string ChunkSourceId(Guid pageId, string engine, int index) => $"chunk/{pageId:N}/{engine}/{index}";
+
+    public static EmbeddingRecord ToRecord(DocumentChunk chunk) => new()
+    {
+        DocumentId = chunk.DocumentId,
+        PageId = chunk.PageId,
+        Engine = ToArchiveEngine(chunk.Engine),
+        EngineKey = AdditionalEngineKey(chunk.Engine),
+        SourceId = ChunkSourceId(chunk.PageId, chunk.Engine, chunk.ChunkIndex),
+        Model = chunk.Model,
+        DocumentRevision = chunk.DocumentRevision,
+        IndexedAt = chunk.IndexedAt,
+        ChunkIndex = chunk.ChunkIndex,
+        ChunkStart = chunk.Start,
+        ChunkLength = chunk.Length,
+        Vector = Bytes(chunk.Vector.Memory.Span),
+    };
+
+    public static DocumentChunk ToChunk(EmbeddingRecord record, long id) => new()
+    {
+        Id = id,
+        DocumentId = record.DocumentId,
+        PageId = record.PageId!.Value,
+        Engine = (record.EngineKey ?? record.Engine?.ToString())!,
+        ChunkIndex = record.ChunkIndex!.Value,
+        Start = record.ChunkStart!.Value,
+        Length = record.ChunkLength!.Value,
+        Model = record.Model,
+        DocumentRevision = record.DocumentRevision,
+        IndexedAt = record.IndexedAt.ToUniversalTime(),
+        Vector = new Vector(Floats(record.Vector)),
+    };
+
     public static DocumentEmbedding ToEntity(EmbeddingRecord record, long id) => new()
     {
         Id = id,

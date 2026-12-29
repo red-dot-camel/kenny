@@ -149,7 +149,7 @@ content. The checksums find damage. **They do not prove who made an archive**: a
 | `paperless-imports`, `-import-items`, `-import-issues` | Paperless migration | `ownerId`, `importId`, `documentId` |
 | `ai-tasks`, `costs` | AI history and cost ledger | `taskId`, `jobId`, `documentId` |
 | `research-workspaces`, `maintenance-sessions` | Saved views and sessions. `state`, `evidence` and `draft` are in Kenny's own shape | `accountId`, `ownerId`, `documentId` |
-| `embeddings` | Vectors: Base64 of 32-bit little-endian floats. Those of one document stand together | `documentId`, `pageId` |
+| `embeddings` | Vectors: Base64 of 32-bit little-endian floats. Those of one document stand together. Passage vectors also carry `chunkIndex`, `chunkStart`, `chunkLength` | `documentId`, `pageId` |
 
 An asset's `kind` is `Original`, `ArchivePdf` or `Preview`; `pages` maps document pages to pages in that file. A page's
 `number` is its place in the document, `sourceNumber` its place in the original. `documentId` in jobs, AI tasks and
