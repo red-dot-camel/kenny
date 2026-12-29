@@ -509,7 +509,7 @@
   <data name="Common.UndoChanges" xml:space="preserve"><value>Änderungen verwerfen</value></data>
   <data name="Common.Days" xml:space="preserve"><value>Tage</value></data>
   <data name="Common.DaysCount" xml:space="preserve"><value>{0} Tage</value></data>
-  <data name="Common.BackToKenny" xml:space="preserve"><value>Zurück zu Kenny</value></data>
+  <data name="Common.BackTo" xml:space="preserve"><value>Zurück zu {0}</value></data>
   <data name="Accounts.Title" xml:space="preserve"><value>Konten</value></data>
   <data name="Accounts.Intro" xml:space="preserve"><value>Wer sich bei Kenny anmelden darf. Nur Administratoren sehen diese Seite.</value></data>
   <data name="Accounts.Admin" xml:space="preserve"><value>Administrator</value></data>

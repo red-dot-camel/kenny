@@ -70,7 +70,7 @@ else
                                 {
                                     <li>
                                         @operand.Literal ·
-                                        <a href="archive/@operand.Citation.DocumentId?page=@operand.Citation.PageId">
+                                        <a href="archive/@operand.Citation.DocumentId?page=@operand.Citation.PageId&returnUrl=%2Fresearch%2Fask">
                                             @Text.Format("AskKenny.DocumentPage", operand.Citation.DocumentId, operand.Citation.PageNumber, operand.Citation.PageId)
                                         </a>
                                     </li>
@@ -174,7 +174,7 @@ else
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", "rounded-lg bg-cream-100 p-3 text-sm");
         builder.OpenElement(2, "a");
-        builder.AddAttribute(3, "href", $"archive/{citation.DocumentId}?page={citation.PageId}");
+        builder.AddAttribute(3, "href", $"archive/{citation.DocumentId}?page={citation.PageId}&returnUrl=%2Fresearch%2Fask");
         builder.AddAttribute(4, "class", "font-semibold");
         builder.AddContent(5, Text.Format("AskKenny.CitationDocumentPage", citation.DocumentId, citation.PageNumber, citation.PageId));
         builder.CloseElement();

@@ -509,7 +509,7 @@
   <data name="Common.UndoChanges" xml:space="preserve"><value>Undo changes</value></data>
   <data name="Common.Days" xml:space="preserve"><value>days</value></data>
   <data name="Common.DaysCount" xml:space="preserve"><value>{0} days</value></data>
-  <data name="Common.BackToKenny" xml:space="preserve"><value>Back to Kenny</value></data>
+  <data name="Common.BackTo" xml:space="preserve"><value>Back to {0}</value></data>
   <data name="Accounts.Title" xml:space="preserve"><value>Accounts</value></data>
   <data name="Accounts.Intro" xml:space="preserve"><value>Who may sign in to Kenny. Only admins see this page.</value></data>
   <data name="Accounts.Admin" xml:space="preserve"><value>admin</value></data>

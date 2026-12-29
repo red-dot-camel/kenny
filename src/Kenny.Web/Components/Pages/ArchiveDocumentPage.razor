@@ -18,12 +18,12 @@ else if (_snapshot is null)
 {
     <h1>@Text["ArchiveDocument.NotFound"]</h1>
     <p class="muted mt-2">@Text["ArchiveDocument.NotAvailable"]</p>
-    <p class="mt-4"><a href="/">@Text["Common.BackToKenny"]</a></p>
+    <p class="mt-4"><a href="@ReturnLocation">@Text.Format("Common.BackTo", ReturnPage)</a></p>
 }
 else
 {
     var document = _snapshot.Document;
-    <p class="mb-2 text-sm"><a href="/">← @Text["Common.BackToKenny"]</a></p>
+    <p class="mb-2 text-sm"><a href="@ReturnLocation">← @Text.Format("Common.BackTo", ReturnPage)</a></p>
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <h1 class="sr-only">@document.Title</h1>
@@ -179,6 +179,9 @@ else
     [SupplyParameterFromQuery(Name = "page")]
     public Guid? CitationPage { get; set; }
 
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
     [CascadingParameter]
     Task<AuthenticationState>? Authentication { get; set; }
 
@@ -197,6 +200,16 @@ else
     IJSObjectReference? _module;
 
     bool _dirty => _tagPending || (_snapshot is not null && _draft is not null && !Matches(_draft.Metadata, DocumentEditor.Draft(_snapshot.Document).Metadata));
+
+    string ReturnLocation => ReturnRoute(ReturnUrl);
+
+    string ReturnPage => PathWithoutQuery(ReturnLocation) switch
+    {
+        "/research" => Text["Navigation.Research"],
+        "/research/ask" => Text["AskKenny.Title"],
+        "/settings/tags" => Text["Tags.Title"],
+        _ => Text["Navigation.Home"],
+    };
 
     IReadOnlyDictionary<string, IReadOnlyList<string>> FieldErrors =>
         _problems.GroupBy(p => ProblemField(p.Field)).ToDictionary(g => g.Key,
@@ -420,6 +433,26 @@ else
 
     static bool VisibilityChanged(DocumentDetails.Correction correction) =>
         correction.Before.HouseholdVisible != correction.After.HouseholdVisible;
+
+    static string ReturnRoute(string? value)
+    {
+        var path = PathWithoutQuery(value);
+        return path switch
+        {
+            "research" or "/research" => "/research",
+            "research/ask" or "/research/ask" => "/research/ask",
+            "settings/tags" or "/settings/tags" => "/settings/tags",
+            _ => "/",
+        };
+    }
+
+    static string? PathWithoutQuery(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var path = value.Split('?', '#')[0].TrimEnd('/');
+        return path.Length == 0 ? "/" : path;
+    }
 
     string VisibilityStatusText(DocumentVisibilityStatus status) => status switch
     {
