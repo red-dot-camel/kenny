@@ -5,7 +5,7 @@ namespace Kenny.Core.Research;
 
 internal static class ResearchPrompt
 {
-    internal const int Version = 1;
+    internal const int Version = 2;
     static readonly JsonSerializerOptions Json = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,

@@ -332,6 +332,14 @@ classic and vector rank fusion, access checks and the no-embedding fallback rema
 chooses at most one page-text engine in the order Embedded, Mistral, Tesseract and refuses an over-large evidence set
 rather than silently omitting part of a selection. Missing embeddings therefore cannot make classic search unavailable.
 
+Before retrieval, the provider rewrites the question and up to 20 follow-up turns into a standalone, bounded query plan.
+The plan classifies the request as a lookup, aggregate or list and contains one to three searches. Explicit dates,
+correspondent, type, tag and amount constraints are resolved locally against archive vocabulary and combined with, not
+substituted for, the saved workspace filters. Vocabulary names are not sent to the provider as a catalog. Evidence from
+the distinct searches is deduplicated under the same page and character limits. If the first round is empty, exactly one
+broader refinement may run; there is no unbounded retrieval loop. Invalid planning output fails safely to classic search
+instead of using unplanned evidence.
+
 The provider receives only visible page evidence and the conversation messages. Its reply is an intermediate proposal:
 every claim needs one or more exact page quotations, and every citation must identify a supplied document and stable page
 ID. Kenny rejects a quotation outside that page, a model calculation and mixed currencies it cannot verify. For a
