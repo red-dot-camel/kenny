@@ -9,8 +9,8 @@ import sys
 def file_scope(path):
     if path in {"README.md", "AGENTS.md", "LICENSE"} or re.fullmatch(
         r"(docs/.+|\.github/(copilot-instructions|(?:instructions|agents)/[^/]+))\.md", path
-    ) or re.fullmatch(r"docs/assets/.+\.(png|svg|webp)", path):
-        return "docs"
+    ) or re.fullmatch(r"docs/assets/.+\.(png|svg|webp)", path) or path.startswith("site/"):
+        return "docs"  # the static product page is not part of the image
     if path in {
         "src/Kenny.Web/DateDisplay.cs",
         "src/Kenny.Web/Components/Pages/Settings/AboutPage.razor",

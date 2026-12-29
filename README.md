@@ -2,6 +2,8 @@
 
 *Kenny – fetch that paper*
 
+**Product page:** <https://red-dot-camel.github.io/kenny/> (source in [`site/`](site/))
+
 Kenny is a private, self-hosted document archive for your household. Scan the paper that arrives in
 the post, drop in a PDF, check what Kenny understood, and find it again years later by typing a few words.
 Your documents stay on your own NAS or server.
