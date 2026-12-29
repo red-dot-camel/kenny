@@ -174,7 +174,7 @@
                                     @foreach (var disagreement in track.Disagreements)
                                     {
                                         <li>
-                                            <a href="/archive/@disagreement.DocumentId">@disagreement.Title</a>
+                                            <a href="/archive/@disagreement.DocumentId?returnUrl=%2Fsettings%2Ftags">@disagreement.Title</a>
                                             <span class="text-ink-500"> · @Text[disagreement.Outcome == TagTrackOutcome.Removed ? "Tags.OutcomeRemoved" : "Tags.OutcomeAdded"]</span>
                                         </li>
                                     }
@@ -225,7 +225,7 @@
                                     @foreach (var item in group)
                                     {
                                         <li class="rounded-lg bg-cream-100 p-3 text-sm">
-                                            <a href="/archive/@item.DocumentId">@item.Title</a>
+                                            <a href="/archive/@item.DocumentId?returnUrl=%2Fsettings%2Ftags">@item.Title</a>
                                             <span class="text-ink-500"> · @(item.HasTag ? Text["Tags.TrialHasTag"] : Text["Tags.TrialNoTag"])</span>
                                             <p class="mt-1">@item.Reason</p>
                                             @if (item.Quote.Length > 0)
