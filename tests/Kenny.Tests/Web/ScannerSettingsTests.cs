@@ -100,6 +100,23 @@ public sealed class ScannerSettingsTests
     }
 
     [Fact]
+    public async Task Sane_backend_and_explicit_device_name_are_persisted()
+    {
+        await using var fake = new FakeScannerFactory();
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(), fake);
+        var settings = app.Services.GetRequiredService<ScannerSettings>();
+
+        var result = await settings.SaveAsync(
+            "192.0.2.10", "", false, "SANE scanner", null, settings.Snapshot, TestUser.Username, Ct,
+            ScannerBackend.Sane, "escl:SANE scanner:http://192.0.2.10/eSCL");
+
+        Assert.True(result.Succeeded);
+        var scanner = Assert.Single(settings.Scanners);
+        Assert.Equal(ScannerBackend.Sane, scanner.Backend);
+        Assert.Equal("escl:SANE scanner:http://192.0.2.10/eSCL", scanner.SaneDevice);
+    }
+
+    [Fact]
     public async Task An_unreachable_scanner_does_not_replace_a_saved_configuration()
     {
         await using var app = new KennyWebFactory(new Dictionary<string, string?>

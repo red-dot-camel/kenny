@@ -16,7 +16,9 @@ Kenny scans with network scanners that support AirScan (eSCL). Everyone who uses
 1. Choose *Add a scanner* and give it a name.
 2. Enter the scanner's IP address, without `http://` and without a port. Fill in the port only if your scanner does not use the standard one.
 3. Turn on *Use HTTPS* only if the scanner has a trusted certificate.
-4. Choose *Check scanner*. If Kenny finds it, the supported inputs (glass, one-sided feeder, two-sided feeder) are listed. Then save.
+4. Keep *Scanner engine* on *Direct eSCL* for the default path. Select *SANE AirScan* to use the maintained scanner helper included in the Kenny image.
+5. For SANE AirScan, leave the SANE device name blank to derive it from the eSCL address, or enter the exact name reported by `scanimage -L`.
+6. Choose *Check scanner*. If Kenny finds it, the supported inputs (glass, one-sided feeder, two-sided feeder) are listed. Then save.
 
 The listed capabilities are the ones found when you last checked; they are not the live status. Choose *Edit* and check again to refresh them.
 

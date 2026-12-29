@@ -44,6 +44,9 @@ public static class KennyServices
         services.AddSingleton<EsclClientFactory>();
         services.AddSingleton<ScannerProbe>();
         services.AddSingleton<ScanOperation>();
+        services.AddSingleton<IScannerBackend, EsclScannerBackend>();
+        services.AddSingleton<IScannerBackend, SaneScannerBackend>();
+        services.AddSingleton<ScannerBackendFactory>();
 
         services.AddSingleton<PageEnhancer>();
         services.AddSingleton<ExternalTool>();

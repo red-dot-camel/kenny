@@ -127,6 +127,14 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     /// <summary>A temporary path inside the job folder, for tools that write their own output.</summary>
     public string TemporaryFile(string jobId, string extension) => Path.Combine(PathOf(jobId), $".tmp-{Guid.NewGuid():N}{extension}");
 
+    /// <summary>A private temporary directory inside the job folder for scanner tools that write one file per page.</summary>
+    public string TemporaryDirectory(string jobId)
+    {
+        var path = Path.Combine(PathOf(jobId), $".tmp-{Guid.NewGuid():N}");
+        CreatePrivate(path);
+        return path;
+    }
+
     /// <summary>Removes the products of processing, so it can run again from the scanned pages.</summary>
     public void DeleteProcessingFiles(string jobId, bool preserveIntake = false)
     {
