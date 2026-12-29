@@ -125,6 +125,10 @@ window behaviour.
 - **Filing and research:** PostgreSQL and private temporary files exercise retry-safe filing,
   tampering, metadata history, scoped search, saved selections, citations, local arithmetic and
   maintenance checkpoints. Include interruption or concurrency cases when the change affects them.
+  [AskKennyEvaluationTests](../../tests/Kenny.Tests/Research/AskKennyEvaluationTests.cs) adds 30 labelled
+  synthetic lookup, aggregate, negative and follow-up cases. It compares page and chunk retrieval at
+  recall@5 and recall@10, checks verified answer correctness, and keeps access, trash, no-embedding
+  fallback and citation-rejection regressions on the same fixture without contacting a provider.
 
 ### Parity fixtures
 
