@@ -31,4 +31,5 @@ public sealed class Document
     public IList<DocumentReviewEvidence> ReviewEvidence { get; } = new List<DocumentReviewEvidence>();
     public IList<DocumentCorrection> Corrections { get; } = new List<DocumentCorrection>();
     public IList<DocumentEmbedding> Embeddings { get; } = new List<DocumentEmbedding>();
+    public IList<DocumentChunk> Chunks { get; } = new List<DocumentChunk>();
 }

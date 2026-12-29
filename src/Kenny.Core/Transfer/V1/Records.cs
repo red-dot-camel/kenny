@@ -339,6 +339,11 @@ internal sealed record EmbeddingRecord
     public required int DocumentRevision { get; init; }
     public required DateTimeOffset IndexedAt { get; init; }
 
+    /// <summary>For a passage of a page text: its number and its range in that text. Absent for a title or a whole page.</summary>
+    public int? ChunkIndex { get; init; }
+    public int? ChunkStart { get; init; }
+    public int? ChunkLength { get; init; }
+
     /// <summary>Base64 of the 32-bit little-endian floats.</summary>
     public required byte[] Vector { get; init; }
 }
