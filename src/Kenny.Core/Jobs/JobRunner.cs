@@ -22,8 +22,7 @@ namespace Kenny.Core.Jobs;
 public sealed partial class JobRunner(
     JobStore store,
     JobFolders folders,
-    EsclClientFactory clients,
-    ScanOperation scans,
+    ScannerBackendFactory scannerBackends,
     JobProcessor processor,
     ReviewDrafts drafts,
     ReviewDocumentFiler filer,
@@ -536,14 +535,23 @@ public sealed partial class JobRunner(
         {
             var pagesOnDisk = folders.Pages(job.Id).Count;
             var number = action == ScanAction.Rescan ? pagesOnDisk : pagesOnDisk + 1;
-            return await scans.RunAsync(clients.Create(scanner), ScanRequest.For(preset), async (page, ct) =>
+            var workingDirectory = folders.TemporaryDirectory(job.Id);
+            try
             {
-                var data = page.Data ?? throw new InvalidOperationException("A page without data.");
-                await folders.WritePageAsync(job.Id, number, data, page.ContentType, ct).ConfigureAwait(false);
-                number++;
-                var pages = folders.Pages(job.Id).Count;
-                await store.UpdateAsync(job.Id, j => j.Pages = pages, ct).ConfigureAwait(false);
-            }, cancellationToken).ConfigureAwait(false);
+                return await scannerBackends.Create(scanner).RunAsync(scanner, ScanRequest.For(preset), workingDirectory, async (page, ct) =>
+                {
+                    var data = page.Data ?? throw new InvalidOperationException("A page without data.");
+                    await folders.WritePageAsync(job.Id, number, data, page.ContentType, ct).ConfigureAwait(false);
+                    number++;
+                    var pages = folders.Pages(job.Id).Count;
+                    await store.UpdateAsync(job.Id, j => j.Pages = pages, ct).ConfigureAwait(false);
+                }, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (Directory.Exists(workingDirectory))
+                    Directory.Delete(workingDirectory, recursive: true);
+            }
         }
         finally
         {

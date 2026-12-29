@@ -69,6 +69,38 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
+    public async Task Sane_simplex_job_commits_the_batch_through_the_existing_job_flow()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        Assert.SkipUnless(Tools.Has("sh"), "Needs sh.");
+        using var temp = new TempFolder();
+        var command = Path.Combine(temp.Path, "scanimage");
+        await File.WriteAllTextAsync(command, """
+            #!/bin/sh
+            if [ "$1" = "--list-devices" ]; then
+                printf 'e123:kenny-scanner\n'
+                exit 0
+            fi
+            printf first > page-001.png
+            printf second > page-002.png
+            """, Ct);
+        File.SetUnixFileMode(command, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        await using var kenny = await new JobHarness(null, options =>
+        {
+            options.Sane.Command = command;
+            if (options.Scanners.Count > 0)
+                options.Scanners[0].Backend = ScannerBackend.Sane;
+        }).StartAsync();
+
+        var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Simplex));
+
+        Assert.Equal(2, job.Pages);
+        Assert.Null(job.ScanProblem);
+        Assert.Equal(["page-001.png", "page-002.png"], kenny.Folders.Pages(job.Id).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task Simplex_job_detects_jpeg_pages_labelled_as_generic_binary_data()
     {
         await using var kenny = await new JobHarness(null, null,

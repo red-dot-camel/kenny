@@ -393,9 +393,19 @@ The page can stop before or after any suggestion. A confirmed application is che
 
 ## Scanning (eSCL)
 
+Behaviour of other manufacturers' devices and the known gaps are recorded in the
+[eSCL compatibility research](research/escl-airscan-compatibility.md).
+
 ### Scanners and capabilities
 
 Scanners can be configured by address (`http://<ip>` plus the eSCL root, normally `/eSCL`) or managed under *Settings → Scanners*. A signed-in user enters an IPv4 or IPv6 address, an optional port and HTTP or HTTPS, checks the scanner, then saves its suggested or edited name. Kenny probes again before saving; it stores the parsed model, input sources, colour modes, resolutions and document formats as the last-discovered capabilities. They are not live status: Home probes the scanner again and checks presets against the current capabilities. A failed probe does not change the stored scanner. An unavailable preset shows the reason. Automatic mDNS discovery is not part of this flow.
+
+The saved scanner also selects an acquisition backend. Direct eSCL remains the default and preserves the existing
+`IHttpClientFactory` client. SANE AirScan invokes `scanimage` through `ExternalTool` with an exact argument list,
+an explicit scanner URL or configured SANE device name, a bounded timeout and a private working directory. The
+production image includes `sane-airscan` and `sane-utils`. SANE batch files are then committed through the same
+page callback, job store and processing pipeline as direct eSCL pages. Capability probing remains over eSCL for the
+initial implementation; the backend choice controls acquisition only.
 
 To check capabilities on the home network, replace `<scanner-ip>` with the scanner's address.
 Keep the raw capability document private; it can include device identifiers.
@@ -422,7 +432,7 @@ The defaults follow decision 11 and live in the configuration, so they can chang
 
 ### Scan flow
 
-1. `GET /eSCL/ScannerStatus`. Refuse to start when the scanner is not `Idle`, or for either feeder mode when `AdfState` is `ScannerAdfEmpty`, `ScannerAdfJam` or `ScannerAdfDoorOpen`, with a clear message.
+1. For the direct eSCL backend, `GET /eSCL/ScannerStatus`. Refuse to start when the scanner is not `Idle`, or for either feeder mode when `AdfState` is `ScannerAdfEmpty`, `ScannerAdfJam` or `ScannerAdfDoorOpen`, with a clear message. The SANE backend lets the scanner engine perform this check and maps its safe error text to the same scan problems.
 2. `POST /eSCL/ScanJobs` with `ScanSettings` (A4 region in 1/300 inch, `InputSource`, `Duplex`, `ColorMode`, `XResolution`/`YResolution`, `Intent` `Document`, `DocumentFormatExt` `image/jpeg`). HP feeder jobs also set `CompressionFactor` to 0 and omit the simplex `Duplex` element; this matches the device's multi-page client profile. The `Location` header is the job URI.
 3. `GET <job>/NextDocument` repeatedly: `200` is one page (stored at once); `404` means the job is finished; `503` means not ready yet, so wait and retry with backoff (0.5 s doubling to 2 s). Kenny validates and identifies JPEG, PNG and PDF from their signatures when a scanner sends a missing or generic `Content-Type`. For JPEGs that declare height zero and provide a DNL (define number of lines) marker, Kenny writes the DNL height into the frame header before saving; the HP uses this stream form and ImageMagick cannot otherwise decode it. The HP holds this request open until the page is read, so it gets 90 s; status, capabilities, starting and cancelling get 10 s. A `Location` on another host than the configured scanner is not followed.
 4. **PDF-only scanner limitation:** the [capability check](../src/Kenny.Core/Escl/PresetAvailability.cs)

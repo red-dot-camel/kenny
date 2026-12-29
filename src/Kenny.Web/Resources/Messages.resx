@@ -295,6 +295,12 @@
   <data name="ScannerSettings.Port" xml:space="preserve"><value>Port (optional)</value></data>
   <data name="ScannerSettings.PortHint" xml:space="preserve"><value>Leave blank for the standard port.</value></data>
   <data name="ScannerSettings.Https" xml:space="preserve"><value>Use HTTPS (a trusted certificate is required)</value></data>
+  <data name="ScannerSettings.Backend" xml:space="preserve"><value>Scanner engine</value></data>
+  <data name="ScannerSettings.BackendHint" xml:space="preserve"><value>Direct eSCL is the default. SANE AirScan uses the mature scanner backend included in the Kenny image.</value></data>
+  <data name="ScannerSettings.SaneDevice" xml:space="preserve"><value>SANE device name (optional)</value></data>
+  <data name="ScannerSettings.SaneDeviceHint" xml:space="preserve"><value>Leave blank to derive the eSCL device URL from this scanner, or enter the exact name reported by scanimage -L.</value></data>
+  <data name="ScannerBackend.Escl" xml:space="preserve"><value>Direct eSCL</value></data>
+  <data name="ScannerBackend.Sane" xml:space="preserve"><value>SANE AirScan</value></data>
   <data name="ScannerSettings.Check" xml:space="preserve"><value>Check scanner</value></data>
   <data name="ScannerSettings.Found" xml:space="preserve"><value>Scanner found: {0}</value></data>
   <data name="ScannerSettings.Name" xml:space="preserve"><value>Scanner name</value></data>

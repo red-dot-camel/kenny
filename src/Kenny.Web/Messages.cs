@@ -32,6 +32,8 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
 
     public string For(ProbeFailure failure) => Get(failure);
 
+    public string For(ScannerBackend backend) => Get(backend);
+
     public string For(PresetProblem problem) => Get(problem);
 
     /// <summary>Localize the default preset labels without changing configured custom labels.</summary>
