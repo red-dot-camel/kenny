@@ -37,7 +37,7 @@ up() {
   sleep 3
   [ -d venv ] || { python3 -m venv venv; venv/bin/pip -q install playwright pillow; }
 
-  python3 "$ROOT/site/tools/mock_ai.py" "$AI" "$ROOT/docs/assets/samples/Sollwerte.csv" "$WORK/mock.log" >mock.out 2>&1 &
+  python3 "$ROOT/site/tools/mock_ai.py" "$AI" "$ROOT/docs/assets/samples/English_A4_200/manifest.csv" "$WORK/mock.log" >mock.out 2>&1 &
   echo $! > mock.pid
   cat > env.sh <<EOF
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:$WEB

@@ -1,0 +1,201 @@
+﻿filename,category,expected_title,expected_correspondent,recipient,document_date,pages,pdf_type,suggested_tags,reference
+001_invoice_2023-01-14.pdf,invoice,Invoice,Alderwick Home Services,Amelia Hartwell,2023-01-14,1,text PDF,Finance;Bills;Home,INV-2023-00001
+002_invoice_2023-06-15.pdf,invoice,Invoice,Alderwick Home Services,Hannah Wren,2023-06-15,2,text PDF,Finance;Bills;Home,INV-2023-00002
+003_invoice_2023-11-14.pdf,invoice,Invoice,Alderwick Home Services,Lucas Penn,2023-11-14,1,text PDF,Finance;Bills;Home,INV-2023-00003
+004_invoice_2024-04-14.pdf,invoice,Invoice,Alderwick Home Services Ltd,Liam Kestrel,2024-04-14,1,text PDF,Finance;Bills;Home,INV-2024-00004
+005_invoice_2024-09-13.pdf,invoice,Invoice,Alderwick Home Services Limited,Jordan Reedwell,2024-09-13,1,text PDF,Finance;Bills;Home,INV-2024-00005
+006_invoice_2025-02-12.pdf,invoice,Invoice,Alderwick Home Service,Oliver Ashcombe,2025-02-12,2,text PDF,Finance;Bills;Home,INV-2025-00006
+007_invoice_2025-07-14.pdf,invoice,Invoice,Alderwick Home Services,Theo Finch,2025-07-14,1,image-only scan,Finance;Bills;Home,INV-2025-00007
+008_invoice_2025-12-13.pdf,invoice,Invoice,ALDERWICK HOME SERVICES,Grace Brookfield,2025-12-13,1,image-only degraded scan,Finance;Bills;Home,INV-2025-00008
+009_receipt_2023-07-14.pdf,receipt,Purchase receipt,Copperfern Market,Noah Whitlock,2023-07-14,1,text PDF,Finance;Shopping,REC-2023-00009
+010_receipt_2023-12-13.pdf,receipt,Purchase receipt,Copperfern Market,Daniel Fenwick,2023-12-13,2,text PDF,Finance;Shopping,REC-2023-00010
+011_receipt_2024-05-13.pdf,receipt,Purchase receipt,Copperfern Market,Avery Ellison,2024-05-13,1,text PDF,Finance;Shopping,REC-2024-00011
+012_receipt_2024-10-12.pdf,receipt,Purchase receipt,Copperfern Market Ltd,Chloe Bellwood,2024-10-12,1,text PDF,Finance;Shopping,REC-2024-00012
+013_receipt_2025-03-13.pdf,receipt,Purchase receipt,Copperfern Market Limited,Alex Rowan,2025-03-13,1,text PDF,Finance;Shopping,REC-2025-00013
+014_receipt_2025-08-12.pdf,receipt,Purchase receipt,Copperfern Market,Eleanor Marsh,2025-08-12,2,text PDF,Finance;Shopping,REC-2025-00014
+015_receipt_2026-01-11.pdf,receipt,Purchase receipt,Copperfern Market,Priya Alder,2026-01-11,1,image-only scan,Finance;Shopping,REC-2026-00015
+016_receipt_2026-06-12.pdf,receipt,Purchase receipt,COPPERFERN MARKET,Isabel Thorn,2026-06-12,1,image-only degraded scan,Finance;Shopping,REC-2026-00016
+017_utility_2024-01-11.pdf,utility,Electricity statement,Northmere Energy,Theo Finch,2024-01-11,1,text PDF,Utilities;Energy;Home,UTI-2024-00017
+018_utility_2024-06-11.pdf,utility,Electricity statement,Northmere Energy,Grace Brookfield,2024-06-11,2,text PDF,Utilities;Energy;Home,UTI-2024-00018
+019_utility_2024-11-10.pdf,utility,Electricity statement,Northmere Energy,Nora Oakley,2024-11-10,1,text PDF,Utilities;Energy;Home,UTI-2024-00019
+020_utility_2025-04-11.pdf,utility,Electricity statement,Northmere Energy Ltd,Lucy Elms,2025-04-11,1,text PDF,Utilities;Energy;Home,UTI-2025-00020
+021_utility_2025-09-10.pdf,utility,Electricity statement,Northmere Energy Limited,Maya Linden,2025-09-10,1,text PDF,Utilities;Energy;Home,UTI-2025-00021
+022_utility_2026-02-09.pdf,utility,Electricity statement,Northmere Energy,Sophie Calder,2026-02-09,2,text PDF,Utilities;Energy;Home,UTI-2026-00022
+023_utility_2026-07-11.pdf,utility,Electricity statement,Northmere Energy,Morgan Vale,2026-07-11,1,image-only scan,Utilities;Energy;Home,UTI-2026-00023
+024_utility_2026-12-10.pdf,utility,Electricity statement,NORTHMERE ENERGY,Samir Fielding,2026-12-10,1,image-only degraded scan,Utilities;Energy;Home,UTI-2026-00024
+025_water_2024-07-10.pdf,water,Water and wastewater bill,Brookvale Water Services,Priya Alder,2024-07-10,1,text PDF,Utilities;Water;Home,WAT-2024-00025
+026_water_2024-12-09.pdf,water,Water and wastewater bill,Brookvale Water Services,Isabel Thorn,2024-12-09,2,text PDF,Utilities;Water;Home,WAT-2024-00026
+027_water_2025-05-10.pdf,water,Water and wastewater bill,Brookvale Water Services,Jamie Mercer,2025-05-10,1,text PDF,Utilities;Water;Home,WAT-2025-00027
+028_water_2025-10-09.pdf,water,Water and wastewater bill,Brookvale Water Services Ltd,Amelia Hartwell,2025-10-09,1,text PDF,Utilities;Water;Home,WAT-2025-00028
+029_water_2026-03-10.pdf,water,Water and wastewater bill,Brookvale Water Services Limited,Hannah Wren,2026-03-10,1,text PDF,Utilities;Water;Home,WAT-2026-00029
+030_water_2026-08-09.pdf,water,Water and wastewater bill,Brookvale Water Service,Lucas Penn,2026-08-09,2,text PDF,Utilities;Water;Home,WAT-2026-00030
+031_water_2023-01-11.pdf,water,Water and wastewater bill,Brookvale Water Services,Liam Kestrel,2023-01-11,1,image-only scan,Utilities;Water;Home,WAT-2023-00031
+032_water_2023-06-12.pdf,water,Water and wastewater bill,BROOKVALE WATER SERVICES,Jordan Reedwell,2023-06-12,1,image-only degraded scan,Utilities;Water;Home,WAT-2023-00032
+033_bank_statement_2025-01-07.pdf,bank_statement,Current account statement,Wrenfield Mutual Bank,Morgan Vale,2025-01-07,1,text PDF,Finance;Banking,BAN-2025-00033
+034_bank_statement_2025-06-08.pdf,bank_statement,Current account statement,Wrenfield Mutual Bank,Samir Fielding,2025-06-08,2,text PDF,Finance;Banking,BAN-2025-00034
+035_bank_statement_2025-11-07.pdf,bank_statement,Current account statement,Wrenfield Mutual Bank,Riley Alderley,2025-11-07,1,text PDF,Finance;Banking,BAN-2025-00035
+036_bank_statement_2026-04-08.pdf,bank_statement,Current account statement,Wrenfield Mutual Bank Ltd,Noah Whitlock,2026-04-08,1,text PDF,Finance;Banking,BAN-2026-00036
+037_bank_statement_2026-09-07.pdf,bank_statement,Current account statement,Wrenfield Mutual Bank Limited,Daniel Fenwick,2026-09-07,1,text PDF,Finance;Banking,BAN-2026-00037
+038_bank_statement_2023-02-09.pdf,bank_statement,Current account statement,Wrenfield Mutual Bank,Avery Ellison,2023-02-09,2,text PDF,Finance;Banking,BAN-2023-00038
+039_bank_statement_2023-07-11.pdf,bank_statement,Current account statement,Wrenfield Mutual Bank,Chloe Bellwood,2023-07-11,1,image-only scan,Finance;Banking,BAN-2023-00039
+040_bank_statement_2023-12-10.pdf,bank_statement,Current account statement,WRENFIELD MUTUAL BANK,Alex Rowan,2023-12-10,1,image-only degraded scan,Finance;Banking,BAN-2023-00040
+041_insurance_2025-07-07.pdf,insurance,Home insurance renewal,Silvermeadow Assurance,Liam Kestrel,2025-07-07,1,text PDF,Insurance;Home,INS-2025-00041
+042_insurance_2025-12-06.pdf,insurance,Home insurance renewal,Silvermeadow Assurance,Jordan Reedwell,2025-12-06,2,text PDF,Insurance;Home,INS-2025-00042
+043_insurance_2026-05-07.pdf,insurance,Home insurance renewal,Silvermeadow Assurance,Oliver Ashcombe,2026-05-07,1,text PDF,Insurance;Home,INS-2026-00043
+044_insurance_2026-10-06.pdf,insurance,Home insurance renewal,Silvermeadow Assurance Ltd,Theo Finch,2026-10-06,1,text PDF,Insurance;Home,INS-2026-00044
+045_insurance_2023-03-10.pdf,insurance,Home insurance renewal,Silvermeadow Assurance Limited,Grace Brookfield,2023-03-10,1,text PDF,Insurance;Home,INS-2023-00045
+046_insurance_2023-08-09.pdf,insurance,Home insurance renewal,Silvermeadow Assurance,Nora Oakley,2023-08-09,2,text PDF,Insurance;Home,INS-2023-00046
+047_insurance_2024-01-08.pdf,insurance,Home insurance renewal,Silvermeadow Assurance,Lucy Elms,2024-01-08,1,image-only scan,Insurance;Home,INS-2024-00047
+048_insurance_2024-06-08.pdf,insurance,Home insurance renewal,SILVERMEADOW ASSURANCE,Maya Linden,2024-06-08,1,image-only degraded scan,Insurance;Home,INS-2024-00048
+049_medical_2026-01-04.pdf,medical,Appointment confirmation,Fernbridge Health Centre,Chloe Bellwood,2026-01-04,1,text PDF,Health;Appointments,MED-2026-00049
+050_medical_2026-06-05.pdf,medical,Appointment confirmation,Fernbridge Health Centre,Alex Rowan,2026-06-05,2,text PDF,Health;Appointments,MED-2026-00050
+051_medical_2026-11-04.pdf,medical,Appointment confirmation,Fernbridge Health Centre,Eleanor Marsh,2026-11-04,1,text PDF,Health;Appointments,MED-2026-00051
+052_medical_2023-04-08.pdf,medical,Appointment confirmation,Fernbridge Health Centre Ltd,Priya Alder,2023-04-08,1,text PDF,Health;Appointments,MED-2023-00052
+053_medical_2023-09-07.pdf,medical,Appointment confirmation,Fernbridge Health Centre Limited,Isabel Thorn,2023-09-07,1,text PDF,Health;Appointments,MED-2023-00053
+054_medical_2024-02-06.pdf,medical,Appointment confirmation,Fernbridge Health Centre,Jamie Mercer,2024-02-06,2,text PDF,Health;Appointments,MED-2024-00054
+055_medical_2024-07-07.pdf,medical,Appointment confirmation,Fernbridge Health Centre,Amelia Hartwell,2024-07-07,1,image-only scan,Health;Appointments,MED-2024-00055
+056_medical_2024-12-06.pdf,medical,Appointment confirmation,FERNBRIDGE HEALTH CENTRE,Hannah Wren,2024-12-06,1,image-only degraded scan,Health;Appointments,MED-2024-00056
+057_dental_2026-07-04.pdf,dental,Dental treatment estimate,Ivorybrook Dental Practice,Lucy Elms,2026-07-04,1,text PDF,Health;Dental;Finance,DEN-2026-00057
+058_dental_2026-12-03.pdf,dental,Dental treatment estimate,Ivorybrook Dental Practice,Maya Linden,2026-12-03,2,text PDF,Health;Dental;Finance,DEN-2026-00058
+059_dental_2023-05-07.pdf,dental,Dental treatment estimate,Ivorybrook Dental Practice,Sophie Calder,2023-05-07,1,text PDF,Health;Dental;Finance,DEN-2023-00059
+060_dental_2023-10-06.pdf,dental,Dental treatment estimate,Ivorybrook Dental Practice Ltd,Morgan Vale,2023-10-06,1,text PDF,Health;Dental;Finance,DEN-2023-00060
+061_dental_2024-03-06.pdf,dental,Dental treatment estimate,Ivorybrook Dental Practice Limited,Samir Fielding,2024-03-06,1,text PDF,Health;Dental;Finance,DEN-2024-00061
+062_dental_2024-08-05.pdf,dental,Dental treatment estimate,Ivorybrook Dental Practice,Riley Alderley,2024-08-05,2,text PDF,Health;Dental;Finance,DEN-2024-00062
+063_dental_2025-01-04.pdf,dental,Dental treatment estimate,Ivorybrook Dental Practice,Noah Whitlock,2025-01-04,1,image-only scan,Health;Dental;Finance,DEN-2025-00063
+064_dental_2025-06-05.pdf,dental,Dental treatment estimate,IVORYBROOK DENTAL PRACTICE,Daniel Fenwick,2025-06-05,1,image-only degraded scan,Health;Dental;Finance,DEN-2025-00064
+065_prescription_2023-01-04.pdf,prescription,Medication collection record,Meadowgate Pharmacy,Amelia Hartwell,2023-01-04,1,text PDF,Health;Pharmacy,PRE-2023-00065
+066_prescription_2023-06-05.pdf,prescription,Medication collection record,Meadowgate Pharmacy,Hannah Wren,2023-06-05,2,text PDF,Health;Pharmacy,PRE-2023-00066
+067_prescription_2023-11-04.pdf,prescription,Medication collection record,Meadowgate Pharmacy,Lucas Penn,2023-11-04,1,text PDF,Health;Pharmacy,PRE-2023-00067
+068_prescription_2024-04-04.pdf,prescription,Medication collection record,Meadowgate Pharmacy Ltd,Liam Kestrel,2024-04-04,1,text PDF,Health;Pharmacy,PRE-2024-00068
+069_prescription_2024-09-03.pdf,prescription,Medication collection record,Meadowgate Pharmacy Limited,Jordan Reedwell,2024-09-03,1,text PDF,Health;Pharmacy,PRE-2024-00069
+070_prescription_2025-02-02.pdf,prescription,Medication collection record,Meadowgate Pharmacy,Oliver Ashcombe,2025-02-02,2,text PDF,Health;Pharmacy,PRE-2025-00070
+071_prescription_2025-07-04.pdf,prescription,Medication collection record,Meadowgate Pharmacy,Theo Finch,2025-07-04,1,image-only scan,Health;Pharmacy,PRE-2025-00071
+072_prescription_2025-12-03.pdf,prescription,Medication collection record,MEADOWGATE PHARMACY,Grace Brookfield,2025-12-03,1,image-only degraded scan,Health;Pharmacy,PRE-2025-00072
+073_employment_2023-07-04.pdf,employment,Employment confirmation,Cedarpoint Design Studio,Noah Whitlock,2023-07-04,1,text PDF,Employment;HR,EMP-2023-00073
+074_employment_2023-12-03.pdf,employment,Employment confirmation,Cedarpoint Design Studio,Daniel Fenwick,2023-12-03,2,text PDF,Employment;HR,EMP-2023-00074
+075_employment_2024-05-03.pdf,employment,Employment confirmation,Cedarpoint Design Studio,Avery Ellison,2024-05-03,1,text PDF,Employment;HR,EMP-2024-00075
+076_employment_2024-10-02.pdf,employment,Employment confirmation,Cedarpoint Design Studio Ltd,Chloe Bellwood,2024-10-02,1,text PDF,Employment;HR,EMP-2024-00076
+077_employment_2025-03-03.pdf,employment,Employment confirmation,Cedarpoint Design Studio Limited,Alex Rowan,2025-03-03,1,text PDF,Employment;HR,EMP-2025-00077
+078_employment_2025-08-02.pdf,employment,Employment confirmation,Cedarpoint Design Studio,Eleanor Marsh,2025-08-02,2,text PDF,Employment;HR,EMP-2025-00078
+079_employment_2026-01-01.pdf,employment,Employment confirmation,Cedarpoint Design Studio,Priya Alder,2026-01-01,1,image-only scan,Employment;HR,EMP-2026-00079
+080_employment_2026-06-02.pdf,employment,Employment confirmation,CEDARPOINT DESIGN STUDIO,Isabel Thorn,2026-06-02,1,image-only degraded scan,Employment;HR,EMP-2026-00080
+081_payslip_2024-01-01.pdf,payslip,Monthly payslip,Cedarpoint Design Studio,Theo Finch,2024-01-01,1,text PDF,Employment;Salary;Finance,PAY-2024-00081
+082_payslip_2024-06-01.pdf,payslip,Monthly payslip,Cedarpoint Design Studio,Grace Brookfield,2024-06-01,2,text PDF,Employment;Salary;Finance,PAY-2024-00082
+083_payslip_2024-10-31.pdf,payslip,Monthly payslip,Cedarpoint Design Studio,Nora Oakley,2024-10-31,1,text PDF,Employment;Salary;Finance,PAY-2024-00083
+084_payslip_2025-04-01.pdf,payslip,Monthly payslip,Cedarpoint Design Studio Ltd,Lucy Elms,2025-04-01,1,text PDF,Employment;Salary;Finance,PAY-2025-00084
+085_payslip_2025-08-31.pdf,payslip,Monthly payslip,Cedarpoint Design Studio Limited,Maya Linden,2025-08-31,1,text PDF,Employment;Salary;Finance,PAY-2025-00085
+086_payslip_2026-01-30.pdf,payslip,Monthly payslip,Cedarpoint Design Studio,Sophie Calder,2026-01-30,2,text PDF,Employment;Salary;Finance,PAY-2026-00086
+087_payslip_2026-07-01.pdf,payslip,Monthly payslip,Cedarpoint Design Studio,Morgan Vale,2026-07-01,1,image-only scan,Employment;Salary;Finance,PAY-2026-00087
+088_payslip_2026-11-30.pdf,payslip,Monthly payslip,CEDARPOINT DESIGN STUDIO,Samir Fielding,2026-11-30,1,image-only degraded scan,Employment;Salary;Finance,PAY-2026-00088
+089_tax_2024-06-30.pdf,tax,Year-end tax summary,Westhaven Accountancy,Priya Alder,2024-06-30,1,text PDF,Finance;Tax,TAX-2024-00089
+090_tax_2024-11-29.pdf,tax,Year-end tax summary,Westhaven Accountancy,Isabel Thorn,2024-11-29,2,text PDF,Finance;Tax,TAX-2024-00090
+091_tax_2025-04-30.pdf,tax,Year-end tax summary,Westhaven Accountancy,Jamie Mercer,2025-04-30,1,text PDF,Finance;Tax,TAX-2025-00091
+092_tax_2025-09-29.pdf,tax,Year-end tax summary,Westhaven Accountancy Ltd,Amelia Hartwell,2025-09-29,1,text PDF,Finance;Tax,TAX-2025-00092
+093_tax_2026-02-28.pdf,tax,Year-end tax summary,Westhaven Accountancy Limited,Hannah Wren,2026-02-28,1,text PDF,Finance;Tax,TAX-2026-00093
+094_tax_2026-07-30.pdf,tax,Year-end tax summary,Westhaven Accountancy,Lucas Penn,2026-07-30,2,text PDF,Finance;Tax,TAX-2026-00094
+095_tax_2023-01-01.pdf,tax,Year-end tax summary,Westhaven Accountancy,Liam Kestrel,2023-01-01,1,image-only scan,Finance;Tax,TAX-2023-00095
+096_tax_2023-06-02.pdf,tax,Year-end tax summary,WESTHAVEN ACCOUNTANCY,Jordan Reedwell,2023-06-02,1,image-only degraded scan,Finance;Tax,TAX-2023-00096
+097_tenancy_2024-12-28.pdf,tenancy,Tenancy agreement summary,Stoneleaf Property Management,Morgan Vale,2024-12-28,1,text PDF,Housing;Contracts,TEN-2024-00097
+098_tenancy_2025-05-29.pdf,tenancy,Tenancy agreement summary,Stoneleaf Property Management,Samir Fielding,2025-05-29,2,text PDF,Housing;Contracts,TEN-2025-00098
+099_tenancy_2025-10-28.pdf,tenancy,Tenancy agreement summary,Stoneleaf Property Management,Riley Alderley,2025-10-28,1,text PDF,Housing;Contracts,TEN-2025-00099
+100_tenancy_2026-03-29.pdf,tenancy,Tenancy agreement summary,Stoneleaf Property Management Ltd,Noah Whitlock,2026-03-29,1,text PDF,Housing;Contracts,TEN-2026-00100
+101_tenancy_2026-08-28.pdf,tenancy,Tenancy agreement summary,Stoneleaf Property Management Limited,Daniel Fenwick,2026-08-28,1,text PDF,Housing;Contracts,TEN-2026-00101
+102_tenancy_2023-01-30.pdf,tenancy,Tenancy agreement summary,Stoneleaf Property Management,Avery Ellison,2023-01-30,2,text PDF,Housing;Contracts,TEN-2023-00102
+103_tenancy_2023-07-01.pdf,tenancy,Tenancy agreement summary,Stoneleaf Property Management,Chloe Bellwood,2023-07-01,1,image-only scan,Housing;Contracts,TEN-2023-00103
+104_tenancy_2023-11-30.pdf,tenancy,Tenancy agreement summary,STONELEAF PROPERTY MANAGEMENT,Alex Rowan,2023-11-30,1,image-only degraded scan,Housing;Contracts,TEN-2023-00104
+105_rent_2025-06-27.pdf,rent,Rent payment confirmation,Stoneleaf Property Management,Liam Kestrel,2025-06-27,1,text PDF,Housing;Finance;Rent,REN-2025-00105
+106_rent_2025-11-26.pdf,rent,Rent payment confirmation,Stoneleaf Property Management,Jordan Reedwell,2025-11-26,2,text PDF,Housing;Finance;Rent,REN-2025-00106
+107_rent_2026-04-27.pdf,rent,Rent payment confirmation,Stoneleaf Property Management,Oliver Ashcombe,2026-04-27,1,text PDF,Housing;Finance;Rent,REN-2026-00107
+108_rent_2026-09-26.pdf,rent,Rent payment confirmation,Stoneleaf Property Management Ltd,Theo Finch,2026-09-26,1,text PDF,Housing;Finance;Rent,REN-2026-00108
+109_rent_2023-02-28.pdf,rent,Rent payment confirmation,Stoneleaf Property Management Limited,Grace Brookfield,2023-02-28,1,text PDF,Housing;Finance;Rent,REN-2023-00109
+110_rent_2023-07-30.pdf,rent,Rent payment confirmation,Stoneleaf Property Management,Nora Oakley,2023-07-30,2,text PDF,Housing;Finance;Rent,REN-2023-00110
+111_rent_2023-12-29.pdf,rent,Rent payment confirmation,Stoneleaf Property Management,Lucy Elms,2023-12-29,1,image-only scan,Housing;Finance;Rent,REN-2023-00111
+112_rent_2024-05-29.pdf,rent,Rent payment confirmation,STONELEAF PROPERTY MANAGEMENT,Maya Linden,2024-05-29,1,image-only degraded scan,Housing;Finance;Rent,REN-2024-00112
+113_council_2025-12-25.pdf,council,Council service charge notice,Westford District Services,Chloe Bellwood,2025-12-25,1,text PDF,Housing;Council;Bills,COU-2025-00113
+114_council_2026-05-26.pdf,council,Council service charge notice,Westford District Services,Alex Rowan,2026-05-26,2,text PDF,Housing;Council;Bills,COU-2026-00114
+115_council_2026-10-25.pdf,council,Council service charge notice,Westford District Services,Eleanor Marsh,2026-10-25,1,text PDF,Housing;Council;Bills,COU-2026-00115
+116_council_2023-03-29.pdf,council,Council service charge notice,Westford District Services Ltd,Priya Alder,2023-03-29,1,text PDF,Housing;Council;Bills,COU-2023-00116
+117_council_2023-08-28.pdf,council,Council service charge notice,Westford District Services Limited,Isabel Thorn,2023-08-28,1,text PDF,Housing;Council;Bills,COU-2023-00117
+118_council_2024-01-27.pdf,council,Council service charge notice,Westford District Service,Jamie Mercer,2024-01-27,2,text PDF,Housing;Council;Bills,COU-2024-00118
+119_council_2024-06-27.pdf,council,Council service charge notice,Westford District Services,Amelia Hartwell,2024-06-27,1,image-only scan,Housing;Council;Bills,COU-2024-00119
+120_council_2024-11-26.pdf,council,Council service charge notice,WESTFORD DISTRICT SERVICES,Hannah Wren,2024-11-26,1,image-only degraded scan,Housing;Council;Bills,COU-2024-00120
+121_education_2026-06-24.pdf,education,Course enrolment confirmation,Brackenhill Learning Centre,Lucy Elms,2026-06-24,1,text PDF,Education;Training,EDU-2026-00121
+122_education_2026-11-23.pdf,education,Course enrolment confirmation,Brackenhill Learning Centre,Maya Linden,2026-11-23,2,text PDF,Education;Training,EDU-2026-00122
+123_education_2023-04-27.pdf,education,Course enrolment confirmation,Brackenhill Learning Centre,Sophie Calder,2023-04-27,1,text PDF,Education;Training,EDU-2023-00123
+124_education_2023-09-26.pdf,education,Course enrolment confirmation,Brackenhill Learning Centre Ltd,Morgan Vale,2023-09-26,1,text PDF,Education;Training,EDU-2023-00124
+125_education_2024-02-25.pdf,education,Course enrolment confirmation,Brackenhill Learning Centre Limited,Samir Fielding,2024-02-25,1,text PDF,Education;Training,EDU-2024-00125
+126_education_2024-07-26.pdf,education,Course enrolment confirmation,Brackenhill Learning Centre,Riley Alderley,2024-07-26,2,text PDF,Education;Training,EDU-2024-00126
+127_education_2024-12-25.pdf,education,Course enrolment confirmation,Brackenhill Learning Centre,Noah Whitlock,2024-12-25,1,image-only scan,Education;Training,EDU-2024-00127
+128_education_2025-05-26.pdf,education,Course enrolment confirmation,BRACKENHILL LEARNING CENTRE,Daniel Fenwick,2025-05-26,1,image-only degraded scan,Education;Training,EDU-2025-00128
+129_travel_2026-12-22.pdf,travel,Travel booking confirmation,Bluewillow Rail Travel,Amelia Hartwell,2026-12-22,1,text PDF,Travel;Transport,TRA-2026-00129
+130_travel_2023-05-26.pdf,travel,Travel booking confirmation,Bluewillow Rail Travel,Hannah Wren,2023-05-26,2,text PDF,Travel;Transport,TRA-2023-00130
+131_travel_2023-10-25.pdf,travel,Travel booking confirmation,Bluewillow Rail Travel,Lucas Penn,2023-10-25,1,text PDF,Travel;Transport,TRA-2023-00131
+132_travel_2024-03-25.pdf,travel,Travel booking confirmation,Bluewillow Rail Travel Ltd,Liam Kestrel,2024-03-25,1,text PDF,Travel;Transport,TRA-2024-00132
+133_travel_2024-08-24.pdf,travel,Travel booking confirmation,Bluewillow Rail Travel Limited,Jordan Reedwell,2024-08-24,1,text PDF,Travel;Transport,TRA-2024-00133
+134_travel_2025-01-23.pdf,travel,Travel booking confirmation,Bluewillow Rail Travel,Oliver Ashcombe,2025-01-23,2,text PDF,Travel;Transport,TRA-2025-00134
+135_travel_2025-06-24.pdf,travel,Travel booking confirmation,Bluewillow Rail Travel,Theo Finch,2025-06-24,1,image-only scan,Travel;Transport,TRA-2025-00135
+136_travel_2025-11-23.pdf,travel,Travel booking confirmation,BLUEWILLOW RAIL TRAVEL,Grace Brookfield,2025-11-23,1,image-only degraded scan,Travel;Transport,TRA-2025-00136
+137_hotel_2023-06-24.pdf,hotel,Accommodation confirmation,Clovermere House Hotel,Noah Whitlock,2023-06-24,1,text PDF,Travel;Accommodation,HOT-2023-00137
+138_hotel_2023-11-23.pdf,hotel,Accommodation confirmation,Clovermere House Hotel,Daniel Fenwick,2023-11-23,2,text PDF,Travel;Accommodation,HOT-2023-00138
+139_hotel_2024-04-23.pdf,hotel,Accommodation confirmation,Clovermere House Hotel,Avery Ellison,2024-04-23,1,text PDF,Travel;Accommodation,HOT-2024-00139
+140_hotel_2024-09-22.pdf,hotel,Accommodation confirmation,Clovermere House Hotel Ltd,Chloe Bellwood,2024-09-22,1,text PDF,Travel;Accommodation,HOT-2024-00140
+141_hotel_2025-02-21.pdf,hotel,Accommodation confirmation,Clovermere House Hotel Limited,Alex Rowan,2025-02-21,1,text PDF,Travel;Accommodation,HOT-2025-00141
+142_hotel_2025-07-23.pdf,hotel,Accommodation confirmation,Clovermere House Hotel,Eleanor Marsh,2025-07-23,2,text PDF,Travel;Accommodation,HOT-2025-00142
+143_hotel_2025-12-22.pdf,hotel,Accommodation confirmation,Clovermere House Hotel,Priya Alder,2025-12-22,1,image-only scan,Travel;Accommodation,HOT-2025-00143
+144_hotel_2026-05-23.pdf,hotel,Accommodation confirmation,CLOVERMERE HOUSE HOTEL,Isabel Thorn,2026-05-23,1,image-only degraded scan,Travel;Accommodation,HOT-2026-00144
+145_vehicle_2023-12-22.pdf,vehicle,Vehicle service report,Oakford Motor Workshop,Theo Finch,2023-12-22,1,text PDF,Vehicle;Maintenance,VEH-2023-00145
+146_vehicle_2024-05-22.pdf,vehicle,Vehicle service report,Oakford Motor Workshop,Grace Brookfield,2024-05-22,2,text PDF,Vehicle;Maintenance,VEH-2024-00146
+147_vehicle_2024-10-21.pdf,vehicle,Vehicle service report,Oakford Motor Workshop,Nora Oakley,2024-10-21,1,text PDF,Vehicle;Maintenance,VEH-2024-00147
+148_vehicle_2025-03-22.pdf,vehicle,Vehicle service report,Oakford Motor Workshop Ltd,Lucy Elms,2025-03-22,1,text PDF,Vehicle;Maintenance,VEH-2025-00148
+149_vehicle_2025-08-21.pdf,vehicle,Vehicle service report,Oakford Motor Workshop Limited,Maya Linden,2025-08-21,1,text PDF,Vehicle;Maintenance,VEH-2025-00149
+150_vehicle_2026-01-20.pdf,vehicle,Vehicle service report,Oakford Motor Workshop,Sophie Calder,2026-01-20,2,text PDF,Vehicle;Maintenance,VEH-2026-00150
+151_vehicle_2026-06-21.pdf,vehicle,Vehicle service report,Oakford Motor Workshop,Morgan Vale,2026-06-21,1,image-only scan,Vehicle;Maintenance,VEH-2026-00151
+152_vehicle_2026-11-20.pdf,vehicle,Vehicle service report,OAKFORD MOTOR WORKSHOP,Samir Fielding,2026-11-20,1,image-only degraded scan,Vehicle;Maintenance,VEH-2026-00152
+153_warranty_2024-06-20.pdf,warranty,Warranty registration confirmation,Hearthfern Appliances,Priya Alder,2024-06-20,1,text PDF,Warranty;Home;Shopping,WAR-2024-00153
+154_warranty_2024-11-19.pdf,warranty,Warranty registration confirmation,Hearthfern Appliances,Isabel Thorn,2024-11-19,2,text PDF,Warranty;Home;Shopping,WAR-2024-00154
+155_warranty_2025-04-20.pdf,warranty,Warranty registration confirmation,Hearthfern Appliances,Jamie Mercer,2025-04-20,1,text PDF,Warranty;Home;Shopping,WAR-2025-00155
+156_warranty_2025-09-19.pdf,warranty,Warranty registration confirmation,Hearthfern Appliances Ltd,Amelia Hartwell,2025-09-19,1,text PDF,Warranty;Home;Shopping,WAR-2025-00156
+157_warranty_2026-02-18.pdf,warranty,Warranty registration confirmation,Hearthfern Appliances Limited,Hannah Wren,2026-02-18,1,text PDF,Warranty;Home;Shopping,WAR-2026-00157
+158_warranty_2026-07-20.pdf,warranty,Warranty registration confirmation,Hearthfern Appliances,Lucas Penn,2026-07-20,2,text PDF,Warranty;Home;Shopping,WAR-2026-00158
+159_warranty_2026-12-19.pdf,warranty,Warranty registration confirmation,Hearthfern Appliances,Liam Kestrel,2026-12-19,1,image-only scan,Warranty;Home;Shopping,WAR-2026-00159
+160_warranty_2023-05-23.pdf,warranty,Warranty registration confirmation,HEARTHFERN APPLIANCES,Jordan Reedwell,2023-05-23,1,image-only degraded scan,Warranty;Home;Shopping,WAR-2023-00160
+161_subscription_2024-12-18.pdf,subscription,Subscription renewal notice,Cloudberry Digital Services,Morgan Vale,2024-12-18,1,text PDF,Subscriptions;Finance,SUB-2024-00161
+162_subscription_2025-05-19.pdf,subscription,Subscription renewal notice,Cloudberry Digital Services,Samir Fielding,2025-05-19,2,text PDF,Subscriptions;Finance,SUB-2025-00162
+163_subscription_2025-10-18.pdf,subscription,Subscription renewal notice,Cloudberry Digital Services,Riley Alderley,2025-10-18,1,text PDF,Subscriptions;Finance,SUB-2025-00163
+164_subscription_2026-03-19.pdf,subscription,Subscription renewal notice,Cloudberry Digital Services Ltd,Noah Whitlock,2026-03-19,1,text PDF,Subscriptions;Finance,SUB-2026-00164
+165_subscription_2026-08-18.pdf,subscription,Subscription renewal notice,Cloudberry Digital Services Limited,Daniel Fenwick,2026-08-18,1,text PDF,Subscriptions;Finance,SUB-2026-00165
+166_subscription_2023-01-20.pdf,subscription,Subscription renewal notice,Cloudberry Digital Service,Avery Ellison,2023-01-20,2,text PDF,Subscriptions;Finance,SUB-2023-00166
+167_subscription_2023-06-21.pdf,subscription,Subscription renewal notice,Cloudberry Digital Services,Chloe Bellwood,2023-06-21,1,image-only scan,Subscriptions;Finance,SUB-2023-00167
+168_subscription_2023-11-20.pdf,subscription,Subscription renewal notice,CLOUDBERRY DIGITAL SERVICES,Alex Rowan,2023-11-20,1,image-only degraded scan,Subscriptions;Finance,SUB-2023-00168
+169_delivery_2025-06-17.pdf,delivery,Dispatch and packing note,Copperfern Market,Liam Kestrel,2025-06-17,1,text PDF,Shopping;Delivery,DEL-2025-00169
+170_delivery_2025-11-16.pdf,delivery,Dispatch and packing note,Copperfern Market,Jordan Reedwell,2025-11-16,2,text PDF,Shopping;Delivery,DEL-2025-00170
+171_delivery_2026-04-17.pdf,delivery,Dispatch and packing note,Copperfern Market,Oliver Ashcombe,2026-04-17,1,text PDF,Shopping;Delivery,DEL-2026-00171
+172_delivery_2026-09-16.pdf,delivery,Dispatch and packing note,Copperfern Market Ltd,Theo Finch,2026-09-16,1,text PDF,Shopping;Delivery,DEL-2026-00172
+173_delivery_2023-02-18.pdf,delivery,Dispatch and packing note,Copperfern Market Limited,Grace Brookfield,2023-02-18,1,text PDF,Shopping;Delivery,DEL-2023-00173
+174_delivery_2023-07-20.pdf,delivery,Dispatch and packing note,Copperfern Market,Nora Oakley,2023-07-20,2,text PDF,Shopping;Delivery,DEL-2023-00174
+175_delivery_2023-12-19.pdf,delivery,Dispatch and packing note,Copperfern Market,Lucy Elms,2023-12-19,1,image-only scan,Shopping;Delivery,DEL-2023-00175
+176_delivery_2024-05-19.pdf,delivery,Dispatch and packing note,COPPERFERN MARKET,Maya Linden,2024-05-19,1,image-only degraded scan,Shopping;Delivery,DEL-2024-00176
+177_membership_2025-12-15.pdf,membership,Membership confirmation,Willowbrook Community Club,Chloe Bellwood,2025-12-15,1,text PDF,Membership;Leisure,MEM-2025-00177
+178_membership_2026-05-16.pdf,membership,Membership confirmation,Willowbrook Community Club,Alex Rowan,2026-05-16,2,text PDF,Membership;Leisure,MEM-2026-00178
+179_membership_2026-10-15.pdf,membership,Membership confirmation,Willowbrook Community Club,Eleanor Marsh,2026-10-15,1,text PDF,Membership;Leisure,MEM-2026-00179
+180_membership_2023-03-19.pdf,membership,Membership confirmation,Willowbrook Community Club Ltd,Priya Alder,2023-03-19,1,text PDF,Membership;Leisure,MEM-2023-00180
+181_membership_2023-08-18.pdf,membership,Membership confirmation,Willowbrook Community Club Limited,Isabel Thorn,2023-08-18,1,text PDF,Membership;Leisure,MEM-2023-00181
+182_membership_2024-01-17.pdf,membership,Membership confirmation,Willowbrook Community Club,Jamie Mercer,2024-01-17,2,text PDF,Membership;Leisure,MEM-2024-00182
+183_membership_2024-06-17.pdf,membership,Membership confirmation,Willowbrook Community Club,Amelia Hartwell,2024-06-17,1,image-only scan,Membership;Leisure,MEM-2024-00183
+184_membership_2024-11-16.pdf,membership,Membership confirmation,WILLOWBROOK COMMUNITY CLUB,Hannah Wren,2024-11-16,1,image-only degraded scan,Membership;Leisure,MEM-2024-00184
+185_meeting_2026-06-14.pdf,meeting,Meeting minutes,Lindenvale Residents Association,Lucy Elms,2026-06-14,1,text PDF,Community;Meeting;Notes,MEE-2026-00185
+186_meeting_2026-11-13.pdf,meeting,Meeting minutes,Lindenvale Residents Association,Maya Linden,2026-11-13,2,text PDF,Community;Meeting;Notes,MEE-2026-00186
+187_meeting_2023-04-17.pdf,meeting,Meeting minutes,Lindenvale Residents Association,Sophie Calder,2023-04-17,1,text PDF,Community;Meeting;Notes,MEE-2023-00187
+188_meeting_2023-09-16.pdf,meeting,Meeting minutes,Lindenvale Residents Association Ltd,Morgan Vale,2023-09-16,1,text PDF,Community;Meeting;Notes,MEE-2023-00188
+189_meeting_2024-02-15.pdf,meeting,Meeting minutes,Lindenvale Residents Association Limited,Samir Fielding,2024-02-15,1,text PDF,Community;Meeting;Notes,MEE-2024-00189
+190_meeting_2024-07-16.pdf,meeting,Meeting minutes,Lindenvale Residents Association,Riley Alderley,2024-07-16,2,text PDF,Community;Meeting;Notes,MEE-2024-00190
+191_meeting_2024-12-15.pdf,meeting,Meeting minutes,Lindenvale Residents Association,Noah Whitlock,2024-12-15,1,image-only scan,Community;Meeting;Notes,MEE-2024-00191
+192_meeting_2025-05-16.pdf,meeting,Meeting minutes,LINDENVALE RESIDENTS ASSOCIATION,Daniel Fenwick,2025-05-16,1,image-only degraded scan,Community;Meeting;Notes,MEE-2025-00192
+193_quotation_2026-12-12.pdf,quotation,Quotation for proposed work,Alderwick Home Services,Amelia Hartwell,2026-12-12,1,text PDF,Home;Finance;Quotes,QUO-2026-00193
+194_quotation_2023-05-16.pdf,quotation,Quotation for proposed work,Alderwick Home Services,Hannah Wren,2023-05-16,2,text PDF,Home;Finance;Quotes,QUO-2023-00194
+195_quotation_2023-10-15.pdf,quotation,Quotation for proposed work,Alderwick Home Services,Lucas Penn,2023-10-15,1,text PDF,Home;Finance;Quotes,QUO-2023-00195
+196_quotation_2024-03-15.pdf,quotation,Quotation for proposed work,Alderwick Home Services Ltd,Liam Kestrel,2024-03-15,1,text PDF,Home;Finance;Quotes,QUO-2024-00196
+197_quotation_2024-08-14.pdf,quotation,Quotation for proposed work,Alderwick Home Services Limited,Jordan Reedwell,2024-08-14,1,text PDF,Home;Finance;Quotes,QUO-2024-00197
+198_quotation_2025-01-13.pdf,quotation,Quotation for proposed work,Alderwick Home Service,Oliver Ashcombe,2025-01-13,2,text PDF,Home;Finance;Quotes,QUO-2025-00198
+199_quotation_2025-06-14.pdf,quotation,Quotation for proposed work,Alderwick Home Services,Theo Finch,2025-06-14,1,image-only scan,Home;Finance;Quotes,QUO-2025-00199
+200_quotation_2025-11-13.pdf,quotation,Quotation for proposed work,ALDERWICK HOME SERVICES,Grace Brookfield,2025-11-13,1,image-only degraded scan,Home;Finance;Quotes,QUO-2025-00200

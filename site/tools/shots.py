@@ -8,9 +8,22 @@ from PIL import Image
 WEB = "http://127.0.0.1:" + os.environ["WEB"]
 ROOT = os.environ["ROOT"]
 OUT = os.path.join(ROOT, "site/assets/screens")
-SAMPLES = os.path.join(ROOT, "docs/assets/samples/Stapel_01/K%03d.pdf")
-UPLOAD = (1, 3, 4, 6, 10, 11, 13, 14, 16, 17, 18, 20, 24, 26, 29, 30, 31, 32, 33, 36, 38)
-LEAVE_IN_INBOX = ("K001.pdf", "K016.pdf", "K029.pdf", "K006.pdf", "K033.pdf")
+CORPUS = os.path.join(ROOT, "docs/assets/samples/English_A4_200")
+UPLOAD = (
+    "001_invoice_2023-01-14.pdf", "004_invoice_2024-04-14.pdf",
+    "009_receipt_2023-07-14.pdf", "017_utility_2024-01-11.pdf",
+    "025_water_2024-07-10.pdf", "033_bank_statement_2025-01-07.pdf",
+    "041_insurance_2025-07-07.pdf", "049_medical_2026-01-04.pdf",
+    "057_dental_2026-07-04.pdf", "065_prescription_2023-01-04.pdf",
+    "073_employment_2023-07-04.pdf", "081_payslip_2024-01-01.pdf",
+    "089_tax_2024-06-30.pdf", "097_tenancy_2024-12-28.pdf",
+    "105_rent_2025-06-27.pdf", "113_council_2025-12-25.pdf",
+)
+LEAVE_IN_INBOX = {
+    "001_invoice_2023-01-14.pdf", "017_utility_2024-01-11.pdf",
+    "033_bank_statement_2025-01-07.pdf", "041_insurance_2025-07-07.pdf",
+    "049_medical_2026-01-04.pdf",
+}
 HIDE_PWA = "document.querySelectorAll('[data-pwa-install]').forEach(e => e.remove())"
 DESKTOP = {"width": 1440, "height": 900}
 MOBILE = {"width": 390, "height": 844}
@@ -33,7 +46,7 @@ def job_links(page):
     page.goto(WEB + "/inbox")
     links = {}
     for a in page.query_selector_all("main a[href^='jobs/']"):
-        m = re.match(r"K\d+\.pdf", a.inner_text())
+        m = re.search(r"\d{3}_[A-Za-z_0-9-]+\.pdf", a.inner_text())
         if m:
             links[m.group()] = a.get_attribute("href")
     return links
@@ -46,9 +59,9 @@ def seed():
         sign_in(page)
         if not job_links(page):
             page.goto(WEB + "/")
-            page.set_input_files("input[type=file]", [SAMPLES % n for n in UPLOAD])
+            page.set_input_files("input[type=file]", [os.path.join(CORPUS, name) for name in UPLOAD])
             page.click("text=Add to inbox")
-            page.locator("span.font-semibold", has_text="K038.pdf").wait_for(timeout=180_000)  # result list = uploads done
+            page.locator("span.font-semibold", has_text="113_council").wait_for(timeout=180_000)
             for _ in range(120):  # wait for OCR + mock analysis of every upload
                 time.sleep(2)
                 job_links(page)
@@ -60,6 +73,7 @@ def seed():
             page.goto(WEB + "/" + href)
             page.wait_for_load_state("networkidle")
             time.sleep(2)  # let the Blazor circuit connect before clicking
+            page.locator("button:has-text('Accept & next'):not([disabled])").wait_for(timeout=60_000)
             page.click("button:has-text('Accept & next')")
             page.wait_for_function("n => !document.querySelector('h1')?.innerText.includes(n)", arg=name, timeout=30_000)
         b.close()
@@ -110,9 +124,9 @@ def shoot():
                 page.goto(WEB + "/inbox")
                 settle(page)
                 save(page, "inbox")
-                open_review(page, "K016.pdf")
+                open_review(page, "041_insurance_2025-07-07.pdf")
                 save(page, "review")
-                search(page, "Abrechnung")
+                search(page, "invoice")
                 save(page, "research-results")
                 page.click("main a[href^='archive/'] >> nth=0")
                 settle(page, 3)
@@ -121,9 +135,9 @@ def shoot():
                 settle(page)
                 save(page, "settings-tags")
             else:
-                open_review(page, "K016.pdf")
+                open_review(page, "041_insurance_2025-07-07.pdf")
                 save(page, "mobile-review")
-                search(page, "Abrechnung")
+                search(page, "invoice")
                 save(page, "mobile-research")
             ctx.close()
         b.close()

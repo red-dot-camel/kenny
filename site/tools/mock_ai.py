@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """Tiny OpenAI-compatible mock for Kenny screenshots (synthetic data only, no network).
 
-Usage: mock_ai.py PORT SOLLWERTE_CSV [LOG_FILE]
+Usage: mock_ai.py PORT MANIFEST_CSV [LOG_FILE]
 Serves POST /v1/chat/completions. Metadata, tagging and research requests are answered from
-docs/assets/samples/Sollwerte.csv, matched by sender and reference found in the OCR text.
+the English A4 synthetic document manifest.
 """
 import csv, json, re, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT, CSV = int(sys.argv[1]), sys.argv[2]
 LOG = sys.argv[3] if len(sys.argv) > 3 else None
-ROWS = list(csv.DictReader(open(CSV, encoding="utf-8-sig"), delimiter=";"))
-TYPES = {"Rechnung": "Rechnung", "Kassenbon": "Kassenbeleg", "Kontoauszug": "Kontoauszug", "Angebot": "Anschreiben"}
+ROWS = list(csv.DictReader(open(CSV, encoding="utf-8-sig")))
 
 
 def norm(s):
@@ -22,61 +21,67 @@ def find_row(ocr):
     flat = norm(ocr)
     best, score = None, 0
     for r in ROWS:
-        s = (2 if r["Absender"] and r["Absender"] in flat else 0) + (3 if r["Referenz"] and r["Referenz"] in flat else 0)
+        s = (2 if r["expected_correspondent"] and r["expected_correspondent"].lower() in flat.lower() else 0)
+        s += (3 if r["reference"] and r["reference"].lower() in flat.lower() else 0)
         if s > score:
             best, score = r, s
     return best
 
 
 def doc_type(row):
-    t = row["Dokumenttyp"]
-    if t in TYPES:
-        return TYPES[t]
-    return "Abrechnung" if t.endswith("abrechnung") else "Anschreiben"
-
-
-def iso(d):
-    day, mon, year = d.split(".")
-    return f"{year}-{mon}-{day}"
+    category = row["category"]
+    return {
+        "invoice": "Rechnung",
+        "receipt": "Kassenbeleg",
+        "utility": "Abrechnung",
+        "water": "Abrechnung",
+        "bank_statement": "Kontoauszug",
+        "insurance": "Versicherungspolice",
+        "medical": "Sonstiges",
+        "dental": "Sonstiges",
+        "prescription": "Sonstiges",
+        "tax": "Steuerbescheid",
+        "employment": "Anschreiben",
+        "payslip": "Bestandsmitteilung",
+    }.get(category, "Anschreiben")
 
 
 def metadata(ocr):
     r = find_row(ocr)
     if not r:
-        return {"titel": "Schreiben", "datum": "", "datumsbeleg": "", "korrespondent": "", "partnerbeleg": "", "typ": "Sonstiges",
-                "typbeleg": "", "tags": [], "felder": [], "kurz": "Der Inhalt ist nicht eindeutig lesbar.",
+        return {"titel": "Document", "datum": "", "datumsbeleg": "", "korrespondent": "", "partnerbeleg": "", "typ": "Other",
+                "typbeleg": "", "tags": [], "felder": [], "kurz": "The document text is not clearly readable.",
                 "unsicher": "", "nicht_vorhanden": ["datum", "korrespondent", "typ"], "entscheidung": ""}
     flat = norm(ocr)
-    kind = r["Dokumenttyp"]
-    typebeleg = kind if kind in flat else r["Absender"]
-    topic = r["Suchbegriff"] or kind
+    kind = r["expected_title"]
+    sender = r["expected_correspondent"]
+    date = r["document_date"]
+    reference = r["reference"]
+    typebeleg = kind if kind.lower() in flat.lower() else sender
     fields = []
-    if r["Referenz"] and r["Referenz"] in flat:
-        fields.append({"name": "Rechnungsnummer", "wert": r["Referenz"], "beleg": r["Referenz"]})
-    if r["Betrag in EUR"] and r["Betrag in EUR"] in flat:
-        fields.append({"name": "Rechnungsbetrag", "wert": "EUR " + r["Betrag in EUR"], "beleg": r["Betrag in EUR"]})
-    amount = f" Betrag: {r['Betrag in EUR']} EUR." if r["Betrag in EUR"] else ""
+    if reference and reference.lower() in flat.lower():
+        fields.append({"name": "Reference", "wert": reference, "beleg": reference})
     return {
-        "titel": f"{r['Absender']} – {kind} {topic}".replace(f"{kind} {kind}", kind),
-        "datum": iso(r["Datum"]), "datumsbeleg": r["Datum"] if r["Datum"] in flat else "",
-        "korrespondent": r["Absender"], "partnerbeleg": r["Absender"] if r["Absender"] in flat else "",
-        "typ": doc_type(r), "typbeleg": typebeleg if typebeleg in flat else "",
-        "tags": [], "felder": [f for f in fields if f["beleg"] in flat],
-        "kurz": f"{kind} von {r['Absender']} vom {r['Datum']} zum Thema {topic}.{amount}",
+        "titel": kind,
+        "datum": date, "datumsbeleg": date if date in flat else "",
+        "korrespondent": sender, "partnerbeleg": sender if sender.lower() in flat.lower() else "",
+        "typ": doc_type(r), "typbeleg": typebeleg if typebeleg.lower() in flat.lower() else "",
+        "tags": [{"name": tag.strip(), "beleg": sender} for tag in r["suggested_tags"].split(";") if tag.strip()],
+        "felder": [f for f in fields if f["beleg"].lower() in flat.lower()],
+        "kurz": f"{kind} from {sender}, dated {date}.",
         "unsicher": "", "nicht_vorhanden": [], "entscheidung": "",
     }
 
 
-TAG_RULES = {  # tag name -> document types / sender words that make it apply
-    "Energy & utilities": ("Stromabrechnung", "Wasserabrechnung", "Wärmeabrechnung"),
-    "Insurance": ("Beitragsmitteilung", "Versicherung"),
-    "Bank & investments": ("Kontoauszug",),
-    "Purchases & warranties": ("Kassenbon", "Rechnung", "Angebot"),
-    "Repairs & maintenance": ("Handwerkerankündigung", "Radwerk"),
-    "Family & children": ("Elternbrief",),
-    "Travel": ("Buchungsbestätigung",),
-    "Home": ("Übergabeprotokoll", "Hausverwaltung"),
-    "Subscriptions & memberships": ("Kursanmeldung",),
+TAG_RULES = {  # tag name -> document categories / sender words that make it apply
+    "Energy": ("utility", "water"),
+    "Insurance": ("insurance",),
+    "Bank": ("bank_statement",),
+    "Finance": ("invoice", "receipt", "payslip", "tax"),
+    "Healthcare": ("medical", "dental", "prescription"),
+    "Home": ("tenancy", "rent", "council"),
+    "Work": ("employment", "payslip"),
+    "Subscriptions": ("membership",),
 }
 
 
@@ -90,9 +95,13 @@ def tagging(system, ocr):
         verdict, tag, quote, grund = "nein", "", "", "Kein Hinweis im Text."
         if r:
             words = TAG_RULES.get(name, ())
-            hit = next((w for w in (r["Dokumenttyp"], r["Absender"]) if w in flat and any(x in w for x in words)), None)
+            hit = r["category"] in words or any(
+                w.lower() in flat.lower()
+                for w in (r["expected_correspondent"],)
+                if w
+            ) and name in r["suggested_tags"]
             if hit:
-                verdict, tag, quote, grund = "ja", name, hit, "Das Dokument passt zur Regel des Tags."
+                verdict, tag, quote, grund = "ja", name, r["expected_correspondent"], "Das Dokument passt zur Regel des Tags."
         out.append({"name": name, "tag": tag, "urteil": verdict, "grund": grund, "beleg": quote})
     return {"tags": out}
 
