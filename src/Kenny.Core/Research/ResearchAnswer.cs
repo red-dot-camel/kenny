@@ -5,4 +5,6 @@ public sealed record ResearchAnswer(
     ResearchAnswerStatus Status,
     IReadOnlyList<ResearchClaim> Claims,
     ResearchArithmeticResult? Arithmetic,
-    string? Explanation);
+    string? Explanation,
+    int SearchedPages = 0,
+    int UsedPages = 0);

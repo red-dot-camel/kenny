@@ -35,7 +35,7 @@ public sealed class LocalizationTests
         var home = await signIn.Content.ReadAsStringAsync(Ct);
 
         Assert.Contains("<html lang=\"de\">", home, StringComparison.Ordinal);
-        Assert.Contains("Wie kann Kenny helfen?", home, StringComparison.Ordinal);
+        Assert.Contains("Frag etwas zu deinem Archiv", home, StringComparison.Ordinal);
         Assert.Contains("Abmelden", home, StringComparison.Ordinal);
     }
 
@@ -55,7 +55,7 @@ public sealed class LocalizationTests
         using var client = app.CreateClient();
 
         using var signIn = await SignInAsync(client, "erika", "lange-passphrase-1");
-        var home = WebUtility.HtmlDecode(await signIn.Content.ReadAsStringAsync(Ct));
+        var home = WebUtility.HtmlDecode(await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct));
 
         Assert.Contains("Auflagefläche – Seite für Seite", home, StringComparison.Ordinal);
         Assert.Contains("Einzug – einseitig", home, StringComparison.Ordinal);
@@ -89,7 +89,7 @@ public sealed class LocalizationTests
         using var signedIn = await SignInAsync(client, "erika", "lange-passphrase-1");
 
         await accounts.SetLanguageAsync(account.Account!.Id, UiLanguage.German, Ct);
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
 
         Assert.Contains("<html lang=\"de\">", home, StringComparison.Ordinal);
         Assert.Contains("Wie kann Kenny helfen?", home, StringComparison.Ordinal);

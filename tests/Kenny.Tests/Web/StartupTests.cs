@@ -81,7 +81,7 @@ public sealed class StartupTests
         await using var app = new KennyWebFactory(Prototype);
         using var client = app.CreateClient();
         var ct = TestContext.Current.CancellationToken;
-        var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), ct);
+        var html = await client.GetStringAsync(new Uri("/home", UriKind.Relative), ct);
         var document = await new HtmlParser().ParseDocumentAsync(html, ct);
         var scan = Assert.Single(document.QuerySelectorAll("section[aria-labelledby='scan-paper']"));
 
@@ -103,7 +103,7 @@ public sealed class StartupTests
         await using var app = new KennyWebFactory(settings, scanner);
         using var client = app.CreateClient();
 
-        var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+        var html = await client.GetStringAsync(new Uri("/home", UriKind.Relative), TestContext.Current.CancellationToken);
 
         Assert.Contains("How can Kenny help?", html, StringComparison.Ordinal);
         Assert.DoesNotContain("What shall we fetch today?", html, StringComparison.Ordinal);
@@ -167,7 +167,7 @@ public sealed class StartupTests
                 .ConfigurePrimaryHttpMessageHandler(() => new DelayedScannerHandler(scanner.Server.CreateHandler(), started, release))));
         using var client = delayed.CreateClient();
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/", UriKind.Relative));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/home", UriKind.Relative));
         if (enhancedNavigation)
             request.Headers.Add("blazor-enhanced-nav", "allow");
         var responseTask = client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -200,7 +200,7 @@ public sealed class StartupTests
         await using var app = new KennyWebFactory(settings);
         using var client = app.CreateClient();
 
-        var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+        var html = await client.GetStringAsync(new Uri("/home", UriKind.Relative), TestContext.Current.CancellationToken);
 
         Assert.Contains("Scanner not reachable.", html, StringComparison.Ordinal);
         Assert.Contains("Can't reach the scanner", WebUtility.HtmlDecode(html), StringComparison.Ordinal);
@@ -222,7 +222,7 @@ public sealed class StartupTests
         await using var app = new KennyWebFactory(settings, scanner);
         using var client = app.CreateClient();
 
-        var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+        var html = await client.GetStringAsync(new Uri("/home", UriKind.Relative), TestContext.Current.CancellationToken);
 
         var quickAction = html.IndexOf("Scan from glass", StringComparison.Ordinal);
         var options = html.IndexOf("Scan options", StringComparison.Ordinal);
@@ -244,7 +244,7 @@ public sealed class StartupTests
         await using var app = new KennyWebFactory(settings, scanner);
         using var client = app.CreateClient();
 
-        var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+        var html = await client.GetStringAsync(new Uri("/home", UriKind.Relative), TestContext.Current.CancellationToken);
 
         Assert.Contains("Glass - page by page", html, StringComparison.Ordinal);
         Assert.Contains("Scan from glass", html, StringComparison.Ordinal);

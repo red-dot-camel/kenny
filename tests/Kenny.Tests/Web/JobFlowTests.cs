@@ -284,7 +284,7 @@ public sealed partial class JobFlowTests
         await using var app = new KennyWebFactory(Settings, scanner);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
         var token = AntiforgeryField().Match(home).Groups[1].Value;
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -313,7 +313,7 @@ public sealed partial class JobFlowTests
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var accounts = app.Services.GetRequiredService<AccountService>();
         Assert.True((await accounts.CreateAsync(TestUser.Username, null, "Synthetic account passphrase", true, null, Ct)).Succeeded);
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
         Assert.Contains("Choose a scanner and preset", home, StringComparison.Ordinal);
         var path = await PostScanAsync(client, home);
         await scanner.ReleasePageAsync(Ct);
@@ -335,7 +335,7 @@ public sealed partial class JobFlowTests
         Assert.InRange(image.Height, 1u, 320u);
 
         using var anotherBrowser = app.CreateClient();
-        var remembered = await anotherBrowser.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var remembered = await anotherBrowser.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
         var quickAction = remembered.IndexOf("Scan from feeder", StringComparison.Ordinal);
         var options = remembered.IndexOf("Scan options", StringComparison.Ordinal);
         Assert.True(quickAction >= 0 && options > quickAction);
@@ -534,7 +534,7 @@ public sealed partial class JobFlowTests
         await using var scanner = new FakeScannerFactory();
         await using var app = new KennyWebFactory(Settings, scanner);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = WebUtility.HtmlDecode(AntiforgeryField().Match(home).Groups[1].Value),
@@ -544,7 +544,7 @@ public sealed partial class JobFlowTests
 
         using var response = await client.PostAsync(new Uri("/jobs", UriKind.Relative), form, Ct);
 
-        Assert.Equal("/?problem=UnknownScanner", response.Headers.Location?.OriginalString);
+        Assert.Equal("/home?problem=UnknownScanner", response.Headers.Location?.OriginalString);
         var html = await client.GetStringAsync(response.Headers.Location, Ct);
         Assert.Contains("This scanner is no longer configured.", html, StringComparison.Ordinal);
     }

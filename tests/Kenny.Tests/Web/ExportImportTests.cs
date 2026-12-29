@@ -264,7 +264,7 @@ public sealed partial class ExportImportTests
         });
         using var response = await client.PostAsync(address, form, Ct);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        return (user, Token(await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct)));
+        return (user, Token(await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct)));
     }
 
     static string Token(string html) => WebUtility.HtmlDecode(AntiforgeryField().Match(html).Groups[1].Value);

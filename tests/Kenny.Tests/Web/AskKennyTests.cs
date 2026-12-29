@@ -19,6 +19,35 @@ public sealed class AskKennyTests
     static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Ask_is_the_default_page_and_keeps_Research_as_a_search_link()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        using var client = app.CreateClient();
+
+        var root = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var ask = await client.GetStringAsync(new Uri("/ask", UriKind.Relative), Ct);
+
+        Assert.Contains("Ask anything about your archive", root, StringComparison.Ordinal);
+        Assert.Contains("Search instead", root, StringComparison.Ordinal);
+        Assert.Contains("This conversation lives only in this tab.", root, StringComparison.Ordinal);
+        Assert.DoesNotContain("selected documents", root, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Ask anything about your archive", ask, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ask_falls_back_to_the_capture_home_when_AI_is_disabled()
+    {
+        var settings = new Dictionary<string, string?>(Settings) { ["Kenny:Ai:Provider"] = "None" };
+        await using var app = new KennyWebFactory(settings);
+        using var client = app.CreateClient();
+
+        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+
+        Assert.Contains("How can Kenny help?", home, StringComparison.Ordinal);
+        Assert.Contains("Choose PDFs", home, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Research_and_Ask_pages_keep_the_same_filter_and_selection_scope()
     {
         await using var app = new KennyWebFactory(Settings);

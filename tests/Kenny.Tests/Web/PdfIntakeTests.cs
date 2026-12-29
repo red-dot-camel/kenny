@@ -18,7 +18,7 @@ public sealed partial class PdfIntakeTests
         await using var app = new KennyWebFactory(new Dictionary<string, string?>());
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
 
         var form = Regex.Match(home, "<form id=\"pdf-intake\"[^>]*>").Groups[0].Value;
         var input = Regex.Match(home, "<input class=\"sr-only\" type=\"file\"[^>]*>").Groups[0].Value;
@@ -38,7 +38,7 @@ public sealed partial class PdfIntakeTests
         };
         await using var app = new KennyWebFactory(settings);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
         using var form = new MultipartFormDataContent();
         var antiforgery = WebUtility.HtmlDecode(AntiforgeryField().Match(home).Groups[1].Value);
         form.Add(new StringContent(antiforgery), "__RequestVerificationToken");

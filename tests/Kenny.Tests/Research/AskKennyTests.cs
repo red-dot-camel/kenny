@@ -56,7 +56,9 @@ public sealed class AskKennyTests
             SelectedIds = [document],
         };
         var caller = new SignedInUser(7, "tester", "Tester", false, "synthetic");
-        var first = await service.AskAsync(new(conversation, "What is approved?", workspace, []), caller, Ct);
+        var progress = new RecordingProgress();
+        var first = await service.AskAsync(
+            new(conversation, "What is approved?", workspace, []), caller, progress, Ct);
         var second = await service.AskAsync(
             new(conversation, "And what currency is it?", workspace,
                 [new("What is approved?", "The approved amount is cited.")]),
@@ -64,6 +66,11 @@ public sealed class AskKennyTests
 
         Assert.Equal(ResearchAnswerStatus.Answered, first.Status);
         Assert.Equal(ResearchAnswerStatus.Answered, second.Status);
+        Assert.Equal(1, first.SearchedPages);
+        Assert.Equal(1, first.UsedPages);
+        Assert.Equal(
+            [ResearchAnswerStage.Planning, ResearchAnswerStage.Searching, ResearchAnswerStage.Verifying],
+            progress.Stages);
         Assert.Equal(3, retriever.Requests.Count);
         Assert.All(retriever.Requests, request =>
         {
@@ -185,5 +192,12 @@ public sealed class AskKennyTests
         public void Dispose()
         {
         }
+    }
+
+    sealed class RecordingProgress : IProgress<ResearchAnswerStage>
+    {
+        public List<ResearchAnswerStage> Stages { get; } = [];
+
+        public void Report(ResearchAnswerStage value) => Stages.Add(value);
     }
 }

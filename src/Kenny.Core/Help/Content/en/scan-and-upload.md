@@ -6,7 +6,7 @@ order: 1
 summary: Add documents by scanning paper on a network scanner or by uploading PDF files.
 keywords: scanner, feeder, glass, duplex, pdf, add document, capture, eSCL, airscan
 related: processing-and-ocr, scanner-settings, troubleshooting
-pages: /
+pages: /home
 ---
 
 *Home* offers two ways to bring documents into Kenny. Both end in the *Inbox* for review.
