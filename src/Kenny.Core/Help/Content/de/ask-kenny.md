@@ -7,6 +7,8 @@ keywords: frage, antwort, chat, zitat, beleg, summe, durchschnitt, ki
 
 *Frag Kenny* beantwortet Fragen zu deinen Dokumenten. Jede Aussage einer Antwort verweist auf eine Dokumentseite, sodass du sie selbst nachprüfen kannst.
 
+Die Seite **Frag Kenny** in der oberen Leiste ist der schnellste Weg: Frage eingeben, Kenny durchsucht alles, was du im Archiv sehen darfst, und antwortet mit Quellenangaben.
+
 ## Wähle, was Kenny ansehen darf
 
 Frag Kenny nutzt dieselben Dokumente wie die *Recherche*: deine Auswahl oder, wenn nichts ausgewählt ist, die aktuelle Ergebnisseite. Der Umfang steht oben. Mit *Zurück zu den Ergebnissen* änderst du ihn; Suche und Auswahl bleiben erhalten.

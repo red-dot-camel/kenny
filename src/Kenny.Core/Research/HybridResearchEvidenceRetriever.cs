@@ -10,6 +10,7 @@ public sealed class HybridResearchEvidenceRetriever(DocumentSearch search, Docum
     const int MaxDocuments = 100;
     const int MaxPages = 100;
     const int MaxCharacters = 100_000;
+    const int ChunkLimit = 14;
 
     public async Task<ResearchEvidenceSet> RetrieveAsync(
         ResearchWorkspaceState workspace,
@@ -23,6 +24,8 @@ public sealed class HybridResearchEvidenceRetriever(DocumentSearch search, Docum
             return new([]);
         if (workspace.SelectedIds.Count > MaxDocuments)
             return new([], true);
+        if (workspace.SelectedIds.Count == 0)
+            return await PassagesAsync(workspace, question, caller, cancellationToken).ConfigureAwait(false);
 
         var visible = await search.SearchAsync(workspace.Filters with
         {
@@ -63,6 +66,15 @@ public sealed class HybridResearchEvidenceRetriever(DocumentSearch search, Docum
             }
         }
         return new(pages);
+    }
+
+    // Without a hand-picked selection the question is answered from the best passages of the whole visible scope.
+    async Task<ResearchEvidenceSet> PassagesAsync(
+        ResearchWorkspaceState workspace, string question, SignedInUser caller, CancellationToken cancellationToken)
+    {
+        var hits = await search.SearchChunksAsync(
+            workspace.Filters with { Text = question, Offset = 0 }, caller, ChunkLimit, cancellationToken).ConfigureAwait(false);
+        return new(hits.Select(h => new ResearchEvidence(h.DocumentId, h.PageId, h.PageNumber, h.Title, h.DocumentDate, h.Text)).ToList());
     }
 
     static string? PreferredText(DocumentDetails.Page page) =>

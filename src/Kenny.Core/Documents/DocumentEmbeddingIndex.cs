@@ -44,15 +44,19 @@ public sealed partial class DocumentEmbeddingIndex(
     public Task<IReadOnlyList<Guid>> PendingAsync(int limit, CancellationToken cancellationToken) =>
         PendingAsync(limit, [], null, cancellationToken);
 
-    internal async Task<IReadOnlyList<Guid>> PendingAsync(
-        int limit, Guid[] deferred, Guid? after, CancellationToken cancellationToken)
+    /// <summary>How many documents outside the trash are fully indexed for the current model, and how many there are.</summary>
+    public async Task<(int Indexed, int Total)> ProgressAsync(CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         if (!embeddings.Enabled)
-            return [];
-        var model = embeddings.Model;
+            return (0, 0);
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var pending = db.Documents.AsNoTracking()
+        var total = await db.Documents.CountAsync(d => d.TrashedAt == null, cancellationToken).ConfigureAwait(false);
+        var pending = await Pending(db, embeddings.Model).CountAsync(cancellationToken).ConfigureAwait(false);
+        return (total - pending, total);
+    }
+
+    static IQueryable<Document> Pending(KennyDb db, string model) =>
+        db.Documents.AsNoTracking()
             .Where(d => d.TrashedAt == null
                 && (!db.DocumentEmbeddings.Any(e => e.DocumentId == d.Id && e.Model == model
                         && e.PageId == null && e.DocumentRevision == d.Revision)
@@ -61,6 +65,16 @@ public sealed partial class DocumentEmbeddingIndex(
                     || d.Pages.SelectMany(p => p.Texts).Any(t => t.Text.Trim(s_whitespace) != ""
                         && !db.DocumentChunks.Any(c => c.PageId == t.PageId && c.Engine == t.Engine
                             && c.Model == model && c.DocumentRevision == d.Revision))));
+
+    internal async Task<IReadOnlyList<Guid>> PendingAsync(
+        int limit, Guid[] deferred, Guid? after, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        if (!embeddings.Enabled)
+            return [];
+        var model = embeddings.Model;
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var pending = Pending(db, model);
         if (deferred.Length > 0)
             pending = pending.Where(d => !deferred.Contains(d.Id));
         if (after is Guid cursor)
