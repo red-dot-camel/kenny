@@ -1,9 +1,11 @@
 @page "/ask"
 @rendermode InteractiveServer
+@implements IAsyncDisposable
 @inject AskKenny Kenny
 @inject DocumentEmbeddingIndex Index
 @inject IOptions<KennyOptions> Options
 @inject NavigationManager Navigation
+@inject TimeProvider Time
 
 <PageTitle>@Text["AskKenny.Title"] – Kenny</PageTitle>
 
@@ -71,6 +73,8 @@
     Task<AuthenticationState>? Authentication { get; set; }
 
     readonly Guid _conversationId = Guid.NewGuid();
+    readonly CancellationTokenSource _closed = new();
+    Task? _following;
     Entry? _entry;
     string _question = "";
     bool _asking;
@@ -83,7 +87,49 @@
             Navigation.NavigateTo("research");
             return;
         }
-        _progress = await Index.ProgressAsync(CancellationToken.None);
+        _progress = await Index.ProgressAsync(_closed.Token);
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_following is null && _progress is not null)
+            _following = FollowProgressAsync();
+        return Task.CompletedTask;
+    }
+
+    async Task FollowProgressAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), Time, _closed.Token);
+                await InvokeAsync(async () =>
+                {
+                    var progress = await Index.ProgressAsync(_closed.Token);
+                    if (_progress != progress)
+                    {
+                        _progress = progress;
+                        StateHasChanged();
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            await DispatchExceptionAsync(exception);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _closed.CancelAsync();
+        if (_following is not null)
+            await _following;
+        _closed.Dispose();
     }
 
     async Task AskAsync()
