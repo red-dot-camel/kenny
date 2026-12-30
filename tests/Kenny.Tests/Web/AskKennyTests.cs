@@ -1,14 +1,23 @@
 using System.Net;
 using AngleSharp.Html.Parser;
+using Bunit;
 using Kenny.Core.Access;
+using Kenny.Core.Archive;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Research;
 using Kenny.Web;
+using Kenny.Web.Access;
+using Kenny.Web.Components.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Web;
 
@@ -106,6 +115,113 @@ public sealed class AskKennyTests
         Assert.Contains("1 selected documents", ask, StringComparison.Ordinal);
         Assert.Contains("Follow-up questions keep this same scope", ask, StringComparison.Ordinal);
         Assert.Contains("Back to results", ask, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/ask", "Preparing search passages: 0 of 1 documents indexed.")]
+    [InlineData("/research/ask", "1 selected documents")]
+    public async Task Ask_keeps_the_prerendered_form_and_context_when_it_becomes_interactive(string path, string notice)
+    {
+        var scoped = path == "/research/ask";
+        await using var app = new KennyWebFactory(Settings);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var documentId = await AddVisibleDocumentAsync(databases);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        await app.Services.GetRequiredService<ResearchWorkspaceService>().SaveAsync(new()
+        {
+            Filters = new() { Text = "receipt" },
+            SelectedIds = [documentId],
+        }, caller, Ct);
+
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        var store = new StateStore();
+        await using (var prerendering = AskContext(app, path, interactive: false))
+        {
+            var prerendered = prerendering.Render<AskKennyPage>(p => p.AddCascadingValue(authentication));
+            prerendered.WaitForAssertion(() => Assert.Contains(notice, prerendered.Markup, StringComparison.Ordinal));
+            await prerendering.Services.GetRequiredService<ComponentStatePersistenceManager>()
+                .PersistStateAsync(store, prerendering.Renderer);
+        }
+
+        // The archive changes before the circuit starts. Scoped Ask must recheck visibility before answering.
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+            await db.Documents.Where(d => d.Id == documentId).ExecuteDeleteAsync(Ct);
+
+        var allowRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gatedWorkspace = new ResearchWorkspaceService(
+            new GatedDatabaseFactory(databases, allowRefresh.Task),
+            app.Services.GetRequiredService<DocumentSearch>(),
+            app.Services.GetRequiredService<ArchiveBlobStore>(), TimeProvider.System);
+        await using var context = AskContext(app, path, interactive: true, gatedWorkspace);
+        await context.Services.GetRequiredService<ComponentStatePersistenceManager>().RestoreStateAsync(store);
+        var page = context.Render<AskKennyPage>(p => p.AddCascadingValue(authentication));
+        try
+        {
+            Assert.Contains("id=\"ask-question\"", page.Markup, StringComparison.Ordinal);
+            Assert.Contains(notice, page.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("Opening the research workspace", page.Markup, StringComparison.Ordinal);
+            if (scoped)
+            {
+                Assert.Contains("receipt", page.Markup, StringComparison.Ordinal);
+                page.Find("#ask-question").Input("Synthetic question");
+                Assert.True(page.Find("button[type=submit]").HasAttribute("disabled"));
+            }
+        }
+        finally
+        {
+            allowRefresh.SetResult();
+        }
+
+        if (scoped)
+        {
+            page.WaitForAssertion(() =>
+            {
+                Assert.Contains("Current filtered result page", page.Markup, StringComparison.Ordinal);
+                Assert.False(page.Find("button[type=submit]").HasAttribute("disabled"));
+            });
+        }
+    }
+
+    static BunitContext AskContext(KennyWebFactory app, string path, bool interactive, ResearchWorkspaceService? workspace = null)
+    {
+        var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(app.Services.GetRequiredService<AskKenny>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentEmbeddingIndexStatus>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<IOptionsMonitor<KennyOptions>>());
+        context.Services.AddSingleton(TimeProvider.System);
+        context.Services.AddSingleton(workspace ?? app.Services.GetRequiredService<ResearchWorkspaceService>());
+        var stateManager = new ComponentStatePersistenceManager(NullLogger<ComponentStatePersistenceManager>.Instance);
+        context.Services.AddSingleton(stateManager);
+        context.Services.AddSingleton(stateManager.State);
+        context.Services.AddSupplyValueFromPersistentComponentStateProvider();
+        context.SetRendererInfo(new RendererInfo(interactive ? "Server" : "Static", interactive));
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+        return context;
+    }
+
+    sealed class StateStore : IPersistentComponentStateStore
+    {
+        IDictionary<string, byte[]> _entries = new Dictionary<string, byte[]>();
+
+        public Task<IDictionary<string, byte[]>> GetPersistedStateAsync() => Task.FromResult(_entries);
+
+        public Task PersistStateAsync(IReadOnlyDictionary<string, byte[]> state)
+        {
+            _entries = new Dictionary<string, byte[]>(state);
+            return Task.CompletedTask;
+        }
+    }
+
+    sealed class GatedDatabaseFactory(IDbContextFactory<KennyDb> inner, Task ready) : IDbContextFactory<KennyDb>
+    {
+        public KennyDb CreateDbContext() => inner.CreateDbContext();
+
+        public async Task<KennyDb> CreateDbContextAsync(CancellationToken cancellationToken = default)
+        {
+            await ready.WaitAsync(cancellationToken);
+            return await inner.CreateDbContextAsync(cancellationToken);
+        }
     }
 
     static async Task<Guid> AddVisibleDocumentAsync(IDbContextFactory<KennyDb> databases)

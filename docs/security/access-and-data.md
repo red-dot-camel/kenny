@@ -52,6 +52,8 @@ discarded once read; a reconnected circuit searches again. Thumbnails stay `priv
 them would save little on a household network (#252) but leave private images in the browser cache
 after signing out. The prerendered inbox (job rows without history, except on
 *Filing history*) is handed over the same way, so the interactive badge, strip and list do not blank.
+Ask Kenny uses the same protected handoff for indexing status or the visible scope summary, not for
+selected document IDs or the conversation. The summary cannot authorize a question; the circuit reloads the workspace.
 
 ## Administration
 
