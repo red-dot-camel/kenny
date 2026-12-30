@@ -135,20 +135,52 @@ def tagging(system, ocr):
     return {"tags": out}
 
 
+STOPWORDS = {"which", "what", "wann", "welche", "welcher", "wieviel", "wie", "hoch", "bitte", "about", "does", "were", "have", "habe", "meine", "meinen", "meiner", "gezahlt", "paid", "much", "ist", "der", "die", "das", "bei", "mein", "the", "for", "from"}
+
+
+def keywords(text):
+    return [w for w in re.findall(r"[\wÄÖÜäöüß-]{5,}", text) if w.lower() not in STOPWORDS]
+
+
+def plan(user):
+    try:
+        question = json.loads(user).get("question", "")
+    except ValueError:
+        question = user
+    words = keywords(question)[:3]
+    return {"kind": "lookup", "queries": [{"text": " ".join(words) or question}]}
+
+
+def has(word, text):
+    return re.search(r"\b" + re.escape(word), text.lower()) is not None
+
+
 def research(user):
-    # Cite the first evidence page; quote its first sentence-like line.
+    # Cite the evidence lines that share the most words with the question.
     try:
         data = json.loads(user)
     except ValueError:
         return {"status": "insufficient", "claims": [], "calculation": None, "insufficientReason": "Kein Beleg."}
-    ev = data.get("evidence") or data.get("Evidence") or []
+    wanted = {w.lower() for w in keywords(data.get("question", ""))}
+    pages = []
+    for e in (data.get("evidence") or data.get("Evidence") or [])[:3]:
+        raw = (e.get("text") or e.get("Text") or "").splitlines()
+        # two neighbouring non-empty lines, so a sentence that wraps stays together; the quote is an exact substring
+        pages.append((e, [raw[i].lstrip() + "\n" + raw[i + 1].strip() for i in range(len(raw) - 1)
+                          if raw[i].strip() and raw[i + 1].strip()] + [x.strip() for x in raw if x.strip()]))
+    every = [line.lower() for _, lines in pages for line in lines]
+    # words that occur in few lines (such as "Jahresbeitrag") count more than the sender's name
+    weight = {w: 1 / max(1, sum(has(w, line) for line in every)) for w in wanted}
     claims = []
-    for e in ev[:3]:
-        text = e.get("text") or e.get("Text") or ""
-        line = next((norm(x) for x in text.splitlines() if len(norm(x)) > 25), None)
-        if line:
-            claims.append({"text": line[:160], "citations": [{"documentId": e.get("documentId"), "pageId": e.get("pageId"),
-                           "pageNumber": e.get("pageNumber", 1), "quote": line[:120]}]})
+    for e, lines in pages:
+        money = re.search(r"hoch|much|total|cost|premium|beitrag|betrag|price|preis", data.get("question", ""), re.I)
+        scored = sorted(lines, key=lambda x: -(sum(weight[w] for w in wanted if has(w, x))
+                                               + (2 if money and re.search(r"€|EUR|£|GBP", x) else 0)))
+        if scored and any(has(w, scored[0]) for w in wanted):
+            quote = scored[0]
+            claims.append({"text": norm(quote),
+                           "citations": [{"documentId": e.get("documentId"), "pageId": e.get("pageId"),
+                                          "pageNumber": e.get("pageNumber", 1), "quote": quote}]})
     if not claims:
         return {"status": "insufficient", "claims": [], "calculation": None, "insufficientReason": "Kein Beleg."}
     return {"status": "answered", "claims": claims, "calculation": None, "insufficientReason": ""}
@@ -168,7 +200,9 @@ class Handler(BaseHTTPRequestHandler):
             ocr = json.loads(user).get("OCR", "")
         except ValueError:
             ocr = user
-        if system.startswith("You answer questions"):
+        if system.startswith("You turn an archive question"):
+            reply, kind = plan(user), "plan"
+        elif system.startswith("You answer questions"):
             reply, kind = research(user), "research"
         elif "Kandidaten:" in system and "urteil" in system:
             reply, kind = tagging(system, ocr), "tagging"

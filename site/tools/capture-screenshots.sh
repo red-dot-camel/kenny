@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Reproducible marketing screenshots of the real Kenny web app, with synthetic data only.
 #
-# Usage:  [SHOTS_LANG=en|de] site/tools/capture-screenshots.sh [all|up|seed|shoot|down]     (default: all, English)
+# Usage:  [SHOTS_LANG=en|de] site/tools/capture-screenshots.sh [all|up|seed|shoot|ask|down]     (default: all, English)
 #   SHOTS_LANG=de uses the German UI and the German sample documents (docs/assets/samples/Stapel_0*) and writes
 #   site/assets/screens/de/. Run every step with the same SHOTS_LANG.
 #   up    throwaway pgvector Postgres container, mock AI (mock_ai.py), fake scanner, Kenny.Web, demo admin
 #   seed  upload synthetic PDFs from docs/assets/samples, accept most, leave a few in the inbox (shots.py seed)
 #   shoot capture WebP screenshots into site/assets/screens/ (shots.py shoot)
+#   ask   capture the Ask Kenny home with one answered question (ask.webp)
 #   down  stop every process and the container, delete the work folder
 #
 # Everything lives under $WORK (default /tmp/kenny-shots; export WORK=... to relocate): its own database
@@ -88,6 +89,7 @@ case "${1:-all}" in
   up) up ;;
   seed) py seed ;;
   shoot) py shoot ;;
+  ask) py ask ;;
   down) down ;;
   all) trap down EXIT; up; py seed; py shoot ;;
   *) sed -n 2,9p "$0"; exit 2 ;;
