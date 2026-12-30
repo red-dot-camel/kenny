@@ -678,6 +678,10 @@
   <data name="AskKenny.BrowserOnly" xml:space="preserve"><value>Dieses Gespräch bleibt nur in diesem Tab.</value></data>
   <data name="AskKenny.SearchInstead" xml:space="preserve"><value>Stattdessen suchen</value></data>
   <data name="AskKenny.Indexing" xml:space="preserve"><value>Suchausschnitte werden vorbereitet: {0} von {1} Dokumenten indiziert.</value></data>
+  <data name="AskKenny.IndexingDailyLimit" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist pausiert, weil das heutige KI-Ausgabenlimit erreicht ist. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
+  <data name="AskKenny.IndexingUnavailable" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist derzeit nicht verfügbar. KI-Anbieter und Zugangsdaten prüfen; die klassische Archivrecherche funktioniert weiterhin.</value></data>
+  <data name="AskKenny.IndexingDeferred" xml:space="preserve"><value>{0} Dokumente konnten noch nicht indiziert werden und werden automatisch erneut versucht. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
+  <data name="AskKenny.IndexingPaused" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist wegen Wartungsarbeiten vorübergehend pausiert. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
   <data name="AskKenny.CitationChip" xml:space="preserve"><value>Dokument {0} · Seite {1}</value></data>
   <data name="AskKenny.EvidenceFooter" xml:space="preserve"><value>{0} Seiten durchsucht · {1} verwendet.</value></data>
   <data name="AskKenny.Planning" xml:space="preserve"><value>Archivsuche wird geplant…</value></data>

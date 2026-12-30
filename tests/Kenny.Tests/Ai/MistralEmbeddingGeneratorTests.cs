@@ -3,6 +3,7 @@ using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
+using Kenny.Core.Maintenance;
 using Kenny.Core.Ocr;
 using Kenny.Tests.Data;
 using Kenny.Tests.Ocr;
@@ -108,9 +109,10 @@ public sealed class MistralEmbeddingGeneratorTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Missing_key_or_exhausted_budget_stops_the_sweep_after_one_attempt(bool exhausted)
+    [InlineData(false, DocumentEmbeddingIndexState.Unavailable)]
+    [InlineData(true, DocumentEmbeddingIndexState.DailyLimit)]
+    public async Task Missing_key_or_exhausted_budget_stops_the_sweep_after_one_attempt(
+        bool exhausted, DocumentEmbeddingIndexState expected)
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
         await using var db = database.CreateDbContext();
@@ -133,7 +135,10 @@ public sealed class MistralEmbeddingGeneratorTests : IDisposable
         var clock = TimeProvider.System;
         var tasks = new AiTaskEmbeddings(client, new Spending(database, budgetOptions, clock), options);
         var index = new DocumentEmbeddingIndex(database, tasks, clock);
-        var warmer = new DocumentEmbeddingWarmer(index, clock, new(), NullLogger<DocumentEmbeddingWarmer>.Instance);
+        var gate = new OperationGate();
+        var status = new DocumentEmbeddingIndexStatus(index, gate, clock);
+        var warmer = new DocumentEmbeddingWarmer(
+            index, clock, gate, NullLogger<DocumentEmbeddingWarmer>.Instance, status);
 
         Assert.Equal(0, await warmer.SweepAsync(Ct));
 
@@ -141,6 +146,48 @@ public sealed class MistralEmbeddingGeneratorTests : IDisposable
         Assert.Empty(_mistral.Server.LogEntries);
         Assert.Empty(await db.Costs.ToListAsync(Ct));
         Assert.Equal(2, (await index.PendingAsync(10, Ct)).Count);
+        Assert.Equal(expected, (await status.GetAsync(Ct)).State);
+    }
+
+    [Fact]
+    public async Task Status_distinguishes_deferred_documents_and_a_maintenance_pause()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = new Account
+        {
+            Username = "synthetic",
+            NormalizedUsername = "SYNTHETIC",
+            DisplayName = "Synthetic",
+            SecurityStamp = "test",
+        };
+        db.Add(owner);
+        await db.SaveChangesAsync(Ct);
+        var document = new Document
+        {
+            OwnerId = owner.Id,
+            Title = "Synthetic",
+            Source = "synthetic",
+            SourceItemId = "deferred",
+        };
+        db.Add(document);
+        await db.SaveChangesAsync(Ct);
+
+        using var client = Client(withKey: true, out var options);
+        var clock = new FixedTime(DateTimeOffset.UtcNow);
+        var tasks = new AiTaskEmbeddings(client, new Spending(database, options, clock), options);
+        var index = new DocumentEmbeddingIndex(database, tasks, clock);
+        var gate = new OperationGate();
+        var status = new DocumentEmbeddingIndexStatus(index, gate, clock);
+        status.Deferred(document.Id, clock.GetUtcNow().AddMinutes(5));
+
+        var deferred = await status.GetAsync(Ct);
+        Assert.Equal(DocumentEmbeddingIndexState.Deferred, deferred.State);
+        Assert.Equal(1, deferred.DeferredDocuments);
+
+        using var pause = await gate.PauseBackgroundAsync(TimeSpan.Zero, clock, Ct);
+        Assert.NotNull(pause);
+        Assert.Equal(DocumentEmbeddingIndexState.Paused, (await status.GetAsync(Ct)).State);
     }
 
     static AiTaskSource QuerySource => new(Source: "research", SourceItemId: "embedding-query", SourcePart: 1);

@@ -1,3 +1,4 @@
+using System.Net;
 using Kenny.Core.Access;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
@@ -6,6 +7,7 @@ using Kenny.Core.Research;
 using Kenny.Web;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Kenny.Tests.Web;
 
@@ -45,6 +47,27 @@ public sealed class AskKennyTests
 
         Assert.Contains("How can Kenny help?", home, StringComparison.Ordinal);
         Assert.Contains("Choose PDFs", home, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ask_explains_when_indexing_is_stopped_by_the_daily_limit()
+    {
+        var settings = new Dictionary<string, string?>(Settings) { ["Kenny:Ai:DailyLimitUsd"] = "0" };
+        await using var app = new KennyWebFactory(settings);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await AddVisibleDocumentAsync(databases);
+        using var client = app.CreateClient();
+        var warmer = app.Services.GetServices<IHostedService>().OfType<DocumentEmbeddingWarmer>().Single();
+        await warmer.SweepAsync(Ct);
+        Assert.Equal(
+            DocumentEmbeddingIndexState.DailyLimit,
+            (await app.Services.GetRequiredService<DocumentEmbeddingIndexStatus>().GetAsync(Ct)).State);
+
+        var page = WebUtility.HtmlDecode(await client.GetStringAsync(new Uri("/ask", UriKind.Relative), Ct));
+
+        Assert.Contains("today's AI spending limit is reached", page, StringComparison.Ordinal);
+        Assert.Contains("Classic archive search still works", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Preparing search passages", page, StringComparison.Ordinal);
     }
 
     [Fact]

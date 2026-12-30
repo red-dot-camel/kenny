@@ -321,7 +321,10 @@ it counted. Content is never stored in the task/cost record or logged.
 The Ask home at `/` and `/ask` is near-empty and searches the whole visible archive. It is the signed-in default when AI
 is enabled; without AI the app opens the capture page at `/home`. It refreshes the background indexing count while open,
 including after indexing completes and when new documents arrive. The count does not guarantee that the provider is
-available. Answers appear in a compact thread with page-citation chips, a phase indicator while planning, searching and
+available. Incomplete indexing reports an identified safe stop reason: daily AI budget, provider or credential
+unavailability, documents deferred after rejection, or maintenance pause. Every stopped-state message makes clear that
+classic archive search remains available. Unknown provider errors are not shown to users, only the category of failure.
+Answers appear in a compact thread with page-citation chips, a phase indicator while planning, searching and
 verifying, and a searched/used page footer. The thread and follow-ups remain in the current browser tab only. *Search
 instead* opens classic Research.
 
