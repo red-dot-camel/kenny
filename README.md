@@ -224,7 +224,7 @@ it does not replace the [NAS restore rehearsal](docs/operations/nas.md#restore-r
 | `tests/Kenny.Tests` | The .NET tests |
 | `tests/test_*.py` | Tests of the release promotion and development database scripts |
 | `deploy/` | Production Compose project with its environment example and optional Paperless network, the container's `kenny` command and health check, the development database (`deploy/dev/compose.yml`) and the image smoke test |
-| `.github/` | GitHub Actions workflows, Copilot guidance and the *Issue Scribe* and *Issue Fixer* agents |
+| `.github/` | GitHub Actions workflows and Copilot guidance |
 | `.devcontainer/` | VS Code development container with .NET, OCR tools, PostgreSQL and isolated named storage |
 | `docs/` | Documentation (above); `docs/context.example.json` is the format reference from the handover |
 | `examples/` | Synthetic examples |

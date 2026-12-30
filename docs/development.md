@@ -150,16 +150,6 @@ format check, *watch kenny* (hot reload without the debugger), *Start database* 
 
 The database tasks call `bash tools/dev-database.sh start|stop`. With the dev container's `Kenny__Database__Host=postgres` and `Kenny__Database__Port=5432`, start waits for its existing PostgreSQL service without recreating it; stop stops only PostgreSQL, preserving the development container and all volumes. On a workstation they start or stop `deploy/dev/compose.yml`; start requires the password file described under [Database](#database). See the [script checks](testing/verification.md#script-and-image-checks).
 
-### Filing issues with Issue Scribe
-
-To report a bug or a wish, choose **Issue Scribe** in the agent drop-down of the chat (Copilot CLI: `/agent`) and **Copilot Fusion** (High) in the model picker, then describe it and attach screenshots if useful. The agent drafts the issue and creates it on GitHub only after you confirm; it does not fix anything. It needs a signed-in `gh`. An agent file cannot select Copilot Fusion itself, so choose it each time it is not already selected. The agent's rules are in [issue-scribe.agent.md](../.github/agents/issue-scribe.agent.md).
-
-### Working on issues with Issue Fixer
-
-Choose **Issue Fixer** in the agent drop-down of the chat. It suggests an order for the open issues, lets you choose, plans them and asks for your approval. Each issue is then fixed in its own worktree and branch, one after the other unless the plan shows that two are independent. It asks again before it publishes each finished issue to `dev`.
-
-It plans, reviews and integrates on the strong model set in its file, so leave the model picker alone; the fix sessions it starts run on Copilot Fusion. That needs the Agents window or chat in VS Code with the Copilot harness, because only its nested sessions can run on Fusion; subagents cannot. It needs a signed-in `gh`. The agent's rules are in [issue-fixer.agent.md](../.github/agents/issue-fixer.agent.md).
-
 ## Development settings
 
 [Development defaults](../src/Kenny.Web/appsettings.Development.json) select the HP, `Compare` OCR
