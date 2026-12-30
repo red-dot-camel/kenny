@@ -2,7 +2,7 @@
 # Reproducible marketing screenshots of the real Kenny web app, with synthetic data only.
 #
 # Usage:  [SHOTS_LANG=en|de] site/tools/capture-screenshots.sh [all|up|seed|shoot|ask|down]     (default: all, English)
-#   SHOTS_LANG=de uses the German UI and the German sample documents (docs/assets/samples/Stapel_0*) and writes
+#   SHOTS_LANG=de uses the German UI and the German sample documents (docs/assets/samples/de) and writes
 #   site/assets/screens/de/. Run every step with the same SHOTS_LANG.
 #   up    throwaway pgvector Postgres container, mock AI (mock_ai.py), fake scanner, Kenny.Web, demo admin
 #   seed  upload synthetic PDFs from docs/assets/samples, accept most, leave a few in the inbox (shots.py seed)
@@ -25,8 +25,8 @@ VOLUME=kenny-shots-pg
 DEMO_USER=demo DEMO_PASS=demo-pass-1234
 SHOTS_LANG="${SHOTS_LANG:-en}"
 case "$SHOTS_LANG" in
-  en) MANIFEST="$ROOT/docs/assets/samples/English_A4_200/manifest.csv" ;;
-  de) MANIFEST="$ROOT/docs/assets/samples/Sollwerte.csv" ;;
+  en) MANIFEST="$ROOT/docs/assets/samples/en/manifest.csv" ;;
+  de) MANIFEST="$ROOT/docs/assets/samples/de/Sollwerte.csv" ;;
   *) echo "SHOTS_LANG must be en or de" >&2; exit 2 ;;
 esac
 

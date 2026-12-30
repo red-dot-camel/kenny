@@ -14,6 +14,10 @@
     <!-- Development data and machine settings hold private content; the Web SDK would publish them with the JSON files. -->
     <Content Remove="data/**" />
     <Content Update="appsettings.Local.json" CopyToPublishDirectory="Never" />
+    <!-- The sample documents of Settings → Development ship with the application, without their manifests. -->
+    <Content Include="..\..\docs\assets\samples\*\*.pdf;..\..\docs\assets\samples\*\catalog.json"
+             Link="samples\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="AddBuildInformation" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="InitializeSourceControlInformation">

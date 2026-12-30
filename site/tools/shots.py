@@ -11,19 +11,19 @@ OUT = os.path.join(ROOT, "site/assets/screens")
 SHOTS_LANG = os.environ.get("SHOTS_LANG", "en")
 if SHOTS_LANG == "de":
     OUT = os.path.join(OUT, "de")
-    CORPUS = os.path.join(ROOT, "docs/assets/samples")
+    CORPUS = os.path.join(ROOT, "docs/assets/samples/de")
     UPLOAD = (
-        "Stapel_01/K001.pdf", "Stapel_01/K006.pdf", "Stapel_01/K016.pdf", "Stapel_01/K017.pdf",
-        "Stapel_01/K022.pdf", "Stapel_01/K024.pdf", "Stapel_01/K032.pdf", "Stapel_01/K040.pdf",
-        "Stapel_01/K044.pdf", "Stapel_01/K057.pdf", "Stapel_02/K066.pdf", "Stapel_02/K070.pdf",
-        "Stapel_02/K092.pdf", "Stapel_03/K118.pdf", "Stapel_03/K141.pdf", "Stapel_04/K195.pdf",
+        "K001.pdf", "K006.pdf", "K016.pdf", "K017.pdf",
+        "K022.pdf", "K024.pdf", "K032.pdf", "K040.pdf",
+        "K044.pdf", "K057.pdf", "K066.pdf", "K070.pdf",
+        "K092.pdf", "K118.pdf", "K141.pdf", "K195.pdf",
     )
     LEAVE_IN_INBOX = {"K001.pdf", "K006.pdf", "K016.pdf", "K040.pdf", "K070.pdf"}
     REVIEW_DOC, QUERY, LOCALE = "K016.pdf", "Versicherung", "de-DE"
     ASK = "Wie hoch war der Jahresbeitrag bei der Wiesenblick Versicherung?"
     UI = {"add": "Zum Posteingang hinzufügen", "accept": "Annehmen & weiter", "ready": "Bereit zur Prüfung"}
 else:
-    CORPUS = os.path.join(ROOT, "docs/assets/samples/English_A4_200")
+    CORPUS = os.path.join(ROOT, "docs/assets/samples/en")
     UPLOAD = (
         "001_invoice_2023-01-14.pdf", "004_invoice_2024-04-14.pdf",
         "009_receipt_2023-07-14.pdf", "017_utility_2024-01-11.pdf",
