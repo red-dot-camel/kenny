@@ -15,8 +15,11 @@ public sealed partial class OpenAiCompatibleChatClient(
     HttpClient http,
     MistralKey key,
     IOptionsMonitor<KennyOptions> settings,
-    ILogger<OpenAiCompatibleChatClient> logger) : IChatClient
+    ILogger<OpenAiCompatibleChatClient> logger,
+    bool localOnly = false) : IChatClient
 {
+    internal const string LocalHttpClient = "Kenny.LocalChat";
+
     readonly Lock _gate = new();
     IChatClient? _inner;
     string? _identity;
@@ -28,14 +31,27 @@ public sealed partial class OpenAiCompatibleChatClient(
     {
         ArgumentNullException.ThrowIfNull(messages);
         var ai = settings.CurrentValue.Ai;
-        var apiKey = string.IsNullOrWhiteSpace(ai.KeyFile)
+        var model = localOnly ? ai.Local.Model : ai.Model;
+        if (localOnly != (ai.Provider == AiProvider.Local))
+            return Failed(model, new ChatAnswer(null, ChatUsage.None, null, ChatFailure.Unreachable, 0));
+        var endpoint = ai.Url;
+        if (localOnly)
+        {
+            if (LocalAiOptions.ParseEndpoint(ai.Local.Endpoint) is not { } localEndpoint)
+            {
+                LogUnreachable("InvalidLocalEndpoint");
+                return Failed(model, new ChatAnswer(null, ChatUsage.None, null, ChatFailure.Unreachable, 0));
+            }
+            endpoint = localEndpoint.AbsoluteUri;
+        }
+        var apiKey = localOnly || string.IsNullOrWhiteSpace(ai.KeyFile)
             ? null
             : await key.ReadAsync(cancellationToken).ConfigureAwait(false);
-        if (apiKey is null && !AiProvider.IsLocalEndpoint(ai.Url))
-            return Failed(ai.Model, new ChatAnswer(null, ChatUsage.None, null, ChatFailure.NoKey, 0));
+        if (apiKey is null && !localOnly && !AiProvider.IsLocalEndpoint(endpoint))
+            return Failed(model, new ChatAnswer(null, ChatUsage.None, null, ChatFailure.NoKey, 0));
         var prepared = AiChatOptions.Prepare(options, ai);
-        prepared.ModelId ??= ai.Model;
-        var client = Client(apiKey ?? "local", ai.Url, prepared.ModelId);
+        prepared.ModelId ??= model;
+        var client = Client(apiKey ?? "local", endpoint, prepared.ModelId);
         try
         {
             var response = await client.GetResponseAsync(messages, prepared, cancellationToken).ConfigureAwait(false);
@@ -89,7 +105,9 @@ public sealed partial class OpenAiCompatibleChatClient(
         if (serviceType == typeof(ChatClientMetadata))
         {
             var ai = settings.CurrentValue.Ai;
-            return new ChatClientMetadata(AiProvider.OpenAiCompatible, new Uri(ai.Url), ai.Model);
+            return localOnly
+                ? new ChatClientMetadata(AiProvider.Local, LocalAiOptions.ParseEndpoint(ai.Local.Endpoint), ai.Local.Model)
+                : new ChatClientMetadata(AiProvider.OpenAiCompatible, new Uri(ai.Url), ai.Model);
         }
         return serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
     }
@@ -98,6 +116,7 @@ public sealed partial class OpenAiCompatibleChatClient(
     {
         lock (_gate)
             _inner?.Dispose();
+        http.Dispose();
     }
 
     IChatClient Client(string apiKey, string endpoint, string model)

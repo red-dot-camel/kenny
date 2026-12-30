@@ -226,23 +226,49 @@
   <data name="Settings.ArchiveSetup" xml:space="preserve"><value>Archive setup</value></data>
   <data name="Settings.Administration" xml:space="preserve"><value>Administration</value></data>
   <data name="AiSettings.Title" xml:space="preserve"><value>AI settings</value></data>
-  <data name="AiSettings.Intro" xml:space="preserve"><value>Choose whether this Kenny uses Mistral or processes documents without AI. This setting applies to everyone.</value></data>
+  <data name="AiSettings.Intro" xml:space="preserve"><value>Choose how this Kenny uses AI. This setting applies to everyone.</value></data>
   <data name="AiSettings.Mode" xml:space="preserve"><value>AI mode</value></data>
+  <data name="AiSettings.ConnectionStatus" xml:space="preserve"><value>{0} connection: {1}</value></data>
+  <data name="AiSettings.ConnectionNotChecked" xml:space="preserve"><value>Not checked</value></data>
+  <data name="AiSettings.CheckConnection" xml:space="preserve"><value>Check connection</value></data>
+  <data name="AiSettings.CheckingConnection" xml:space="preserve"><value>Checking…</value></data>
+  <data name="AiSettings.ConnectionHint" xml:space="preserve"><value>Sends one short test message with the saved settings and key. No document text is sent. A hosted provider may charge for the request.</value></data>
+  <data name="AiSettings.ConnectionSaveFirst" xml:space="preserve"><value>Save your changes before checking the connection.</value></data>
+  <data name="AiConnectionStatus.Connected" xml:space="preserve"><value>Connected. The chat model replied.</value></data>
+  <data name="AiConnectionStatus.Disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="AiConnectionStatus.AdminRequired" xml:space="preserve"><value>Only a current administrator can check the connection.</value></data>
+  <data name="AiConnectionStatus.SettingsChanged" xml:space="preserve"><value>The settings changed. Reload this page and check again.</value></data>
+  <data name="AiConnectionStatus.NoKey" xml:space="preserve"><value>No API key is available.</value></data>
+  <data name="AiConnectionStatus.RejectedKey" xml:space="preserve"><value>The provider rejected the key or denied access.</value></data>
+  <data name="AiConnectionStatus.ModelNotFound" xml:space="preserve"><value>The provider could not find the configured model or endpoint.</value></data>
+  <data name="AiConnectionStatus.DailyLimit" xml:space="preserve"><value>The request would exceed the daily AI spending limit.</value></data>
+  <data name="AiConnectionStatus.Unreachable" xml:space="preserve"><value>The provider could not be reached or did not respond in time.</value></data>
+  <data name="AiConnectionStatus.InvalidReply" xml:space="preserve"><value>The provider did not return a readable chat reply.</value></data>
+  <data name="AiConnectionStatus.Failed" xml:space="preserve"><value>The test request failed. Check the provider settings and try again.</value></data>
   <data name="AiSettings.Provider" xml:space="preserve"><value>Provider</value></data>
   <data name="AiSettings.None" xml:space="preserve"><value>No AI</value></data>
   <data name="AiSettings.NoneHint" xml:space="preserve"><value>New work uses local OCR or the PDF's existing text. Enter details manually; full-text search still works. Requests already sent can finish.</value></data>
   <data name="AiSettings.MistralHint" xml:space="preserve"><value>Mistral can receive document text to propose details and tags and support search. This setting does not enable remote OCR or change the spending limit.</value></data>
+  <data name="AiSettings.Local" xml:space="preserve"><value>Local model</value></data>
+  <data name="AiSettings.LocalHint" xml:space="preserve"><value>Chat uses only the configured local server. Cloud embeddings are off. Any remote OCR enabled separately stays on.</value></data>
+  <data name="AiSettings.LocalEndpoint" xml:space="preserve"><value>Local server URL</value></data>
+  <data name="AiSettings.LocalEndpointHint" xml:space="preserve"><value>Use an HTTP(S) URL with a loopback or private LAN IP address and the /v1/ path. The server must be reachable from Kenny, not just from your browser.</value></data>
+  <data name="AiSettings.LocalModel" xml:space="preserve"><value>Model ID</value></data>
+  <data name="AiSettings.LocalModelHint" xml:space="preserve"><value>Enter the model ID shown by your server. Kenny does not download the model or test the connection when you save.</value></data>
   <data name="AiSettings.DeploymentProvider" xml:space="preserve"><value>Provider set by deployment</value></data>
+  <data name="AiSettings.DeploymentHint" xml:space="preserve"><value>This provider is configured outside Settings. You can switch modes or restore the deployment mode here.</value></data>
   <data name="AiSettings.Key" xml:space="preserve"><value>Mistral API key</value></data>
   <data name="AiSettings.KeyHint" xml:space="preserve"><value>Enter a key to set or replace it. Leave this blank to keep the saved key or use the configured key file. Kenny never displays the saved key.</value></data>
   <data name="AiSettings.Saved" xml:space="preserve"><value>AI settings saved.</value></data>
   <data name="AiSettings.RestoreMode" xml:space="preserve"><value>Use deployment mode</value></data>
   <data name="SettingsProblem.AiAdminRequired" xml:space="preserve"><value>Only a current administrator can manage AI settings.</value></data>
-  <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Choose Mistral or No AI.</value></data>
+  <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Choose Mistral, Local model, or No AI.</value></data>
   <data name="SettingsProblem.AiKeyEndpoint" xml:space="preserve"><value>To enable Mistral here, Kenny must be configured to use an official Mistral HTTPS endpoint.</value></data>
   <data name="SettingsProblem.AiKeyInvalid" xml:space="preserve"><value>Enter a key of up to 512 characters with no spaces or line breaks.</value></data>
   <data name="SettingsProblem.AiKeyRequired" xml:space="preserve"><value>No usable Mistral key was found. Enter a key or check the configured key file.</value></data>
   <data name="SettingsProblem.AiKeyProtectionFailed" xml:space="preserve"><value>Kenny could not protect the key. Check that the server's key ring is available and writable.</value></data>
+  <data name="SettingsProblem.AiLocalEndpoint" xml:space="preserve"><value>Enter a local HTTP(S) URL such as http://192.168.1.20:11434/v1/. Use an IP address with no credentials, query, or fragment.</value></data>
+  <data name="SettingsProblem.AiLocalModel" xml:space="preserve"><value>Enter a model ID of up to 256 printable ASCII characters without spaces.</value></data>
   <data name="Settings.AiUsage" xml:space="preserve"><value>AI usage &amp; limits</value></data>
   <data name="Settings.About" xml:space="preserve"><value>About</value></data>
   <data name="About.BuildDate" xml:space="preserve"><value>Build date</value></data>

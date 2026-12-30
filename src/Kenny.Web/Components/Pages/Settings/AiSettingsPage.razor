@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = KennyClaims.AdminRole)]
 @inject AiSettings Editor
+@inject AiConnectionCheck Connection
 
 <PageTitle>@Text["AiSettings.Title"] – Kenny</PageTitle>
 
@@ -13,28 +14,39 @@
 
     <section class="card max-w-3xl md:p-7" aria-labelledby="ai-mode">
         <h2 id="ai-mode">@Text["AiSettings.Mode"]</h2>
-        @if (_provider is null)
+        @if (_active is not { } active)
         {
             <p class="alert alert-problem mt-4" role="alert">@Text.For(SettingsProblem.AiAdminRequired)</p>
         }
         else
         {
+            <p id="ai-connection-status" class="mt-4 font-semibold" role="status">
+                @Text.Format("AiSettings.ConnectionStatus", ProviderLabel(active.Provider), ConnectionStatus)
+            </p>
+            @if (AiProvider.Enabled(active.Provider))
+            {
+                <p id="ai-connection-hint" class="muted mt-1">
+                    @(HasUnsavedChanges ? Text["AiSettings.ConnectionSaveFirst"] : Text["AiSettings.ConnectionHint"])
+                </p>
+                <button id="ai-check-connection" type="button" class="btn mt-2" aria-describedby="ai-connection-hint"
+                        disabled="@(_checking || _saving || HasUnsavedChanges)" @onclick="CheckAsync">@Text["AiSettings.CheckConnection"]</button>
+            }
+
             <form method="post" class="mt-5" @onsubmit="SaveAsync" @onsubmit:preventDefault>
-                <fieldset disabled="@_saving">
+                <fieldset disabled="@(_saving || _checking)">
                     <div class="form-grid">
                         <label for="ai-provider" class="label">@Text["AiSettings.Provider"]</label>
                         <div>
                             <select id="ai-provider" class="input w-full max-w-xs" @bind="_provider" @bind:after="ClearKey" aria-describedby="ai-provider-hint">
-                                @if (_provider is not (AiProvider.None or AiProvider.Mistral))
+                                @if (!EditableMode)
                                 {
                                     <option value="@_provider" disabled>@Text["AiSettings.DeploymentProvider"]</option>
                                 }
                                 <option value="@AiProvider.None">@Text["AiSettings.None"]</option>
                                 <option value="@AiProvider.Mistral">Mistral</option>
+                                <option value="@AiProvider.Local">@Text["AiSettings.Local"]</option>
                             </select>
-                            <p id="ai-provider-hint" class="muted mt-1">
-                                @(_provider == AiProvider.None ? Text["AiSettings.NoneHint"] : Text["AiSettings.MistralHint"])
-                            </p>
+                            <p id="ai-provider-hint" class="muted mt-1">@ProviderHint</p>
                         </div>
                         @if (_provider == AiProvider.Mistral)
                         {
@@ -46,8 +58,23 @@
                                 <p id="mistral-key-hint" class="muted mt-1">@Text["AiSettings.KeyHint"]</p>
                             </div>
                         }
+                        @if (_provider == AiProvider.Local)
+                        {
+                            <label for="local-ai-endpoint" class="label">@Text["AiSettings.LocalEndpoint"]</label>
+                            <div>
+                                <input id="local-ai-endpoint" class="input w-full max-w-sm" type="url" required maxlength="512"
+                                       spellcheck="false" aria-describedby="local-ai-endpoint-hint" @bind="_localEndpoint" />
+                                <p id="local-ai-endpoint-hint" class="muted mt-1">@Text["AiSettings.LocalEndpointHint"]</p>
+                            </div>
+                            <label for="local-ai-model" class="label">@Text["AiSettings.LocalModel"]</label>
+                            <div>
+                                <input id="local-ai-model" class="input w-full max-w-sm" required maxlength="256" spellcheck="false"
+                                       aria-describedby="local-ai-model-hint" @bind="_localModel" />
+                                <p id="local-ai-model-hint" class="muted mt-1">@Text["AiSettings.LocalModelHint"]</p>
+                            </div>
+                        }
                     </div>
-                    <button type="submit" class="btn btn-primary mt-6" disabled="@(_provider is not (AiProvider.None or AiProvider.Mistral))">
+                    <button type="submit" class="btn btn-primary mt-6" disabled="@(!EditableMode)">
                         @(_saving ? Text["Common.Saving"] : Text["Common.Save"])
                     </button>
                     <button type="button" class="btn mt-6" @onclick="RestoreModeAsync">@Text["AiSettings.RestoreMode"]</button>
@@ -76,16 +103,74 @@
     Task<AuthenticationState>? Authentication { get; set; }
 
     SettingsSaveResult? _result;
+    AiSettingsState? _active;
+    AiConnectionStatus? _connection;
     string? _provider;
     string? _key;
+    string _localEndpoint = "";
+    string _localModel = "";
     int _keyInputVersion;
     bool _saving;
+    bool _checking;
+
+    bool EditableMode => _provider is AiProvider.None or AiProvider.Mistral or AiProvider.Local;
+
+    bool HasUnsavedChanges => _active is { } active
+        && (_provider != active.Provider || !string.IsNullOrWhiteSpace(_key)
+            || (_provider == AiProvider.Local && (_localEndpoint != active.Local.Endpoint || _localModel != active.Local.Model)));
+
+    string ConnectionStatus => _checking ? Text["AiSettings.CheckingConnection"]
+        : _connection is { } status ? Text.For(status)
+        : _active?.Provider == AiProvider.None ? Text.For(AiConnectionStatus.Disabled)
+        : Text["AiSettings.ConnectionNotChecked"];
+
+    string ProviderLabel(string provider) => provider switch
+    {
+        AiProvider.None => Text["AiSettings.None"],
+        AiProvider.Local => Text["AiSettings.Local"],
+        AiProvider.OpenAiCompatible => "OpenAI-compatible",
+        _ => provider,
+    };
+
+    string ProviderHint => _provider switch
+    {
+        AiProvider.None => Text["AiSettings.NoneHint"],
+        AiProvider.Mistral => Text["AiSettings.MistralHint"],
+        AiProvider.Local => Text["AiSettings.LocalHint"],
+        _ => Text["AiSettings.DeploymentHint"],
+    };
 
     async Task<SignedInUser?> CallerAsync() =>
         Authentication is null ? null : KennyClaims.SignedIn((await Authentication).User);
 
-    protected override async Task OnInitializedAsync() =>
-        _provider = await Editor.ProviderAsync(await CallerAsync(), CancellationToken.None);
+    protected override async Task OnInitializedAsync() => await LoadAsync(await CallerAsync());
+
+    async Task LoadAsync(SignedInUser? caller)
+    {
+        _active = await Editor.ReadAsync(caller, CancellationToken.None);
+        _connection = null;
+        _provider = _active?.Provider;
+        if (_active is { } state)
+        {
+            _localEndpoint = state.Local.Endpoint;
+            _localModel = state.Local.Model;
+        }
+    }
+
+    async Task CheckAsync()
+    {
+        if (_checking || _saving || HasUnsavedChanges || _active is not { } active || !AiProvider.Enabled(active.Provider))
+            return;
+        _checking = true;
+        try
+        {
+            _connection = await Connection.CheckAsync(await CallerAsync(), active, CancellationToken.None);
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
 
     void RememberKey(ChangeEventArgs args) => _key = args.Value as string;
 
@@ -95,21 +180,22 @@
         _keyInputVersion++;
     }
 
-    Task SaveAsync() => SaveModeAsync(_provider, _key);
+    Task SaveAsync() => SaveModeAsync(_provider, _key, _provider == AiProvider.Local
+        ? new LocalAiOptions { Endpoint = _localEndpoint, Model = _localModel } : null);
 
-    Task RestoreModeAsync() => SaveModeAsync(null, null);
+    Task RestoreModeAsync() => SaveModeAsync(null, null, null);
 
-    async Task SaveModeAsync(string? provider, string? key)
+    async Task SaveModeAsync(string? provider, string? key, LocalAiOptions? local)
     {
-        if (_saving || _provider is null)
+        if (_saving || _checking || _provider is null)
             return;
         _saving = true;
         try
         {
             var caller = await CallerAsync();
-            _result = await Editor.SaveAsync(caller, provider, key, CancellationToken.None);
+            _result = await Editor.SaveAsync(caller, provider, key, local, CancellationToken.None);
             if (_result.Saved)
-                _provider = await Editor.ProviderAsync(caller, CancellationToken.None);
+                await LoadAsync(caller);
         }
         finally
         {

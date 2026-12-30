@@ -5,6 +5,7 @@ set -eu
 image=$1 version=$2 revision=$3
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
+cat > "$work/samples"
 
 fail() { echo "FAIL: $1"; exit 1; }
 field() { docker image inspect --format "$1" "$image"; }
@@ -34,12 +35,13 @@ while read -r layer; do tar -tf "$work/image/$layer"; done < "$work/layers" | se
 grep -qx 'app/Kenny.Web.dll' "$work/files" || fail "cannot read the layers"
 
 # /app is an allowlist: a new kind of file has to be added here on purpose. /data holds only the empty job folder.
+grep -vxFf "$work/samples" "$work/files" > "$work/non-samples" || [ "$?" -eq 1 ]
 {
-    grep '^app/.' "$work/files" | grep -vE '^app/((wwwroot|de)/.*|[^/]+\.(dll|so|pdb|xml)|Kenny\.Web\.(deps|runtimeconfig|staticwebassets\.endpoints)\.json|appsettings\.json|kenny|healthcheck\.sh|smoke-test\.sh)$'
+    grep '^app/.' "$work/non-samples" | grep -vE '^app/((wwwroot|de)/.*|[^/]+\.(dll|so|pdb|xml)|Kenny\.Web\.(deps|runtimeconfig|staticwebassets\.endpoints)\.json|appsettings\.json|kenny|healthcheck\.sh|smoke-test\.sh)$'
     grep '^data/.' "$work/files" | grep -vx 'data/jobs/'
     grep -E '^(config|src|run/secrets)/' "$work/files"
     grep -E '(^|/)(appsettings\.(Local|Development)\.json|context\.json|\.env[^/]*|[^/]+\.token|paperless_token|mistral_key|postgres_password)$' "$work/files"
-    grep -iE '^app/.*\.(pdf|tiff?|jpe?g|db|dump|key|pem|pfx)$' "$work/files"
+    grep -iE '^app/.*\.(pdf|tiff?|jpe?g|db|dump|key|pem|pfx)$' "$work/non-samples"
 } > "$work/unexpected" || true
 [ ! -s "$work/unexpected" ] || { sort -u "$work/unexpected" | head -n 20; fail "unexpected files in the image"; }
 # CI plants files with this marker where private data lies on a workstation (.github/workflows/build.yml).

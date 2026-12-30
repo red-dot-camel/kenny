@@ -146,7 +146,7 @@ A real development-export rehearsal and an owner-run NAS restore are still neede
 
 ## AI providers, local models and no-AI mode
 
-AI is optional. Administrators can choose **Mistral** or **No AI** and set a Mistral API key under
+AI is optional. Administrators can choose **Mistral**, **Local model**, or **No AI** and set a Mistral API key under
 [*Settings → AI settings*](docs/design.md#settings). Until a mode is saved there, chat tasks
 (metadata proposals, tagging, *Ask Kenny*) use `Kenny:Ai:Provider` (environment variable
 `Kenny__Ai__Provider`, [configuration](docs/design.md#configuration)):
@@ -154,13 +154,14 @@ AI is optional. Administrators can choose **Mistral** or **No AI** and set a Mis
 | Provider | What it is |
 | --- | --- |
 | `Mistral` (default) | Hosted. Also used for embeddings and optional remote OCR. Supply the key in Settings or a configured secret file; the daily budget caps estimated cost. |
+| `Local` | OpenAI-compatible chat on a trusted local server. In Settings, enter its private or loopback IP URL ending in `/v1/` and its model ID. Kenny does not use cloud embeddings or a hosted chat fallback in this mode. |
 | `OpenAiCompatible` | OpenAI itself, or **a local model** served by Ollama, llama.cpp, LM Studio or vLLM. Set `Kenny:Ai:Url` to its `/v1/` base and `Kenny:Ai:Model`; loopback and `.local` addresses need no key. Capability flags let you switch off request fields a local server rejects. Experimental, untested. |
 | `None` | **No AI**. No key required and no new remote AI requests. Scans still go through local OCR into manual review, and full-text search works. |
 
-Document OCR is a separate setting (`Kenny:Ocr:Provider`): local Tesseract by default in production, or Mistral OCR. With a local chat model and
-no Mistral key, page text and proposals can stay on your own hardware, at the price of speed and quality that depend on your model.
+Document OCR is a separate setting (`Kenny:Ocr:Provider`): local Tesseract by default in production, or Mistral OCR. Use **Local model** with
+Tesseract to keep both OCR and chat on your own hardware. Speed and quality depend on your model.
 
-**Still to come** ([vision](docs/vision.md)): UI setup for Lumo and local models, followed by Azure, OpenAI and Anthropic.
+**Still to come** ([vision](docs/vision.md)): supported Lumo integration, followed by Azure, OpenAI and Anthropic settings.
 Per-task provider selection, local embeddings and a local OCR model remain future work. Whatever the provider, every result stays a proposal that a person
 reviews, with citations, recorded provider and model, and cost limits.
 

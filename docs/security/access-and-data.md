@@ -116,6 +116,12 @@ such as a web page, is offered as a download and never opened inside Kenny.
 | Embeddings | [Background indexing](../design.md#hybrid-archive-retrieval) can send titles, summaries and page text without a user opening search. Hybrid retrieval can also send query text. Selecting local OCR does not disable these requests or chat. |
 | Paperless | Optional read-only [development import](../design.md#development-paperless) against an independent export. No upload or authentication fallback. Exports can contain credentials as well as documents. |
 
+In **Local model** mode, configure only a trusted OpenAI-compatible server on the private network.
+Plain HTTP exposes requests to that network; use HTTPS where available. Kenny does not use a proxy,
+follow redirects, send a cloud credential, or switch to hosted AI when the server fails. Cloud
+embeddings are off in this mode. Separately configured remote OCR still follows its own retention
+and spending policy.
+
 ## Secrets and diagnostics
 
 Configure paths, not secret values. Keep keys, passwords, tokens, the real context and exports
@@ -127,8 +133,8 @@ Administrators can also set a write-only Mistral key in Settings over the truste
 connection. Kenny stores only its Data Protection ciphertext in PostgreSQL and binds its use to the
 configured official Mistral HTTPS host. Mistral clients do not follow redirects. This is not a
 retention or regional compliance check. Protect the database and [key ring](../operations/nas.md#aspnet-core-data-protection-keys)
-together; if the key ring is lost, replace the saved API key. Neither the saved AI mode nor the
-credential is included in portable exports.
+together; if the key ring is lost, replace the saved API key. The saved AI mode, local connection
+settings, and credential are not included in portable exports.
 
 Log job/account IDs, counts, durations, status codes, usage and estimated costs. Report unexpected
 failures by exception type, not potentially sensitive messages. Never include usernames, document

@@ -58,6 +58,29 @@ public sealed class KennyOptionsValidatorTests
         Assert.Empty(KennyOptionsValidator.Check(options));
     }
 
+    [Theory]
+    [InlineData("http://127.0.0.1:11434/v1/", true)]
+    [InlineData("http://192.168.10.11:8080/v1", true)]
+    [InlineData("http://[fd12::20]:8080/v1/", true)]
+    [InlineData("https://example.test/v1/", false)]
+    [InlineData("http://252.1.1.1/v1/", false)]
+    [InlineData("http://172.32.0.1/v1/", false)]
+    [InlineData("http://192.168.10.11/admin", false)]
+    [InlineData("http://user:secret@192.168.10.11/v1/", false)]
+    public void Ui_local_mode_accepts_only_private_ip_api_bases(string endpoint, bool valid)
+    {
+        var options = Valid();
+        options.Ai.Provider = AiProvider.Local;
+        options.Ai.Local = new LocalAiOptions { Endpoint = endpoint, Model = "local-model" };
+
+        var errors = KennyOptionsValidator.Check(options);
+
+        if (valid)
+            Assert.Empty(errors);
+        else
+            Assert.Contains(errors, error => error.Contains("Kenny:Ai:Local:Endpoint", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Open_ai_compatible_remote_endpoints_use_the_daily_limit()
     {

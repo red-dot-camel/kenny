@@ -80,6 +80,17 @@ public static class KennyServices
             // The OpenAI SDK uses the configured endpoint; this timeout is only a transport backstop.
             http.Timeout = TimeSpan.FromMinutes(20);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.AddHttpClient(OpenAiCompatibleChatClient.LocalHttpClient, http => http.Timeout = TimeSpan.FromMinutes(20))
+            .UseSocketsHttpHandler((handler, provider) =>
+            {
+                LongLived(handler, provider);
+                handler.AllowAutoRedirect = false;
+                handler.UseProxy = false;
+            }).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.AddKeyedSingleton(AiProvider.Local, (provider, _) => new OpenAiCompatibleChatClient(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient(OpenAiCompatibleChatClient.LocalHttpClient),
+            provider.GetRequiredService<MistralKey>(), provider.GetRequiredService<IOptionsMonitor<KennyOptions>>(),
+            provider.GetRequiredService<ILogger<OpenAiCompatibleChatClient>>(), localOnly: true));
         services.TryAddSingleton<IChatClient>(provider =>
         {
             var monitor = provider.GetRequiredService<IOptionsMonitor<KennyOptions>>();
@@ -88,6 +99,7 @@ public static class KennyServices
             return new ConfiguredChatClient(() => monitor.CurrentValue.Ai.Provider switch
             {
                 AiProvider.Mistral => mistral.Value,
+                AiProvider.Local => provider.GetRequiredKeyedService<OpenAiCompatibleChatClient>(AiProvider.Local),
                 AiProvider.OpenAiCompatible => compatible.Value,
                 AiProvider.None => provider.GetRequiredService<DisabledChatClient>(),
                 var unsupported => throw new InvalidOperationException($"Chat provider '{unsupported}' is not registered."),
@@ -106,7 +118,7 @@ public static class KennyServices
             return new ConfiguredEmbeddingGenerator(() =>
             {
                 var ai = monitor.CurrentValue.Ai;
-                var embeddingProvider = AiProvider.Enabled(ai.Provider) ? ai.Embeddings.Provider : AiProvider.None;
+                var embeddingProvider = ai.EmbeddingsEnabled ? ai.Embeddings.Provider : AiProvider.None;
                 return embeddingProvider switch
                 {
                     AiProvider.Mistral => mistral.Value,
@@ -152,6 +164,7 @@ public static class KennyServices
         services.AddSingleton<SettingsStore>();
         services.AddDataProtection();
         services.AddSingleton<AiSettings>();
+        services.AddSingleton<AiConnectionCheck>();
         services.AddSingleton<IPostConfigureOptions<KennyOptions>, KennyOptionsMigration>();
         services.AddSingleton<SettingsOverlay>();
         services.AddSingleton<IPostConfigureOptions<KennyOptions>>(provider => provider.GetRequiredService<SettingsOverlay>());

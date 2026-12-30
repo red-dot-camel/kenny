@@ -520,7 +520,12 @@ the prototype. Local OCR alone does not disable [other provider requests](securi
 Chat is a reusable task capability behind `Microsoft.Extensions.AI.IChatClient`. `Kenny:Ai:Provider` selects the
 registered adapter. `Mistral` keeps the existing preset; `OpenAiCompatible` uses the official
 Microsoft.Extensions.AI OpenAI adapter with OpenAI itself or a local Ollama, llama.cpp, LM Studio or vLLM
-chat-completions endpoint.
+chat-completions endpoint. The **Local model** mode (`Local`) also uses this adapter, but reads its
+own endpoint and model, never uses a deployment key, and disables cloud embeddings. The endpoint must
+be a loopback, RFC 1918 IPv4 or unique-local IPv6 address with the `/v1/` base path. The local
+transport uses no proxy or redirects. A failed local request does not go to any other provider;
+changing providers does not redirect an existing task's retries or alter the cost of an in-flight
+chat request. OCR remains separately configured.
 `None` disables chat, embedding and AI-only product features without requiring an API key. Intake still runs its
 configured OCR pipeline and reaches review with a `Disabled` analysis state, no proposal and an empty manual draft.
 Ask Kenny, tag proposals and trials, similarity search, embedding maintenance, AI maintenance suggestions and
@@ -552,7 +557,8 @@ It reads usable embedded PDF text first, otherwise Mistral OCR when available, t
 The capability flags `SupportsTemperature`, `SupportsJsonObject` and `SupportsReasoningEffort` remove unsupported
 fields from any provider request. For `OpenAiCompatible`, loopback and `.local` endpoints are local:
 the key file may be empty and successful chat requests skip reservations and the daily ledger. Other endpoints
-use the configured prices and shared limit. A model without `json_object` receives a normal prompt and the existing
+use the configured prices and shared limit. `Local` chat is unmetered and omits the optional temperature,
+JSON response format, and reasoning-effort fields. A model without `json_object` receives a normal prompt and the existing
 format-error feedback retries parse failures; fences and a leading think block are removed before validation.
 
 The versioned [first-pass](../src/Kenny.Core/Ai/Prompts/first-pass.txt) and
@@ -877,9 +883,10 @@ The settings navigation lists General; Archive setup (Scanners, Tags and Archive
 - **Live.** Each save signals the options to rebuild (`IOptionsMonitor`); the sign-in cookie's lifetime follows too. Code that reads an editable setting uses `IOptionsMonitor`, never a snapshot taken at start.
 - **Checks.** A change is saved only when every field is valid and the whole configuration with it passes the start-up validation, so a saved setting never keeps Kenny from starting.
 - **Scanners.** Every signed-in user may add, edit and remove scanners. A scanner cannot be renamed, moved or removed while an unfinished capture refers to it; finish or discard that capture first. A scanner edit or removal and the creation of a capture are coordinated so the capture does not lose its scanner. Scanner changes take effect without restarting; simultaneous edits based on an outdated list are refused.
-- **AI settings.** An administrator can select **No AI** or **Mistral** and set or replace the Mistral API key. The saved mode overrides `Ai:Provider`; *Use deployment mode* removes the override without removing the saved key. No AI skips remote OCR, chat and embeddings for new work. Local OCR, existing PDF text, manual review and full-text search remain available; requests already sent can finish. No AI retains the saved key so the administrator can switch back without entering it again.
+- **AI settings.** An administrator can select **No AI**, **Mistral**, or **Local model**. The saved mode overrides `Ai:Provider`; *Use deployment mode* removes the override without removing the saved key or local model configuration. No AI skips remote OCR, chat and embeddings for new work. Local OCR, existing PDF text, manual review and full-text search remain available; requests already sent can finish. The local model requires a server URL and model ID reachable from Kenny's host or container. Saving does not make a test request or download a model. Local chat does not change any separately enabled remote OCR.
 - **Mistral credential.** A new key is write-only and protected with the installation's Data Protection key ring. It is used for Mistral chat, embeddings and permitted Mistral OCR on the same official HTTPS host. Without a saved key for that host, the configured key file still works. Saving a key does not test it against Mistral, change the endpoint, enable remote OCR or change the daily limit. See [secrets](security/access-and-data.md#secrets-and-diagnostics).
-- **Not editable.** The OCR choices and safety gates of decision 18, service addresses, file paths and other secrets stay in deployment configuration.
+- **Connection status.** After saving, an administrator can select *Check connection*. Kenny sends one short synthetic chat message to the active provider using its configured model and credential. The same shared budget applies to hosted chat. The page shows the result without exposing the key or the reply. A check does not send documents or test OCR or embeddings. Loading the page or saving settings does not make a request; saving clears the previous result.
+- **Not editable.** The OCR choices and safety gates of decision 18, hosted provider addresses, file paths and other secrets stay in deployment configuration.
 - **Archive context.** The database copy is imported once from `Context:File`, and is then the source of truth. *Settings → Archive context* edits the lossless OmNom JSON. A save validates it, synchronizes D2's fixed document types and custom fields in the same PostgreSQL transaction, and atomically exports it for OmNom with mode 600. Its `tagregeln` key is optional and is kept only for OmNom; a save never adds or removes a tag. If the vocabulary is still used by a document, or the export mount is not writable, nothing is saved and the page gives a specific diagnostic. The file is never reread on an ordinary restart.
 - **Tags.** *Settings → Tags* lists every tag with its mode, or *No rule* for a tag Kenny does not propose, and filters the list by name. The editor sits beside the list from 1024 pixels and below it on narrower screens. Choosing a tag moves focus to the editor heading and brings it into view. Every signed-in user may add a tag, edit its [definition](#tags) and remove a tag that no document carries. A save based on a form that somebody else's change has overtaken is refused, as is a name another tag has. The mode of `Bezahlt` and `ToDo` cannot be changed. A change applies to the next proposal and to a review the next time it is opened, because the checks run again on every read.
 - **Garbage collection.** *Settings → Garbage collection*, for administrators only, removes the trash of every account permanently; see [Trash and garbage collection](#trash-and-garbage-collection).
@@ -919,7 +926,8 @@ secret values. See [Compose configuration](operations/nas.md#configuration) for 
 | `Database:Name` / `Database:User` | `kenny` / `kenny` | |
 | `Database:MigrateOnStartup` | `true` (production Compose: `false`) | Off: Kenny starts only against a database that matches its migrations, which `kenny database migrate` applies first ([deployment.md](deployment.md#database-migrations)) |
 | `Database:PasswordFile` | `/run/secrets/postgres_password` | Password only; never log it. See [NAS permissions](operations/nas.md#storage-and-secrets) and [workstation setup](development.md#database) |
-| `Ai:Provider` / `Ai:Embeddings:Provider` | `Mistral` / `Mistral` | `None`, `Mistral` or chat provider `OpenAiCompatible`; embeddings may remain `Mistral` or be `None`. `Ai:Provider=None` disables AI without a key |
+| `Ai:Provider` / `Ai:Embeddings:Provider` | `Mistral` / `Mistral` | Chat mode `None`, `Mistral`, `Local` or `OpenAiCompatible`; embeddings may be `Mistral` or `None` and are disabled in `None` and `Local` modes |
+| `Ai:Local:Endpoint` / `Ai:Local:Model` | `http://127.0.0.1:11434/v1/` / model ID as shown on the server | Required in `Local` mode. Use the IP address as reached from Kenny, which is not the browser's loopback. A saved local mode overrides these settings |
 | `Ai:KeyFile` / `Ai:Url` | `/run/secrets/mistral_key` / `https://api.mistral.ai/` | Provider credential and endpoint; a leading `~/` in the key path means the home folder. The OpenAI-compatible URL is the `/v1/` API base; loopback and `.local` URLs need no key |
 | `Ai:Model` | `mistral-large-4-0` | Chat model |
 | `Ai:SupportsTemperature` / `Ai:SupportsJsonObject` / `Ai:SupportsReasoningEffort` | `true` / `true` / `true` | Capability flags for provider models. Disable a field rather than letting an unsupported OpenAI-compatible endpoint reject it |
