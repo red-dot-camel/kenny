@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Reproducible marketing screenshots of the real Kenny web app, with synthetic data only.
 #
-# Usage:  site/tools/capture-screenshots.sh [all|up|seed|shoot|down]     (default: all)
+# Usage:  [SHOTS_LANG=en|de] site/tools/capture-screenshots.sh [all|up|seed|shoot|down]     (default: all, English)
+#   SHOTS_LANG=de uses the German UI and the German sample documents (docs/assets/samples/Stapel_0*) and writes
+#   site/assets/screens/de/. Run every step with the same SHOTS_LANG.
 #   up    throwaway pgvector Postgres container, mock AI (mock_ai.py), fake scanner, Kenny.Web, demo admin
 #   seed  upload synthetic PDFs from docs/assets/samples, accept most, leave a few in the inbox (shots.py seed)
 #   shoot capture WebP screenshots into site/assets/screens/ (shots.py shoot)
@@ -20,6 +22,12 @@ IMAGE='pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d76
 CONTAINER=kenny-shots-pg
 VOLUME=kenny-shots-pg
 DEMO_USER=demo DEMO_PASS=demo-pass-1234
+SHOTS_LANG="${SHOTS_LANG:-en}"
+case "$SHOTS_LANG" in
+  en) MANIFEST="$ROOT/docs/assets/samples/English_A4_200/manifest.csv" ;;
+  de) MANIFEST="$ROOT/docs/assets/samples/Sollwerte.csv" ;;
+  *) echo "SHOTS_LANG must be en or de" >&2; exit 2 ;;
+esac
 
 free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
 
@@ -37,7 +45,7 @@ up() {
   sleep 3
   [ -d venv ] || { python3 -m venv venv; venv/bin/pip -q install playwright pillow; }
 
-  python3 "$ROOT/site/tools/mock_ai.py" "$AI" "$ROOT/docs/assets/samples/English_A4_200/manifest.csv" "$WORK/mock.log" >mock.out 2>&1 &
+  python3 "$ROOT/site/tools/mock_ai.py" "$AI" "$MANIFEST" "$WORK/mock.log" >mock.out 2>&1 &
   echo $! > mock.pid
   cat > env.sh <<EOF
 export ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:$WEB
@@ -52,7 +60,7 @@ EOF
   cd "$ROOT"
   dotnet build src/Kenny.Web -v q -nologo | tail -1
   printf '%s\n%s\n' "$DEMO_PASS" "$DEMO_PASS" | dotnet run --no-build --no-launch-profile --project src/Kenny.Web -- \
-    accounts add "$DEMO_USER" --admin --name Demo --language en >/dev/null
+    accounts add "$DEMO_USER" --admin --name Demo --language "$SHOTS_LANG" >/dev/null
   dotnet run --no-launch-profile --project tools/Kenny.FakeScanner --urls "http://127.0.0.1:$SCAN" >"$WORK/scanner.log" 2>&1 &
   echo $! > "$WORK/scan.pid"
   dotnet run --no-build --no-launch-profile --project src/Kenny.Web >"$WORK/web.log" 2>&1 &
@@ -61,7 +69,7 @@ EOF
   for _ in $(seq 60); do curl -fs "http://127.0.0.1:$SCAN/eSCL/ScannerStatus" >/dev/null && break; sleep 1; done
 }
 
-py() { cd "$WORK"; . ./ports.env; WEB="$WEB" USER_NAME="$DEMO_USER" PASSWORD="$DEMO_PASS" ROOT="$ROOT" \
+py() { cd "$WORK"; . ./ports.env; SHOTS_LANG="$SHOTS_LANG" WEB="$WEB" USER_NAME="$DEMO_USER" PASSWORD="$DEMO_PASS" ROOT="$ROOT" \
   venv/bin/python "$ROOT/site/tools/shots.py" "$1"; }
 
 down() {
