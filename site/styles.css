@@ -167,7 +167,7 @@ figure.shot figcaption strong { color: var(--text); display: block; margin-botto
 
 /* About */
 .about { display: grid; grid-template-columns: 0.55fr 1.45fr; gap: 2.5rem; align-items: center; }
-.about .art { width: min(100%, 260px); justify-self: center; }
+.about .art { width: min(100%, 360px); height: auto; justify-self: center; border-radius: var(--radius); }
 .about blockquote { margin: 1.25rem 0 0; padding: 0.25rem 0 0.25rem 1.1rem; border-left: 4px solid var(--warm); color: var(--muted); font-style: italic; }
 .sig { font-weight: 700; color: var(--accent-strong); }
 
