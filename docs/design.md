@@ -818,7 +818,9 @@ resume a shared draft. Review does not consult Paperless.
 
 **Layout.** From 1024 px the document stays in view on the left while the form scrolls on the
 right, with actions at the bottom. Narrow screens show the form first. *Fit page* is the default;
-*Fit width* or a click enlarges the page. Multipage documents have thumbnails and previous/next
+the image fits the available pane on desktop and is capped at 70% of the viewport height on
+narrow screens. Scrolling the form does not resize the preview. *Fit width* or a click enlarges
+the page. Multipage documents have thumbnails and previous/next
 controls; arrow keys and page notes remain available. Tabs show only available embedded, Mistral
 and Tesseract texts and identify the text used for analysis. *AI checks* shows the proposed title
 and summary, evidence grades, missing values, uncertainties, tokens and estimated cost.
