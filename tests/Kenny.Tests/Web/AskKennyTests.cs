@@ -7,6 +7,7 @@ using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Research;
+using Kenny.Tests.Data;
 using Kenny.Web;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages;
@@ -210,17 +211,6 @@ public sealed class AskKennyTests
         {
             _entries = new Dictionary<string, byte[]>(state);
             return Task.CompletedTask;
-        }
-    }
-
-    sealed class GatedDatabaseFactory(IDbContextFactory<KennyDb> inner, Task ready) : IDbContextFactory<KennyDb>
-    {
-        public KennyDb CreateDbContext() => inner.CreateDbContext();
-
-        public async Task<KennyDb> CreateDbContextAsync(CancellationToken cancellationToken = default)
-        {
-            await ready.WaitAsync(cancellationToken);
-            return await inner.CreateDbContextAsync(cancellationToken);
         }
     }
 

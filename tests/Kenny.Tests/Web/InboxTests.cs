@@ -3,12 +3,15 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Bunit;
 using Kenny.Core.Ai;
+using Kenny.Core.Data;
 using Kenny.Core.Jobs;
+using Kenny.Tests.Data;
 using Kenny.Web;
 using Kenny.Web.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kenny.Tests.Web;
@@ -224,25 +227,36 @@ public sealed class InboxTests
         var jobs = app.Services.GetRequiredService<JobStore>();
         await jobs.UpdateAsync(review.Id, j => j.State = JobState.Done, Ct);
         await jobs.UpdateAsync(failed.Id, j => j.State = JobState.Done, Ct);
-        using var interactive = InboxContext(app, interactive: true);
+        var allowRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var events = app.Services.GetRequiredService<JobEvents>();
+        var gatedInbox = new JobInbox(new JobStore(new GatedDatabaseFactory(databases, allowRefresh.Task), events, TimeProvider.System));
+        using var interactive = InboxContext(app, interactive: true, gatedInbox);
         await interactive.Services.GetRequiredService<ComponentStatePersistenceManager>()
             .RestoreStateAsync(store, RestoreContext.InitialValue);
 
         var restoredBadge = interactive.Render<InboxBadge>();
-        Assert.Contains(">2</span>", restoredBadge.Markup, StringComparison.Ordinal);
         var restoredActivity = interactive.Render<HomeActivity>();
-        Assert.Contains("1 ready for review", restoredActivity.Markup, StringComparison.Ordinal);
-        Assert.Contains("1 needs attention", restoredActivity.Markup, StringComparison.Ordinal);
+        try
+        {
+            Assert.Contains(">2</span>", restoredBadge.Markup, StringComparison.Ordinal);
+            Assert.Contains("1 ready for review", restoredActivity.Markup, StringComparison.Ordinal);
+            Assert.Contains("1 needs attention", restoredActivity.Markup, StringComparison.Ordinal);
+        }
+        finally
+        {
+            allowRefresh.SetResult();
+        }
 
         restoredBadge.WaitForAssertion(() => Assert.DoesNotContain("<span", restoredBadge.Markup, StringComparison.Ordinal));
         restoredActivity.WaitForAssertion(() => Assert.DoesNotContain("Inbox activity", restoredActivity.Markup, StringComparison.Ordinal));
     }
 
-    static BunitContext InboxContext(KennyWebFactory app, bool interactive)
+    static BunitContext InboxContext(KennyWebFactory app, bool interactive, JobInbox? inbox = null)
     {
         var context = new BunitContext();
         context.Services.AddKennyLocalization();
-        context.Services.AddSingleton(app.Services.GetRequiredService<JobInbox>());
+        context.Services.AddSingleton(inbox ?? app.Services.GetRequiredService<JobInbox>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
         context.Services.AddSingleton<PersistentComponentStateSerializer<JobInboxSnapshot>, InboxSnapshotSerializer>();
         context.Services.AddSingleton<ComponentStatePersistenceManager>();
