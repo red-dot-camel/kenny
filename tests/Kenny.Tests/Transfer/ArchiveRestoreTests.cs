@@ -328,6 +328,89 @@ public sealed class ArchiveRestoreTests
     }
 
     [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task A_committed_restore_is_reported_as_done_when_the_upload_cannot_be_deleted()
+    {
+        Assert.SkipWhen(Environment.UserName == "root", "A directory permission does not stop root.");
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        var upload = b.Space.Upload;
+        File.SetUnixFileMode(upload, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            await b.Transfer.RestoreAsync(b.Admin, summary.Fingerprint, Ct);
+            var status = await b.FinishAsync();
+
+            Assert.Null(status.ImportFailure);
+            Assert.True(status.UploadLeftOver);
+            Assert.Equal(4, status.Restored!.Documents);
+            await using (var db = b.Open())
+                Assert.Equal(4, await db.Documents.CountAsync(Ct));
+
+            await using var restarted = await b.RestartAsync();
+            status = await restarted.FinishAsync();
+            Assert.True(status.UploadLeftOver);
+            Assert.Equal(4, status.Restored!.Documents);
+
+            // Still failing: the warning stays and nothing is restored again.
+            Assert.Equal(TransferCommandResult.Busy, await restarted.Transfer.DiscardUploadAsync(restarted.Admin, Ct));
+            Assert.True((await restarted.FinishAsync()).UploadLeftOver);
+
+            File.SetUnixFileMode(upload, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Assert.Equal(TransferCommandResult.Accepted, await restarted.Transfer.DiscardUploadAsync(restarted.Admin, Ct));
+            status = await restarted.FinishAsync();
+            Assert.False(status.UploadLeftOver);
+            Assert.Null(status.Upload);
+            Assert.Equal(4, status.Restored!.Documents);
+            await using var after = restarted.Open();
+            Assert.Equal(4, await after.Documents.CountAsync(Ct));
+        }
+        finally
+        {
+            File.SetUnixFileMode(upload, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
+    public async Task A_fragment_of_an_interrupted_restore_is_removed_but_other_files_stay()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        using var unrelated = new MemoryStream("synthetic unreferenced original"u8.ToArray());
+        var sha256 = await b.Blobs.StoreOriginalAsync(unrelated, Ct);
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        var originals = Path.Combine(b.Folder, "archive", "originals");
+
+        await Assert.ThrowsAsync<KilledException>(() => b.Get<InstanceRestorer>().RestoreAsync(b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint,
+            TransferInstance.AdminName, progress => _ = progress.Phase == TransferPhase.RestoringFiles ? throw new KilledException() : 0, Ct));
+        // The process died while it wrote a file; another writer's temporary file must not be taken for it.
+        var fragment = Path.Combine(originals, ".restore-0123456789abcdef");
+        var other = Path.Combine(originals, ".tmp-0123456789abcdef");
+        await File.WriteAllBytesAsync(fragment, [1, 2, 3], Ct);
+        await File.WriteAllBytesAsync(other, [4, 5, 6], Ct);
+        await b.CrashAsync();
+
+        await using var restarted = await b.RestartAsync();
+        await restarted.FinishAsync();
+        Assert.False(File.Exists(fragment));
+        Assert.True(File.Exists(other));
+        Assert.True(File.Exists(Path.Combine(originals, sha256)));
+
+        File.Delete(other);
+        await restarted.Transfer.CheckAsync(restarted.Admin, Ct);
+        summary = (await restarted.FinishAsync()).Summary!;
+        await restarted.Transfer.RestoreAsync(restarted.Admin, summary.Fingerprint, Ct);
+        Assert.Null((await restarted.FinishAsync()).ImportFailure);
+        await using var db = restarted.Open();
+        Assert.Equal(4, await db.Documents.CountAsync(Ct));
+        Assert.DoesNotContain(restarted.ReadFiles().Keys, f => Path.GetFileName(f).StartsWith('.'));
+        Assert.Contains($"archive/originals/{sha256}", restarted.ReadFiles().Keys);
+    }
+
+    [Fact]
     public async Task A_job_folder_that_is_already_here_is_neither_overwritten_nor_deleted()
     {
         using var folder = new TempFolder();

@@ -56,6 +56,31 @@ public sealed class ArchiveCompatibilityTests
         Assert.Equal("OpenAiVision", RecordMapping.ToEntity(jobRecord, null).TextSource);
     }
 
+    /// <summary>The restored installation must be exportable too, without anybody supplying files by hand.</summary>
+    [Fact]
+    public async Task A_restored_version_1_archive_can_be_exported_and_restored_again()
+    {
+        await using var kenny = await TransferInstance.CreateAsync();
+        var summary = (await kenny.UploadAsync(Fixture(Version1))).Summary!;
+        await kenny.Transfer.RestoreAsync(kenny.Admin, summary.Fingerprint, Ct);
+        Assert.Null((await kenny.FinishAsync()).ImportFailure);
+
+        var exported = await kenny.ExportAsync();
+
+        await using var fresh = await TransferInstance.CreateAsync();
+        var check = await fresh.UploadAsync(exported);
+        Assert.Null(check.ImportFailure);
+        Assert.Empty(check.Summary!.Blockers);
+        Assert.Equal((4, 1, 3, 6), (check.Summary.Documents, check.Summary.TrashedDocuments, check.Summary.Pages, check.Summary.Jobs));
+        await fresh.Transfer.RestoreAsync(fresh.Admin, check.Summary.Fingerprint, Ct);
+        Assert.Null((await fresh.FinishAsync()).ImportFailure);
+        await using var before = kenny.Open();
+        await using var after = fresh.Open();
+        Assert.Equal(await before.Jobs.OrderBy(j => j.Id).Select(j => j.State).ToListAsync(Ct), await after.Jobs.OrderBy(j => j.Id).Select(j => j.State).ToListAsync(Ct));
+        foreach (var job in await after.Jobs.Where(j => j.Source == JobSource.Pdf && j.OriginalSha256 != null && j.State != JobState.Done && j.State != JobState.Cancelled).ToListAsync(Ct))
+            Assert.Equal(job.OriginalSha256, Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(fresh.Jobs.File(job.Id, JobFolders.OriginalPdf), Ct))));
+    }
+
     /// <summary>The expected values are written out, so that a change to the current code cannot change them too.</summary>
     [Fact]
     public async Task The_version_1_reference_archive_is_still_imported_completely()

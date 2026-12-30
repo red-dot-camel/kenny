@@ -27,6 +27,9 @@ public enum TransferProblem
     /// <summary>The archive exceeds the configured limits.</summary>
     TooLarge,
 
+    /// <summary>This Kenny has more accounts than an archive can hold, so an export would not restore. The detail is the limit.</summary>
+    TooManyAccounts,
+
     /// <summary>The archive's format version is newer than this Kenny understands.</summary>
     NewerVersion,
 

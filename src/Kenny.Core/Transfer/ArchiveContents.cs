@@ -22,7 +22,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     // Leaves room for new rows above the restored IDs.
     const int MaxId = 2_000_000_000;
     const long MaxLongId = 1L << 62;
-    const int MaxAccounts = 1_000;
+    internal const int MaxAccounts = 1_000;
     const int VectorDimensions = 1024;
 
     // Accounts, settings, tags and saved views stay in memory as a whole. Together they are a few kilobytes for a person.

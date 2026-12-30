@@ -196,7 +196,9 @@ the [operation gate](design.md#trash-and-garbage-collection), so garbage collect
 Everything else goes on; what is added meanwhile belongs to the next export. Only open scans and uploads have files that
 change. Kenny copies those aside in the first moments and takes a new snapshot if one of them changed. Every file is
 hashed while it is written. A missing or damaged file, also a page or PDF of an open scan or upload, stops the export and
-names the document or job: Kenny never writes an archive with a gap. The finished file is read back and checked in full
+names the document or job: Kenny never writes an archive with a gap. The one exception is an uploaded PDF whose working
+copy is missing while its verified original is stored, as after restoring an archive that did not carry it: the copy is
+made from the original. The finished file is read back and checked in full
 before it can be downloaded.
 
 **Upload.** The browser sends pieces of 16 MiB, so no request is large or long. The proxy must accept bodies of that size.
@@ -211,7 +213,9 @@ pattern. Links, repeated names, absolute paths and `..` are refused.
 was checked.
 
 1. Record each file and job folder as a [pending removal](design.md#trash-and-garbage-collection), then write it. Nothing
-   refers to these files yet, so nobody sees them.
+   refers to these files yet, so nobody sees them. This holds for stored documents and for job files alike: the inbox and
+   every document list read rows, and the rows of the restore appear only with its commit. Until then a job file is an
+   unreferenced file in a private folder, and a failed or interrupted restore removes it.
 2. Insert all rows in one transaction. Rebuild the vector index once at its end. People can sign in and look around
    meanwhile; only the tag settings wait.
 3. For the last seconds, exclude all other work: compare the row counts with the archive, restore settings and saved views,
@@ -228,9 +232,10 @@ not meaning.
 | Upload interrupted | What arrived stays for three days; choose the same file again |
 | Archive damaged, unsafe or unsupported | Refused before any change |
 | Restore cancelled or failed, disk full, database lost | The transaction is rolled back and the recorded files are removed. The upload stays, so *Restore* can be repeated |
-| Kenny or the server stopped during a restore | The next start finds the unfinished restore, starts normally and removes the files in the background |
+| Kenny or the server stopped during a restore | The next start finds the unfinished restore, starts normally and removes the files in the background, including a file that was half written. Only files a restore wrote under its own temporary name are removed that way; other files stay |
 | Something was scanned or uploaded during a restore | It is kept and the restore gives way |
 | Connection lost during the commit | PostgreSQL's own record decides whether the restore is complete |
+| The uploaded archive cannot be deleted after the commit | The restore is complete and is reported as such, with a separate warning. Nothing is restored again. *Remove upload* tries again once the storage problem is fixed; the upload also expires after three days |
 
 So a Kenny is always either as empty as before or completely restored. Files that cannot be removed stay recorded; the
 next restore or garbage collection removes them. Files that were there before the restore are never removed. If the data
@@ -240,6 +245,9 @@ refuses the restore.
 ### Limits
 
 `Transfer:MaxArchiveGb` and `Transfer:MaxFiles` limit what an uploaded archive may contain ([configuration](design.md#configuration)).
+These depend on the destination's resources, not on the format. A fixed limit of 1,000 accounts applies to both
+directions: an export of more accounts is refused with an explanation, the previous export stays available, and no account
+is left out. Records are limited to 64 MiB each, enforced by the writer as well as the reader.
 Memory grows with the number of documents and files, not with their size, so `MaxFiles` also protects the memory: an
 archive may have ten times as many IDs and names to check as files.
 
