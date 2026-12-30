@@ -18,8 +18,11 @@ public abstract class OperationComponentBase : ComponentBase, IHandleEvent
         using var operation = await Gate.EnterAsync(CancellationToken.None);
         if (ResetCircuit.IsStale)
             return;
-        await base.SetParametersAsync(parameters);
+        await SetParametersCoreAsync(parameters);
     }
+
+    /// <summary>Applies the parameters while the operation gate is held.</summary>
+    protected virtual Task SetParametersCoreAsync(ParameterView parameters) => base.SetParametersAsync(parameters);
 
     async Task IHandleEvent.HandleEventAsync(EventCallbackWorkItem callback, object? argument)
     {

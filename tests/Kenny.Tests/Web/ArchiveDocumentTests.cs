@@ -1,4 +1,5 @@
 using System.Net;
+using AngleSharp.Html.Parser;
 using Bunit;
 using ImageMagick;
 using Kenny.Core.Access;
@@ -9,6 +10,7 @@ using Kenny.FakeScanner;
 using Kenny.Web;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,6 +64,65 @@ public sealed class ArchiveDocumentTests
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.Equal(Bytes.ToArray(), await response.Content.ReadAsByteArrayAsync(Ct));
         using var direct = await blobs.OpenOriginalAsync(asset.Sha256, Ct);
+    }
+
+    [Fact]
+    public async Task Opening_a_research_citation_does_not_replace_the_prerendered_page_with_loading_markup()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await AddTestAccountsAsync(databases);
+        using var firstPreview = new MemoryStream(Bytes.ToArray());
+        using var citedPreview = new MemoryStream("Synthetic cited preview"u8.ToArray());
+        var id = await app.Services.GetRequiredService<DocumentWriter>().FileAsync(new DocumentFiling(
+            new("synthetic-import", "citation", 1), 42, "Synthetic citation",
+            [new(1, 1, []), new(2, 2, [])],
+            [
+                new(DocumentAssetKind.Original, "image/jpeg", firstPreview, [new(1, 1)]),
+                new(DocumentAssetKind.Original, "image/jpeg", citedPreview, [new(1, 2)]),
+            ]), Ct);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var document = Assert.IsType<DocumentDetails>(await new DocumentReader(databases).GetAsync(id, caller, Ct));
+        var path = $"/archive/{id}?page={document.Pages[1].Id}&returnUrl=%2Fresearch";
+        using var client = app.CreateClient();
+        var html = await client.GetStringAsync(new Uri(path, UriKind.Relative), Ct);
+        var prerendered = await new HtmlParser().ParseDocumentAsync(html, Ct);
+        var prerenderedPage = Assert.Single(prerendered.QuerySelectorAll("[role=tabpanel] img.cursor-zoom-in"));
+        Assert.Equal("Page 2", prerenderedPage.GetAttribute("alt"));
+
+        await using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentEditor>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentResolutionService>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentConsolidationService>());
+        context.SetRendererInfo(new RendererInfo("Server", true));
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+        var authentication = new TaskCompletionSource<AuthenticationState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = context.Render<Section>(p => p.AddChildContent<ArchiveDocumentPage>(
+            child => child.Add(c => c.Id, id).AddCascadingValue(authentication.Task)));
+        try
+        {
+            Assert.Empty(host.FindAll("h1"));
+        }
+        finally
+        {
+            authentication.SetResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        }
+
+        host.WaitForAssertion(() => Assert.Equal("Page 2", host.Find("[role=tabpanel] img.cursor-zoom-in").GetAttribute("alt")));
+        await host.Find("button[aria-label='Previous page']").ClickAsync();
+        Assert.Equal("Page 1", host.Find("[role=tabpanel] img.cursor-zoom-in").GetAttribute("alt"));
+    }
+
+    sealed class Section : ComponentBase
+    {
+        [Parameter] public RenderFragment? ChildContent { get; set; }
+
+        protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder) =>
+            builder.AddContent(0, ChildContent);
     }
 
     /// <summary>An imported or restored original can be a web page. It must not run as a part of Kenny.</summary>

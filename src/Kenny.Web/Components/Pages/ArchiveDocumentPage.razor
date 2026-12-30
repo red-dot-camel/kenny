@@ -215,7 +215,13 @@ else
         _problems.GroupBy(p => ProblemField(p.Field)).ToDictionary(g => g.Key,
             g => (IReadOnlyList<string>)g.Select(p => Text.For(p)).ToArray(), StringComparer.Ordinal);
 
-    protected override async Task OnParametersSetAsync() => await LoadAsync();
+    protected override async Task SetParametersCoreAsync(ParameterView parameters)
+    {
+        parameters.SetParameterProperties(this);
+        // The first interactive render replaces the prerendered HTML, so wait until the cited page is ready.
+        await LoadAsync();
+        await base.SetParametersCoreAsync(ParameterView.Empty);
+    }
 
     async Task LoadAsync()
     {
