@@ -142,6 +142,7 @@ builder.Services.AddHealthChecks()
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddSingleton<PersistentComponentStateSerializer<ResearchWorkspaceSnapshot>, ResearchSnapshotSerializer>();
+builder.Services.AddSingleton<PersistentComponentStateSerializer<JobInboxSnapshot>, InboxSnapshotSerializer>();
 builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 builder.Services.Configure<FormOptions>(form => form.MultipartBodyLengthLimit = 1_000_000_000);
 

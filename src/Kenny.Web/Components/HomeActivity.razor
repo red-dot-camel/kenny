@@ -57,3 +57,21 @@
         </section>
     }
 }
+
+@code {
+    /// <summary>
+    /// The prerendered activity (without history), so the interactive panel does not vanish for a moment after load; a
+    /// reconnected circuit loads afresh.
+    /// </summary>
+    [PersistentState(AllowUpdates = true, RestoreBehavior = RestoreBehavior.SkipLastSnapshot)]
+    public JobInboxSnapshot? PrerenderedSnapshot { get; set; }
+
+    protected override JobInboxSnapshot? TakePrerendered()
+    {
+        var prerendered = PrerenderedSnapshot;
+        PrerenderedSnapshot = null;
+        return prerendered;
+    }
+
+    protected override void HandOver(JobInboxSnapshot snapshot) => PrerenderedSnapshot = snapshot with { History = [] };
+}

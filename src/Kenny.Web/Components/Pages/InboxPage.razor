@@ -111,7 +111,24 @@ else
     [Parameter]
     public string? Section { get; set; }
 
+    /// <summary>
+    /// The prerendered inbox, so the interactive page does not fall back to its loading message after load. Only the
+    /// history tab hands over the history; a reconnected circuit loads afresh.
+    /// </summary>
+    [PersistentState(AllowUpdates = true, RestoreBehavior = RestoreBehavior.SkipLastSnapshot)]
+    public JobInboxSnapshot? PrerenderedSnapshot { get; set; }
+
     JobInboxSnapshot? _snapshot => Snapshot;
+
+    protected override JobInboxSnapshot? TakePrerendered()
+    {
+        var prerendered = PrerenderedSnapshot;
+        PrerenderedSnapshot = null;
+        return prerendered;
+    }
+
+    protected override void HandOver(JobInboxSnapshot snapshot) =>
+        PrerenderedSnapshot = IsHistory ? snapshot : snapshot with { History = [] };
 
     bool IsAll => Section is null or "all";
     bool IsReady => Section == "ready";

@@ -6,6 +6,8 @@ using Kenny.Core.Ai;
 using Kenny.Core.Jobs;
 using Kenny.Web;
 using Kenny.Web.Components;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -166,6 +168,7 @@ public sealed class InboxTests
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(app.Services.GetRequiredService<JobInbox>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
+        context.SetRendererInfo(new RendererInfo("Server", true));
         var activity = context.Render<HomeActivity>();
         var badge = context.Render<InboxBadge>();
         activity.WaitForAssertion(() => Assert.DoesNotContain("Inbox activity", activity.Markup, StringComparison.Ordinal));
@@ -197,6 +200,69 @@ public sealed class InboxTests
             Assert.Contains("2 processing", activity.Markup, StringComparison.Ordinal);
             Assert.DoesNotContain("needs attention", activity.Markup, StringComparison.Ordinal);
         });
+    }
+
+    [Fact]
+    public async Task Interactive_inbox_views_start_with_the_prerendered_inbox_instead_of_blanking_it()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var review = await AddAsync(app, JobState.Review);
+        var failed = await AddAsync(app, JobState.Failed);
+        var store = new MemoryStateStore();
+
+        using (var prerendering = InboxContext(app, interactive: false))
+        {
+            var badge = prerendering.Render<InboxBadge>();
+            var activity = prerendering.Render<HomeActivity>();
+            badge.WaitForAssertion(() => Assert.Contains(">2</span>", badge.Markup, StringComparison.Ordinal));
+            activity.WaitForAssertion(() => Assert.Contains("1 ready for review", activity.Markup, StringComparison.Ordinal));
+            await prerendering.Services.GetRequiredService<ComponentStatePersistenceManager>()
+                .PersistStateAsync(store, prerendering.Renderer);
+        }
+
+        // The inbox changes before the circuit starts; the interactive views catch up after showing the handed-over state.
+        var jobs = app.Services.GetRequiredService<JobStore>();
+        await jobs.UpdateAsync(review.Id, j => j.State = JobState.Done, Ct);
+        await jobs.UpdateAsync(failed.Id, j => j.State = JobState.Done, Ct);
+        using var interactive = InboxContext(app, interactive: true);
+        await interactive.Services.GetRequiredService<ComponentStatePersistenceManager>()
+            .RestoreStateAsync(store, RestoreContext.InitialValue);
+
+        var restoredBadge = interactive.Render<InboxBadge>();
+        Assert.Contains(">2</span>", restoredBadge.Markup, StringComparison.Ordinal);
+        var restoredActivity = interactive.Render<HomeActivity>();
+        Assert.Contains("1 ready for review", restoredActivity.Markup, StringComparison.Ordinal);
+        Assert.Contains("1 needs attention", restoredActivity.Markup, StringComparison.Ordinal);
+
+        restoredBadge.WaitForAssertion(() => Assert.DoesNotContain("<span", restoredBadge.Markup, StringComparison.Ordinal));
+        restoredActivity.WaitForAssertion(() => Assert.DoesNotContain("Inbox activity", restoredActivity.Markup, StringComparison.Ordinal));
+    }
+
+    static BunitContext InboxContext(KennyWebFactory app, bool interactive)
+    {
+        var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobInbox>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
+        context.Services.AddSingleton<PersistentComponentStateSerializer<JobInboxSnapshot>, InboxSnapshotSerializer>();
+        context.Services.AddSingleton<ComponentStatePersistenceManager>();
+        context.Services.AddSingleton(services => services.GetRequiredService<ComponentStatePersistenceManager>().State);
+        context.Services.AddSupplyValueFromPersistentComponentStateProvider();
+        context.SetRendererInfo(new RendererInfo(interactive ? "Server" : "Static", interactive));
+        return context;
+    }
+
+    sealed class MemoryStateStore : IPersistentComponentStateStore
+    {
+        IDictionary<string, byte[]> _state = new Dictionary<string, byte[]>();
+
+        public Task<IDictionary<string, byte[]>> GetPersistedStateAsync() => Task.FromResult(_state);
+
+        public Task PersistStateAsync(IReadOnlyDictionary<string, byte[]> state)
+        {
+            _state = new Dictionary<string, byte[]>(state);
+            return Task.CompletedTask;
+        }
     }
 
     static Task<Job> AddAsync(KennyWebFactory app, JobState state, DateTimeOffset? created = null)

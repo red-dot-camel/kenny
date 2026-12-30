@@ -34,12 +34,14 @@ public sealed class PageViewerTests : BunitContext
     }
 
     [Fact]
-    public void Resize_observer_is_registered_with_the_viewer_id()
+    public void Fit_mode_switches_without_browser_initialization()
     {
         var viewer = Render<PageViewer>(p => p.Add(c => c.Pages, [new PreviewPage(1, 1, "/one")]));
-        var root = viewer.Find("div[id^='page-viewer-']");
 
-        var registration = Assert.Single(JSInterop.Invocations, i => i.Identifier == "register");
-        Assert.Equal(root.Id, Assert.Single(registration.Arguments));
+        viewer.Find("img").Click();
+        Assert.Equal("width", viewer.Find("select[aria-label='Page fit']").GetAttribute("value"));
+        viewer.Find("img").Click();
+        Assert.Equal("page", viewer.Find("select[aria-label='Page fit']").GetAttribute("value"));
+        Assert.Empty(JSInterop.Invocations);
     }
 }
