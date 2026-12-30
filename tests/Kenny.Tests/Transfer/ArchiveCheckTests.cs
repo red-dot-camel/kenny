@@ -303,7 +303,8 @@ public sealed class ArchiveCheckTests(ArchiveCheckTests.Instances instances) : I
     {
         var summary = await CheckAsync(file =>
         {
-            for (var i = 0; i < 7; i++)
+            var count = file.Text(DataFiles.Embeddings).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+            for (var i = 0; i < count; i++)
                 file.EditRecord(DataFiles.Embeddings, i, e => e["vector"] = Convert.ToBase64String(new byte[512 * 4]));
         });
 

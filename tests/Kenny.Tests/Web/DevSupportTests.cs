@@ -48,7 +48,7 @@ public sealed class DevSupportTests
 
         var page = await client.GetStringAsync(new Uri("/settings/dev-support", UriKind.Relative), Ct);
         var settingsPage = await client.GetStringAsync(new Uri("/settings", UriKind.Relative), Ct);
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
 
         Assert.Contains("<p class=\"muted mt-1\">Development</p>", page, StringComparison.Ordinal);
         Assert.Contains("Import documents", page, StringComparison.Ordinal);
@@ -133,6 +133,7 @@ public sealed class DevSupportTests
         context.Services.AddSingleton(app.Services.GetRequiredService<ResetNotifications>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevPaperlessImport>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevelopmentReset>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<Kenny.Core.Samples.SampleDocumentLoader>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityMigration>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
         var page = context.Render<DevSupportPage>(parameters => parameters.AddCascadingValue(authentication));
@@ -197,6 +198,7 @@ public sealed class DevSupportTests
         context.Services.AddSingleton(app.Services.GetRequiredService<ResetNotifications>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevPaperlessImport>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevelopmentReset>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<Kenny.Core.Samples.SampleDocumentLoader>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityMigration>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
         var page = context.Render<DevSupportPage>(parameters => parameters.AddCascadingValue(authentication));

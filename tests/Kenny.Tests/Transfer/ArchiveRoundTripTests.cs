@@ -31,6 +31,7 @@ public sealed class ArchiveRoundTripTests
         ["accounts.daily_spend_floor_micro_usd"] = "guards the budget of one installation after a reset",
         ["accounts.daily_spend_floor_date"] = "guards the budget of one installation after a reset",
         ["document_embeddings.id"] = "a number that nothing refers to",
+        ["document_chunks.id"] = "a number that nothing refers to",
         ["pending_removals.*"] = "unfinished file deletions of one installation",
         ["search_words.*"] = "derived from the documents, which bring their words along",
     };

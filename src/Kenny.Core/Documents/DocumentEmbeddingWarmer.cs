@@ -12,7 +12,8 @@ public sealed partial class DocumentEmbeddingWarmer(
     DocumentEmbeddingIndex index,
     TimeProvider time,
     OperationGate operationGate,
-    ILogger<DocumentEmbeddingWarmer> logger) : BackgroundService
+    ILogger<DocumentEmbeddingWarmer> logger,
+    DocumentEmbeddingIndexStatus? status = null) : BackgroundService
 {
     const int BatchSize = 25;
     static readonly TimeSpan s_interval = TimeSpan.FromMinutes(1);
@@ -31,6 +32,7 @@ public sealed partial class DocumentEmbeddingWarmer(
             }
             catch (Exception exception) when (exception is NpgsqlException or DbUpdateException or HttpRequestException)
             {
+                status?.Failed(EmbeddingFailure.Unavailable);
                 LogSweepFailed(logger, exception.GetType().Name);
             }
             await Task.Delay(s_interval, time, stoppingToken).ConfigureAwait(false);
@@ -82,20 +84,29 @@ public sealed partial class DocumentEmbeddingWarmer(
                     interrupted = true;
                     break;
                 }
-                if (result.Failure == EmbeddingFailure.Unavailable)
+                if (result.Failure is EmbeddingFailure.Unavailable or EmbeddingFailure.Budget)
+                {
+                    status?.Failed(result.Failure.Value);
                     return indexed;
+                }
                 if (result.Failure == EmbeddingFailure.Rejected)
                 {
                     var delay = _deferred.TryGetValue(id, out var previous)
                         ? TimeSpan.FromTicks(Math.Min(previous.Delay.Ticks * 2, s_maxDelay.Ticks)) : s_firstDelay;
                     _deferred[id] = (time.GetUtcNow() + delay, delay);
+                    status?.Deferred(id, _deferred[id].RetryAt);
                     LogDocumentDeferred(logger, id, delay.TotalMinutes);
                 }
                 else
                 {
                     _deferred.Remove(id);
                     if (result.Count > 0)
+                    {
+                        status?.Indexed(id);
                         indexed++;
+                    }
+                    else
+                        status?.Removed(id);
                 }
             }
             if (interrupted)

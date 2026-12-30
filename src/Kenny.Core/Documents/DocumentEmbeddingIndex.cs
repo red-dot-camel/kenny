@@ -44,6 +44,28 @@ public sealed partial class DocumentEmbeddingIndex(
     public Task<IReadOnlyList<Guid>> PendingAsync(int limit, CancellationToken cancellationToken) =>
         PendingAsync(limit, [], null, cancellationToken);
 
+    /// <summary>How many documents outside the trash are fully indexed for the current model, and how many there are.</summary>
+    public async Task<(int Indexed, int Total)> ProgressAsync(CancellationToken cancellationToken)
+    {
+        if (!embeddings.Enabled)
+            return (0, 0);
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var total = await db.Documents.CountAsync(d => d.TrashedAt == null, cancellationToken).ConfigureAwait(false);
+        var pending = await Pending(db, embeddings.Model).CountAsync(cancellationToken).ConfigureAwait(false);
+        return (total - pending, total);
+    }
+
+    static IQueryable<Document> Pending(KennyDb db, string model) =>
+        db.Documents.AsNoTracking()
+            .Where(d => d.TrashedAt == null
+                && (!db.DocumentEmbeddings.Any(e => e.DocumentId == d.Id && e.Model == model
+                        && e.PageId == null && e.DocumentRevision == d.Revision)
+                    || d.Pages.SelectMany(p => p.Texts).Count(t => t.Text.Trim(s_whitespace) != "")
+                        != db.DocumentEmbeddings.Count(e => e.DocumentId == d.Id && e.Model == model && e.PageId != null)
+                    || d.Pages.SelectMany(p => p.Texts).Any(t => t.Text.Trim(s_whitespace) != ""
+                        && !db.DocumentChunks.Any(c => c.PageId == t.PageId && c.Engine == t.Engine
+                            && c.Model == model && c.DocumentRevision == d.Revision))));
+
     internal async Task<IReadOnlyList<Guid>> PendingAsync(
         int limit, Guid[] deferred, Guid? after, CancellationToken cancellationToken)
     {
@@ -52,12 +74,7 @@ public sealed partial class DocumentEmbeddingIndex(
             return [];
         var model = embeddings.Model;
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var pending = db.Documents.AsNoTracking()
-            .Where(d => d.TrashedAt == null
-                && (!db.DocumentEmbeddings.Any(e => e.DocumentId == d.Id && e.Model == model
-                        && e.PageId == null && e.DocumentRevision == d.Revision)
-                    || d.Pages.SelectMany(p => p.Texts).Count(t => t.Text.Trim(s_whitespace) != "")
-                        != db.DocumentEmbeddings.Count(e => e.DocumentId == d.Id && e.Model == model && e.PageId != null)));
+        var pending = Pending(db, model);
         if (deferred.Length > 0)
             pending = pending.Where(d => !deferred.Contains(d.Id));
         if (after is Guid cursor)
@@ -87,6 +104,21 @@ public sealed partial class DocumentEmbeddingIndex(
         sources.AddRange(document.Pages.SelectMany(page => page.Texts
             .Where(text => !string.IsNullOrWhiteSpace(text.Text))
             .Select(text => new Source($"page/{page.Id:N}/{text.Engine}", page.Id, text.Engine, text.Text))));
+        var pageSourceCount = sources.Count;
+        var prefix = ChunkPrefix(document);
+        var chunks = new List<(Source Source, int Index, PageChunker.Chunk Range)>();
+        foreach (var page in document.Pages)
+            foreach (var text in page.Texts.Where(text => !string.IsNullOrWhiteSpace(text.Text)))
+            {
+                var ranges = PageChunker.Split(text.Text);
+                for (var i = 0; i < ranges.Count; i++)
+                {
+                    var range = ranges[i];
+                    chunks.Add((new($"chunk/{page.Id:N}/{text.Engine}/{i}", page.Id, text.Engine,
+                        string.Concat(prefix, text.Text.AsSpan(range.Start, range.Length))), i, range));
+                }
+            }
+        sources.AddRange(chunks.Select(chunk => chunk.Source));
         var model = embeddings.Model;
         var vectors = new List<ReadOnlyMemory<float>>(sources.Count);
         var taskSource = AiTaskSource.ForDocument(document.Id);
@@ -111,7 +143,9 @@ public sealed partial class DocumentEmbeddingIndex(
         await db.DocumentEmbeddings.Where(e => e.DocumentId == documentId && e.Model == model)
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow();
-        for (var index = 0; index < sources.Count; index++)
+        await db.DocumentChunks.Where(c => c.DocumentId == documentId && c.Model == model)
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        for (var index = 0; index < pageSourceCount; index++)
         {
             var source = sources[index];
             db.DocumentEmbeddings.Add(new DocumentEmbedding
@@ -126,10 +160,31 @@ public sealed partial class DocumentEmbeddingIndex(
                 IndexedAt = now,
             });
         }
+        for (var index = 0; index < chunks.Count; index++)
+        {
+            var (source, chunkIndex, range) = chunks[index];
+            db.DocumentChunks.Add(new DocumentChunk
+            {
+                DocumentId = documentId,
+                PageId = source.PageId!.Value,
+                Engine = source.Engine!,
+                ChunkIndex = chunkIndex,
+                Start = range.Start,
+                Length = range.Length,
+                Model = model,
+                DocumentRevision = document.Revision,
+                Vector = new Vector(vectors[pageSourceCount + index].ToArray()),
+                IndexedAt = now,
+            });
+        }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return (sources.Count, null);
+        return (pageSourceCount, null);
     }
+
+    // Each passage is embedded with its document's title and date so that a question can match on either.
+    internal static string ChunkPrefix(Document document) =>
+        document.DocumentDate is { } date ? $"{document.Title} ({date:yyyy-MM-dd})\n" : document.Title + "\n";
 
     IEnumerable<List<string>> Batches(Guid documentId, IEnumerable<Source> sources)
     {

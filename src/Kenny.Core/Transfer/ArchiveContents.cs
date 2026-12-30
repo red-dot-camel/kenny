@@ -22,7 +22,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
     // Leaves room for new rows above the restored IDs.
     const int MaxId = 2_000_000_000;
     const long MaxLongId = 1L << 62;
-    const int MaxAccounts = 1_000;
+    internal const int MaxAccounts = 1_000;
     const int VectorDimensions = 1024;
 
     // Accounts, settings, tags and saved views stay in memory as a whole. Together they are a few kilobytes for a person.
@@ -392,8 +392,12 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
             var where = Where(DataFiles.Embeddings, ++number);
             Refer(documents.TryGetValue(row.DocumentId, out var vectors) && (row.PageId is not { } page || pages.TryGetValue(page, out var document) && document == row.DocumentId), where);
             var engine = row.EngineKey ?? row.Engine?.ToString();
+            var chunked = row.ChunkIndex is not null;
             Require((row.PageId is null) == (engine is null) && (engine is null || IsEngineKey(engine))
                 && (row.PageId is null) == (row.SourceId == "metadata") && IsText(row.Model), where);
+            Require(chunked == (row.ChunkStart is not null) && chunked == (row.ChunkLength is not null)
+                && (!chunked || row.PageId is not null && row.ChunkIndex >= 0 && row.ChunkStart >= 0 && row.ChunkLength > 0
+                    && row.SourceId == RecordMapping.ChunkSourceId(row.PageId.Value, engine!, row.ChunkIndex!.Value)), where);
             if (row.DocumentId != last)
             {
                 Require(indexed.Add(row.DocumentId), where);
@@ -401,11 +405,22 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
                 last = row.DocumentId;
             }
             Keep(1, DataFiles.Embeddings);
-            CheckLengths(RecordMapping.ToEntity(row with { Vector = [] }, number), DataFiles.Embeddings);
+            CheckLengths(chunked ? (object)RecordMapping.ToChunk(row with { Vector = [] }, number)
+                : RecordMapping.ToEntity(row with { Vector = [] }, number), DataFiles.Embeddings);
             Require(keys.Add((row.Model, row.SourceId)), where);
             // Vectors of another size belong to an index this Kenny does not have. They are derived, so it makes its own.
             if (row.Vector.Length != VectorDimensions * sizeof(float))
                 continue;
+            if (chunked)
+            {
+                // The first passage of a text stands for it; the check is the one of DocumentEmbeddingIndex.PendingAsync.
+                if (row.Model == embeddingModel && row.ChunkIndex == 0 && row.DocumentRevision == vectors!.Revision)
+                    vectors.Chunked++;
+                var chunk = RecordMapping.ToChunk(row, number);
+                Require(IsFinite(chunk.Vector.Memory.Span), where);
+                yield return Checked(chunk, DataFiles.Embeddings);
+                continue;
+            }
             if (row.Model == embeddingModel && row.PageId is not null)
                 vectors!.Indexed++;
             else if (row.Model == embeddingModel && row.DocumentRevision == vectors!.Revision)
@@ -414,7 +429,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
             Require(IsFinite(embedding.Vector.Memory.Span), where);
             yield return Checked(embedding, DataFiles.Embeddings);
         }
-        DocumentsToIndex = documents.Values.Count(d => !d.Trashed && (!d.Title || d.Texts != d.Indexed));
+        DocumentsToIndex = documents.Values.Count(d => !d.Trashed && (!d.Title || d.Texts != d.Indexed || d.Texts != d.Chunked));
     }
 
     /// <summary>What a document needs to be found by meaning, and what the archive has of it.</summary>
@@ -425,6 +440,7 @@ internal sealed partial class ArchiveContents(ArchiveReader reader, IModel model
         public bool Title { get; set; }
         public int Texts { get; set; }
         public int Indexed { get; set; }
+        public int Chunked { get; set; }
     }
 
     async IAsyncEnumerable<object> PaperlessAsync(IReadOnlyDictionary<int, int> accounts, [EnumeratorCancellation] CancellationToken cancellationToken)

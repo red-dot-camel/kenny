@@ -32,6 +32,7 @@ public sealed class KennyDb(DbContextOptions<KennyDb> options) : DbContext(optio
     public DbSet<PendingRemoval> PendingRemovals => Set<PendingRemoval>();
     public DbSet<CorrectionRule> CorrectionRules => Set<CorrectionRule>();
     public DbSet<DocumentEmbedding> DocumentEmbeddings => Set<DocumentEmbedding>();
+    public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
     public DbSet<PaperlessImportJob> PaperlessImportJobs => Set<PaperlessImportJob>();
     public DbSet<ResearchWorkspace> ResearchWorkspaces => Set<ResearchWorkspace>();
     public DbSet<MaintenanceSession> MaintenanceSessions => Set<MaintenanceSession>();

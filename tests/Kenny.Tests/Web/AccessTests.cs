@@ -95,7 +95,7 @@ public sealed partial class AccessTests
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
 
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
         Assert.Contains("Erika Muster", home, StringComparison.Ordinal);
         Assert.Contains("Sign out", home, StringComparison.Ordinal);
 
@@ -199,7 +199,7 @@ public sealed partial class AccessTests
             ["LanguageForm.Language"] = UiLanguage.German,
         });
         using var changed = await client.PostAsync(new Uri("/account", UriKind.Relative), form, Ct);
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
 
         Assert.Equal(HttpStatusCode.Redirect, changed.StatusCode);
         Assert.Contains("<html lang=\"de\">", home, StringComparison.Ordinal);

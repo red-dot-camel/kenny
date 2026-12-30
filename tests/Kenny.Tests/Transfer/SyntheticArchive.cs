@@ -165,7 +165,10 @@ internal static class SyntheticArchive
             Embedding(Invoice, null, null, "metadata", 2, 0.25f), Embedding(Invoice, first.Id, PageTextEngine.Tesseract, $"page/{first.Id:N}/Tesseract", 2, -1.5f),
             Embedding(Invoice, first.Id, PageTextEngine.Mistral, $"page/{first.Id:N}/Mistral", 2, 1e-7f), Embedding(Invoice, second.Id, PageTextEngine.Tesseract, $"page/{second.Id:N}/Tesseract", 2, 3f),
             Embedding(Letter, null, null, "metadata", 1, 0.5f), Embedding(Letter, letter.Pages[0].Id, PageTextEngine.Tesseract, $"page/{letter.Pages[0].Id:N}/Tesseract", 1, 0.75f),
-            Embedding(Bare, null, null, "metadata", 1, 0.1f));
+            Embedding(Bare, null, null, "metadata", 1, 0.1f),
+            Chunk(Invoice, first.Id, PageTextEngine.Tesseract, 0, 2, 2, 7, 0.3f), Chunk(Invoice, first.Id, PageTextEngine.Tesseract, 1, 2, 9, 4, 0.4f),
+            Chunk(Invoice, first.Id, PageTextEngine.Mistral, 0, 2, 1, 5, 0.6f), Chunk(Invoice, second.Id, PageTextEngine.Tesseract, 0, 2, 1, 5, 0.7f),
+            Chunk(Letter, letter.Pages[0].Id, PageTextEngine.Tesseract, 0, 1, 1, 5, 0.8f));
         db.Add(new DeletedDocumentSource { Id = Id(20), Source = "paperless:development", SourceItemId = "99", SourcePart = 1, DeletedAt = s_time });
         var consolidation = new CorrespondentConsolidation
         {
@@ -428,6 +431,20 @@ internal static class SyntheticArchive
         PageId = page,
         Engine = engine,
         SourceId = source,
+        Model = TransferInstance.CountingEmbeddings.Model,
+        DocumentRevision = revision,
+        IndexedAt = s_time,
+        Vector = new Vector(Enumerable.Range(0, 1024).Select(i => value + i / 3f).ToArray()),
+    };
+
+    static DocumentChunk Chunk(Guid document, Guid page, string engine, int index, int revision, int start, int length, float value) => new()
+    {
+        DocumentId = document,
+        PageId = page,
+        Engine = engine,
+        ChunkIndex = index,
+        Start = start,
+        Length = length,
         Model = TransferInstance.CountingEmbeddings.Model,
         DocumentRevision = revision,
         IndexedAt = s_time,

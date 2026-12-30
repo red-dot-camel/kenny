@@ -134,10 +134,11 @@ internal sealed class ArchiveUpload(TransferFolder folder, TimeProvider time)
 
     public void Discard()
     {
-        Volatile.Write(ref _current, null);
-        File.Delete(InfoPath);
-        File.Delete(PartialPath);
+        // The description goes last and the upload stays known until everything is gone, so a failed deletion can be repeated.
         File.Delete(ArchivePath);
+        File.Delete(PartialPath);
+        File.Delete(InfoPath);
+        Volatile.Write(ref _current, null);
     }
 
     FileStream Open(FileMode mode)

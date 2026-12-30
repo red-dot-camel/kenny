@@ -41,7 +41,7 @@ public sealed class ScannerSettingsTests
         Assert.NotEmpty(persisted.Capabilities!.Platen!.Resolutions); // The fake scanner advertises glass resolutions.
 
         using var client = app.CreateClient();
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
         Assert.Contains("Office", home, StringComparison.Ordinal);
     }
 

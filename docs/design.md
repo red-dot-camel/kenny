@@ -318,7 +318,17 @@ it counted. Content is never stored in the task/cost record or logged.
 
 ## Ask Kenny with cited evidence
 
-Q2 adds `/research/ask` to the persisted R2 workspace. Ask Kenny reloads the current account's saved filters and ordered
+The Ask home at `/` and `/ask` is near-empty and searches the whole visible archive. It is the signed-in default when AI
+is enabled; without AI the app opens the capture page at `/home`. It refreshes the background indexing count while open,
+including after indexing completes and when new documents arrive. The count does not guarantee that the provider is
+available. Incomplete indexing reports an identified safe stop reason: daily AI budget, provider or credential
+unavailability, documents deferred after rejection, or maintenance pause. Every stopped-state message makes clear that
+classic archive search remains available. Unknown provider errors are not shown to users, only the category of failure.
+Answers appear in a compact thread with page-citation chips, a phase indicator while planning, searching and
+verifying, and a searched/used page footer. The thread and follow-ups remain in the current browser tab only. *Search
+instead* opens classic Research.
+
+`/research/ask` is part of the persisted R2 workspace. Ask Kenny reloads the current account's saved filters and ordered
 selection, normalises inaccessible IDs and keeps follow-up turns in the browser circuit. Q2 intersects the saved
 selection with the current filters, so a selected ID retained by R2 outside the current filter page is not silently
 reintroduced. With no selection, the current filtered R1 result page is the scope. The *Back to results* action returns to
@@ -328,6 +338,14 @@ the same persisted workspace.
 classic and vector rank fusion, access checks and the no-embedding fallback remain in one retrieval implementation. It
 chooses at most one page-text engine in the order Embedded, Mistral, Tesseract and refuses an over-large evidence set
 rather than silently omitting part of a selection. Missing embeddings therefore cannot make classic search unavailable.
+
+Before retrieval, the provider rewrites the question and up to 20 follow-up turns into a standalone, bounded query plan.
+The plan classifies the request as a lookup, aggregate or list and contains one to three searches. Explicit dates,
+correspondent, type, tag and amount constraints are resolved locally against archive vocabulary and combined with, not
+substituted for, the saved workspace filters. Vocabulary names are not sent to the provider as a catalog. Evidence from
+the distinct searches is deduplicated under the same page and character limits. If the first round is empty, exactly one
+broader refinement may run; there is no unbounded retrieval loop. Invalid planning output fails safely to classic search
+instead of using unplanned evidence.
 
 The provider receives only visible page evidence and the conversation messages. Its reply is an intermediate proposal:
 every claim needs one or more exact page quotations, and every citation must identify a supplied document and stable page

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Tiny OpenAI-compatible mock for Kenny screenshots (synthetic data only, no network).
+
+Usage: mock_ai.py PORT MANIFEST_CSV [LOG_FILE]
+Serves POST /v1/chat/completions. Metadata, tagging and research requests are answered from
+the English A4 synthetic document manifest.
+"""
+import csv, json, re, sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT, CSV = int(sys.argv[1]), sys.argv[2]
+LOG = sys.argv[3] if len(sys.argv) > 3 else None
+ROWS = list(csv.DictReader(open(CSV, encoding="utf-8-sig")))
+
+
+def norm(s):
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def find_row(ocr):
+    flat = norm(ocr)
+    best, score = None, 0
+    for r in ROWS:
+        s = (2 if r["expected_correspondent"] and r["expected_correspondent"].lower() in flat.lower() else 0)
+        s += (3 if r["reference"] and r["reference"].lower() in flat.lower() else 0)
+        if s > score:
+            best, score = r, s
+    return best
+
+
+def doc_type(row):
+    category = row["category"]
+    return {
+        "invoice": "Rechnung",
+        "receipt": "Kassenbeleg",
+        "utility": "Abrechnung",
+        "water": "Abrechnung",
+        "bank_statement": "Kontoauszug",
+        "insurance": "Versicherungspolice",
+        "medical": "Sonstiges",
+        "dental": "Sonstiges",
+        "prescription": "Sonstiges",
+        "tax": "Steuerbescheid",
+        "employment": "Anschreiben",
+        "payslip": "Bestandsmitteilung",
+    }.get(category, "Anschreiben")
+
+
+def metadata(ocr):
+    r = find_row(ocr)
+    if not r:
+        return {"titel": "Document", "datum": "", "datumsbeleg": "", "korrespondent": "", "partnerbeleg": "", "typ": "Other",
+                "typbeleg": "", "tags": [], "felder": [], "kurz": "The document text is not clearly readable.",
+                "unsicher": "", "nicht_vorhanden": ["datum", "korrespondent", "typ"], "entscheidung": ""}
+    flat = norm(ocr)
+    kind = r["expected_title"]
+    sender = r["expected_correspondent"]
+    date = r["document_date"]
+    reference = r["reference"]
+    typebeleg = kind if kind.lower() in flat.lower() else sender
+    fields = []
+    if reference and reference.lower() in flat.lower():
+        fields.append({"name": "Reference", "wert": reference, "beleg": reference})
+    return {
+        "titel": kind,
+        "datum": date, "datumsbeleg": date if date in flat else "",
+        "korrespondent": sender, "partnerbeleg": sender if sender.lower() in flat.lower() else "",
+        "typ": doc_type(r), "typbeleg": typebeleg if typebeleg.lower() in flat.lower() else "",
+        "tags": [{"name": tag.strip(), "beleg": sender} for tag in r["suggested_tags"].split(";") if tag.strip()],
+        "felder": [f for f in fields if f["beleg"].lower() in flat.lower()],
+        "kurz": f"{kind} from {sender}, dated {date}.",
+        "unsicher": "", "nicht_vorhanden": [], "entscheidung": "",
+    }
+
+
+TAG_RULES = {  # tag name -> document categories / sender words that make it apply
+    "Energy": ("utility", "water"),
+    "Insurance": ("insurance",),
+    "Bank": ("bank_statement",),
+    "Finance": ("invoice", "receipt", "payslip", "tax"),
+    "Healthcare": ("medical", "dental", "prescription"),
+    "Home": ("tenancy", "rent", "council"),
+    "Work": ("employment", "payslip"),
+    "Subscriptions": ("membership",),
+}
+
+
+def tagging(system, ocr):
+    candidates = json.loads(system[system.index("Kandidaten:") + len("Kandidaten:"):])
+    r = find_row(ocr)
+    flat = norm(ocr)
+    out = []
+    for c in candidates:
+        name = c["name"]
+        verdict, tag, quote, grund = "nein", "", "", "Kein Hinweis im Text."
+        if r:
+            words = TAG_RULES.get(name, ())
+            hit = r["category"] in words or any(
+                w.lower() in flat.lower()
+                for w in (r["expected_correspondent"],)
+                if w
+            ) and name in r["suggested_tags"]
+            if hit:
+                verdict, tag, quote, grund = "ja", name, r["expected_correspondent"], "Das Dokument passt zur Regel des Tags."
+        out.append({"name": name, "tag": tag, "urteil": verdict, "grund": grund, "beleg": quote})
+    return {"tags": out}
+
+
+def research(user):
+    # Cite the first evidence page; quote its first sentence-like line.
+    try:
+        data = json.loads(user)
+    except ValueError:
+        return {"status": "insufficient", "claims": [], "calculation": None, "insufficientReason": "Kein Beleg."}
+    ev = data.get("evidence") or data.get("Evidence") or []
+    claims = []
+    for e in ev[:3]:
+        text = e.get("text") or e.get("Text") or ""
+        line = next((norm(x) for x in text.splitlines() if len(norm(x)) > 25), None)
+        if line:
+            claims.append({"text": line[:160], "citations": [{"documentId": e.get("documentId"), "pageId": e.get("pageId"),
+                           "pageNumber": e.get("pageNumber", 1), "quote": line[:120]}]})
+    if not claims:
+        return {"status": "insufficient", "claims": [], "calculation": None, "insufficientReason": "Kein Beleg."}
+    return {"status": "answered", "claims": claims, "calculation": None, "insufficientReason": ""}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        msgs = body["messages"]
+        flat = lambda m: m["content"] if isinstance(m["content"], str) else "".join(p.get("text", "") for p in m["content"])
+        system = next((flat(m) for m in msgs if m["role"] in ("system", "developer")), "")
+        user = flat(msgs[-1])
+        try:
+            ocr = json.loads(user).get("OCR", "")
+        except ValueError:
+            ocr = user
+        if system.startswith("You answer questions"):
+            reply, kind = research(user), "research"
+        elif "Kandidaten:" in system and "urteil" in system:
+            reply, kind = tagging(system, ocr), "tagging"
+        else:
+            reply, kind = metadata(ocr), "metadata"
+        if LOG:
+            with open(LOG, "a") as f:
+                f.write(json.dumps({"kind": kind, "user": user[:3000], "reply": reply}, ensure_ascii=False) + "\n")
+        out = json.dumps({"id": "mock", "object": "chat.completion", "created": 0, "model": body.get("model", "mock"),
+                          "choices": [{"index": 0, "finish_reason": "stop",
+                                       "message": {"role": "assistant", "content": json.dumps(reply, ensure_ascii=False)}}],
+                          "usage": {"prompt_tokens": 100, "completion_tokens": 100, "total_tokens": 200}}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+
+ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

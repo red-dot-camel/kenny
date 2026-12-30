@@ -611,6 +611,21 @@
   <data name="DevSupport.Refresh" xml:space="preserve"><value>Status aktualisieren</value></data>
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>{0} von {1} Dokumenten abgelegt; {2} fehlgeschlagen, {3} ausstehend.</value></data>
   <data name="DevSupport.Issues" xml:space="preserve"><value>Quellzuordnungsprobleme ({0}; die ersten 50 werden angezeigt)</value></data>
+  <data name="DevSupport.SamplesHeading" xml:space="preserve"><value>Beispieldokumente</value></data>
+  <data name="DevSupport.SamplesIntro" xml:space="preserve"><value>Fügt dem Archiv 200 synthetische Dokumente zum Ausprobieren hinzu. Sie gehören zu Ihrem Konto und sind für den Haushalt sichtbar.</value></data>
+  <data name="DevSupport.SamplesHint" xml:space="preserve"><value>Titel, Zusammenfassungen, Tags, Zusatzfelder und Seitentexte liegen fertig vor; Kenny stellt keine OCR- oder KI-Anfragen. Wird ein Satz erneut hinzugefügt, entstehen keine Duplikate.</value></data>
+  <data name="DevSupport.SamplesUnavailable" xml:space="preserve"><value>Auf diesem Server sind keine Beispieldokumente installiert.</value></data>
+  <data name="DevSupport.SamplesLanguage" xml:space="preserve"><value>Sprache der Beispieldokumente</value></data>
+  <data name="DevSupport.SamplesErase" xml:space="preserve"><value>Archiv zuvor löschen</value></data>
+  <data name="DevSupport.SamplesEraseHint" xml:space="preserve"><value>Führt vor dem Hinzufügen das Zurücksetzen von unten aus.</value></data>
+  <data name="DevSupport.SamplesEraseWarning" xml:space="preserve"><value>Dadurch werden alle Dokumente, Aufträge, Einstellungen, Tags, der Verlauf und gespeicherte Dateien endgültig gelöscht. Konten bleiben erhalten. Das lässt sich nicht rückgängig machen.</value></data>
+  <data name="DevSupport.SamplesRefresh" xml:space="preserve"><value>Fortschritt aktualisieren</value></data>
+  <data name="DevSupport.SamplesAdd" xml:space="preserve"><value>200 Beispieldokumente hinzufügen</value></data>
+  <data name="DevSupport.SamplesRefused" xml:space="preserve"><value>Das Hinzufügen der Beispieldokumente wurde abgelehnt. Prüfen Sie Ihren Administratorzugang und, beim vorherigen Löschen, die Bestätigung.</value></data>
+  <data name="DevSupport.SamplesAlreadyRunning" xml:space="preserve"><value>Beispieldokumente werden bereits hinzugefügt.</value></data>
+  <data name="DevSupport.SamplesRunning" xml:space="preserve"><value>Beispieldokumente werden hinzugefügt: {0} von {1} erledigt.</value></data>
+  <data name="DevSupport.SamplesCompleted" xml:space="preserve"><value>Beispieldokumente hinzugefügt: {0} neu, {1} bereits im Archiv.</value></data>
+  <data name="DevSupport.SamplesFailed" xml:space="preserve"><value>Einige Beispieldokumente konnten nicht hinzugefügt werden: {0} neu, {1} bereits im Archiv, {2} fehlgeschlagen. Prüfen Sie die Server-Protokolle und versuchen Sie es erneut.</value></data>
   <data name="DevSupport.VisibilityHeading" xml:space="preserve"><value>Alle Dokumente im Haushalt sichtbar machen</value></data>
   <data name="DevSupport.VisibilityIntro" xml:space="preserve"><value>Alle aktuellen Dokumente einschließlich Papierkorb von privat auf sichtbar im Haushalt umstellen. Eigentum, Metadaten, Dokumentbytes und OCR-Text bleiben unverändert.</value></data>
   <data name="DevSupport.VisibilityWarning" xml:space="preserve"><value>Damit werden alle privaten Archivdokumente für sämtliche Haushaltskonten sichtbar. Die Änderung kann nicht in einem Schritt rückgängig gemacht werden.</value></data>
@@ -671,6 +686,21 @@
   <data name="AskKenny.Filter.Through" xml:space="preserve"><value>bis {0}</value></data>
   <data name="AskKenny.Filter.Numeric" xml:space="preserve"><value>{0} Zahlenfilter</value></data>
   <data name="AskKenny.AllVisible" xml:space="preserve"><value>alle sichtbaren Archivdokumente</value></data>
+  <data name="AskKenny.HomeHeading" xml:space="preserve"><value>Frag etwas zu deinem Archiv</value></data>
+  <data name="AskKenny.HomeIntro" xml:space="preserve"><value>Antworten bleiben auf Dokumente beschränkt, die du sehen darfst, und belegen jede Tatsachenaussage mit einer Seite.</value></data>
+  <data name="AskKenny.HomePlaceholder" xml:space="preserve"><value>Zum Beispiel: Wie viel habe ich letztes Jahr für Energie ausgegeben?</value></data>
+  <data name="AskKenny.Ask" xml:space="preserve"><value>Fragen</value></data>
+  <data name="AskKenny.BrowserOnly" xml:space="preserve"><value>Dieses Gespräch bleibt nur in diesem Tab.</value></data>
+  <data name="AskKenny.SearchInstead" xml:space="preserve"><value>Stattdessen suchen</value></data>
+  <data name="AskKenny.Indexing" xml:space="preserve"><value>Suchausschnitte werden vorbereitet: {0} von {1} Dokumenten indiziert.</value></data>
+  <data name="AskKenny.IndexingDailyLimit" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist pausiert, weil das heutige KI-Ausgabenlimit erreicht ist. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
+  <data name="AskKenny.IndexingUnavailable" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist derzeit nicht verfügbar. KI-Anbieter und Zugangsdaten prüfen; die klassische Archivrecherche funktioniert weiterhin.</value></data>
+  <data name="AskKenny.IndexingDeferred" xml:space="preserve"><value>{0} Dokumente konnten noch nicht indiziert werden und werden automatisch erneut versucht. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
+  <data name="AskKenny.IndexingPaused" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist wegen Wartungsarbeiten vorübergehend pausiert. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
+  <data name="AskKenny.CitationChip" xml:space="preserve"><value>Dokument {0} · Seite {1}</value></data>
+  <data name="AskKenny.EvidenceFooter" xml:space="preserve"><value>{0} Seiten durchsucht · {1} verwendet.</value></data>
+  <data name="AskKenny.Planning" xml:space="preserve"><value>Archivsuche wird geplant…</value></data>
+  <data name="AskKenny.Verifying" xml:space="preserve"><value>Zitate werden geprüft…</value></data>
   <data name="Research.Opening" xml:space="preserve"><value>Der Recherchearbeitsbereich wird geöffnet…</value></data>
   <data name="Research.Unavailable" xml:space="preserve"><value>Dieser Recherchearbeitsbereich ist für das angemeldete Konto nicht verfügbar.</value></data>
   <data name="Research.SearchDocuments" xml:space="preserve"><value>Dokumente durchsuchen</value></data>
@@ -1065,6 +1095,7 @@
   <data name="Transfer.Restored" xml:space="preserve"><value>Alles ist wiederhergestellt</value></data>
   <data name="Transfer.RestoredCounts" xml:space="preserve"><value>{0} Dokumente, {1}, abgeschlossen {2}.</value></data>
   <data name="Transfer.RestoredNext" xml:space="preserve"><value>Andere Personen brauchen ein neues Passwort, bevor sie sich anmelden können. Lege es fest unter</value></data>
+  <data name="Transfer.UploadLeftOver" xml:space="preserve"><value>Die Wiederherstellung ist abgeschlossen, es muss nichts erneut wiederhergestellt werden. Kenny konnte die hochgeladene Datei nicht löschen, sie belegt weiterhin Speicherplatz. Wähle „Hochgeladene Datei entfernen“, sobald das Speicherproblem behoben ist; Kenny entfernt sie nach einigen Tagen auch selbst.</value></data>
   <data name="Transfer.Cancel" xml:space="preserve"><value>Abbrechen</value></data>
   <data name="Transfer.ProgressLabel" xml:space="preserve"><value>Fortschritt</value></data>
   <data name="Transfer.Amount" xml:space="preserve"><value>{0} von {1}</value></data>
@@ -1085,6 +1116,7 @@
   <data name="TransferProblem.Incomplete" xml:space="preserve"><value>Ein Teil des Exports fehlt. Kopiere oder lade die Datei erneut herunter und entpacke oder ändere sie nicht.</value></data>
   <data name="TransferProblem.Unsafe" xml:space="preserve"><value>Die Datei enthält Einträge, die Kenny nie schreibt. Verwende sie nicht.</value></data>
   <data name="TransferProblem.TooLarge" xml:space="preserve"><value>Die Datei ist größer, als dieses Kenny annimmt. Die Grenzen stehen in seiner Konfiguration (Kenny:Transfer).</value></data>
+  <data name="TransferProblem.TooManyAccounts" xml:space="preserve"><value>Dieses Kenny hat mehr Konten, als ein Export fassen kann ({0}); ein Export ließe sich nicht wiederherstellen. Es wurde nichts bereitgestellt, ein früherer Export bleibt verfügbar.</value></data>
   <data name="TransferProblem.NewerVersion" xml:space="preserve"><value>Dieser Export braucht ein neueres Kenny (Format {0}). Aktualisiere Kenny und versuche es erneut.</value></data>
   <data name="TransferProblem.UnknownCapability" xml:space="preserve"><value>Dieser Export verwendet etwas, das dieses Kenny nicht kennt ({0}). Aktualisiere Kenny und versuche es erneut.</value></data>
   <data name="TransferProblem.InvalidRecord" xml:space="preserve"><value>Der Export enthält Daten, die Kenny nicht speichern kann:</value></data>

@@ -3,17 +3,17 @@ id: ask-kenny
 title: Ask Kenny
 category: searching
 order: 2
-summary: Ask questions about a set of documents and get answers with citations.
+summary: Ask questions about the visible archive or a selected set and get cited answers.
 keywords: question, answer, chat, citation, evidence, total, sum, average, ai
 related: search-and-research, privacy-and-data
-pages: /research/ask
+pages: /, /ask, /research/ask
 ---
 
-*Ask Kenny* answers questions about your documents. Every statement in an answer cites a document page, so you can check it yourself.
+*Ask Kenny* answers questions about your documents. Every factual statement cites a document page, so you can check it yourself.
 
 ## Choose what Kenny may look at
 
-Ask Kenny uses the same documents as *Research*: your selection, or, if nothing is selected, the current page of results. The scope is shown at the top. Use *Back to results* to change it; your search and selection are still there.
+The opening *Ask Kenny* page searches the whole archive that your account may see. For a narrow answer, open *Ask Kenny* from *Research*; it keeps the saved selection or current filtered result page. Its scope is shown at the top, and *Back to results* returns to the same search. *Search instead* opens the ordinary archive search.
 
 ## Ask
 
@@ -21,7 +21,8 @@ Type a question, for example: *What is the total on the selected cited pages?* F
 
 ## Good to know
 
-- Questions and answers are not saved in the archive. They disappear when you leave the page.
+- Questions and answers are not saved in the archive or browser storage. The conversation disappears when this tab is closed or reloaded.
 - To answer, Kenny sends your question and the text of the relevant pages to the configured AI service, and may do so for every question. See [Privacy and data handling](help:privacy-and-data).
+- The page explains when background search-passage indexing is paused by the AI budget, unavailable provider, maintenance or a document that needs to retry. Ordinary archive search continues to work in the meantime.
 - It only sees documents your account may see.
 - Check important answers against the cited page.

@@ -29,6 +29,7 @@ internal static class DocumentModel
             document.HasIndex(d => new { d.Source, d.SourceItemId, d.SourcePart }).HasDatabaseName(SourceKeyIndex).IsUnique();
             document.HasMany(d => d.Corrections).WithOne().HasForeignKey(c => c.DocumentId).OnDelete(DeleteBehavior.Cascade);
             document.HasMany(d => d.Embeddings).WithOne().HasForeignKey(e => e.DocumentId).OnDelete(DeleteBehavior.Cascade);
+            document.HasMany(d => d.Chunks).WithOne().HasForeignKey(c => c.DocumentId).OnDelete(DeleteBehavior.Cascade);
             document.HasIndex(d => d.TrashedAt);
             document.HasMany(d => d.Tags).WithMany().UsingEntity("document_tag_links",
                 right => right.HasOne(typeof(DocumentTag)).WithMany().HasForeignKey("tag_id"),
@@ -54,6 +55,17 @@ internal static class DocumentModel
             embedding.HasIndex(e => new { e.DocumentId, e.SourceId, e.Model }).IsUnique();
             embedding.HasIndex(e => e.Model);
             embedding.HasIndex(e => e.Vector).HasMethod("hnsw").HasOperators("vector_cosine_ops");
+        });
+        model.Entity<DocumentChunk>(chunk =>
+        {
+            chunk.ToTable("document_chunks", table =>
+                table.HasCheckConstraint("ck_document_chunks_range", "start >= 0 AND length > 0"));
+            chunk.Property(c => c.Engine).HasMaxLength(64);
+            chunk.Property(c => c.Model).HasMaxLength(256);
+            chunk.Property(c => c.Vector).HasColumnType("vector(1024)");
+            chunk.HasIndex(c => new { c.DocumentId, c.PageId, c.Engine, c.ChunkIndex, c.Model }).IsUnique();
+            chunk.HasIndex(c => c.Model);
+            chunk.HasIndex(c => c.Vector).HasMethod("hnsw").HasOperators("vector_cosine_ops");
         });
         model.Entity<DocumentReviewEvidence>(evidence =>
         {

@@ -200,6 +200,8 @@ internal sealed partial class InstanceRestorer(
     {
         if (!await trash.RemoveLeftoversAsync(s_cleanUpPatience, cancellationToken).ConfigureAwait(false))
             LogLeftovers();
+        // A killed process cannot delete the file it was writing. Only restores write under this name.
+        blobs.RemoveRestoreFragments();
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await db.Settings.FindAsync([MarkerKey], cancellationToken).ConfigureAwait(false) is { } row
             && JsonSerializer.Deserialize<Marker>(row.Json)?.State == Running)
@@ -404,7 +406,7 @@ internal sealed partial class InstanceRestorer(
         var total = reader.Manifest.Data.First(d => d.Path == DataFiles.Documents).Records;
         var batch = new List<object>();
         long bytes = 0;
-        string? vectorIndex = null;
+        var vectorIndexes = new Dictionary<Type, string>();
         await foreach (var row in contents.ReadAsync(accounts, done => report(new(TransferPhase.RestoringRecords, done, total)), cancellationToken).ConfigureAwait(false))
         {
             if (row is ResearchWorkspace workspace)
@@ -417,14 +419,14 @@ internal sealed partial class InstanceRestorer(
                 await SaveAsync(db, batch, cancellationToken).ConfigureAwait(false);
                 bytes = 0;
             }
-            if (row is DocumentEmbedding && vectorIndex is null)
-                vectorIndex = await DropVectorIndexAsync(db, cancellationToken).ConfigureAwait(false);
+            if (row is DocumentEmbedding or DocumentChunk && !vectorIndexes.ContainsKey(row.GetType()))
+                vectorIndexes[row.GetType()] = await DropVectorIndexAsync(db, row is DocumentChunk ? "ix_document_chunks_vector" : "ix_document_embeddings_vector", cancellationToken).ConfigureAwait(false);
             batch.Add(row);
             bytes += contents.RowBytes;
         }
         await SaveAsync(db, batch, cancellationToken).ConfigureAwait(false);
-        if (vectorIndex is not null)
-            await CreateVectorIndexAsync(db, vectorIndex, cancellationToken).ConfigureAwait(false);
+        foreach (var definition in vectorIndexes.Values)
+            await CreateVectorIndexAsync(db, definition, cancellationToken).ConfigureAwait(false);
         return (contents, new(contents.Accounts, accounts, workspaces));
     }
 
@@ -449,13 +451,15 @@ internal sealed partial class InstanceRestorer(
     /// Takes the vector index away until all vectors are in. Building it once is several times faster than adding them to
     /// it one by one. Returns the definition to restore.
     /// </summary>
-    static async Task<string> DropVectorIndexAsync(KennyDb db, CancellationToken cancellationToken)
+    static async Task<string> DropVectorIndexAsync(KennyDb db, string name, CancellationToken cancellationToken)
     {
         var definition = await db.Database.SqlQuery<string>($"""
             SELECT indexdef AS "Value" FROM pg_indexes
-            WHERE schemaname = current_schema() AND indexname = 'ix_document_embeddings_vector'
+            WHERE schemaname = current_schema() AND indexname = {name}
             """).SingleAsync(cancellationToken).ConfigureAwait(false);
-        await db.Database.ExecuteSqlRawAsync("DROP INDEX ix_document_embeddings_vector", cancellationToken).ConfigureAwait(false);
+        await db.Database.ExecuteSqlRawAsync(
+            name == "ix_document_chunks_vector" ? "DROP INDEX ix_document_chunks_vector" : "DROP INDEX ix_document_embeddings_vector",
+            cancellationToken).ConfigureAwait(false);
         return definition;
     }
 
@@ -477,7 +481,7 @@ internal sealed partial class InstanceRestorer(
     static int BatchSize(object row) => row switch
     {
         Document or MaintenanceSession => 50,
-        DocumentEmbedding => 100,
+        DocumentEmbedding or DocumentChunk => 100,
         DocumentPageText => 200,
         _ => 1_000,
     };
@@ -633,6 +637,7 @@ internal sealed partial class InstanceRestorer(
         await CompareAsync<Document>().ConfigureAwait(false);
         await CompareAsync<DocumentPageText>().ConfigureAwait(false);
         await CompareAsync<DocumentEmbedding>().ConfigureAwait(false);
+        await CompareAsync<DocumentChunk>().ConfigureAwait(false);
         await CompareAsync<Job>().ConfigureAwait(false);
         await CompareAsync<Correspondent>().ConfigureAwait(false);
         await CompareAsync<CorrespondentAlias>().ConfigureAwait(false);

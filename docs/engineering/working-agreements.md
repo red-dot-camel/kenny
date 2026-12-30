@@ -12,6 +12,18 @@ The repository allows commits, pushes, feature/fix/docs PRs and merges **into `d
 owner approval. A more restrictive session or agent instruction still applies, notably
 [Copilot's confirmation step](../../.github/copilot-instructions.md).
 
+Use the **Kennyban** GitHub Project owned by `red-dot-camel` as the implementation board:
+
+- **Ready** — the owner moves an issue here when it is ready to implement.
+- **In Progress** — the owner moves an issue here while implementation is active.
+- **In Review** — the owner moves an issue here after its change is merged into `dev`.
+- **Done** — the owner moves an issue here after deployment to production.
+
+The owner controls board status. Agents and workers do not move issues between statuses. Start implementation
+from issues in **Ready**, leave issues in **In Progress** or **In Review** alone unless the owner explicitly
+reassigns or asks for work on them, and do not treat a merged issue or production release as complete until
+the owner moves it to **Done**.
+
 For a feature, redesign, migration or non-trivial fix:
 
 1. **Issue.** Use `gh issue create` with a short imperative title, the problem, intended change and

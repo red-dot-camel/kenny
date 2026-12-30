@@ -991,6 +991,82 @@ namespace Kenny.Core.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentChunk", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ChunkIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("chunk_index");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("DocumentRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("document_revision");
+
+                    b.Property<string>("Engine")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("engine");
+
+                    b.Property<DateTimeOffset>("IndexedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("indexed_at");
+
+                    b.Property<int>("Length")
+                        .HasColumnType("integer")
+                        .HasColumnName("length");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("model");
+
+                    b.Property<Guid>("PageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("page_id");
+
+                    b.Property<int>("Start")
+                        .HasColumnType("integer")
+                        .HasColumnName("start");
+
+                    b.Property<Vector>("Vector")
+                        .IsRequired()
+                        .HasColumnType("vector(1024)")
+                        .HasColumnName("vector");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_chunks");
+
+                    b.HasIndex("Model")
+                        .HasDatabaseName("ix_document_chunks_model");
+
+                    b.HasIndex("Vector")
+                        .HasDatabaseName("ix_document_chunks_vector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Vector"), "hnsw");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Vector"), new[] { "vector_cosine_ops" });
+
+                    b.HasIndex("DocumentId", "PageId", "Engine", "ChunkIndex", "Model")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_chunks_document_id_page_id_engine_chunk_index_model");
+
+                    b.ToTable("document_chunks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_chunks_range", "start >= 0 AND length > 0");
+                        });
+                });
+
             modelBuilder.Entity("Kenny.Core.Documents.DocumentCorrection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2396,6 +2472,16 @@ namespace Kenny.Core.Data.Migrations
                     b.Navigation("Page");
                 });
 
+            modelBuilder.Entity("Kenny.Core.Documents.DocumentChunk", b =>
+                {
+                    b.HasOne("Kenny.Core.Documents.Document", null)
+                        .WithMany("Chunks")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_chunks_documents_document_id");
+                });
+
             modelBuilder.Entity("Kenny.Core.Documents.DocumentCorrection", b =>
                 {
                     b.HasOne("Kenny.Core.Documents.Document", null)
@@ -2617,6 +2703,8 @@ namespace Kenny.Core.Data.Migrations
             modelBuilder.Entity("Kenny.Core.Documents.Document", b =>
                 {
                     b.Navigation("Assets");
+
+                    b.Navigation("Chunks");
 
                     b.Navigation("Corrections");
 

@@ -112,7 +112,7 @@ such as a web page, is offered as a download and never opened inside Kenny.
 | Scanner | eSCL over the configured HTTP or HTTPS connection. Kenny disables redirects and checks the returned job location. |
 | Watched folder | Optional local or NAS-mounted folder. It is not a web endpoint and not part of Kenny's private data volume. Anyone with write access to the share can submit a PDF as any configured account by choosing that subfolder, so the SMB/SFTP/NFS access boundary must be trusted. Kenny reads only regular files in the root or one account-named level, refuses links and never writes paths or names to logs. |
 | Mistral OCR | The enhanced PDF when the configured [OCR policy](../design.md#ocr) permits it. Chat retention assurances do not establish OCR retention. |
-| Task chat | Metadata and tagging use document text and relevant context, rules or examples. Tag trials can send sampled content. Ask Kenny sends the question, conversation and scoped page evidence. |
+| Task chat | Metadata and tagging use document text and relevant context, rules or examples. Tag trials can send sampled content. Ask Kenny sends the question, follow-up conversation and scoped page evidence. Its conversation is held only in the current browser tab, not persisted by Kenny. |
 | Embeddings | [Background indexing](../design.md#hybrid-archive-retrieval) can send titles, summaries and page text without a user opening search. Hybrid retrieval can also send query text. Selecting local OCR does not disable these requests or chat. |
 | Paperless | Optional read-only [development import](../design.md#development-paperless) against an independent export. No upload or authentication fallback. Exports can contain credentials as well as documents. |
 

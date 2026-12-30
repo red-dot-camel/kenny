@@ -1,7 +1,7 @@
 ---
 id: ask-kenny
 title: Frag Kenny
-summary: Fragen zu einer Auswahl von Dokumenten stellen und Antworten mit Quellenangaben bekommen.
+summary: Fragen zum sichtbaren Archiv oder zu einer Auswahl stellen und belegte Antworten bekommen.
 keywords: frage, antwort, chat, zitat, beleg, summe, durchschnitt, ki
 ---
 
@@ -9,7 +9,7 @@ keywords: frage, antwort, chat, zitat, beleg, summe, durchschnitt, ki
 
 ## Wähle, was Kenny ansehen darf
 
-Frag Kenny nutzt dieselben Dokumente wie die *Recherche*: deine Auswahl oder, wenn nichts ausgewählt ist, die aktuelle Ergebnisseite. Der Umfang steht oben. Mit *Zurück zu den Ergebnissen* änderst du ihn; Suche und Auswahl bleiben erhalten.
+Die Startseite von *Frag Kenny* durchsucht das ganze Archiv, das dein Konto sehen darf. Für eine engere Antwort öffnest du *Frag Kenny* aus der *Recherche*; dann bleiben die gespeicherte Auswahl oder die aktuelle gefilterte Ergebnisseite erhalten. Der Umfang steht oben, und *Zurück zu den Ergebnissen* öffnet dieselbe Suche wieder. *Stattdessen suchen* öffnet die normale Archivrecherche.
 
 ## Fragen stellen
 
@@ -17,7 +17,8 @@ Tippe eine Frage, zum Beispiel: *Wie hoch ist die Summe auf den ausgewählten zi
 
 ## Gut zu wissen
 
-- Fragen und Antworten werden nicht im Archiv gespeichert. Sie verschwinden, wenn du die Seite verlässt.
+- Fragen und Antworten werden weder im Archiv noch im Browserspeicher gespeichert. Das Gespräch verschwindet, wenn dieser Tab geschlossen oder neu geladen wird.
 - Zum Antworten sendet Kenny deine Frage und den Text der relevanten Seiten an den eingerichteten KI-Dienst, möglicherweise bei jeder Frage. Siehe [Datenschutz und Datenverarbeitung](help:privacy-and-data).
+- Die Seite erklärt, wenn die Indizierung der Suchausschnitte wegen des KI-Limits, eines nicht verfügbaren Anbieters, Wartung oder eines erneut zu versuchenden Dokuments pausiert. Die normale Archivrecherche funktioniert in der Zwischenzeit weiter.
 - Kenny sieht nur Dokumente, die dein Konto sehen darf.
 - Prüfe wichtige Antworten an der zitierten Seite.

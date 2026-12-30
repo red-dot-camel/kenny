@@ -358,6 +358,60 @@ public sealed class DocumentSearchTests
     }
 
     [Fact]
+    public async Task Chunk_search_finds_the_passage_inside_a_long_page_and_hides_other_accounts_documents()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var stranger = await AddAccountAsync(db, "stranger");
+        var filler = string.Join(" ", Enumerable.Repeat("Unrelated paragraph about the garden fence.", 80));
+        var mine = NewDocument(owner, "Synthetic energy evidence", "chunk-mine");
+        var page = AddPage(mine, filler + "\n\nPhotovoltaic modules were recorded on the south elevation.\n\n" + filler);
+        var theirs = NewDocument(stranger, "Synthetic private evidence", "chunk-theirs");
+        AddPage(theirs, "Photovoltaic modules of someone else.");
+        db.Documents.AddRange(mine, theirs);
+        await db.SaveChangesAsync(Ct);
+        var options = new Monitor();
+        var tasks = new AiTaskEmbeddings(
+            new SyntheticEmbeddingGenerator(), new Spending(database, options, TimeProvider.System), options);
+        var index = new DocumentEmbeddingIndex(database, tasks, TimeProvider.System);
+        await index.IndexAsync(mine.Id, Session(owner), Ct);
+        await index.IndexAsync(theirs.Id, Session(stranger), Ct);
+        Assert.True(await db.DocumentChunks.CountAsync(c => c.DocumentId == mine.Id, Ct) > 1);
+
+        var hits = await new DocumentSearch(database, tasks)
+            .SearchChunksAsync(new() { Text = "rooftop module" }, Session(owner), 5, Ct);
+
+        Assert.All(hits, hit => Assert.Equal(mine.Id, hit.DocumentId));
+        var best = hits[0];
+        Assert.Equal(page.Id, best.PageId);
+        Assert.Contains("Photovoltaic modules", best.Text, StringComparison.Ordinal);
+        Assert.True(best.Text.Length <= PageChunker.TargetLength);
+    }
+
+    [Fact]
+    public async Task Chunk_search_without_vectors_returns_classic_passages_without_embedding_requests()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var owner = await AddAccountAsync(db, "owner");
+        var filler = string.Join(" ", Enumerable.Repeat("Unrelated paragraph about the garden fence.", 80));
+        var document = NewDocument(owner, "Synthetic letter", "chunk-classic");
+        AddPage(document, filler + "\n\nThe calibration certificate expires in March.\n\n" + filler);
+        db.Documents.Add(document);
+        await db.SaveChangesAsync(Ct);
+        var options = new Monitor();
+        var generator = new SyntheticEmbeddingGenerator();
+        var tasks = new AiTaskEmbeddings(generator, new Spending(database, options, TimeProvider.System), options);
+
+        var hits = await new DocumentSearch(database, tasks)
+            .SearchChunksAsync(new() { Text = "calibration certificate" }, Session(owner), 5, Ct);
+
+        Assert.Contains("calibration certificate", hits[0].Text, StringComparison.Ordinal);
+        Assert.Equal(0, generator.Calls);
+    }
+
+    [Fact]
     public async Task Embedding_warmer_indexes_new_and_corrected_documents_but_not_trashed_ones()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
@@ -375,9 +429,11 @@ public sealed class DocumentSearchTests
         var index = new DocumentEmbeddingIndex(database, tasks, TimeProvider.System);
         var warmer = new DocumentEmbeddingWarmer(index, TimeProvider.System, new(), NullLogger<DocumentEmbeddingWarmer>.Instance);
         Assert.Equal(filed.Id, Assert.Single(await index.PendingAsync(10, Ct)));
+        Assert.Equal((0, 1), await index.ProgressAsync(Ct));
 
         Assert.Equal(1, await warmer.SweepAsync(Ct));
         Assert.Empty(await index.PendingAsync(10, Ct));
+        Assert.Equal((1, 1), await index.ProgressAsync(Ct));
         Assert.Equal(2, await db.DocumentEmbeddings.CountAsync(e => e.DocumentId == filed.Id, Ct));
         Assert.Equal(0, await warmer.SweepAsync(Ct));
 
@@ -466,7 +522,8 @@ public sealed class DocumentSearchTests
         var (index, _) = EmbeddingServices(database, generator, TimeProvider.System);
 
         Assert.Equal(rejectLast ? 0 : 4, await index.IndexAsync(document.Id, Session(owner), Ct));
-        Assert.Equal(3, requests.Count);
+        // Three page requests, then the passages of the same pages when the pages were all accepted.
+        Assert.True(rejectLast ? requests.Count == 3 : requests.Count > 3);
         Assert.All(requests, batch => Assert.InRange(batch.Sum(input => input.Length), 1, 16_000));
         Assert.Contains(prefix, requests.SelectMany(batch => batch));
         Assert.Equal(rejectLast ? 0 : 4, await db.DocumentEmbeddings.CountAsync(Ct));

@@ -20,6 +20,9 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual("help", ci_scope.classify(docs + ["src/Kenny.Core/Help/Content/en/inbox.md"]))
         self.assertEqual("full", ci_scope.classify(docs + ["docs/context.example.json"]))
 
+    def test_product_page_is_docs_only(self):
+        self.assertEqual("docs", ci_scope.classify(["site/index.html", "site/assets/img/a.webp", "site/tools/x.sh"]))
+
     def test_presentation_scopes_combine_but_access_broadens(self):
         display = ["src/Kenny.Web/DateDisplay.cs", "tests/Kenny.Tests/Web/AboutTests.cs"]
         self.assertEqual("display", ci_scope.classify(display))
