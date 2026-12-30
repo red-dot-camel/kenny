@@ -26,4 +26,8 @@ Unter *Archiveinrichtung* findest du [Scanner](help:scanner-settings), [Tags](he
 
 ## Hier nicht änderbar
 
-Sicherheitsgrenzen für Online-Dienste, Serveradressen, Dateiorte und Schlüssel legt fest, wer den Server betreibt; sie lassen sich in der App nicht ändern.
+Serveradressen, Dateiorte und die Richtlinie für Online-Texterkennung legt fest, wer den Server betreibt.
+
+## KI-Einstellungen
+
+Administratoren können unter *Einstellungen → KI-Einstellungen* **Mistral** oder **Keine KI** wählen. Ohne KI bleiben lokale Texterkennung und Volltextsuche verfügbar; die Dokumentangaben gibst du selbst ein. Bereits gesendete Anfragen können noch abgeschlossen werden. Für Mistral kannst du einen API-Schlüssel hinterlegen oder ersetzen. Lass das Feld leer, um den gespeicherten Schlüssel oder die konfigurierte Schlüsseldatei zu nutzen. Kenny zeigt den gespeicherten Schlüssel nie an. *Servermodus verwenden* übernimmt den Modus des Servers, ohne den Schlüssel zu entfernen. Modus und Schlüssel sind nicht in portablen Exporten enthalten.

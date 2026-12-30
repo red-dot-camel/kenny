@@ -6,7 +6,7 @@
 @inject DocumentDeletionService Deletions
 @inject DocumentVisibilityService Visibility
 @inject TimeProvider Time
-@inject IOptions<KennyOptions> Options
+@inject IOptionsMonitor<KennyOptions> Options
 @implements IDisposable
 
 <PageTitle>@Text["Navigation.Research"] – Kenny</PageTitle>
@@ -465,7 +465,7 @@ else
         || _fromDate != s.State.Filters.FromDate || _throughDate != s.State.Filters.ThroughDate
         || _sort != s.State.Filters.Sort || !_numericRanges.SequenceEqual(s.State.Filters.NumericRanges));
 
-    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+    bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
 
     protected override async Task OnInitializedAsync()
     {

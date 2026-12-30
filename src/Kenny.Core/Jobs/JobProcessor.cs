@@ -245,11 +245,11 @@ public sealed partial class JobProcessor(
 
     async Task RemoteOcrAsync(Job job, CancellationToken cancellationToken)
     {
-        var settings = options.CurrentValue;
         var embedded = await folders.ReadTextAsync(job.Id, JobFolders.EmbeddedText, cancellationToken).ConfigureAwait(false);
         if (embedded is not null)
             return;
-        if (settings.Ocr.Provider == OcrEngine.Tesseract
+        var settings = options.CurrentValue;
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider) || settings.Ocr.Provider == OcrEngine.Tesseract
             || folders.Exists(job.Id, JobFolders.MistralText) && folders.Exists(job.Id, JobFolders.MistralPagesJson))
             return;
         var current = await store.GetAsync(job.Id, cancellationToken).ConfigureAwait(false);

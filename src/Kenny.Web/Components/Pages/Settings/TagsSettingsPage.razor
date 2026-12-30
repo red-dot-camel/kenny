@@ -3,7 +3,7 @@
 @implements IAsyncDisposable
 @inject TagStore Store
 @inject TagTrialService Trials
-@inject IOptions<KennyOptions> Options
+@inject IOptionsMonitor<KennyOptions> Options
 
 @* The tags and what Kenny knows about them (docs/design.md, "Tags"). The page only shows and collects; TagStore decides. *@
 
@@ -297,7 +297,7 @@
     ElementReference _editorHeading;
     bool _focusEditorHeading;
 
-    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+    bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
 
     IEnumerable<TagRecord> Shown => _filter.Trim().Length == 0
         ? _tags

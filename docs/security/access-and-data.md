@@ -62,7 +62,7 @@ Supply passwords twice through the hidden prompt or redirected input, never as a
 
 *Settings → Accounts* checks the admin role on the page and in the service. Admins can create accounts,
 reset passwords and change other users' roles or enabled state, not disable or demote themselves.
-General, scanner, tag and archive-context settings are shared. **Export & import, Garbage collection and Development
+General, scanner, tag and archive-context settings are shared. **AI settings, Export & import, Garbage collection and Development
 are admin-only**, including the [irreversible reset](../design.md#development-document-reset).
 The name *Development* does not restrict that reset to a development environment.
 
@@ -122,6 +122,13 @@ Configure paths, not secret values. Keep keys, passwords, tokens, the real conte
 outside Git and images. Use [private development files](../development.md#private-files) or
 [production mounts](../operations/nas.md#storage-and-secrets). The database context and its
 mode-600 export both contain private names and rules. Tests use synthetic data only.
+
+Administrators can also set a write-only Mistral key in Settings over the trusted HTTPS
+connection. Kenny stores only its Data Protection ciphertext in PostgreSQL and binds its use to the
+configured official Mistral HTTPS host. Mistral clients do not follow redirects. This is not a
+retention or regional compliance check. Protect the database and [key ring](../operations/nas.md#aspnet-core-data-protection-keys)
+together; if the key ring is lost, replace the saved API key. Neither the saved AI mode nor the
+credential is included in portable exports.
 
 Log job/account IDs, counts, durations, status codes, usage and estimated costs. Report unexpected
 failures by exception type, not potentially sensitive messages. Never include usernames, document

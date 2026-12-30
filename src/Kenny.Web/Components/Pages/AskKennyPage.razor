@@ -6,7 +6,7 @@
 @inject AskKenny Kenny
 @inject DocumentEmbeddingIndexStatus IndexStatus
 @inject ResearchWorkspaceService Workspace
-@inject IOptions<KennyOptions> Options
+@inject IOptionsMonitor<KennyOptions> Options
 @inject NavigationManager Navigation
 @inject TimeProvider Time
 
@@ -156,7 +156,7 @@ else
     {
         _scoped = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0]
             .TrimEnd('/').Equals("research/ask", StringComparison.OrdinalIgnoreCase);
-        if (!AiProvider.Enabled(Options.Value.Ai.Provider))
+        if (!AiProvider.Enabled(Options.CurrentValue.Ai.Provider))
         {
             Navigation.NavigateTo(_scoped ? "research" : "home");
             return;

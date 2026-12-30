@@ -57,7 +57,7 @@ public static class KennyServices
         {
             http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ocr.Url);
             http.Timeout = TimeSpan.FromMinutes(10);
-        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        }).UseSocketsHttpHandler(MistralTransport).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddSingleton<IOcrEngine>(provider => provider.GetRequiredService<OcrMyPdf>());
         services.AddSingleton<IOcrEngine>(provider => provider.GetRequiredService<MistralOcrClient>());
         services.AddSingleton<OcrEngines>();
@@ -73,37 +73,46 @@ public static class KennyServices
             http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Url);
             // The timeout is per request in MistralChatClient (900 s); this is only a backstop.
             http.Timeout = TimeSpan.FromMinutes(20);
-        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        }).UseSocketsHttpHandler(MistralTransport).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.AddHttpClient<OpenAiCompatibleChatClient>((provider, http) =>
         {
             // The OpenAI SDK uses the configured endpoint; this timeout is only a transport backstop.
             http.Timeout = TimeSpan.FromMinutes(20);
         }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
-        services.TryAddSingleton<IChatClient>(provider => (IChatClient)provider.GetRequiredService(
-            provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Provider switch
+        services.TryAddSingleton<IChatClient>(provider =>
+        {
+            var monitor = provider.GetRequiredService<IOptionsMonitor<KennyOptions>>();
+            var mistral = new Lazy<MistralChatClient>(provider.GetRequiredService<MistralChatClient>);
+            var compatible = new Lazy<OpenAiCompatibleChatClient>(provider.GetRequiredService<OpenAiCompatibleChatClient>);
+            return new ConfiguredChatClient(() => monitor.CurrentValue.Ai.Provider switch
             {
-                AiProvider.Mistral => typeof(MistralChatClient),
-                AiProvider.OpenAiCompatible => typeof(OpenAiCompatibleChatClient),
-                AiProvider.None => typeof(DisabledChatClient),
+                AiProvider.Mistral => mistral.Value,
+                AiProvider.OpenAiCompatible => compatible.Value,
+                AiProvider.None => provider.GetRequiredService<DisabledChatClient>(),
                 var unsupported => throw new InvalidOperationException($"Chat provider '{unsupported}' is not registered."),
-            }));
+            });
+        });
         services.AddSingleton<DisabledChatClient>();
         services.AddHttpClient<MistralEmbeddingGenerator>((provider, http) =>
         {
             http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai.Url);
             http.Timeout = TimeSpan.FromMinutes(20);
-        }).UseSocketsHttpHandler(LongLived).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        }).UseSocketsHttpHandler(MistralTransport).SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         services.TryAddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(provider =>
         {
-            var ai = provider.GetRequiredService<IOptions<KennyOptions>>().Value.Ai;
-            var embeddingProvider = AiProvider.Enabled(ai.Provider) ? ai.Embeddings.Provider : AiProvider.None;
-            return (IEmbeddingGenerator<string, Embedding<float>>)provider.GetRequiredService(
-                embeddingProvider switch
+            var monitor = provider.GetRequiredService<IOptionsMonitor<KennyOptions>>();
+            var mistral = new Lazy<MistralEmbeddingGenerator>(provider.GetRequiredService<MistralEmbeddingGenerator>);
+            return new ConfiguredEmbeddingGenerator(() =>
+            {
+                var ai = monitor.CurrentValue.Ai;
+                var embeddingProvider = AiProvider.Enabled(ai.Provider) ? ai.Embeddings.Provider : AiProvider.None;
+                return embeddingProvider switch
                 {
-                    AiProvider.Mistral => typeof(MistralEmbeddingGenerator),
-                    AiProvider.None => typeof(DisabledEmbeddingGenerator),
+                    AiProvider.Mistral => mistral.Value,
+                    AiProvider.None => provider.GetRequiredService<DisabledEmbeddingGenerator>(),
                     var unsupported => throw new InvalidOperationException($"Embedding provider '{unsupported}' is not registered."),
-                });
+                };
+            });
         });
         services.AddSingleton<DisabledEmbeddingGenerator>();
         services.AddSingleton<AiTaskEmbeddings>();
@@ -140,6 +149,8 @@ public static class KennyServices
 
         // Settings changed in the UI override the configuration files; a save rebuilds the options (docs/design.md, "Settings").
         services.AddSingleton<SettingsStore>();
+        services.AddDataProtection();
+        services.AddSingleton<AiSettings>();
         services.AddSingleton<IPostConfigureOptions<KennyOptions>, KennyOptionsMigration>();
         services.AddSingleton<SettingsOverlay>();
         services.AddSingleton<IPostConfigureOptions<KennyOptions>>(provider => provider.GetRequiredService<SettingsOverlay>());
@@ -216,4 +227,10 @@ public static class KennyServices
     // are renewed instead, so a changed DNS entry is picked up (the documented pattern for long-lived clients).
     static void LongLived(SocketsHttpHandler handler, IServiceProvider provider) =>
         handler.PooledConnectionLifetime = TimeSpan.FromMinutes(5);
+
+    static void MistralTransport(SocketsHttpHandler handler, IServiceProvider provider)
+    {
+        LongLived(handler, provider);
+        handler.AllowAutoRedirect = false;
+    }
 }

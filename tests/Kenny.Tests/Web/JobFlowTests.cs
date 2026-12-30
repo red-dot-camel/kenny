@@ -191,7 +191,6 @@ public sealed partial class JobFlowTests
         context.Services.AddSingleton(app.Services.GetRequiredService<ReviewDrafts>());
         context.Services.AddSingleton(app.Services.GetRequiredService<ReviewNavigator>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobProcessor>());
-        context.Services.AddSingleton(app.Services.GetRequiredService<IOptions<KennyOptions>>());
         context.Services.AddSingleton(app.Services.GetRequiredService<IOptionsMonitor<KennyOptions>>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DateDisplay>());
         context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentResolutionService>());

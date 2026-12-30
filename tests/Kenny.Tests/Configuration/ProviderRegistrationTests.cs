@@ -26,9 +26,9 @@ public sealed class ProviderRegistrationTests
         services.AddKennyCore();
         using var provider = services.BuildServiceProvider();
 
-        Assert.IsType<DisabledChatClient>(provider.GetRequiredService<IChatClient>());
+        Assert.IsType<DisabledChatClient>(provider.GetRequiredService<IChatClient>().GetService(typeof(DisabledChatClient)));
         Assert.IsType<DisabledEmbeddingGenerator>(
-            provider.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>());
+            provider.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>().GetService(typeof(DisabledEmbeddingGenerator)));
         _ = provider.GetRequiredService<JobProcessor>();
     }
 
@@ -47,9 +47,9 @@ public sealed class ProviderRegistrationTests
         services.AddKennyCore();
         using var provider = services.BuildServiceProvider();
 
-        Assert.IsType<MistralChatClient>(provider.GetRequiredService<IChatClient>());
+        Assert.IsType<MistralChatClient>(provider.GetRequiredService<IChatClient>().GetService(typeof(MistralChatClient)));
         Assert.IsType<MistralEmbeddingGenerator>(
-            provider.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>());
+            provider.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>().GetService(typeof(MistralEmbeddingGenerator)));
         Assert.IsType<MistralOcrClient>(provider.GetRequiredService<OcrEngines>().Selected);
         Assert.IsType<OcrMyPdf>(provider.GetRequiredService<OcrEngines>().Get(OcrEngine.Tesseract));
     }
@@ -72,9 +72,10 @@ public sealed class ProviderRegistrationTests
         services.AddKennyCore();
         using var provider = services.BuildServiceProvider();
 
-        Assert.IsType<OpenAiCompatibleChatClient>(provider.GetRequiredService<IChatClient>());
+        Assert.IsType<OpenAiCompatibleChatClient>(
+            provider.GetRequiredService<IChatClient>().GetService(typeof(OpenAiCompatibleChatClient)));
         Assert.IsType<DisabledEmbeddingGenerator>(
-            provider.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>());
+            provider.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>().GetService(typeof(DisabledEmbeddingGenerator)));
         Assert.False(provider.GetRequiredService<AiTaskEmbeddings>().Enabled);
     }
 }

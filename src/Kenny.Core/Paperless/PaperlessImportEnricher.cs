@@ -261,7 +261,8 @@ public sealed partial class PaperlessImportEnricher(
         int pageCount,
         CancellationToken cancellationToken)
     {
-        if (folders.Exists(workId, JobFolders.MistralText) || folders.Exists(workId, JobFolders.ImportMistralState))
+        if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider)
+            || folders.Exists(workId, JobFolders.MistralText) || folders.Exists(workId, JobFolders.ImportMistralState))
             return;
         var engine = ocrEngines.Selected;
         var source = AiTaskSource.ForSource(entry.Source.Namespace, entry.Source.ItemId, entry.Source.Part);

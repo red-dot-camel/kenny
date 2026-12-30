@@ -43,6 +43,7 @@ internal sealed partial class InstanceExporter(
         "Passwords and sessions: people sign in again after an administrator sets a new password.",
         "Administrator rights of the exported accounts: they are recorded, but a restore does not grant them.",
         "API keys, tokens, the database password and sign-in keys: they belong to one installation.",
+        "AI mode: choose it for the destination installation; saved provider credentials are not transferred.",
         "Configuration files, folder paths and values that were never changed in Settings.",
         "Search indexes and thumbnails: Kenny rebuilds them locally.",
         "Discovered scanner capabilities: checking a scanner again in Settings finds them.",
@@ -561,6 +562,9 @@ internal sealed partial class InstanceExporter(
                     break;
                 case DevelopmentReset.Key or InstanceRestorer.MarkerKey:
                     // How this installation got here, not a setting.
+                    break;
+                case SettingsStore.AiKey:
+                    // This section contains an installation-bound credential.
                     break;
                 default:
                     // Leaving a section out must be a decision, never an accident.

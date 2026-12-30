@@ -137,7 +137,7 @@ content. The checksums find damage. **They do not prove who made an archive**: a
 | File in `data/` | Records | References |
 | --- | --- | --- |
 | `accounts` | People | |
-| `settings` | One settings section each: `general`, `scanners` or `archiveContext`. `contextTagsAdded` says that the tags of the context are in `tags`, so a missing one was removed on purpose | |
+| `settings` | One settings section each: `general`, `scanners` or `archiveContext`. `contextTagsAdded` says that the tags of the context are in `tags`, so a missing one was removed on purpose. The AI mode and Mistral key are installation settings: exports omit them and restore leaves the destination's choices unchanged. Choose the destination's AI mode before restoring | |
 | `correspondents`, `document-types` | `id`, `name`; correspondent records may additionally contain normalized identity, revision, merged identity, aliases, exclusions, consolidation/undo history and unresolved match decisions | |
 | `fields` | Custom fields with `kind`: `Text`, `Date`, `WholeNumber`, `Number`, `Boolean`, `Money` | |
 | `tags` | Tags with rule, reach, mode and ordered subjects | |
