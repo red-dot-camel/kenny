@@ -9,7 +9,7 @@ keywords: frage, antwort, chat, zitat, beleg, summe, durchschnitt, ki
 
 ## Wähle, was Kenny ansehen darf
 
-Die Startseite von *Frag Kenny* durchsucht das ganze Archiv, das dein Konto sehen darf. Für eine engere Antwort öffnest du *Frag Kenny* aus der *Recherche*; dann bleiben die gespeicherte Auswahl oder die aktuelle gefilterte Ergebnisseite erhalten. Der Umfang steht oben, und *Zurück zu den Ergebnissen* öffnet dieselbe Suche wieder. *Stattdessen suchen* öffnet die normale Archivrecherche.
+Öffne *Frag Kenny* in der Hauptnavigation, um das ganze Archiv zu durchsuchen, das dein Konto sehen darf. Für eine engere Antwort öffnest du *Frag Kenny* aus der *Recherche*; dann bleiben die gespeicherte Auswahl oder die aktuelle gefilterte Ergebnisseite erhalten. Der Umfang steht oben, und *Zurück zu den Ergebnissen* öffnet dieselbe Suche wieder. *Stattdessen suchen* öffnet die normale Archivrecherche.
 
 ## Fragen stellen
 

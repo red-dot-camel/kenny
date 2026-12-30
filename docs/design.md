@@ -102,7 +102,7 @@ columns and returned uploading, finishing or failed-upload jobs to `Review`.
 
 For PDF intake, acceptance files the retained `original.pdf` once, linking every source page to its position in that PDF, and keeps embedded page text alongside any OCR text. Rendered page images are previews, never substitutes for a missing original; restoring the original allows the same saved review to be accepted again.
 
-**Navigation.** The header opens *Home*, *Inbox* and *Research*, followed by labeled icons for *Filing history* and *Trash*. The title link shows a Beta badge with the running release version. The account menu holds *My account*, *Settings*, *Help center* and *Sign out*. The separate contextual help button explains the current page. With AI enabled, *Research → Review archive suggestions* opens archive maintenance.
+**Navigation.** The header opens *Home*, *Inbox* and *Research*, followed by a lilac *Ask Kenny* link when AI is enabled, then labeled icons for *Filing history* and *Trash*. The title link shows a Beta badge with the running release version. The account menu holds *My account*, *Settings*, *Help center* and *Sign out*. The separate contextual help button explains the current page. With AI enabled, *Research → Review archive suggestions* opens archive maintenance.
 
 **Job inbox.** The Inbox badge counts ready reviews and jobs needing attention, not processing. Inbox views group all unfinished work, ready reviews, scanning and processing, and work needing attention; *Filing history* shows accepted jobs. The inbox offers *Review next document* when a review is ready, opening the oldest one so a second browser or device can resume without searching the list. Failed processing and interrupted scans stay in attention with their reason; cancelled jobs are not listed. Old inbox links remain usable. The shared inbox reads the persisted job rows, so it follows restarted work and does not depend on a browser session.
 
@@ -319,8 +319,9 @@ it counted. Content is never stored in the task/cost record or logged.
 
 ## Ask Kenny with cited evidence
 
-The Ask home at `/` and `/ask` is near-empty and searches the whole visible archive. It is the signed-in default when AI
-is enabled; without AI the app opens the capture page at `/home`. It refreshes the background indexing count while open,
+The signed-in start page at `/` offers Scan, Upload and Research and is also available at `/home`. The main navigation
+opens *Ask Kenny* at `/ask` to search the whole visible archive. Without AI, `/ask` opens Home instead.
+Ask Kenny refreshes the background indexing count while open,
 including after indexing completes and when new documents arrive. The count does not guarantee that the provider is
 available. Incomplete indexing reports an identified safe stop reason: daily AI budget, provider or credential
 unavailability, documents deferred after rejection, or maintenance pause. Every stopped-state message makes clear that

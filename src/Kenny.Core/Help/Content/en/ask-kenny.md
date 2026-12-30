@@ -6,14 +6,14 @@ order: 2
 summary: Ask questions about the visible archive or a selected set and get cited answers.
 keywords: question, answer, chat, citation, evidence, total, sum, average, ai
 related: search-and-research, privacy-and-data
-pages: /, /ask, /research/ask
+pages: /ask, /research/ask
 ---
 
 *Ask Kenny* answers questions about your documents. Every factual statement cites a document page, so you can check it yourself.
 
 ## Choose what Kenny may look at
 
-The opening *Ask Kenny* page searches the whole archive that your account may see. For a narrow answer, open *Ask Kenny* from *Research*; it keeps the saved selection or current filtered result page. Its scope is shown at the top, and *Back to results* returns to the same search. *Search instead* opens the ordinary archive search.
+Open *Ask Kenny* from the main navigation to search the whole archive that your account may see. For a narrow answer, open *Ask Kenny* from *Research*; it keeps the saved selection or current filtered result page. Its scope is shown at the top, and *Back to results* returns to the same search. *Search instead* opens the ordinary archive search.
 
 ## Ask
 
