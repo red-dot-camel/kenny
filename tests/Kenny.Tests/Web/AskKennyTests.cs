@@ -1,4 +1,5 @@
 using System.Net;
+using AngleSharp.Html.Parser;
 using Kenny.Core.Access;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
@@ -21,19 +22,30 @@ public sealed class AskKennyTests
     static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Ask_is_the_default_page_and_keeps_Research_as_a_search_link()
+    public async Task Home_is_the_default_page_and_links_to_Ask_in_the_main_navigation()
     {
         await using var app = new KennyWebFactory(Settings);
         using var client = app.CreateClient();
+        var parser = new HtmlParser();
 
-        var root = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var root = await parser.ParseDocumentAsync(await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct), Ct);
         var ask = await client.GetStringAsync(new Uri("/ask", UriKind.Relative), Ct);
 
-        Assert.Contains("Ask anything about your archive", root, StringComparison.Ordinal);
-        Assert.Contains("Search instead", root, StringComparison.Ordinal);
-        Assert.Contains("This conversation lives only in this tab.", root, StringComparison.Ordinal);
-        Assert.DoesNotContain("selected documents", root, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("How can Kenny help?", Assert.Single(root.QuerySelectorAll("main h1")).TextContent);
+        Assert.Single(root.QuerySelectorAll("main section[aria-labelledby='scan-paper']"));
+        Assert.Single(root.QuerySelectorAll("main input[type='file'][name='pdfs']"));
+        Assert.Single(root.QuerySelectorAll("main a[href='research']"));
+        Assert.Single(root.QuerySelectorAll("header nav a[href=''][aria-current='page']"));
+        var askLink = Assert.Single(root.QuerySelectorAll("header nav a[href='ask']"));
+        Assert.Equal("Ask Kenny", askLink.GetAttribute("aria-label"));
+        Assert.Null(askLink.GetAttribute("aria-current"));
+
+        var askPage = await parser.ParseDocumentAsync(ask, Ct);
+        Assert.Single(askPage.QuerySelectorAll("header nav a[href='ask'][aria-current='page']"));
         Assert.Contains("Ask anything about your archive", ask, StringComparison.Ordinal);
+        Assert.Contains("Search instead", ask, StringComparison.Ordinal);
+        Assert.Contains("This conversation lives only in this tab.", ask, StringComparison.Ordinal);
+        Assert.DoesNotContain("selected documents", ask, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -43,10 +55,11 @@ public sealed class AskKennyTests
         await using var app = new KennyWebFactory(settings);
         using var client = app.CreateClient();
 
-        var home = await client.GetStringAsync(new Uri("/", UriKind.Relative), Ct);
+        var home = await client.GetStringAsync(new Uri("/ask", UriKind.Relative), Ct);
 
         Assert.Contains("How can Kenny help?", home, StringComparison.Ordinal);
         Assert.Contains("Choose PDFs", home, StringComparison.Ordinal);
+        Assert.DoesNotContain("href=\"ask\"", home, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -89,7 +102,7 @@ public sealed class AskKennyTests
         var ask = await client.GetStringAsync(new Uri("/research/ask", UriKind.Relative), Ct);
 
         Assert.Contains("Synthetic receipt", research, StringComparison.Ordinal);
-        Assert.Contains("Ask Kenny", research, StringComparison.Ordinal);
+        Assert.Contains("href=\"research/ask\"", research, StringComparison.Ordinal);
         Assert.Contains("1 selected documents", ask, StringComparison.Ordinal);
         Assert.Contains("Follow-up questions keep this same scope", ask, StringComparison.Ordinal);
         Assert.Contains("Back to results", ask, StringComparison.Ordinal);

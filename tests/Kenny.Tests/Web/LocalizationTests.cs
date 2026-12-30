@@ -35,7 +35,8 @@ public sealed class LocalizationTests
         var home = await signIn.Content.ReadAsStringAsync(Ct);
 
         Assert.Contains("<html lang=\"de\">", home, StringComparison.Ordinal);
-        Assert.Contains("Frag etwas zu deinem Archiv", home, StringComparison.Ordinal);
+        Assert.Contains("Wie kann Kenny helfen?", home, StringComparison.Ordinal);
+        Assert.Contains("href=\"ask\" aria-label=\"Frag Kenny\"", home, StringComparison.Ordinal);
         Assert.Contains("Abmelden", home, StringComparison.Ordinal);
     }
 

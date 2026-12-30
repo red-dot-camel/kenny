@@ -5,7 +5,7 @@ summary: Dokumente per Netzwerkscanner scannen oder als PDF-Dateien hochladen.
 keywords: scanner, einzug, glas, duplex, pdf, dokument hinzufügen, eSCL, airscan
 ---
 
-Auf der *Startseite* gibt es zwei Wege, Dokumente zu Kenny zu bringen. Beide enden zur Prüfung im *Posteingang*.
+Kenny öffnet die *Startseite*. Dort kannst du Papier scannen, PDFs hochladen oder in der *Recherche* das Archiv durchsuchen. Scans und hochgeladene PDFs landen zur Prüfung im *Posteingang*.
 
 ## Papier scannen
 
