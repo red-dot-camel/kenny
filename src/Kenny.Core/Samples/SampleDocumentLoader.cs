@@ -3,6 +3,7 @@ using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Maintenance;
+using Kenny.Core.Settings;
 using Kenny.Core.Tags;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -17,6 +18,7 @@ namespace Kenny.Core.Samples;
 public sealed partial class SampleDocumentLoader(
     SampleCatalogs catalogs,
     DevelopmentReset reset,
+    ArchiveContextStore archiveContext,
     DocumentWriter writer,
     AccountService accounts,
     IDbContextFactory<KennyDb> databases,
@@ -87,6 +89,9 @@ public sealed partial class SampleDocumentLoader(
         try
         {
             using var operation = await gate.EnterAsync(cancellationToken).ConfigureAwait(false);
+            // An erase forgets the stored context. Its vocabulary must be back before the samples add their own, or the
+            // next start imports the configured file into an archive whose fields it does not know.
+            await archiveContext.InitializeAfterResetAsync(cancellationToken).ConfigureAwait(false);
             var vocabulary = new Vocabulary(databases, time);
             foreach (var entry in set.Documents)
             {

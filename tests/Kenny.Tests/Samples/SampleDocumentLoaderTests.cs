@@ -1,6 +1,7 @@
 using Kenny.Core.Access;
 using Kenny.Core.Documents;
 using Kenny.Core.Samples;
+using Kenny.Core.Settings;
 using Kenny.Tests.Data;
 using Kenny.Tests.Jobs;
 using Kenny.Tests.Web;
@@ -95,7 +96,12 @@ public sealed class SampleDocumentLoaderTests
         Assert.Equal(SampleStartOutcome.Started, await loader.StartAsync(admin, "en", true, "DELETE DOCUMENTS", null, Ct));
         Assert.Equal(new SampleLoadStatus(SampleLoadState.Completed, "en", 2, 2, 0, 0), await FinishedAsync(loader));
         await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
             Assert.Equal(2, await db.Documents.CountAsync(Ct));
+            // The erase truncates the stored context; without it the next start would import the configured file into an
+            // archive whose fields it does not know and refuse to come up.
+            Assert.True(await db.Settings.AnyAsync(row => row.Key == ArchiveContextStore.Key, Ct));
+        }
     }
 
     [Fact]
