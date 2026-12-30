@@ -8,7 +8,7 @@ from PIL import Image
 WEB = "http://127.0.0.1:" + os.environ["WEB"]
 ROOT = os.environ["ROOT"]
 OUT = os.path.join(ROOT, "site/assets/screens")
-CORPUS = os.path.join(ROOT, "docs/assets/samples/English_A4_200")
+CORPUS = os.path.join(ROOT, "docs/assets/samples/en")
 UPLOAD = (
     "001_invoice_2023-01-14.pdf", "004_invoice_2024-04-14.pdf",
     "009_receipt_2023-07-14.pdf", "017_utility_2024-01-11.pdf",

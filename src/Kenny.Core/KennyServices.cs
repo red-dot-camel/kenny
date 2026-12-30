@@ -12,6 +12,7 @@ using Kenny.Core.Maintenance;
 using Kenny.Core.Ocr;
 using Kenny.Core.Paperless;
 using Kenny.Core.Research;
+using Kenny.Core.Samples;
 using Kenny.Core.Settings;
 using Kenny.Core.Tags;
 using Kenny.Core.Transfer;
@@ -183,6 +184,8 @@ public static class KennyServices
         services.AddSingleton<ResetNotifications>();
         services.AddSingleton<DevelopmentReset>();
         services.AddSingleton<DocumentVisibilityMigration>();
+        services.AddSingleton(new SampleCatalogs(SampleCatalogs.DefaultFolder));
+        services.AddSingleton<SampleDocumentLoader>();
         services.AddSingleton<CorrectionReuseService>();
         services.AddSingleton<MaintenanceSessionService>();
         services.AddSingleton<IPaperlessImportEnricher, PaperlessImportEnricher>();

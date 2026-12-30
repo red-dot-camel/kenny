@@ -8,6 +8,8 @@ COPY src/Kenny.Core/Kenny.Core.csproj src/Kenny.Core/
 COPY src/Kenny.Web/Kenny.Web.csproj src/Kenny.Web/
 RUN dotnet restore src/Kenny.Web/Kenny.Web.csproj -r linux-x64
 COPY src/ src/
+# The sample documents are published with the web project (src/Kenny.Web/Kenny.Web.csproj).
+COPY docs/assets/samples docs/assets/samples
 # For linux-x64 only: Magick.NET otherwise ships native libraries for every platform.
 ARG SOURCE_REVISION
 RUN dotnet publish src/Kenny.Web/Kenny.Web.csproj -c Release -r linux-x64 --self-contained false \

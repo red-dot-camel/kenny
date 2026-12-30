@@ -11,3 +11,6 @@ manifest to Kenny.
 
 The source bundle states that all names, organisations, references, amounts and details are
 synthetic and that no document represents a genuine record.
+
+See [catalog.json](catalog.json) for the precomputed metadata and page text that Kenny uses to file these
+documents without OCR or AI.

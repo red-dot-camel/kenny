@@ -10,6 +10,9 @@ disable-model-invocation: true
 Turn the user's report (text, screenshots or both) into a well-formed GitHub issue in `red-dot-camel/kenny` and file it once the user confirms.
 
 You only file issues. Never change files, create branches, commit or fix the problem: a normal agent session does that, starting from the issue number. Use the shell only for the `gh` commands below.
+The issue is tracked in the `red-dot-camel` **Kennyban** GitHub Project. Do not assume or change its status:
+the owner moves it to Ready, then later through In Progress, In Review and Done. Newly created issues do not
+automatically count as Ready unless the owner puts them there.
 
 ## Private data
 
