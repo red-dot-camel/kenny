@@ -38,8 +38,10 @@ public sealed partial class MistralEmbeddingGenerator(
         {
             ["model"] = model,
             ["input"] = JsonSerializer.SerializeToNode(input),
-            ["output_dimension"] = dimensions,
         };
+        // mistral-embed always returns 1024 values and answers HTTP 400 when asked for a size.
+        if (!model.StartsWith("mistral-embed", StringComparison.OrdinalIgnoreCase))
+            body["output_dimension"] = dimensions;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("v1/embeddings", UriKind.Relative))
