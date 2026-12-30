@@ -49,8 +49,9 @@ in a privileged container. It pulls the release candidate by digest from a local
 
 - **Manifest:** one `linux/amd64` manifest with gzip layers, not an index with attestations or other platforms.
 - **Metadata:** version, revision and source labels, non-root user and no credential variables.
-- **Contents, in every layer:** only known kinds of files in `/app`, an empty `/data`, and no local settings,
-  context, tokens or secrets. CI first plants synthetic private files to expose gaps in `.dockerignore`.
+- **Contents, in every layer:** only known kinds of files in `/app`, including the tracked synthetic sample PDFs
+  and catalogs under `/app/samples`, an empty `/data`, and no local settings, context, tokens or secrets.
+  CI first plants synthetic private files to expose gaps in `.dockerignore`.
 - **Behaviour:** [smoke test](../deploy/smoke-test.sh) of the Blazor script and OCR tools, then the production
   Compose project with synthetic data: migrations, health, pages and a clean stop.
 
