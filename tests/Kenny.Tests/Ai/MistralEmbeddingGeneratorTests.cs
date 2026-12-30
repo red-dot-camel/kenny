@@ -52,6 +52,25 @@ public sealed class MistralEmbeddingGeneratorTests : IDisposable
     }
 
     [Fact]
+    public async Task Generator_omits_the_output_dimension_for_the_fixed_size_model()
+    {
+        _mistral.Server.Given(Request.Create().WithPath("/v1/embeddings").UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/json")
+                .WithBody("""{"data":[{"index":0,"embedding":[0.1,0.4]}]}"""));
+
+        var generated = await Client(withKey: true).GenerateAsync(
+            ["Synthetic text"],
+            new EmbeddingGenerationOptions { ModelId = "mistral-embed", Dimensions = 2 },
+            Ct);
+
+        Assert.Single(generated);
+        var request = Assert.Single(_mistral.Server.LogEntries).RequestMessage
+            ?? throw new InvalidOperationException("No embedding request.");
+        using var body = JsonDocument.Parse(request.Body ?? "{}");
+        Assert.False(body.RootElement.TryGetProperty("output_dimension", out _));
+    }
+
+    [Fact]
     public async Task Generator_does_not_call_the_provider_without_a_key()
     {
         var generated = await Client(withKey: false).GenerateAsync(["Synthetic question"], cancellationToken: Ct);

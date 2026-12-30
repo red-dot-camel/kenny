@@ -311,7 +311,8 @@ rank fusion (constant 60). A classic hit keeps its highlighted R1 passage; a sim
 plain-text excerpt. Missing embeddings never trigger a paid query-embedding request. If no vectors exist, or query generation
 is unavailable or rejected, the result is the unchanged classic page, including its explicit date/title sorting and paging.
 
-Mistral embeddings use `/v1/embeddings` and `mistral-embed`.
+Mistral embeddings use `/v1/embeddings` and `mistral-embed`. That model has a fixed size of 1024, so Kenny sends
+`output_dimension` only for other embedding models; `mistral-embed` rejects the field.
 Embedding token usage and estimated cost use the same atomic daily spending ledger and limit as OCR and chat. An HTTP error
 status or missing key releases the reservation; a timeout, lost connection or unreadable or invalid success response leaves
 it counted. Content is never stored in the task/cost record or logged.
