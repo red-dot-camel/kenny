@@ -237,41 +237,44 @@ internal sealed class PaperlessImportStore(IDbContextFactory<KennyDb> databases,
     public async Task<PaperlessImportResult> ResultAsync(Guid jobId, CancellationToken cancellationToken)
     {
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
-        var job = await db.PaperlessImportJobs.AsNoTracking()
+        // Split queries: one joined query over checkpoints and issues multiplies their row counts.
+        var job = await db.PaperlessImportJobs.AsNoTracking().AsSplitQuery()
             .Include(j => j.Checkpoints).Include(j => j.Issues)
             .SingleAsync(j => j.Id == jobId, cancellationToken);
         var filedIds = job.Checkpoints.Where(c => c.State == PaperlessImportCheckpointState.Filed && c.DocumentId.HasValue)
             .Select(c => c.DocumentId!.Value).ToArray();
-        var documents = await db.Documents.AsNoTracking()
-            .Where(d => filedIds.Contains(d.Id))
-            .Include(d => d.Assets)
-            .Include(d => d.Tags)
-            .Include(d => d.Fields)
-            .ToListAsync(cancellationToken);
+        var filed = db.Documents.AsNoTracking().Where(d => filedIds.Contains(d.Id));
+        var documentCount = await filed.CountAsync(cancellationToken);
+        var tagCount = await filed.SelectMany(d => d.Tags).CountAsync(cancellationToken);
+        var fieldCount = await filed.SelectMany(d => d.Fields).CountAsync(cancellationToken);
         var blocking = job.Issues.Any(IsBlocking);
         var reconciled = job.State == PaperlessImportJobState.Completed && !blocking
-            && documents.Count == job.ExpectedDocuments
+            && documentCount == job.ExpectedDocuments
             && job.Checkpoints.All(c => c.State is PaperlessImportCheckpointState.Filed
                 or PaperlessImportCheckpointState.PermanentlyDeleted);
+        var originals = reconciled
+            ? filed.SelectMany(d => d.Assets).Where(a => a.Kind == Documents.DocumentAssetKind.Original)
+            : null;
+        var originalCount = originals is null ? 0 : await originals.CountAsync(cancellationToken);
+        var distinctOriginals = originals is null ? 0 : await originals.Select(a => a.Sha256).Distinct().CountAsync(cancellationToken);
         return new(
             job.Id,
             job.Mode,
             job.State,
             job.ExpectedSourceRows,
             job.ExpectedDocuments,
-            documents.Count,
+            documentCount,
             job.Checkpoints.Count(c => c.State == PaperlessImportCheckpointState.Failed),
             job.Checkpoints.Count(c => c.State == PaperlessImportCheckpointState.Pending),
             job.Checkpoints.Count(c => c.State == PaperlessImportCheckpointState.PermanentlyDeleted),
             job.ExpectedOriginalReferences,
-            reconciled ? documents.Sum(d => d.Assets.Count(a => a.Kind == Documents.DocumentAssetKind.Original)) : 0,
+            originalCount,
             job.ExpectedDistinctOriginals,
-            reconciled ? documents.SelectMany(d => d.Assets)
-                .Where(a => a.Kind == Documents.DocumentAssetKind.Original).Select(a => a.Sha256).Distinct().Count() : 0,
+            distinctOriginals,
             job.ExpectedTagAssignments,
-            documents.Sum(d => d.Tags.Count),
+            tagCount,
             job.ExpectedFieldValues,
-            documents.Sum(d => d.Fields.Count),
+            fieldCount,
             job.ExpectedRelationshipReferences,
             reconciled ? job.ExpectedRelationshipReferences : 0,
             job.Issues.Count(i => i.Origin == PaperlessImportIssueOrigin.DryRun && IsBlocking(i)),

@@ -3,8 +3,8 @@ id: development-tools
 title: Development tools (administrators)
 category: settings
 order: 6
-summary: Import from a development Paperless, broaden visibility, and reset all documents. Reset is irreversible.
-keywords: development, reset, wipe, delete everything, paperless, import, administrator, visibility
+summary: Add sample documents, import from a development Paperless, broaden visibility, and reset all documents. Reset is irreversible.
+keywords: development, sample documents, demo, test data, reset, wipe, delete everything, paperless, import, administrator, visibility
 related: export-import, empty-trash, accounts-and-administration
 pages: /settings/dev-support
 ---
@@ -12,6 +12,12 @@ pages: /settings/dev-support
 *Settings → Development* is for administrators and for trying Kenny out. Despite the name, the page is available on every Kenny.
 
 > **Reset deletes all documents, jobs, settings, tags, history and stored files of this Kenny. It cannot be undone.** Accounts are kept. Do not use it on an archive you still need.
+
+## Sample documents
+
+To try Kenny out, add a set of 200 synthetic documents to the archive. Choose English or German, and optionally **erase the archive first**: that runs the reset described below, so it asks for the same confirmation and deletes everything except accounts.
+
+The documents belong to your account and are visible to the household. Their titles, summaries, tags, custom fields and page text are prepared in advance, so Kenny makes no OCR or AI requests. Adding a set again does not create duplicates. Use *Refresh progress* to follow the progress; adding takes a few minutes.
 
 ## Make documents household visible
 

@@ -31,8 +31,12 @@ The dev container has its own disposable infrastructure:
 - Job folders, archive blobs and sign-in keys are kept in the `kenny-jobs`, `kenny-archive` and `kenny-keys` named volumes.
 - NuGet packages and .NET tools are kept in separate named volumes.
 - The container creates a synthetic-only PostgreSQL password at `~/.config/kenny/postgres_password`; it is not written to the repository.
-- Synthetic documents from `docs/assets/samples/` remain available in the workspace,
-  including the [English A4 demo corpus](assets/samples/English_A4_200/README.md).
+- Synthetic documents from `docs/assets/samples/` remain available in the workspace: the
+  [English A4 demo corpus](assets/samples/en/README.md) and the [German test documents](assets/samples/de/README.md).
+  Each set has a `catalog.json` with precomputed metadata and page text, which *Settings → Development → Sample
+  documents* uses to file 200 documents without OCR or AI. Rebuild a catalog with `tools/samples/extract_text.py`
+  and `tools/samples/build_catalog_en.py` or `build_catalog_de.py`; another language is a new folder with its PDFs
+  and a catalog.
 
 Kenny is forwarded at `http://localhost:5080`, the fake scanner at `http://localhost:5199`, and PostgreSQL at `127.0.0.1:5434`. Inside the container Kenny connects to `postgres:5432`. F5 and the database tasks use this existing service, not the workstation stack in `deploy/dev/compose.yml`: Docker outside the container cannot bind-mount the container's password file from its host. From a terminal in the container, use `psql -h postgres -U kenny -d kenny` if `psql` is installed, or `docker compose -p kenny-devcontainer -f .devcontainer/docker-compose.yml exec postgres psql -U kenny -d kenny`. Rebuild the container after changing `.devcontainer/`; reset its database and document volumes with:
 

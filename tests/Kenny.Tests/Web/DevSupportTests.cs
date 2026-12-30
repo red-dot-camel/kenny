@@ -133,6 +133,7 @@ public sealed class DevSupportTests
         context.Services.AddSingleton(app.Services.GetRequiredService<ResetNotifications>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevPaperlessImport>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevelopmentReset>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<Kenny.Core.Samples.SampleDocumentLoader>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityMigration>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
         var page = context.Render<DevSupportPage>(parameters => parameters.AddCascadingValue(authentication));
@@ -197,6 +198,7 @@ public sealed class DevSupportTests
         context.Services.AddSingleton(app.Services.GetRequiredService<ResetNotifications>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevPaperlessImport>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DevelopmentReset>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<Kenny.Core.Samples.SampleDocumentLoader>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentVisibilityMigration>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)));
         var page = context.Render<DevSupportPage>(parameters => parameters.AddCascadingValue(authentication));

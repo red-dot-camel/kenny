@@ -5,6 +5,7 @@
 @inject DevPaperlessImport Import
 @inject DevelopmentReset Reset
 @inject DocumentVisibilityMigration VisibilityMigration
+@inject SampleDocumentLoader Samples
 @inject OperationGate Gate
 @inject ResetCircuit ResetCircuit
 @inject IOptionsMonitor<KennyOptions> Options
@@ -61,6 +62,51 @@
             }
         </section>
         <section class="card max-w-3xl">
+            <h2>@Text["DevSupport.SamplesHeading"]</h2>
+            <p class="mt-4">@Text["DevSupport.SamplesIntro"]</p>
+            <p class="muted mt-2">@Text["DevSupport.SamplesHint"]</p>
+            @if (_sampleLanguages.Count == 0)
+            {
+                <p class="alert mt-4" role="status">@Text["DevSupport.SamplesUnavailable"]</p>
+            }
+            else
+            {
+                <label class="mt-4 block" for="sample-language">@Text["DevSupport.SamplesLanguage"]</label>
+                <select id="sample-language" class="input mt-2" @bind="_sampleLanguage" disabled="@(_busy || SamplesRunning)">
+                    @foreach (var language in _sampleLanguages)
+                    {
+                        <option value="@language">@LanguageName(language)</option>
+                    }
+                </select>
+                <label class="mt-4 flex items-start gap-2" for="sample-erase">
+                    <input id="sample-erase" class="mt-1" type="checkbox" @bind="_sampleErase" disabled="@(_busy || SamplesRunning)" />
+                    <span>
+                        <strong>@Text["DevSupport.SamplesErase"]</strong>
+                        <span class="muted block">@Text["DevSupport.SamplesEraseHint"]</span>
+                    </span>
+                </label>
+                @if (_sampleErase)
+                {
+                    <p class="alert alert-problem mt-3">@Text["DevSupport.SamplesEraseWarning"]</p>
+                    <label class="mt-3 block" for="sample-confirmation">@Text["DevSupport.Confirmation"]</label>
+                    <input id="sample-confirmation" class="input mt-2" @bind="_sampleConfirmation" disabled="@(_busy || SamplesRunning)" />
+                }
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary" @onclick="AddSamplesAsync"
+                            disabled="@(_busy || SamplesRunning || _sampleErase && _sampleConfirmation != "DELETE DOCUMENTS")">@Text["DevSupport.SamplesAdd"]</button>
+                    <button type="button" class="btn" @onclick="RefreshSamples" disabled="@_busy">@Text["DevSupport.SamplesRefresh"]</button>
+                </div>
+            }
+            @if (_sampleOutcome is { } outcome && outcome != SampleStartOutcome.Started)
+            {
+                <p class="alert mt-4" role="status">@SampleOutcomeText(outcome)</p>
+            }
+            else if (_samples.State != SampleLoadState.Idle)
+            {
+                <p class="mt-4" role="status">@SampleStatusText</p>
+            }
+        </section>
+        <section class="card max-w-3xl">
             <div class="grid gap-8 md:grid-cols-2">
                 <div>
                     <h2>@Text["DevSupport.VisibilityHeading"]</h2>
@@ -103,7 +149,38 @@
     ResetResult? _resetResult;
     DocumentVisibilityMigrationResult? _visibilityResult;
     string _confirmation = "";
+    IReadOnlyList<string> _sampleLanguages = [];
+    string _sampleLanguage = "";
+    bool _sampleErase;
+    string _sampleConfirmation = "";
+    SampleStartOutcome? _sampleOutcome;
+    SampleLoadStatus _samples = new(SampleLoadState.Idle);
     string _visibilityConfirmation = "";
+
+    bool SamplesRunning => _samples.State == SampleLoadState.Running;
+
+    string LanguageName(string code) => code switch
+    {
+        "en" => Text["Language.English"],
+        "de" => Text["Language.German"],
+        _ => code.ToUpperInvariant(),
+    };
+
+    string SampleOutcomeText(SampleStartOutcome outcome) => outcome switch
+    {
+        SampleStartOutcome.Busy => Text["DevSupport.ResetBusy"],
+        SampleStartOutcome.Refused => Text["DevSupport.SamplesRefused"],
+        SampleStartOutcome.AlreadyRunning => Text["DevSupport.SamplesAlreadyRunning"],
+        SampleStartOutcome.UnknownLanguage => Text["DevSupport.SamplesUnavailable"],
+        _ => Text["DevSupport.ResetFailed"],
+    };
+
+    string SampleStatusText => _samples.State switch
+    {
+        SampleLoadState.Running => Text.Format("DevSupport.SamplesRunning", _samples.Added + _samples.Existing + _samples.Failed, _samples.Total),
+        SampleLoadState.Completed => Text.Format("DevSupport.SamplesCompleted", _samples.Added, _samples.Existing),
+        _ => Text.Format("DevSupport.SamplesFailed", _samples.Added, _samples.Existing, _samples.Failed),
+    };
 
     bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
 
@@ -141,6 +218,10 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _sampleLanguages = Samples.Languages();
+        var preferred = (await UserAsync())?.Language;
+        _sampleLanguage = _sampleLanguages.Contains(preferred ?? "") ? preferred! : _sampleLanguages.FirstOrDefault() ?? "";
+        _samples = Samples.Status;
         await RefreshAsync();
     }
 
@@ -223,6 +304,31 @@
                 await UserAsync(), _visibilityConfirmation, CancellationToken.None);
             if (_visibilityResult.Status == DocumentVisibilityMigrationStatus.Succeeded)
                 _visibilityConfirmation = "";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    void RefreshSamples() => _samples = Samples.Status;
+
+    async Task AddSamplesAsync()
+    {
+        if (_busy || ResetCircuit.IsStale)
+            return;
+        _busy = true;
+        _sampleOutcome = null;
+        try
+        {
+            _sampleOutcome = await Samples.StartAsync(
+                await UserAsync(), _sampleLanguage, _sampleErase, _sampleConfirmation, ResetCircuit.Id, CancellationToken.None);
+            _samples = Samples.Status;
+            if (_sampleErase && _sampleOutcome == SampleStartOutcome.Started)
+            {
+                _sampleConfirmation = "";
+                _status = new(DevPaperlessImportState.Idle);
+            }
         }
         finally
         {

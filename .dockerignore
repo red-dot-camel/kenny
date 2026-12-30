@@ -7,6 +7,7 @@
 !Directory.Packages.props
 !src/Kenny.Core
 !src/Kenny.Web
+!docs/assets/samples
 !deploy/healthcheck.sh
 !deploy/kenny.sh
 !deploy/smoke-test.sh

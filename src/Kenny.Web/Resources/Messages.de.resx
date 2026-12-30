@@ -629,6 +629,21 @@
   <data name="DevSupport.Refresh" xml:space="preserve"><value>Status aktualisieren</value></data>
   <data name="DevSupport.ImportCounts" xml:space="preserve"><value>{0} von {1} Dokumenten abgelegt; {2} fehlgeschlagen, {3} ausstehend.</value></data>
   <data name="DevSupport.Issues" xml:space="preserve"><value>Quellzuordnungsprobleme ({0}; die ersten 50 werden angezeigt)</value></data>
+  <data name="DevSupport.SamplesHeading" xml:space="preserve"><value>Beispieldokumente</value></data>
+  <data name="DevSupport.SamplesIntro" xml:space="preserve"><value>Fügt dem Archiv 200 synthetische Dokumente zum Ausprobieren hinzu. Sie gehören zu Ihrem Konto und sind für den Haushalt sichtbar.</value></data>
+  <data name="DevSupport.SamplesHint" xml:space="preserve"><value>Titel, Zusammenfassungen, Tags, Zusatzfelder und Seitentexte liegen fertig vor; Kenny stellt keine OCR- oder KI-Anfragen. Wird ein Satz erneut hinzugefügt, entstehen keine Duplikate.</value></data>
+  <data name="DevSupport.SamplesUnavailable" xml:space="preserve"><value>Auf diesem Server sind keine Beispieldokumente installiert.</value></data>
+  <data name="DevSupport.SamplesLanguage" xml:space="preserve"><value>Sprache der Beispieldokumente</value></data>
+  <data name="DevSupport.SamplesErase" xml:space="preserve"><value>Archiv zuvor löschen</value></data>
+  <data name="DevSupport.SamplesEraseHint" xml:space="preserve"><value>Führt vor dem Hinzufügen das Zurücksetzen von unten aus.</value></data>
+  <data name="DevSupport.SamplesEraseWarning" xml:space="preserve"><value>Dadurch werden alle Dokumente, Aufträge, Einstellungen, Tags, der Verlauf und gespeicherte Dateien endgültig gelöscht. Konten bleiben erhalten. Das lässt sich nicht rückgängig machen.</value></data>
+  <data name="DevSupport.SamplesRefresh" xml:space="preserve"><value>Fortschritt aktualisieren</value></data>
+  <data name="DevSupport.SamplesAdd" xml:space="preserve"><value>200 Beispieldokumente hinzufügen</value></data>
+  <data name="DevSupport.SamplesRefused" xml:space="preserve"><value>Das Hinzufügen der Beispieldokumente wurde abgelehnt. Prüfen Sie Ihren Administratorzugang und, beim vorherigen Löschen, die Bestätigung.</value></data>
+  <data name="DevSupport.SamplesAlreadyRunning" xml:space="preserve"><value>Beispieldokumente werden bereits hinzugefügt.</value></data>
+  <data name="DevSupport.SamplesRunning" xml:space="preserve"><value>Beispieldokumente werden hinzugefügt: {0} von {1} erledigt.</value></data>
+  <data name="DevSupport.SamplesCompleted" xml:space="preserve"><value>Beispieldokumente hinzugefügt: {0} neu, {1} bereits im Archiv.</value></data>
+  <data name="DevSupport.SamplesFailed" xml:space="preserve"><value>Einige Beispieldokumente konnten nicht hinzugefügt werden: {0} neu, {1} bereits im Archiv, {2} fehlgeschlagen. Prüfen Sie die Server-Protokolle und versuchen Sie es erneut.</value></data>
   <data name="DevSupport.VisibilityHeading" xml:space="preserve"><value>Alle Dokumente im Haushalt sichtbar machen</value></data>
   <data name="DevSupport.VisibilityIntro" xml:space="preserve"><value>Alle aktuellen Dokumente einschließlich Papierkorb von privat auf sichtbar im Haushalt umstellen. Eigentum, Metadaten, Dokumentbytes und OCR-Text bleiben unverändert.</value></data>
   <data name="DevSupport.VisibilityWarning" xml:space="preserve"><value>Damit werden alle privaten Archivdokumente für sämtliche Haushaltskonten sichtbar. Die Änderung kann nicht in einem Schritt rückgängig gemacht werden.</value></data>
