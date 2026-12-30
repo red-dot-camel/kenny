@@ -1,7 +1,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div @ref="_root" class="flex min-h-0 flex-1 flex-col">
+<div id="@_viewerId" class="flex min-h-0 flex-1 flex-col">
 <div class="flex flex-wrap items-center gap-2 border-b border-cream-200 px-3 py-2 text-sm">
     <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="@Text["PageViewer.Views"]">@ToolbarContent</div>
     @if (ShowPages && Pages.Count > 0)
@@ -84,7 +84,7 @@
 
     int _page;
     bool _fitWidth;
-    ElementReference _root;
+    readonly string _viewerId = $"page-viewer-{Guid.NewGuid():N}";
     IJSObjectReference? _module;
     string FitMode { get => _fitWidth ? "width" : "page"; set => _fitWidth = value == "width"; }
 
@@ -95,10 +95,10 @@
         if (firstRender)
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["Components/Review/PageViewer.razor.js"]);
-            await _module.InvokeVoidAsync("register", _root);
+            await _module.InvokeVoidAsync("register", _viewerId);
         }
         else if (_module is not null)
-            await _module.InvokeVoidAsync("update", _root);
+            await _module.InvokeVoidAsync("update", _viewerId);
     }
 
     public async ValueTask DisposeAsync()
@@ -107,7 +107,7 @@
         {
             if (_module is not null)
             {
-                await _module.InvokeVoidAsync("unregister", _root);
+                await _module.InvokeVoidAsync("unregister", _viewerId);
                 await _module.DisposeAsync();
             }
         }

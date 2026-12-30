@@ -32,4 +32,14 @@ public sealed class PageViewerTests : BunitContext
         viewer.Find("button[aria-label='Next page']").Click();
         Assert.Contains("Page 2 of 2", viewer.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Resize_observer_is_registered_with_the_viewer_id()
+    {
+        var viewer = Render<PageViewer>(p => p.Add(c => c.Pages, [new PreviewPage(1, 1, "/one")]));
+        var root = viewer.Find("div[id^='page-viewer-']");
+
+        var registration = Assert.Single(JSInterop.Invocations, i => i.Identifier == "register");
+        Assert.Equal(root.Id, Assert.Single(registration.Arguments));
+    }
 }
