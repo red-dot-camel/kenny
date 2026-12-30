@@ -1,6 +1,6 @@
 @* The document half of the review (docs/design.md, "Review screen"): the pages, the OCR texts and what the AI proposed,
    as tabs, so the form beside it stays short. Shows state only; it changes nothing in the job. *@
-@inject IOptions<KennyOptions> Options
+@inject IOptionsMonitor<KennyOptions> Options
 
 <section class="@Class flex flex-col rounded-2xl border border-cream-200 bg-white shadow-sm shadow-cream-300/40" aria-label="@Text["DocumentPane.Label"]">
     <PageViewer Pages="PreviewPages" Page="_page" PageChanged="Show" ShowPages="@(_tab == DocumentTab.Pages)"
@@ -63,7 +63,7 @@
     public string? Class { get; set; }
 
     enum DocumentTab { Pages, Embedded, Mistral, Tesseract, Checks }
-    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+    bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
 
     DocumentTab _tab = DocumentTab.Pages;
     int _page;

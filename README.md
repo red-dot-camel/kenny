@@ -66,8 +66,7 @@ of free memory, a scanner on the same network (optional, PDF upload works withou
 K=/volume1/docker/kenny
 mkdir -p $K/data $K/context $K/postgres $K/secrets
 (umask 077; openssl rand -hex 32 | tr -d '\n' > $K/secrets/postgres_password)
-(read -rs KEY; umask 077; printf '%s' "$KEY" > $K/secrets/mistral_key)   # paste the key; see "Get a Mistral API key"
-# No key yet? Create an empty file instead: (umask 077; : > $K/secrets/mistral_key)
+(umask 077; : > $K/secrets/mistral_key)   # new installations only; the UI can store the key
 chown -R 1654:1654 $K/data $K/context $K/secrets
 chown 999:999 $K/postgres
 chmod 700 $K/data $K/context $K/secrets $K/postgres && chmod 400 $K/secrets/*
@@ -94,11 +93,11 @@ docker exec -it kenny /app/kenny accounts add yourname --admin --language en
 
 **Get a Mistral API key (optional).** Mistral reads your pages and proposes titles, correspondents and tags.
 Create an account at [console.mistral.ai](https://console.mistral.ai), add billing (usage is paid per request, so set a
-modest budget there too), open *API keys* and create a key. Paste it at the hidden prompt in step 1; the prompt shows nothing
-as you type, and the key is stored only in `$K/secrets/mistral_key`, never in `.env` or Git. Kenny has its own daily cost cap
-(default 2 USD, adjustable in the settings). To replace the key later, repeat the command and restart Kenny
-(`docker compose restart kenny`). Without a key, set `Kenny__Ai__Provider=None` for Kenny's `environment:` in the Compose file; it then works with local OCR and
-manual review (see [no-AI mode](#ai-providers-local-models-and-no-ai-mode)). Document text and page images go to Mistral when it is used, so
+modest budget there too), open *API keys* and create a key. Over your trusted HTTPS connection, sign in
+to Kenny as an administrator and use *Settings → AI settings → Mistral* to save or replace the key.
+Existing [deployment key files](docs/operations/nas.md#storage-and-secrets) still work. Kenny has its own daily cost cap
+(default 2 USD, adjustable in Settings). To work without a key, select **No AI** for local OCR and
+manual review. Document text and, if remote OCR is enabled, page images go to Mistral, so
 request **Zero Data Retention (ZDR)**: Mistral then does not store your requests and replies after processing. ZDR is not a switch in Kenny
 or a checkbox at sign-up. It is an agreement on your Mistral organisation, which you request from Mistral (see their
 [privacy and data-retention documentation](https://help.mistral.ai) and contact their support or sales team from the console,
@@ -147,20 +146,22 @@ A real development-export rehearsal and an owner-run NAS restore are still neede
 
 ## AI providers, local models and no-AI mode
 
-AI is optional and replaceable. The alternative backends below exist in the code but are **experimental**: they are not yet shown in the web interface (you set them through configuration) and have not been tested against real providers or local servers. Chat tasks (metadata proposals, tagging, *Ask Kenny*) run behind one provider
-setting, `Kenny:Ai:Provider` (environment variable `Kenny__Ai__Provider`, [configuration](docs/design.md#configuration)):
+AI is optional. Administrators can choose **Mistral** or **No AI** and set a Mistral API key under
+[*Settings → AI settings*](docs/design.md#settings). Until a mode is saved there, chat tasks
+(metadata proposals, tagging, *Ask Kenny*) use `Kenny:Ai:Provider` (environment variable
+`Kenny__Ai__Provider`, [configuration](docs/design.md#configuration)):
 
 | Provider | What it is |
 | --- | --- |
-| `Mistral` (default) | Hosted. Also used for OCR and embeddings. The key is a file secret and cost is capped by a daily budget. |
+| `Mistral` (default) | Hosted. Also used for embeddings and optional remote OCR. Supply the key in Settings or a configured secret file; the daily budget caps estimated cost. |
 | `OpenAiCompatible` | OpenAI itself, or **a local model** served by Ollama, llama.cpp, LM Studio or vLLM. Set `Kenny:Ai:Url` to its `/v1/` base and `Kenny:Ai:Model`; loopback and `.local` addresses need no key. Capability flags let you switch off request fields a local server rejects. Experimental, untested. |
-| `None` | **No-AI mode** (experimental, untested). No key and no AI cost. Scans still go through OCR into review with an empty draft you fill in by hand; classic full-text search works; Ask Kenny, tag proposals and AI maintenance are hidden. |
+| `None` | **No AI**. No key required and no new remote AI requests. Scans still go through local OCR into manual review, and full-text search works. |
 
 Document OCR is a separate setting (`Kenny:Ocr:Provider`): local Tesseract by default in production, or Mistral OCR. With a local chat model and
 no Mistral key, page text and proposals can stay on your own hardware, at the price of speed and quality that depend on your model.
 
-**Still to come** ([vision](docs/vision.md)): choosing the provider on a settings page (and per task), real-world testing of the local-model route, more hosted providers such as
-Lumo, local embeddings (today they use Mistral or are off) and a local OCR model. Whatever the provider, every result stays a proposal that a person
+**Still to come** ([vision](docs/vision.md)): UI setup for Lumo and local models, followed by Azure, OpenAI and Anthropic.
+Per-task provider selection, local embeddings and a local OCR model remain future work. Whatever the provider, every result stays a proposal that a person
 reviews, with citations, recorded provider and model, and cost limits.
 
 ## Documents

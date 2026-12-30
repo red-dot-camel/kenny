@@ -4,7 +4,7 @@
 @inject DateDisplay Dates
 @inject TimeProvider Time
 @inject Spending Spending
-@inject IOptions<KennyOptions> Options
+@inject IOptionsMonitor<KennyOptions> Options
 
 <PageTitle>@Text["Navigation.Settings"] – Kenny</PageTitle>
 
@@ -124,7 +124,7 @@
     SpendingSummary? _spending;
     bool _saving;
 
-    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+    bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
 
     GeneralSettings Defaults => Editor.GeneralDefaults;
 

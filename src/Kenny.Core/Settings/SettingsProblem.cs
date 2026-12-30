@@ -12,4 +12,10 @@ public enum SettingsProblem
     ArchiveContextInvalid,
     ArchiveExportNotWritable,
     ArchiveVocabularyInUse,
+    AiAdminRequired,
+    AiProvider,
+    AiKeyEndpoint,
+    AiKeyInvalid,
+    AiKeyRequired,
+    AiKeyProtectionFailed,
 }

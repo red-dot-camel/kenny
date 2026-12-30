@@ -1,0 +1,120 @@
+@page "/settings/ai"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = KennyClaims.AdminRole)]
+@inject AiSettings Editor
+
+<PageTitle>@Text["AiSettings.Title"] – Kenny</PageTitle>
+
+<h1>@Text["AiSettings.Title"]</h1>
+<p class="muted mt-1">@Text["AiSettings.Intro"]</p>
+
+<div class="settings-layout">
+    <SettingsNav />
+
+    <section class="card max-w-3xl md:p-7" aria-labelledby="ai-mode">
+        <h2 id="ai-mode">@Text["AiSettings.Mode"]</h2>
+        @if (_provider is null)
+        {
+            <p class="alert alert-problem mt-4" role="alert">@Text.For(SettingsProblem.AiAdminRequired)</p>
+        }
+        else
+        {
+            <form method="post" class="mt-5" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                <fieldset disabled="@_saving">
+                    <div class="form-grid">
+                        <label for="ai-provider" class="label">@Text["AiSettings.Provider"]</label>
+                        <div>
+                            <select id="ai-provider" class="input w-full max-w-xs" @bind="_provider" @bind:after="ClearKey" aria-describedby="ai-provider-hint">
+                                @if (_provider is not (AiProvider.None or AiProvider.Mistral))
+                                {
+                                    <option value="@_provider" disabled>@Text["AiSettings.DeploymentProvider"]</option>
+                                }
+                                <option value="@AiProvider.None">@Text["AiSettings.None"]</option>
+                                <option value="@AiProvider.Mistral">Mistral</option>
+                            </select>
+                            <p id="ai-provider-hint" class="muted mt-1">
+                                @(_provider == AiProvider.None ? Text["AiSettings.NoneHint"] : Text["AiSettings.MistralHint"])
+                            </p>
+                        </div>
+                        @if (_provider == AiProvider.Mistral)
+                        {
+                            <label for="mistral-key" class="label">@Text["AiSettings.Key"]</label>
+                            <div>
+                                <input @key="_keyInputVersion" id="mistral-key" class="input w-full max-w-xs" type="password"
+                                       maxlength="512" autocomplete="new-password" spellcheck="false"
+                                       aria-describedby="mistral-key-hint" @onchange="RememberKey" />
+                                <p id="mistral-key-hint" class="muted mt-1">@Text["AiSettings.KeyHint"]</p>
+                            </div>
+                        }
+                    </div>
+                    <button type="submit" class="btn btn-primary mt-6" disabled="@(_provider is not (AiProvider.None or AiProvider.Mistral))">
+                        @(_saving ? Text["Common.Saving"] : Text["Common.Save"])
+                    </button>
+                    <button type="button" class="btn mt-6" @onclick="RestoreModeAsync">@Text["AiSettings.RestoreMode"]</button>
+                </fieldset>
+            </form>
+
+            @if (_result is { Saved: false } result)
+            {
+                <ul class="alert alert-problem mt-4 list-inside list-disc" role="alert">
+                    @foreach (var problem in result.Problems)
+                    {
+                        <li>@Text.For(problem)</li>
+                    }
+                </ul>
+            }
+            else if (_result is { Saved: true })
+            {
+                <p class="alert alert-info mt-4" role="status">@Text["AiSettings.Saved"]</p>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    [CascadingParameter]
+    Task<AuthenticationState>? Authentication { get; set; }
+
+    SettingsSaveResult? _result;
+    string? _provider;
+    string? _key;
+    int _keyInputVersion;
+    bool _saving;
+
+    async Task<SignedInUser?> CallerAsync() =>
+        Authentication is null ? null : KennyClaims.SignedIn((await Authentication).User);
+
+    protected override async Task OnInitializedAsync() =>
+        _provider = await Editor.ProviderAsync(await CallerAsync(), CancellationToken.None);
+
+    void RememberKey(ChangeEventArgs args) => _key = args.Value as string;
+
+    void ClearKey()
+    {
+        _key = null;
+        _keyInputVersion++;
+    }
+
+    Task SaveAsync() => SaveModeAsync(_provider, _key);
+
+    Task RestoreModeAsync() => SaveModeAsync(null, null);
+
+    async Task SaveModeAsync(string? provider, string? key)
+    {
+        if (_saving || _provider is null)
+            return;
+        _saving = true;
+        try
+        {
+            var caller = await CallerAsync();
+            _result = await Editor.SaveAsync(caller, provider, key, CancellationToken.None);
+            if (_result.Saved)
+                _provider = await Editor.ProviderAsync(caller, CancellationToken.None);
+        }
+        finally
+        {
+            ClearKey();
+            _saving = false;
+        }
+    }
+}

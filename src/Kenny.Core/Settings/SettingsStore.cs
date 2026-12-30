@@ -15,6 +15,7 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
 {
     internal const string GeneralKey = "general";
     internal const string ScannersKey = "scanners";
+    internal const string AiKey = "ai";
 
     static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
@@ -34,6 +35,11 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
     public List<ScannerOptions>? Scanners => Read<ScannerSection>(ScannersKey)?.Scanners;
 
     internal Guid? ScannerRevision => Read<ScannerSection>(ScannersKey)?.Revision;
+
+    internal AiSettingsSection? Ai => Read<AiSettingsSection>(AiKey);
+
+    internal Task SaveAiAsync(AiSettingsSection settings, string changedBy, CancellationToken cancellationToken) =>
+        SaveAsync(AiKey, settings, changedBy, cancellationToken);
 
     /// <summary>Fires once after the next save.</summary>
     public IChangeToken GetChangeToken()

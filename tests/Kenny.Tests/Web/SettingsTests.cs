@@ -103,7 +103,7 @@ public sealed class SettingsTests
         var page = await new HtmlParser().ParseDocumentAsync(html, Ct);
         Assert.Equal(["settings/scanners", "settings/watched-folder", "settings/tags", "settings/archive-context"],
             page.QuerySelectorAll("ul[aria-labelledby='archive-setup'] a").Select(link => link.GetAttribute("href")));
-        Assert.Equal(["settings/accounts", "settings/export-import", "settings/garbage-collection", "maintenance/correspondents", "settings/dev-support"],
+        Assert.Equal(["settings/ai", "settings/accounts", "settings/export-import", "settings/garbage-collection", "maintenance/correspondents", "settings/dev-support"],
             page.QuerySelectorAll("ul[aria-labelledby='administration'] a").Select(link => link.GetAttribute("href")));
         Assert.Single(page.QuerySelectorAll("nav a[href='settings#usage']"));
         Assert.Single(page.QuerySelectorAll("#usage #daily-limit"));

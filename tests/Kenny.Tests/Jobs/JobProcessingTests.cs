@@ -46,19 +46,25 @@ public sealed class JobProcessingTests
     }
 
     [Fact]
-    public async Task No_ai_mode_reaches_manual_review_without_a_proposal_or_key()
+    public async Task No_ai_mode_reaches_manual_review_without_remote_ocr_or_a_proposal()
     {
         Tools.SkipUnlessOcrToolsAreInstalled();
+        using var mistral = new MistralMock().Ocr(200, MistralMock.Answer("Synthetic text"));
         await using var kenny = await new JobHarness(null, options =>
         {
             options.Ai.Provider = AiProvider.None;
             options.Ai.KeyFile = "";
+            options.Ocr.Provider = OcrEngine.Compare;
+            options.Ocr.TestDocumentsOnly = true;
+            options.Ocr.Url = mistral.Url;
         }).StartAsync();
-        kenny.RemoveMistralKey();
 
         var job = await kenny.ScanAndProcessAsync();
 
         Assert.Equal(JobState.Review, job.State);
+        Assert.Equal(PageTextEngine.Tesseract, job.TextSource);
+        Assert.Equal(0, mistral.OcrRequests);
+        Assert.Equal(0, job.CostMicroUsd);
         Assert.Equal(AnalysisProblem.Disabled, job.AnalysisProblem);
         Assert.Null(job.PromptVersion);
         Assert.False(kenny.Folders.Exists(job.Id, JobFolders.AiReply));

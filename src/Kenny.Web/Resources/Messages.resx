@@ -225,6 +225,24 @@
   <data name="Settings.Accounts" xml:space="preserve"><value>Manage accounts</value></data>
   <data name="Settings.ArchiveSetup" xml:space="preserve"><value>Archive setup</value></data>
   <data name="Settings.Administration" xml:space="preserve"><value>Administration</value></data>
+  <data name="AiSettings.Title" xml:space="preserve"><value>AI settings</value></data>
+  <data name="AiSettings.Intro" xml:space="preserve"><value>Choose whether this Kenny uses Mistral or processes documents without AI. This setting applies to everyone.</value></data>
+  <data name="AiSettings.Mode" xml:space="preserve"><value>AI mode</value></data>
+  <data name="AiSettings.Provider" xml:space="preserve"><value>Provider</value></data>
+  <data name="AiSettings.None" xml:space="preserve"><value>No AI</value></data>
+  <data name="AiSettings.NoneHint" xml:space="preserve"><value>New work uses local OCR or the PDF's existing text. Enter details manually; full-text search still works. Requests already sent can finish.</value></data>
+  <data name="AiSettings.MistralHint" xml:space="preserve"><value>Mistral can receive document text to propose details and tags and support search. This setting does not enable remote OCR or change the spending limit.</value></data>
+  <data name="AiSettings.DeploymentProvider" xml:space="preserve"><value>Provider set by deployment</value></data>
+  <data name="AiSettings.Key" xml:space="preserve"><value>Mistral API key</value></data>
+  <data name="AiSettings.KeyHint" xml:space="preserve"><value>Enter a key to set or replace it. Leave this blank to keep the saved key or use the configured key file. Kenny never displays the saved key.</value></data>
+  <data name="AiSettings.Saved" xml:space="preserve"><value>AI settings saved.</value></data>
+  <data name="AiSettings.RestoreMode" xml:space="preserve"><value>Use deployment mode</value></data>
+  <data name="SettingsProblem.AiAdminRequired" xml:space="preserve"><value>Only a current administrator can manage AI settings.</value></data>
+  <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Choose Mistral or No AI.</value></data>
+  <data name="SettingsProblem.AiKeyEndpoint" xml:space="preserve"><value>To enable Mistral here, Kenny must be configured to use an official Mistral HTTPS endpoint.</value></data>
+  <data name="SettingsProblem.AiKeyInvalid" xml:space="preserve"><value>Enter a key of up to 512 characters with no spaces or line breaks.</value></data>
+  <data name="SettingsProblem.AiKeyRequired" xml:space="preserve"><value>No usable Mistral key was found. Enter a key or check the configured key file.</value></data>
+  <data name="SettingsProblem.AiKeyProtectionFailed" xml:space="preserve"><value>Kenny could not protect the key. Check that the server's key ring is available and writable.</value></data>
   <data name="Settings.AiUsage" xml:space="preserve"><value>AI usage &amp; limits</value></data>
   <data name="Settings.About" xml:space="preserve"><value>About</value></data>
   <data name="About.BuildDate" xml:space="preserve"><value>Build date</value></data>

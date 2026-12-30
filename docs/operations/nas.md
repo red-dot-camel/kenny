@@ -53,7 +53,7 @@ deployment instead of creating a root-owned one.
 | `context/` | The private `context.json`; the folder is writable for atomic exports (`/config`) | 1654, directory 700, exported file 600 |
 | `postgres/` | The database bind directory | UID:GID 999:999, 700 |
 | `secrets/postgres_password` | Database password | 1654, 400 |
-| `secrets/mistral_key` | Mistral key for enabled AI/OCR providers; Compose accepts an empty placeholder when `Kenny:Ai:Provider=None` and local OCR is selected | 1654, 400 |
+| `secrets/mistral_key` | Optional deployment key for Mistral; keep an empty file for the Compose mount if the key is set in Kenny or AI is disabled | 1654, 400 |
 
 Secrets are mounted as files under `/run/secrets`; they are never environment variables, Compose values or Git
 content. PostgreSQL reads the password only when it initialises an empty database: to change it later, run
@@ -76,7 +76,10 @@ chown 999:999 $K/postgres
 chmod 700 $K/postgres
 ```
 
-To store the Mistral key without echoing it:
+To use the UI, sign in as an administrator over HTTPS and open **Settings → AI settings**. The saved
+key uses the installation's Data Protection key ring and takes precedence over the mounted key for
+requests to the configured Mistral host. To use the deployment key file instead on a new installation,
+store the key without echoing it:
 
 ```bash
 (read -rs KEY; umask 077; printf '%s' "$KEY" > $K/secrets/mistral_key.new)

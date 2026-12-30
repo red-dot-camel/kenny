@@ -42,7 +42,7 @@ public sealed partial class MistralOcrClient(
     {
         ArgumentNullException.ThrowIfNull(pdf);
         LogRequested(pdf.Length);
-        var apiKey = await key.ReadOcrAsync(cancellationToken).ConfigureAwait(false);
+        var apiKey = await key.ReadMistralAsync(http.BaseAddress, ocr: true, cancellationToken).ConfigureAwait(false);
         if (apiKey is null)
             return new MistralOcrResult(null, 0, MistralOcrProblem.NoKey, 0);
 
@@ -50,6 +50,8 @@ public sealed partial class MistralOcrClient(
         var result = new MistralOcrResult(null, 0, MistralOcrProblem.Unreachable, 0);
         for (var attempt = 1; attempt <= timings.Attempts; attempt++)
         {
+            if (attempt > 1 && !AiProvider.Enabled(options.CurrentValue.Ai.Provider))
+                break;
             TimeSpan? retryAfter = null;
             try
             {

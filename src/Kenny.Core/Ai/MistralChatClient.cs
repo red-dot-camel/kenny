@@ -82,7 +82,7 @@ public sealed partial class MistralChatClient(
         bool reasoning,
         CancellationToken cancellationToken)
     {
-        var apiKey = await key.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var apiKey = await key.ReadMistralAsync(http.BaseAddress, ocr: false, cancellationToken).ConfigureAwait(false);
         if (apiKey is null)
             return new ChatAnswer(null, ChatUsage.None, null, ChatFailure.NoKey, 0);
 

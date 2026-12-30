@@ -29,7 +29,7 @@ public sealed partial class MistralEmbeddingGenerator(
         if (input.Count == 0)
             return new GeneratedEmbeddings<Embedding<float>>();
         var model = options?.ModelId ?? settings.CurrentValue.Ai.Embeddings.Model;
-        var apiKey = await key.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var apiKey = await key.ReadMistralAsync(http.BaseAddress, ocr: false, cancellationToken).ConfigureAwait(false);
         if (apiKey is null)
             return new EmbeddingFailureDetails(EmbeddingFailure.Unavailable, NoPaidWork: true).ToBatch();
 

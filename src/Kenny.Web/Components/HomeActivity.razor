@@ -1,6 +1,6 @@
 @rendermode InteractiveServer
 @inherits InboxObserver
-@inject IOptions<KennyOptions> Options
+@inject IOptionsMonitor<KennyOptions> Options
 
 @if (Snapshot is { } snapshot)
 {
@@ -18,7 +18,7 @@
             }
 
             @code {
-                bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+                bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
             }
             @if (processing > 0)
             {

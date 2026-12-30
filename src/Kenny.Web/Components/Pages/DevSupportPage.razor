@@ -7,7 +7,7 @@
 @inject DocumentVisibilityMigration VisibilityMigration
 @inject OperationGate Gate
 @inject ResetCircuit ResetCircuit
-@inject IOptions<KennyOptions> Options
+@inject IOptionsMonitor<KennyOptions> Options
 
 <PageTitle>@Text["Navigation.Settings"] – Kenny</PageTitle>
 
@@ -105,7 +105,7 @@
     string _confirmation = "";
     string _visibilityConfirmation = "";
 
-    bool AiEnabled => AiProvider.Enabled(Options.Value.Ai.Provider);
+    bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
 
     string StatusText => _status.State switch
     {

@@ -6,7 +6,7 @@ order: 1
 summary: Date format, daily AI spending limit, how long empty jobs are kept and how long you stay signed in.
 keywords: settings, date format, time format, limit, budget, cost, usage, retention, session, default, about, version
 related: scanner-settings, tags, accounts-and-administration, processing-and-ocr
-pages: /settings, /settings/about
+pages: /settings, /settings/about, /settings/ai
 ---
 
 *Settings* (in the account menu) collects everything you can change while Kenny runs. Changes apply at once, for everyone who uses this Kenny.
@@ -30,4 +30,8 @@ Under *Archive setup* you'll find [Scanners](help:scanner-settings), [Tags](help
 
 ## Not changeable here
 
-Safety limits for online services, server addresses, file locations and keys are set by whoever runs the server and cannot be changed in the app.
+Server addresses, file locations and the remote OCR policy are set by whoever runs the server.
+
+## AI settings
+
+Administrators can choose **Mistral** or **No AI** under *Settings → AI settings*. With No AI, Kenny keeps local text recognition and full-text search; enter the document details yourself. Requests already sent can finish. For Mistral, enter an API key to set or replace it. Leave the key field blank to keep the saved key or use the configured key file. Kenny never displays the saved key. *Use deployment mode* restores the server's chosen mode without removing the key. Neither the mode nor the key is included in portable exports.
