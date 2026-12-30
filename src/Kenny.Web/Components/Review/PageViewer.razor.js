@@ -1,6 +1,10 @@
-const viewers = new WeakMap();
+const viewers = new Map();
 
-export function update(root) {
+export function update(id) {
+    const viewer = viewers.get(id);
+    if (!viewer)
+        return;
+    const root = viewer.root;
     const frame = root.querySelector('[data-page-frame]');
     if (!frame)
         return;
@@ -10,22 +14,26 @@ export function update(root) {
         root.style.setProperty('--fit-page-height', value);
 }
 
-export function register(root) {
-    const refresh = () => update(root);
+export function register(id) {
+    const root = document.getElementById(id);
+    if (!(root instanceof Element))
+        return;
+    unregister(id);
+    const refresh = () => update(id);
     const observer = new ResizeObserver(refresh);
     observer.observe(root);
     window.addEventListener('resize', refresh);
     window.addEventListener('scroll', refresh, true);
-    viewers.set(root, { refresh, observer });
-    update(root);
+    viewers.set(id, { root, refresh, observer });
+    update(id);
 }
 
-export function unregister(root) {
-    const viewer = viewers.get(root);
+export function unregister(id) {
+    const viewer = viewers.get(id);
     if (!viewer)
         return;
     viewer.observer.disconnect();
     window.removeEventListener('resize', viewer.refresh);
     window.removeEventListener('scroll', viewer.refresh, true);
-    viewers.delete(root);
+    viewers.delete(id);
 }
