@@ -3,14 +3,40 @@
 
 Usage: mock_ai.py PORT MANIFEST_CSV [LOG_FILE]
 Serves POST /v1/chat/completions. Metadata, tagging and research requests are answered from
-the English A4 synthetic document manifest.
+a synthetic document manifest: the English manifest.csv, or the German Sollwerte.csv (semicolon separated).
 """
 import csv, json, re, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT, CSV = int(sys.argv[1]), sys.argv[2]
 LOG = sys.argv[3] if len(sys.argv) > 3 else None
-ROWS = list(csv.DictReader(open(CSV, encoding="utf-8-sig")))
+GERMAN_TAGS = {  # Dokumenttyp -> default German tag names
+    "Rechnung": "Einkäufe & Garantien", "Kontoauszug": "Bank & Geldanlage", "Lieferschein": "Einkäufe & Garantien",
+    "Beitragsmitteilung": "Versicherung", "Handwerkerankündigung": "Handwerker & Reparaturen",
+    "Elternbrief": "Schule & Ausbildung", "Kursanmeldung": "Schule & Ausbildung", "Übergabeprotokoll": "Wohnen",
+    "Kassenbon": "Einkäufe & Garantien", "Teilnahmebescheinigung": "Schule & Ausbildung",
+    "Terminbestätigung": "Gesundheit", "Kündigungsbestätigung": "Abos & Mitgliedschaften",
+    "Buchungsbestätigung": "Reisen", "Rücksendeformular": "Einkäufe & Garantien",
+    "Fahrtenbuch": "Fahrzeuge", "Eintrittskarte": "Abos & Mitgliedschaften",
+}
+
+
+def load_rows(path):
+    with open(path, encoding="utf-8-sig") as f:
+        if "Datei" not in f.readline():
+            f.seek(0)
+            return list(csv.DictReader(f))
+        f.seek(0)
+        rows = []
+        for r in csv.DictReader(f, delimiter=";"):
+            day, month, year = r["Datum"].split(".")
+            rows.append({"category": r["Dokumenttyp"], "expected_title": r["Dokumenttyp"], "expected_correspondent": r["Absender"],
+                         "document_date": f"{year}-{month}-{day}", "date_text": r["Datum"], "reference": r["Referenz"],
+                         "suggested_tags": GERMAN_TAGS.get(r["Dokumenttyp"], ""), "german": True})
+        return rows
+
+
+ROWS = load_rows(CSV)
 
 
 def norm(s):
@@ -23,12 +49,15 @@ def find_row(ocr):
     for r in ROWS:
         s = (2 if r["expected_correspondent"] and r["expected_correspondent"].lower() in flat.lower() else 0)
         s += (3 if r["reference"] and r["reference"].lower() in flat.lower() else 0)
+        s += 2 if r.get("date_text") and r["date_text"] in flat else 0
         if s > score:
             best, score = r, s
     return best
 
 
 def doc_type(row):
+    if row.get("german"):
+        return row["category"]
     category = row["category"]
     return {
         "invoice": "Rechnung",
@@ -63,12 +92,12 @@ def metadata(ocr):
         fields.append({"name": "Reference", "wert": reference, "beleg": reference})
     return {
         "titel": kind,
-        "datum": date, "datumsbeleg": date if date in flat else "",
+        "datum": date, "datumsbeleg": r.get("date_text", date) if r.get("date_text", date) in flat else "",
         "korrespondent": sender, "partnerbeleg": sender if sender.lower() in flat.lower() else "",
         "typ": doc_type(r), "typbeleg": typebeleg if typebeleg.lower() in flat.lower() else "",
         "tags": [{"name": tag.strip(), "beleg": sender} for tag in r["suggested_tags"].split(";") if tag.strip()],
         "felder": [f for f in fields if f["beleg"].lower() in flat.lower()],
-        "kurz": f"{kind} from {sender}, dated {date}.",
+        "kurz": f"{kind} von {sender} vom {r['date_text']}." if r.get("german") else f"{kind} from {sender}, dated {date}.",
         "unsicher": "", "nicht_vorhanden": [], "entscheidung": "",
     }
 
@@ -95,7 +124,7 @@ def tagging(system, ocr):
         verdict, tag, quote, grund = "nein", "", "", "Kein Hinweis im Text."
         if r:
             words = TAG_RULES.get(name, ())
-            hit = r["category"] in words or any(
+            hit = name in r["suggested_tags"].split(";") if r.get("german") else r["category"] in words or any(
                 w.lower() in flat.lower()
                 for w in (r["expected_correspondent"],)
                 if w
