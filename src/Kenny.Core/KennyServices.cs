@@ -173,6 +173,7 @@ public static class KennyServices
         services.AddSingleton<DocumentSearch>();
         services.AddSingleton<ResearchWorkspaceService>();
         services.AddSingleton<DocumentEmbeddingIndex>();
+        services.AddSingleton<DocumentEmbeddingIndexStatus>();
         services.AddHostedService<DocumentEmbeddingWarmer>();
         services.AddSingleton<IResearchEvidenceRetriever, HybridResearchEvidenceRetriever>();
         services.AddSingleton<ResearchQueryPlanner>();

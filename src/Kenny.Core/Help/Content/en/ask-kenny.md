@@ -23,5 +23,6 @@ Type a question, for example: *What is the total on the selected cited pages?* F
 
 - Questions and answers are not saved in the archive or browser storage. The conversation disappears when this tab is closed or reloaded.
 - To answer, Kenny sends your question and the text of the relevant pages to the configured AI service, and may do so for every question. See [Privacy and data handling](help:privacy-and-data).
+- The page explains when background search-passage indexing is paused by the AI budget, unavailable provider, maintenance or a document that needs to retry. Ordinary archive search continues to work in the meantime.
 - It only sees documents your account may see.
 - Check important answers against the cited page.

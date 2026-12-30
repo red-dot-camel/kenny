@@ -19,5 +19,6 @@ Tippe eine Frage, zum Beispiel: *Wie hoch ist die Summe auf den ausgewählten zi
 
 - Fragen und Antworten werden weder im Archiv noch im Browserspeicher gespeichert. Das Gespräch verschwindet, wenn dieser Tab geschlossen oder neu geladen wird.
 - Zum Antworten sendet Kenny deine Frage und den Text der relevanten Seiten an den eingerichteten KI-Dienst, möglicherweise bei jeder Frage. Siehe [Datenschutz und Datenverarbeitung](help:privacy-and-data).
+- Die Seite erklärt, wenn die Indizierung der Suchausschnitte wegen des KI-Limits, eines nicht verfügbaren Anbieters, Wartung oder eines erneut zu versuchenden Dokuments pausiert. Die normale Archivrecherche funktioniert in der Zwischenzeit weiter.
 - Kenny sieht nur Dokumente, die dein Konto sehen darf.
 - Prüfe wichtige Antworten an der zitierten Seite.

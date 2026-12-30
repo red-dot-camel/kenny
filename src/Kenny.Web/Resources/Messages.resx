@@ -678,6 +678,10 @@
   <data name="AskKenny.BrowserOnly" xml:space="preserve"><value>This conversation lives only in this tab.</value></data>
   <data name="AskKenny.SearchInstead" xml:space="preserve"><value>Search instead</value></data>
   <data name="AskKenny.Indexing" xml:space="preserve"><value>Preparing search passages: {0} of {1} documents indexed.</value></data>
+  <data name="AskKenny.IndexingDailyLimit" xml:space="preserve"><value>Search passage indexing is paused because today's AI spending limit is reached. Classic archive search still works.</value></data>
+  <data name="AskKenny.IndexingUnavailable" xml:space="preserve"><value>Search passage indexing is currently unavailable. Check the AI provider and credentials; classic archive search still works.</value></data>
+  <data name="AskKenny.IndexingDeferred" xml:space="preserve"><value>{0} documents could not be indexed yet and will retry automatically. Classic archive search still works.</value></data>
+  <data name="AskKenny.IndexingPaused" xml:space="preserve"><value>Search passage indexing is temporarily paused for maintenance. Classic archive search still works.</value></data>
   <data name="AskKenny.CitationChip" xml:space="preserve"><value>Document {0} · page {1}</value></data>
   <data name="AskKenny.EvidenceFooter" xml:space="preserve"><value>Searched {0} pages · used {1}.</value></data>
   <data name="AskKenny.Planning" xml:space="preserve"><value>Planning the archive search…</value></data>

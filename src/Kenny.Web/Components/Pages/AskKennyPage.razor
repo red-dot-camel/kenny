@@ -4,7 +4,7 @@
 @rendermode InteractiveServer
 @implements IAsyncDisposable
 @inject AskKenny Kenny
-@inject DocumentEmbeddingIndex Index
+@inject DocumentEmbeddingIndexStatus IndexStatus
 @inject ResearchWorkspaceService Workspace
 @inject IOptions<KennyOptions> Options
 @inject NavigationManager Navigation
@@ -126,10 +126,10 @@ else
             <span aria-hidden="true">·</span>
             <a href="research">@Text["AskKenny.SearchInstead"]</a>
         </div>
-        @if (!_scoped && _progress is { } progress && progress.Indexed < progress.Total)
+        @if (!_scoped && _indexing is { } indexing && indexing.Indexed < indexing.Total)
         {
-            <p class="muted mt-3 text-center text-xs" role="status">
-                @Text.Format("AskKenny.Indexing", progress.Indexed, progress.Total)
+            <p class="@IndexingClass(indexing.State) mt-3 text-center text-xs" role="status">
+                @IndexingText(indexing)
             </p>
         }
     </div>
@@ -145,7 +145,7 @@ else
     Task? _following;
     ResearchWorkspaceState? _workspace;
     ResearchAnswerStage _stage = ResearchAnswerStage.Planning;
-    (int Indexed, int Total)? _progress;
+    DocumentEmbeddingIndexStatus.Snapshot? _indexing;
     string? _problem;
     string _question = "";
     bool _asking;
@@ -173,14 +173,14 @@ else
         else
         {
             _workspace = new();
-            _progress = await Index.ProgressAsync(_closed.Token);
+            _indexing = await IndexStatus.GetAsync(_closed.Token);
         }
         _loaded = true;
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_following is null && !_scoped && _progress is not null)
+        if (_following is null && !_scoped && _indexing is not null)
             _following = FollowProgressAsync();
         return Task.CompletedTask;
     }
@@ -194,10 +194,10 @@ else
                 await Task.Delay(TimeSpan.FromSeconds(5), Time, _closed.Token);
                 await InvokeAsync(async () =>
                 {
-                    var progress = await Index.ProgressAsync(_closed.Token);
-                    if (_progress != progress)
+                    var status = await IndexStatus.GetAsync(_closed.Token);
+                    if (_indexing != status)
                     {
-                        _progress = progress;
+                        _indexing = status;
                         StateHasChanged();
                     }
                 });
@@ -284,6 +284,19 @@ else
         ResearchAnswerStage.Verifying => Text["AskKenny.Verifying"],
         _ => Text["AskKenny.Searching"],
     };
+
+    string IndexingText(DocumentEmbeddingIndexStatus.Snapshot status) => status.State switch
+    {
+        DocumentEmbeddingIndexState.DailyLimit => Text["AskKenny.IndexingDailyLimit"],
+        DocumentEmbeddingIndexState.Unavailable => Text["AskKenny.IndexingUnavailable"],
+        DocumentEmbeddingIndexState.Deferred =>
+            Text.Format("AskKenny.IndexingDeferred", status.DeferredDocuments),
+        DocumentEmbeddingIndexState.Paused => Text["AskKenny.IndexingPaused"],
+        _ => Text.Format("AskKenny.Indexing", status.Indexed, status.Total),
+    };
+
+    static string IndexingClass(DocumentEmbeddingIndexState state) =>
+        state == DocumentEmbeddingIndexState.Active ? "muted" : "alert alert-info";
 
     static string FormatAmount(decimal value, string currency)
     {

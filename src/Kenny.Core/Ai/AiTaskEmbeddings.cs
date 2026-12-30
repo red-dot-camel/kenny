@@ -49,7 +49,7 @@ public sealed class AiTaskEmbeddings(
             reservation = await spending.ReserveAsync(
                 source, null, provider, model, CostKind.Embedding, units, estimated, cancellationToken).ConfigureAwait(false);
             if (reservation is null)
-                return new([], EmbeddingFailure.Unavailable);
+                return new([], EmbeddingFailure.Budget);
         }
 
         var generated = await generator.GenerateAsync(
