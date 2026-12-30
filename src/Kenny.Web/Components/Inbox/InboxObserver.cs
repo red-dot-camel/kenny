@@ -17,7 +17,19 @@ public abstract class InboxObserver : OperationComponentBase, IDisposable
     protected override async Task OnInitializedAsync()
     {
         Events.Changed += OnChanged;
+        Snapshot = TakePrerendered();
         await RefreshAsync();
+    }
+
+    /// <summary>
+    /// Returns what prerendering handed over, so the interactive view starts with the prerendered content instead of
+    /// blanking it until the first load finishes.
+    /// </summary>
+    protected virtual JobInboxSnapshot? TakePrerendered() => null;
+
+    /// <summary>Called during prerendering with the loaded snapshot, so the view can hand over what it shows.</summary>
+    protected virtual void HandOver(JobInboxSnapshot snapshot)
+    {
     }
 
     void OnChanged(object? sender, string jobId) => _ = InvokeAsync(RefreshAsync);
@@ -32,6 +44,8 @@ public abstract class InboxObserver : OperationComponentBase, IDisposable
         if (_disposed || version != _version)
             return;
         Snapshot = snapshot;
+        if (!RendererInfo.IsInteractive)
+            HandOver(snapshot);
         StateHasChanged();
     }
 

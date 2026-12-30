@@ -50,7 +50,8 @@ Research keeps no results in the browser either. Its prerendered result page tra
 page inside the same `no-store` HTML response, compressed and encrypted with Data Protection, and is
 discarded once read; a reconnected circuit searches again. Thumbnails stay `private, no-store`: caching
 them would save little on a household network (#252) but leave private images in the browser cache
-after signing out.
+after signing out. The prerendered inbox (job rows without history, except on
+*Filing history*) is handed over the same way, so the interactive badge, strip and list do not blank.
 
 ## Administration
 
