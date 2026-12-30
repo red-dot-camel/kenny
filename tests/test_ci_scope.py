@@ -15,7 +15,7 @@ spec.loader.exec_module(ci_scope)
 
 class ScopeTests(unittest.TestCase):
     def test_prose_is_not_embedded_help_or_a_fixture(self):
-        docs = ["docs/design.md", "README.md", ".github/agents/issue-scribe.agent.md"]
+        docs = ["docs/design.md", "README.md", ".github/copilot-instructions.md"]
         self.assertEqual("docs", ci_scope.classify(docs))
         self.assertEqual("help", ci_scope.classify(docs + ["src/Kenny.Core/Help/Content/en/inbox.md"]))
         self.assertEqual("full", ci_scope.classify(docs + ["docs/context.example.json"]))

@@ -58,8 +58,8 @@ push reviews or bot follow-ups. Human review, CI, scanning and development tools
 - Give parallel workers independent issues, linked branches and isolated worktrees. Serialize changes
   to the EF model snapshot; coordinate shared files, ports and the development database.
 - Agree who publishes. A worker assigned publication stops after reporting its verified PR.
-  In [Issue Fixer](../../.github/agents/issue-fixer.agent.md), workers **do not publish**:
-  the coordinator reviews their diffs, gets approval and integrates one issue at a time.
+  Otherwise workers **do not publish**: the coordinator reviews their diffs, gets approval
+  and integrates one issue at a time.
 - Follow active sessions, then their PRs. Send corrections only to a running or waiting worker;
   do not restart a finished session to recover a worktree removed after merge. Verify the PR commit
   on the target branch before cleaning up the worktree and archiving completed or stale-error chats.

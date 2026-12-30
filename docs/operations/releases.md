@@ -82,8 +82,15 @@ Release images are built without a layer cache, with current packages.
 
 ## Publishing a release
 
-Use the [release-kenny skill](../../.github/skills/release-kenny/SKILL.md) to preview the next SemVer and
-dispatch the release workflow, which derives patch/minor/major from commits since the latest stable tag.
+Preview the next version, derived from the commits since the latest stable tag, before dispatching:
+
+```bash
+git fetch origin --tags && python3 tools/release-version.py --revision origin/dev
+```
+
+A `BREAKING CHANGE` or `type!:` commit proposes a major bump, `feat:` a minor bump and anything else a patch;
+without commits there is no bump. Confirm a breaking or pre-release version with the owner. Start from a clean
+working tree with `dev` pushed.
 
 [VERSION](../../VERSION) holds the version without `v`, such as `0.4.1` or `0.5.0-rc.1`; the release run sets it.
 The build bakes it into the image and the GitHub release tag matches it with a leading `v`.
