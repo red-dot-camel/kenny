@@ -200,6 +200,8 @@ internal sealed partial class InstanceRestorer(
     {
         if (!await trash.RemoveLeftoversAsync(s_cleanUpPatience, cancellationToken).ConfigureAwait(false))
             LogLeftovers();
+        // A killed process cannot delete the file it was writing. Only restores write under this name.
+        blobs.RemoveRestoreFragments();
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await db.Settings.FindAsync([MarkerKey], cancellationToken).ConfigureAwait(false) is { } row
             && JsonSerializer.Deserialize<Marker>(row.Json)?.State == Running)

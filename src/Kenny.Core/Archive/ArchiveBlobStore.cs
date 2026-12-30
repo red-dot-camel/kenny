@@ -54,7 +54,33 @@ public sealed class ArchiveBlobStore(string root)
     /// many times faster than waiting for the disk after each one.
     /// </summary>
     internal Task StoreExpectedAsync(DocumentAssetKind kind, string sha256, Stream source, CancellationToken cancellationToken) =>
-        StoreAsync(FolderFor(kind), source, cancellationToken, Digest(sha256));
+        StoreAsync(FolderFor(kind), source, cancellationToken, Digest(sha256), RestoreFragmentPrefix);
+
+    /// <summary>Temporary files of a restore start like this, so that only they can be attributed to an interrupted restore.</summary>
+    internal const string RestoreFragmentPrefix = ".restore-";
+
+    /// <summary>Deletes what an interrupted restore left half written. Ordinary writes use another name and stay.</summary>
+    internal void RemoveRestoreFragments()
+    {
+        StoragePathSafety.CheckAncestors(_root);
+        foreach (var kind in new[] { Originals, Derivatives })
+        {
+            string folder;
+            try
+            {
+                folder = UseFolder(kind, create: false);
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                continue;
+            }
+            foreach (var fragment in Directory.EnumerateFiles(folder, RestoreFragmentPrefix + "*"))
+            {
+                CheckBlob(File.GetAttributes(fragment));
+                File.Delete(fragment);
+            }
+        }
+    }
 
     internal string PathOf(DocumentAssetKind kind, string sha256) => Path.Combine(_root, FolderFor(kind), Digest(sha256));
 
@@ -113,12 +139,13 @@ public sealed class ArchiveBlobStore(string root)
 
     internal readonly record struct PendingThumbnail(Guid AssetId, string Digest);
 
-    async Task<string> StoreAsync(string kind, Stream source, CancellationToken cancellationToken, string? expected = null)
+    async Task<string> StoreAsync(string kind, Stream source, CancellationToken cancellationToken, string? expected = null,
+        string tempPrefix = ".tmp-")
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
         var folder = UseFolder(kind, create: true);
-        var temp = Path.Combine(folder, $".tmp-{Guid.NewGuid():N}");
+        var temp = Path.Combine(folder, $"{tempPrefix}{Guid.NewGuid():N}");
         var options = new FileStreamOptions
         {
             Mode = FileMode.CreateNew,

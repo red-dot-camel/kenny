@@ -176,9 +176,17 @@ public sealed partial class TransferService : IHostedService, IDisposable
         {
             if (IsImporting())
                 return TransferCommandResult.Busy;
-            _upload.Discard();
+            try
+            {
+                _upload.Discard();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                LogUploadLeftOver(exception.GetType().Name);
+                return TransferCommandResult.Busy;
+            }
             lock (_lock)
-                _status = _status with { Summary = null, ImportFailure = null };
+                _status = _status with { Summary = null, ImportFailure = null, UploadLeftOver = false };
             return TransferCommandResult.Accepted;
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -226,7 +234,12 @@ public sealed partial class TransferService : IHostedService, IDisposable
             await _upload.LoadAsync(cancellationToken).ConfigureAwait(false);
             var export = await LoadExportAsync(cancellationToken).ConfigureAwait(false);
             DeleteExports(except: export?.FileName);
-            _status = _status with { Export = export };
+            _status = _status with
+            {
+                Export = export,
+                // An upload that began before the restore completed is the archive that was restored, or an older one.
+                UploadLeftOver = restored is not null && _upload.Current is { } upload && upload.Started <= restored.Completed,
+            };
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -387,10 +400,19 @@ public sealed partial class TransferService : IHostedService, IDisposable
             await _restorer.RefreshAsync().ConfigureAwait(false);
             LogConfirmedLate(exception.GetType().Name);
         }
-        // Nobody else changes the upload while a restore runs.
-        _upload.Discard();
+        // Nobody else changes the upload while a restore runs. The restore is complete whether or not this works.
+        var leftOver = false;
+        try
+        {
+            _upload.Discard();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            leftOver = true;
+            LogUploadLeftOver(exception.GetType().Name);
+        }
         lock (_lock)
-            _status = _status with { Restored = result, Summary = null };
+            _status = _status with { Restored = result, Summary = null, UploadLeftOver = leftOver };
     }
 
     void Report(TransferProgress progress)
@@ -534,6 +556,9 @@ public sealed partial class TransferService : IHostedService, IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The last restore was interrupted; removing its files")]
     partial void LogInterrupted();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The uploaded archive could not be deleted ({ErrorType}); the restore itself is unaffected")]
+    partial void LogUploadLeftOver(string errorType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The restore is complete although its confirmation was lost ({ErrorType})")]
     partial void LogConfirmedLate(string errorType);

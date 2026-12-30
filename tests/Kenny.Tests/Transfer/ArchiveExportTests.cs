@@ -131,9 +131,62 @@ public sealed class ArchiveExportTests
         AssertNoExportFiles(a);
     }
 
+    /// <summary>A restored v1 archive has the verified original of an upload but not its working copy.</summary>
+    [Fact]
+    public async Task A_missing_working_copy_of_an_upload_is_made_from_its_verified_original()
+    {
+        await using var a = await SeededAsync();
+        File.Delete(Path.Combine(a.Folder, "jobs", SyntheticArchive.ReviewJob, JobFolders.OriginalPdf));
+
+        var archive = await ArchiveFile.ReadAsync(await a.ExportAsync());
+
+        Assert.Equal("synthetic uploaded pdf", archive.Text($"{ArchiveFormat.JobFiles}{SyntheticArchive.ReviewJob}/{JobFolders.OriginalPdf}"));
+    }
+
+    [Fact]
+    public async Task A_missing_working_copy_without_its_original_fails_the_export_and_is_named()
+    {
+        await using var a = await SeededAsync();
+        File.Delete(Path.Combine(a.Folder, "jobs", SyntheticArchive.ReviewJob, JobFolders.OriginalPdf));
+        await using var db = a.Open();
+        var sha256 = await db.Jobs.Where(j => j.Id == SyntheticArchive.ReviewJob).Select(j => j.OriginalSha256!).SingleAsync(Ct);
+        File.Delete(Path.Combine(a.Folder, "archive", "originals", sha256));
+
+        await a.Transfer.StartExportAsync(a.Admin, Ct);
+
+        Assert.Equal(new(TransferProblem.SourceFileDamaged, "jobs/" + SyntheticArchive.ReviewJob), (await a.FinishAsync()).ExportFailure);
+    }
+
+    [Fact]
+    public async Task More_accounts_than_an_archive_holds_refuse_the_export_and_keep_the_previous_one()
+    {
+        await using var a = await SeededAsync();
+        var previous = await a.ExportAsync();
+        await using (var db = a.Open())
+        {
+            // One more than the limit allows.
+            db.Accounts.AddRange(Enumerable.Range(1, 1001 - await db.Accounts.CountAsync(Ct)).Select(i =>
+                new Core.Access.Account { Username = $"user{i}", NormalizedUsername = $"USER{i}", DisplayName = $"User {i}", SecurityStamp = "s" }));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await a.Transfer.StartExportAsync(a.Admin, Ct);
+        var status = await a.FinishAsync();
+
+        Assert.Equal(new(TransferProblem.TooManyAccounts, "1000"), status.ExportFailure);
+        Assert.Equal(Path.GetFileName(previous), status.Export?.FileName);
+        Assert.True(File.Exists(previous));
+
+        await using (var db = a.Open())
+            await db.Accounts.Where(x => x.Username == "user1").ExecuteDeleteAsync(Ct);
+        var exact = await a.ExportAsync();
+        await using var fresh = await TransferInstance.CreateAsync();
+        var imported = await fresh.UploadAsync(exact);
+        Assert.Null(imported.ImportFailure);
+        Assert.NotNull(imported.Summary);
+    }
+
     [Theory]
-    [InlineData(SyntheticArchive.ReviewJob, JobFolders.OriginalPdf)]
-    [InlineData(SyntheticArchive.FailedJob, "page-001.jpg")]
     [InlineData(SyntheticArchive.ProcessingJob, "page-001.jpg")]
     public async Task An_open_job_without_its_source_fails_the_export_and_is_named(string job, string file)
     {

@@ -21,6 +21,9 @@ public sealed record TransferStatus
 
     /// <summary>The last completed restore.</summary>
     public RestoreResult? Restored { get; init; }
+
+    /// <summary>The restore is complete, but its uploaded archive could not be deleted. Discarding the upload tries again.</summary>
+    public bool UploadLeftOver { get; init; }
 }
 
 public enum TransferActivity

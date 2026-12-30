@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
@@ -140,7 +141,7 @@ internal sealed partial class InstanceExporter(
     }
 
     /// <summary>A job whose copy lacks a scanned page or the intact uploaded PDF. Kenny can make everything else again.</summary>
-    static async Task<string?> FindIncompleteAsync(List<Job> open, string work, CancellationToken cancellationToken)
+    async Task<string?> FindIncompleteAsync(List<Job> open, string work, CancellationToken cancellationToken)
     {
         // The pages of a running scan are still arriving. All other open jobs have theirs, also while they are processed.
         foreach (var job in open.Where(j => !j.Scanning))
@@ -151,13 +152,35 @@ internal sealed partial class InstanceExporter(
             if (job.Source != JobSource.Pdf)
                 continue;
             var upload = Path.Combine(copy, JobFolders.OriginalPdf);
-            if (!File.Exists(upload))
+            if (!File.Exists(upload) && !await RecoverUploadAsync(job, upload, cancellationToken).ConfigureAwait(false))
                 return job.Id;
             await using var file = ArchiveBlobStore.ReadFile(upload);
             if (job.OriginalSha256 is { } sha256 && Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken).ConfigureAwait(false)) != sha256)
                 return job.Id;
         }
         return null;
+    }
+
+    /// <summary>
+    /// A restored historical archive can lack the working copy of an uploaded PDF while its verified original is stored.
+    /// The copy is made from that original; without a verified original the job stays incomplete.
+    /// </summary>
+    async Task<bool> RecoverUploadAsync(Job job, string target, CancellationToken cancellationToken)
+    {
+        if (job.OriginalSha256 is not { } sha256)
+            return false;
+        try
+        {
+            await using var original = await blobs.OpenOriginalAsync(sha256, cancellationToken).ConfigureAwait(false);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!); // The target is below the work folder.
+            await using var output = File.Create(target);
+            await original.CopyToAsync(output, CopyBuffer, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or InvalidDataException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -257,6 +280,8 @@ internal sealed partial class InstanceExporter(
         IAsyncEnumerable<TRecord> Rows<TEntity, TRecord>(IQueryable<TEntity> query, Func<TEntity, TRecord> map) where TEntity : class =>
             Map(query, map, cancellationToken);
 
+        if (await db.Accounts.CountAsync(cancellationToken).ConfigureAwait(false) > ArchiveContents.MaxAccounts)
+            throw new TransferException(TransferProblem.TooManyAccounts, ArchiveContents.MaxAccounts.ToString(CultureInfo.InvariantCulture));
         await WriteAsync(DataFiles.Accounts, Rows(db.Accounts.OrderBy(a => a.Id), RecordMapping.ToRecord)).ConfigureAwait(false);
         await WriteAsync(DataFiles.Settings, SettingsAsync(db, cancellationToken)).ConfigureAwait(false);
         await WriteAsync(DataFiles.Correspondents, CorrespondentsAsync(db, cancellationToken)).ConfigureAwait(false);

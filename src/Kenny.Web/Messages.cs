@@ -127,7 +127,7 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
     public string For(TransferFailure failure)
     {
         ArgumentNullException.ThrowIfNull(failure);
-        return failure is { Problem: TransferProblem.NewerVersion or TransferProblem.UnknownCapability, Detail: { } needed }
+        return failure is { Problem: TransferProblem.NewerVersion or TransferProblem.UnknownCapability or TransferProblem.TooManyAccounts, Detail: { } needed }
             ? Format($"{nameof(TransferProblem)}.{failure.Problem}", needed) : Get(failure.Problem);
     }
 

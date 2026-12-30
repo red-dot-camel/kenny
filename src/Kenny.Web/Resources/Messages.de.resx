@@ -1080,6 +1080,7 @@
   <data name="Transfer.Restored" xml:space="preserve"><value>Alles ist wiederhergestellt</value></data>
   <data name="Transfer.RestoredCounts" xml:space="preserve"><value>{0} Dokumente, {1}, abgeschlossen {2}.</value></data>
   <data name="Transfer.RestoredNext" xml:space="preserve"><value>Andere Personen brauchen ein neues Passwort, bevor sie sich anmelden können. Lege es fest unter</value></data>
+  <data name="Transfer.UploadLeftOver" xml:space="preserve"><value>Die Wiederherstellung ist abgeschlossen, es muss nichts erneut wiederhergestellt werden. Kenny konnte die hochgeladene Datei nicht löschen, sie belegt weiterhin Speicherplatz. Wähle „Hochgeladene Datei entfernen“, sobald das Speicherproblem behoben ist; Kenny entfernt sie nach einigen Tagen auch selbst.</value></data>
   <data name="Transfer.Cancel" xml:space="preserve"><value>Abbrechen</value></data>
   <data name="Transfer.ProgressLabel" xml:space="preserve"><value>Fortschritt</value></data>
   <data name="Transfer.Amount" xml:space="preserve"><value>{0} von {1}</value></data>
@@ -1100,6 +1101,7 @@
   <data name="TransferProblem.Incomplete" xml:space="preserve"><value>Ein Teil des Exports fehlt. Kopiere oder lade die Datei erneut herunter und entpacke oder ändere sie nicht.</value></data>
   <data name="TransferProblem.Unsafe" xml:space="preserve"><value>Die Datei enthält Einträge, die Kenny nie schreibt. Verwende sie nicht.</value></data>
   <data name="TransferProblem.TooLarge" xml:space="preserve"><value>Die Datei ist größer, als dieses Kenny annimmt. Die Grenzen stehen in seiner Konfiguration (Kenny:Transfer).</value></data>
+  <data name="TransferProblem.TooManyAccounts" xml:space="preserve"><value>Dieses Kenny hat mehr Konten, als ein Export fassen kann ({0}); ein Export ließe sich nicht wiederherstellen. Es wurde nichts bereitgestellt, ein früherer Export bleibt verfügbar.</value></data>
   <data name="TransferProblem.NewerVersion" xml:space="preserve"><value>Dieser Export braucht ein neueres Kenny (Format {0}). Aktualisiere Kenny und versuche es erneut.</value></data>
   <data name="TransferProblem.UnknownCapability" xml:space="preserve"><value>Dieser Export verwendet etwas, das dieses Kenny nicht kennt ({0}). Aktualisiere Kenny und versuche es erneut.</value></data>
   <data name="TransferProblem.InvalidRecord" xml:space="preserve"><value>Der Export enthält Daten, die Kenny nicht speichern kann:</value></data>
