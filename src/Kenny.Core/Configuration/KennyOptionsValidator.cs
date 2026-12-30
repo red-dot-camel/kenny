@@ -45,30 +45,36 @@ public sealed class KennyOptionsValidator : IValidateOptions<KennyOptions>
         var ai = options.Ai;
         var aiEnabled = AiProvider.Enabled(ai.Provider);
         var localAi = aiEnabled && AiProvider.IsLocal(ai.Provider, ai.Url);
-        if (ai.Provider is not (AiProvider.None or AiProvider.Mistral or AiProvider.OpenAiCompatible))
+        var localMode = ai.Provider == AiProvider.Local;
+        if (ai.Provider is not (AiProvider.None or AiProvider.Mistral or AiProvider.Local or AiProvider.OpenAiCompatible))
             errors.Add($"Kenny:Ai:Provider '{options.Ai.Provider}' is not registered.");
-        if (aiEnabled && ai.Embeddings.Provider is not (AiProvider.None or AiProvider.Mistral))
+        if (aiEnabled && !localMode && ai.Embeddings.Provider is not (AiProvider.None or AiProvider.Mistral))
             errors.Add($"Kenny:Ai:Embeddings:Provider '{options.Ai.Embeddings.Provider}' is not registered.");
-        if (aiEnabled && !localAi && ai.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
+        if (aiEnabled && (!localAi || (localMode && ocr.Provider != OcrEngine.Tesseract))
+            && ai.DailyLimitUsd is < 0 or > MaxDailyLimitUsd)
             errors.Add($"Kenny:Ai:DailyLimitUsd must be between 0 and {MaxDailyLimitUsd}.");
         if (ocr.PricePerPageUsd <= 0 && remoteOcr)
             errors.Add("Kenny:Ocr:PricePerPageUsd must be positive, so the spending limits work.");
-        var embeddingsEnabled = aiEnabled && AiProvider.Enabled(ai.Embeddings.Provider);
+        var embeddingsEnabled = ai.EmbeddingsEnabled;
         if (embeddingsEnabled && string.IsNullOrWhiteSpace(ai.Embeddings.Model))
             errors.Add("Kenny:Ai:Embeddings:Model is required.");
         if (embeddingsEnabled && ai.Embeddings.Dimensions != 1024)
             errors.Add("Kenny:Ai:Embeddings:Dimensions must be 1024.");
         if (embeddingsEnabled && !localAi && ai.Embeddings.PricePerMillionUsd <= 0)
             errors.Add("Kenny:Ai:Embeddings:PricePerMillionUsd must be positive, so the spending limits work.");
-        if (aiEnabled && !IsHttpUrl(ai.Url))
+        if (localMode && LocalAiOptions.ParseEndpoint(ai.Local.Endpoint) is null)
+            errors.Add("Kenny:Ai:Local:Endpoint must be an HTTP(S) /v1/ URL at a loopback or private LAN IP address.");
+        if (localMode && !LocalAiOptions.IsValidModel(ai.Local.Model))
+            errors.Add("Kenny:Ai:Local:Model must contain 1 to 256 printable ASCII characters without spaces.");
+        if (aiEnabled && !localMode && !IsHttpUrl(ai.Url))
             errors.Add("Kenny:Ai:Url must be an absolute http or https address.");
-        if (aiEnabled && string.IsNullOrWhiteSpace(ai.Model))
+        if (aiEnabled && !localMode && string.IsNullOrWhiteSpace(ai.Model))
             errors.Add("Kenny:Ai:Model is required.");
         if (aiEnabled && !localAi && ai.ChatInputPricePerMillionUsd <= 0)
             errors.Add("Kenny:Ai:ChatInputPricePerMillionUsd must be positive for remote providers.");
         if (aiEnabled && !localAi && ai.ChatOutputPricePerMillionUsd <= 0)
             errors.Add("Kenny:Ai:ChatOutputPricePerMillionUsd must be positive for remote providers.");
-        if (aiEnabled && ai.SupportsTemperature && ai.Temperature is < 0 or > 2)
+        if (aiEnabled && !localMode && ai.SupportsTemperature && ai.Temperature is < 0 or > 2)
             errors.Add("Kenny:Ai:Temperature must be between 0 and 2 when temperature is supported.");
         if (remoteOcr && !IsHttpUrl(ocr.Url))
             errors.Add("Kenny:Ocr:Url must be an absolute http or https address.");

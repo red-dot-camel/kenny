@@ -13,7 +13,7 @@ public sealed class MistralKey(IOptionsMonitor<KennyOptions> options, AiSettings
     internal Task<string?> ReadMistralAsync(Uri? destination, bool ocr, CancellationToken cancellationToken)
     {
         var settings = options.CurrentValue;
-        if (!AiProvider.Enabled(settings.Ai.Provider))
+        if (!AiProvider.Enabled(settings.Ai.Provider) || (!ocr && settings.Ai.Provider == AiProvider.Local))
             return Task.FromResult<string?>(null);
         if (saved is not null)
         {

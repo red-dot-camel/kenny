@@ -226,23 +226,32 @@
   <data name="Settings.ArchiveSetup" xml:space="preserve"><value>Archiveinrichtung</value></data>
   <data name="Settings.Administration" xml:space="preserve"><value>Verwaltung</value></data>
   <data name="AiSettings.Title" xml:space="preserve"><value>KI-Einstellungen</value></data>
-  <data name="AiSettings.Intro" xml:space="preserve"><value>Wähle, ob Kenny Mistral nutzt oder Dokumente ohne KI verarbeitet. Die Einstellung gilt für alle.</value></data>
+  <data name="AiSettings.Intro" xml:space="preserve"><value>Wähle, wie Kenny KI nutzt. Die Einstellung gilt für alle.</value></data>
   <data name="AiSettings.Mode" xml:space="preserve"><value>KI-Modus</value></data>
   <data name="AiSettings.Provider" xml:space="preserve"><value>Anbieter</value></data>
   <data name="AiSettings.None" xml:space="preserve"><value>Keine KI</value></data>
   <data name="AiSettings.NoneHint" xml:space="preserve"><value>Neue Aufträge nutzen lokale Texterkennung oder den vorhandenen PDF-Text. Gib die Angaben von Hand ein; die Volltextsuche bleibt verfügbar. Bereits gesendete Anfragen können noch abgeschlossen werden.</value></data>
   <data name="AiSettings.MistralHint" xml:space="preserve"><value>Mistral kann Dokumenttext erhalten, um Angaben und Tags vorzuschlagen und die Suche zu unterstützen. Diese Einstellung aktiviert keine Online-Texterkennung und ändert das Kostenlimit nicht.</value></data>
+  <data name="AiSettings.Local" xml:space="preserve"><value>Lokales Modell</value></data>
+  <data name="AiSettings.LocalHint" xml:space="preserve"><value>Der Chat nutzt nur den eingestellten lokalen Server. Cloud-Embeddings sind aus. Separat aktivierte Online-Texterkennung bleibt eingeschaltet.</value></data>
+  <data name="AiSettings.LocalEndpoint" xml:space="preserve"><value>URL des lokalen Servers</value></data>
+  <data name="AiSettings.LocalEndpointHint" xml:space="preserve"><value>Nutze eine HTTP(S)-URL mit einer Loopback- oder privaten IP-Adresse und dem Pfad /v1/. Der Server muss für Kenny erreichbar sein, nicht nur für deinen Browser.</value></data>
+  <data name="AiSettings.LocalModel" xml:space="preserve"><value>Modell-ID</value></data>
+  <data name="AiSettings.LocalModelHint" xml:space="preserve"><value>Gib die Modell-ID deines Servers ein. Kenny lädt das Modell nicht herunter und prüft beim Speichern die Verbindung nicht.</value></data>
   <data name="AiSettings.DeploymentProvider" xml:space="preserve"><value>Auf dem Server konfigurierter Anbieter</value></data>
+  <data name="AiSettings.DeploymentHint" xml:space="preserve"><value>Dieser Anbieter wird außerhalb der Einstellungen konfiguriert. Du kannst hier den Modus wechseln oder den Servermodus wiederherstellen.</value></data>
   <data name="AiSettings.Key" xml:space="preserve"><value>Mistral-API-Schlüssel</value></data>
   <data name="AiSettings.KeyHint" xml:space="preserve"><value>Gib einen Schlüssel ein, um ihn zu speichern oder zu ersetzen. Lass das Feld leer, um den gespeicherten Schlüssel oder die konfigurierte Schlüsseldatei zu nutzen. Kenny zeigt den gespeicherten Schlüssel nie an.</value></data>
   <data name="AiSettings.Saved" xml:space="preserve"><value>KI-Einstellungen gespeichert.</value></data>
   <data name="AiSettings.RestoreMode" xml:space="preserve"><value>Servermodus verwenden</value></data>
   <data name="SettingsProblem.AiAdminRequired" xml:space="preserve"><value>Nur aktuell berechtigte Administratoren können die KI-Einstellungen ändern.</value></data>
-  <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Wähle Mistral oder Keine KI.</value></data>
+  <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Wähle Mistral, Lokales Modell oder Keine KI.</value></data>
   <data name="SettingsProblem.AiKeyEndpoint" xml:space="preserve"><value>Um Mistral hier zu aktivieren, muss Kenny für einen offiziellen Mistral-HTTPS-Endpunkt konfiguriert sein.</value></data>
   <data name="SettingsProblem.AiKeyInvalid" xml:space="preserve"><value>Gib einen Schlüssel mit höchstens 512 Zeichen ohne Leerzeichen oder Zeilenumbrüche ein.</value></data>
   <data name="SettingsProblem.AiKeyRequired" xml:space="preserve"><value>Kein verwendbarer Mistral-Schlüssel gefunden. Gib einen Schlüssel ein oder prüfe die konfigurierte Schlüsseldatei.</value></data>
   <data name="SettingsProblem.AiKeyProtectionFailed" xml:space="preserve"><value>Kenny konnte den Schlüssel nicht schützen. Prüfe, ob der Schlüsselbund auf dem Server verfügbar und beschreibbar ist.</value></data>
+  <data name="SettingsProblem.AiLocalEndpoint" xml:space="preserve"><value>Gib eine lokale HTTP(S)-URL wie http://192.168.1.20:11434/v1/ ein. Verwende eine IP-Adresse ohne Zugangsdaten, Abfrageparameter oder Fragment.</value></data>
+  <data name="SettingsProblem.AiLocalModel" xml:space="preserve"><value>Gib eine Modell-ID mit höchstens 256 druckbaren ASCII-Zeichen ohne Leerzeichen ein.</value></data>
   <data name="Settings.AiUsage" xml:space="preserve"><value>KI-Nutzung &amp; Limits</value></data>
   <data name="Settings.About" xml:space="preserve"><value>Über Kenny</value></data>
   <data name="About.BuildDate" xml:space="preserve"><value>Erstellungsdatum</value></data>

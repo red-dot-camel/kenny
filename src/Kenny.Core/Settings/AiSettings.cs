@@ -20,32 +20,50 @@ public sealed partial class AiSettings(
     readonly IDataProtector _protector = protection.CreateProtector("Kenny.Settings.MistralApiKey.v1");
     readonly SemaphoreSlim _write = new(1, 1);
 
-    /// <summary>Returns the effective provider only to a currently authorized administrator.</summary>
-    public async Task<string?> ProviderAsync(SignedInUser? caller, CancellationToken cancellationToken) =>
-        await AdminAsync(caller, cancellationToken).ConfigureAwait(false) is null ? null : options.CurrentValue.Ai.Provider;
+    /// <summary>Returns the editable configuration only to a currently authorized administrator.</summary>
+    public async Task<AiSettingsState?> ReadAsync(SignedInUser? caller, CancellationToken cancellationToken)
+    {
+        if (await AdminAsync(caller, cancellationToken).ConfigureAwait(false) is null)
+            return null;
+        var ai = options.CurrentValue.Ai;
+        return new(ai.Provider, ai.Provider == AiProvider.Local ? ai.Local : store.Ai?.Local ?? ai.Local);
+    }
 
     /// <summary>Changes the mode and optionally replaces the key. A null mode restores deployment configuration.</summary>
-    public async Task<SettingsSaveResult> SaveAsync(SignedInUser? caller, string? provider, string? key, CancellationToken cancellationToken)
+    public async Task<SettingsSaveResult> SaveAsync(SignedInUser? caller, string? provider, string? key, LocalAiOptions? local,
+        CancellationToken cancellationToken)
     {
         await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (await AdminAsync(caller, cancellationToken).ConfigureAwait(false) is not { } admin)
                 return new([SettingsProblem.AiAdminRequired]);
-            if (provider is not (null or AiProvider.None or AiProvider.Mistral))
+            if (provider is not (null or AiProvider.None or AiProvider.Mistral or AiProvider.Local))
                 return new([SettingsProblem.AiProvider]);
 
             var candidate = SettingsEditor.Clone(options.CurrentValue);
             candidate.Ai.Provider = provider ?? overlay.AiProviderDefault;
+            candidate.Ai.Local = overlay.LocalAiDefault;
+            var current = store.Ai;
+            var savedLocal = current?.Local;
+            if (provider == AiProvider.Local)
+            {
+                if (LocalAiOptions.ParseEndpoint(local?.Endpoint?.Trim()) is not { } endpoint)
+                    return new([SettingsProblem.AiLocalEndpoint]);
+                var model = local?.Model?.Trim();
+                if (model is null || !LocalAiOptions.IsValidModel(model))
+                    return new([SettingsProblem.AiLocalModel]);
+                savedLocal = new LocalAiOptions { Endpoint = endpoint.AbsoluteUri, Model = model };
+                candidate.Ai.Local = savedLocal;
+            }
             if (KennyOptionsValidator.Check(candidate) is { Count: > 0 } errors)
             {
                 LogInvalidConfiguration(string.Join(" ", errors));
                 return new([SettingsProblem.InvalidConfiguration]);
             }
 
-            var current = store.Ai;
             var replacement = key?.Trim();
-            var host = OfficialMistralHost(Uri.TryCreate(candidate.Ai.Url, UriKind.Absolute, out var endpoint) ? endpoint : null);
+            var host = OfficialMistralHost(Uri.TryCreate(candidate.Ai.Url, UriKind.Absolute, out var mistralEndpoint) ? mistralEndpoint : null);
             if (provider == AiProvider.Mistral && host is null)
                 return new([SettingsProblem.AiKeyEndpoint]);
             if (!string.IsNullOrEmpty(replacement))
@@ -74,7 +92,8 @@ public sealed partial class AiSettings(
                     return new([SettingsProblem.AiKeyRequired]);
             }
 
-            await store.SaveAiAsync(new(provider, current?.ProtectedKey, current?.KeyHost), admin.Username, cancellationToken).ConfigureAwait(false);
+            await store.SaveAiAsync(new(provider, current?.ProtectedKey, current?.KeyHost, savedLocal), admin.Username, cancellationToken)
+                .ConfigureAwait(false);
             return SettingsSaveResult.Ok;
         }
         finally

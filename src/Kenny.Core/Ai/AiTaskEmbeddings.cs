@@ -11,9 +11,7 @@ public sealed class AiTaskEmbeddings(
     IOptionsMonitor<KennyOptions> options)
 {
     /// <summary>Whether embedding requests are enabled for the current top-level AI provider.</summary>
-    public bool Enabled =>
-        AiProvider.Enabled(options.CurrentValue.Ai.Provider)
-        && AiProvider.Enabled(options.CurrentValue.Ai.Embeddings.Provider);
+    public bool Enabled => options.CurrentValue.Ai.EmbeddingsEnabled;
 
     /// <summary>The active generator's default model, used to keep stored and query embeddings compatible.</summary>
     public string Model =>

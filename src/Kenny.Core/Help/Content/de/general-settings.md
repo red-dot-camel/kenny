@@ -30,4 +30,8 @@ Serveradressen, Dateiorte und die Richtlinie für Online-Texterkennung legt fest
 
 ## KI-Einstellungen
 
-Administratoren können unter *Einstellungen → KI-Einstellungen* **Mistral** oder **Keine KI** wählen. Ohne KI bleiben lokale Texterkennung und Volltextsuche verfügbar; die Dokumentangaben gibst du selbst ein. Bereits gesendete Anfragen können noch abgeschlossen werden. Für Mistral kannst du einen API-Schlüssel hinterlegen oder ersetzen. Lass das Feld leer, um den gespeicherten Schlüssel oder die konfigurierte Schlüsseldatei zu nutzen. Kenny zeigt den gespeicherten Schlüssel nie an. *Servermodus verwenden* übernimmt den Modus des Servers, ohne den Schlüssel zu entfernen. Modus und Schlüssel sind nicht in portablen Exporten enthalten.
+Administratoren können unter *Einstellungen → KI-Einstellungen* **Mistral**, **Lokales Modell** oder **Keine KI** wählen. Ohne KI bleiben lokale Texterkennung und Volltextsuche verfügbar; die Dokumentangaben gibst du selbst ein. Bereits gesendete Anfragen können noch abgeschlossen werden. Für Mistral kannst du einen API-Schlüssel hinterlegen oder ersetzen. Lass das Feld leer, um den gespeicherten Schlüssel oder die konfigurierte Schlüsseldatei zu nutzen. Kenny zeigt den gespeicherten Schlüssel nie an.
+
+Für **Lokales Modell** gibst du die URL und Modell-ID des OpenAI-kompatiblen Servers ein. Nutze eine private oder Loopback-IP-Adresse und den Pfad `/v1/`. Kenny verbindet sich von seinem eigenen Server oder Container aus, nicht von deinem Browser. Cloud-Embeddings sind aus. Wenn der lokale Server ausfällt, wechselt Kenny nicht zu einem Cloud-Modell. Separat aktivierte Online-Texterkennung bleibt eingeschaltet.
+
+*Servermodus verwenden* übernimmt den Modus des Servers, ohne den Schlüssel oder die Einstellungen für das lokale Modell zu entfernen. Portable Exporte enthalten weder diese Verbindungsdaten noch den KI-Modus.

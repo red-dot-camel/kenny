@@ -25,16 +25,15 @@
                         <label for="ai-provider" class="label">@Text["AiSettings.Provider"]</label>
                         <div>
                             <select id="ai-provider" class="input w-full max-w-xs" @bind="_provider" @bind:after="ClearKey" aria-describedby="ai-provider-hint">
-                                @if (_provider is not (AiProvider.None or AiProvider.Mistral))
+                                @if (!EditableMode)
                                 {
                                     <option value="@_provider" disabled>@Text["AiSettings.DeploymentProvider"]</option>
                                 }
                                 <option value="@AiProvider.None">@Text["AiSettings.None"]</option>
                                 <option value="@AiProvider.Mistral">Mistral</option>
+                                <option value="@AiProvider.Local">@Text["AiSettings.Local"]</option>
                             </select>
-                            <p id="ai-provider-hint" class="muted mt-1">
-                                @(_provider == AiProvider.None ? Text["AiSettings.NoneHint"] : Text["AiSettings.MistralHint"])
-                            </p>
+                            <p id="ai-provider-hint" class="muted mt-1">@ProviderHint</p>
                         </div>
                         @if (_provider == AiProvider.Mistral)
                         {
@@ -46,8 +45,23 @@
                                 <p id="mistral-key-hint" class="muted mt-1">@Text["AiSettings.KeyHint"]</p>
                             </div>
                         }
+                        @if (_provider == AiProvider.Local)
+                        {
+                            <label for="local-ai-endpoint" class="label">@Text["AiSettings.LocalEndpoint"]</label>
+                            <div>
+                                <input id="local-ai-endpoint" class="input w-full max-w-sm" type="url" required maxlength="512"
+                                       spellcheck="false" aria-describedby="local-ai-endpoint-hint" @bind="_localEndpoint" />
+                                <p id="local-ai-endpoint-hint" class="muted mt-1">@Text["AiSettings.LocalEndpointHint"]</p>
+                            </div>
+                            <label for="local-ai-model" class="label">@Text["AiSettings.LocalModel"]</label>
+                            <div>
+                                <input id="local-ai-model" class="input w-full max-w-sm" required maxlength="256" spellcheck="false"
+                                       aria-describedby="local-ai-model-hint" @bind="_localModel" />
+                                <p id="local-ai-model-hint" class="muted mt-1">@Text["AiSettings.LocalModelHint"]</p>
+                            </div>
+                        }
                     </div>
-                    <button type="submit" class="btn btn-primary mt-6" disabled="@(_provider is not (AiProvider.None or AiProvider.Mistral))">
+                    <button type="submit" class="btn btn-primary mt-6" disabled="@(!EditableMode)">
                         @(_saving ? Text["Common.Saving"] : Text["Common.Save"])
                     </button>
                     <button type="button" class="btn mt-6" @onclick="RestoreModeAsync">@Text["AiSettings.RestoreMode"]</button>
@@ -78,14 +92,36 @@
     SettingsSaveResult? _result;
     string? _provider;
     string? _key;
+    string _localEndpoint = "";
+    string _localModel = "";
     int _keyInputVersion;
     bool _saving;
+
+    bool EditableMode => _provider is AiProvider.None or AiProvider.Mistral or AiProvider.Local;
+
+    string ProviderHint => _provider switch
+    {
+        AiProvider.None => Text["AiSettings.NoneHint"],
+        AiProvider.Mistral => Text["AiSettings.MistralHint"],
+        AiProvider.Local => Text["AiSettings.LocalHint"],
+        _ => Text["AiSettings.DeploymentHint"],
+    };
 
     async Task<SignedInUser?> CallerAsync() =>
         Authentication is null ? null : KennyClaims.SignedIn((await Authentication).User);
 
-    protected override async Task OnInitializedAsync() =>
-        _provider = await Editor.ProviderAsync(await CallerAsync(), CancellationToken.None);
+    protected override async Task OnInitializedAsync() => await LoadAsync(await CallerAsync());
+
+    async Task LoadAsync(SignedInUser? caller)
+    {
+        var state = await Editor.ReadAsync(caller, CancellationToken.None);
+        _provider = state?.Provider;
+        if (state is not null)
+        {
+            _localEndpoint = state.Local.Endpoint;
+            _localModel = state.Local.Model;
+        }
+    }
 
     void RememberKey(ChangeEventArgs args) => _key = args.Value as string;
 
@@ -95,11 +131,12 @@
         _keyInputVersion++;
     }
 
-    Task SaveAsync() => SaveModeAsync(_provider, _key);
+    Task SaveAsync() => SaveModeAsync(_provider, _key, _provider == AiProvider.Local
+        ? new LocalAiOptions { Endpoint = _localEndpoint, Model = _localModel } : null);
 
-    Task RestoreModeAsync() => SaveModeAsync(null, null);
+    Task RestoreModeAsync() => SaveModeAsync(null, null, null);
 
-    async Task SaveModeAsync(string? provider, string? key)
+    async Task SaveModeAsync(string? provider, string? key, LocalAiOptions? local)
     {
         if (_saving || _provider is null)
             return;
@@ -107,9 +144,9 @@
         try
         {
             var caller = await CallerAsync();
-            _result = await Editor.SaveAsync(caller, provider, key, CancellationToken.None);
+            _result = await Editor.SaveAsync(caller, provider, key, local, CancellationToken.None);
             if (_result.Saved)
-                _provider = await Editor.ProviderAsync(caller, CancellationToken.None);
+                await LoadAsync(caller);
         }
         finally
         {

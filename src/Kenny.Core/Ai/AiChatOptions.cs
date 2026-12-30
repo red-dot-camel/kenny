@@ -9,13 +9,16 @@ static class AiChatOptions
     {
         ArgumentNullException.ThrowIfNull(settings);
         var options = requested?.Clone() ?? new ChatOptions();
-        if (settings.SupportsTemperature)
+        var local = settings.Provider == AiProvider.Local;
+        if (local)
+            options.ModelId = settings.Local.Model;
+        if (!local && settings.SupportsTemperature)
             options.Temperature ??= (float)settings.Temperature;
         else
             options.Temperature = null;
-        if (!settings.SupportsJsonObject && options.ResponseFormat is ChatResponseFormatJson)
+        if ((local || !settings.SupportsJsonObject) && options.ResponseFormat is ChatResponseFormatJson)
             options.ResponseFormat = null;
-        if (settings.SupportsReasoningEffort)
+        if (!local && settings.SupportsReasoningEffort)
             options.Reasoning = new ReasoningOptions { Effort = ReasoningEffort.High };
         else
             options.Reasoning = null;

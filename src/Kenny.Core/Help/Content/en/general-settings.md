@@ -34,4 +34,8 @@ Server addresses, file locations and the remote OCR policy are set by whoever ru
 
 ## AI settings
 
-Administrators can choose **Mistral** or **No AI** under *Settings → AI settings*. With No AI, Kenny keeps local text recognition and full-text search; enter the document details yourself. Requests already sent can finish. For Mistral, enter an API key to set or replace it. Leave the key field blank to keep the saved key or use the configured key file. Kenny never displays the saved key. *Use deployment mode* restores the server's chosen mode without removing the key. Neither the mode nor the key is included in portable exports.
+Administrators can choose **Mistral**, **Local model**, or **No AI** under *Settings → AI settings*. With No AI, Kenny keeps local text recognition and full-text search; enter the document details yourself. Requests already sent can finish. For Mistral, enter an API key to set or replace it. Leave the key field blank to keep the saved key or use the configured key file. Kenny never displays the saved key.
+
+For **Local model**, enter the OpenAI-compatible server's URL and model ID. Use a private or loopback IP address and the `/v1/` path. Kenny connects from its own server or container, not from your browser. Cloud embeddings are off, and Kenny does not switch to a hosted model when the local server fails. Any remote text recognition configured separately stays on.
+
+*Use deployment mode* restores the server's chosen mode without removing the saved key or local model settings. Portable exports leave out these connection settings and the AI mode.

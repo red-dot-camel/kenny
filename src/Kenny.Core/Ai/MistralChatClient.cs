@@ -67,7 +67,7 @@ public sealed partial class MistralChatClient(
     {
         ArgumentNullException.ThrowIfNull(serviceType);
         if (serviceType == typeof(ChatClientMetadata))
-            return new ChatClientMetadata(settings.CurrentValue.Ai.Provider, new Uri(settings.CurrentValue.Ai.Url), settings.CurrentValue.Ai.Model);
+            return new ChatClientMetadata(AiProvider.Mistral, new Uri(settings.CurrentValue.Ai.Url), settings.CurrentValue.Ai.Model);
         return serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
     }
 

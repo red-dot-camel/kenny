@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
+using System.Text.Json;
 using Bunit;
 using Kenny.Core.Access;
 using Kenny.Core.Ai;
@@ -9,6 +10,7 @@ using Kenny.Core.Data;
 using Kenny.Core.Ocr;
 using Kenny.Core.Settings;
 using Kenny.Core.Transfer;
+using Kenny.Tests.Ocr;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages.Settings;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -17,6 +19,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
+using WireMock.Server;
 
 namespace Kenny.Tests.Web;
 
@@ -81,11 +86,11 @@ public sealed class AiSettingsTests
 
         // Reload the persisted settings, then re-enable without supplying the key again.
         await services.GetRequiredService<SettingsStore>().ReloadAfterResetAsync(Ct);
-        Assert.Equal(AiProvider.None, await editor.ProviderAsync(admin, Ct));
-        Assert.True((await editor.SaveAsync(admin, AiProvider.Mistral, null, Ct)).Saved);
+        Assert.Equal(AiProvider.None, (await editor.ReadAsync(admin, Ct))?.Provider);
+        Assert.True((await editor.SaveAsync(admin, AiProvider.Mistral, null, null, Ct)).Saved);
         await chat.GetResponseAsync(messages, cancellationToken: Ct);
         Assert.Equal(("/v1/chat/completions", Key), requests.Last());
-        Assert.True((await editor.SaveAsync(admin, AiProvider.Mistral, "synthetic-replacement", Ct)).Saved);
+        Assert.True((await editor.SaveAsync(admin, AiProvider.Mistral, "synthetic-replacement", null, Ct)).Saved);
         await chat.GetResponseAsync(messages, cancellationToken: Ct);
         Assert.Equal(("/v1/chat/completions", "synthetic-replacement"), requests.Last());
 
@@ -101,7 +106,7 @@ public sealed class AiSettingsTests
         var exported = await reader.ReadToEndAsync(Ct);
         Assert.DoesNotContain("ProtectedKey", exported, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("synthetic-", exported, StringComparison.Ordinal);
-        Assert.True((await editor.SaveAsync(admin, null, null, Ct)).Saved);
+        Assert.True((await editor.SaveAsync(admin, null, null, null, Ct)).Saved);
         Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
     }
 
@@ -120,14 +125,14 @@ public sealed class AiSettingsTests
         var admin = await AccountAsync(services, true);
         var member = await AccountAsync(services, false);
 
-        Assert.Null(await editor.ProviderAsync(member, Ct));
+        Assert.Null(await editor.ReadAsync(member, Ct));
         Assert.Equal([SettingsProblem.AiAdminRequired],
-            (await editor.SaveAsync(member with { IsAdmin = true }, AiProvider.Mistral, Key, Ct)).Problems);
-        Assert.Equal([SettingsProblem.AiKeyRequired], (await editor.SaveAsync(admin, AiProvider.Mistral, null, Ct)).Problems);
-        Assert.Equal(AiProvider.None, await editor.ProviderAsync(admin, Ct));
+            (await editor.SaveAsync(member with { IsAdmin = true }, AiProvider.Mistral, Key, null, Ct)).Problems);
+        Assert.Equal([SettingsProblem.AiKeyRequired], (await editor.SaveAsync(admin, AiProvider.Mistral, null, null, Ct)).Problems);
+        Assert.Equal(AiProvider.None, (await editor.ReadAsync(admin, Ct))?.Provider);
         await File.WriteAllTextAsync(keyFile, Key, Ct);
-        Assert.True((await editor.SaveAsync(admin, AiProvider.Mistral, null, Ct)).Saved);
-        Assert.Equal(AiProvider.Mistral, await editor.ProviderAsync(admin, Ct));
+        Assert.True((await editor.SaveAsync(admin, AiProvider.Mistral, null, null, Ct)).Saved);
+        Assert.Equal(AiProvider.Mistral, (await editor.ReadAsync(admin, Ct))?.Provider);
     }
 
     [Fact]
@@ -142,8 +147,125 @@ public sealed class AiSettingsTests
         var editor = services.GetRequiredService<AiSettings>();
         var admin = await AccountAsync(services, true);
 
-        Assert.Equal([SettingsProblem.AiKeyEndpoint], (await editor.SaveAsync(admin, AiProvider.Mistral, Key, Ct)).Problems);
-        Assert.Equal(AiProvider.None, await editor.ProviderAsync(admin, Ct));
+        Assert.Equal([SettingsProblem.AiKeyEndpoint], (await editor.SaveAsync(admin, AiProvider.Mistral, Key, null, Ct)).Problems);
+        Assert.Equal(AiProvider.None, (await editor.ReadAsync(admin, Ct))?.Provider);
+    }
+
+    [Fact]
+    public async Task Local_mode_uses_the_saved_model_without_a_cloud_key_embeddings_or_redirects()
+    {
+        using var server = WireMockServer.Start();
+        var endpoint = new UriBuilder(Assert.IsType<string>(server.Url)) { Host = "127.0.0.1", Path = "/v1" }.Uri;
+        server.Given(Request.Create().WithPath("/v1/chat/completions").UsingPost().WithHeader("Authorization", "Bearer local"))
+            .RespondWith(Response.Create().WithStatusCode(200).WithHeader("Content-Type", "application/json")
+                .WithBody("""{"choices":[{"message":{"role":"assistant","content":"{\"tags\":[]}"},"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":7,"total_tokens":19}}"""));
+        using var folder = new TempFolder();
+        var keyFile = Path.Combine(folder.Path, "test-key");
+        await File.WriteAllTextAsync(keyFile, Key, Ct);
+        await using var app = new KennyWebFactory(new Dictionary<string, string?> { ["Kenny:Ai:KeyFile"] = keyFile });
+        var cloud = new ConcurrentQueue<(string Path, string? Key)>();
+        await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddHttpClient<MistralChatClient>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(cloud));
+            services.AddHttpClient<MistralEmbeddingGenerator>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(cloud));
+        }));
+        var services = host.Services;
+        var editor = services.GetRequiredService<AiSettings>();
+        var admin = await AccountAsync(services, true);
+        var tasks = services.GetRequiredService<AiTaskChat>();
+        var embeddings = services.GetRequiredService<AiTaskEmbeddings>();
+        var deploymentMetadata = services.GetRequiredService<IChatClient>().GetService<ChatClientMetadata>();
+        Assert.Equal(AiProvider.Mistral, deploymentMetadata?.ProviderName);
+
+        using var context = new BunitContext();
+        context.AddAuthorization().SetAuthorized(admin.Username);
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(editor);
+        context.Services.AddSingleton(services.GetRequiredService<IOptionsMonitor<KennyOptions>>());
+        var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
+            Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
+        page.WaitForElement("#ai-provider", TimeSpan.FromSeconds(15)).Change(AiProvider.Local);
+        page.Find("#local-ai-endpoint").Change(endpoint.AbsoluteUri);
+        page.Find("#local-ai-model").Change("synthetic-local-model");
+        await page.Find("form").SubmitAsync();
+        page.WaitForAssertion(() => Assert.Contains("AI settings saved.", page.Markup, StringComparison.Ordinal));
+        await services.GetRequiredService<SettingsStore>().ReloadAfterResetAsync(Ct);
+        Assert.Equal("synthetic-local-model", (await editor.ReadAsync(admin, Ct))?.Local.Model);
+
+        var source = AiTaskSource.ForSource("test", "synthetic", 1);
+        Assert.False(embeddings.Enabled);
+        Assert.Empty((await embeddings.GenerateAsync(["Synthetic text"], source, Ct)).Vectors);
+        var task = await tasks.StartAsync(new AiTaskDefinition("test", source, 1, "v1"), Ct);
+        var messages = new[] { new ChatMessage(ChatRole.User, "Synthetic question") };
+        var chatOptions = new ChatOptions { ModelId = "cloud-model", ResponseFormat = ChatResponseFormat.Json };
+        var reply = await tasks.SendAsync(task, messages, chatOptions, Ct);
+        Assert.Equal("""{"tags":[]}""", reply.Response.Text);
+        Assert.Equal(0m, reply.CostUsd);
+        using var request = JsonDocument.Parse(Assert.Single(server.LogEntries).RequestMessage?.Body ?? "");
+        Assert.Equal("synthetic-local-model", request.RootElement.GetProperty("model").GetString());
+        Assert.False(request.RootElement.TryGetProperty("response_format", out _));
+        Assert.Empty(cloud);
+
+        server.Reset();
+        server.Given(Request.Create().WithPath("/v1/chat/completions").UsingPost())
+            .RespondWith(Response.Create().WithStatusCode(307).WithHeader("Location", new Uri(endpoint, "/redirected").AbsoluteUri));
+        var redirected = await tasks.SendAsync(task, messages, chatOptions, Ct);
+        Assert.Equal(307, redirected.ProviderAnswer?.StatusCode);
+        Assert.Single(server.LogEntries);
+
+        Assert.True((await editor.SaveAsync(admin, null, null, null, Ct)).Saved);
+        var retry = await tasks.SendAsync(task, messages, chatOptions, Ct);
+        Assert.Equal(ChatFailure.Unreachable, retry.ProviderAnswer?.Failure);
+        Assert.Empty(cloud);
+        Assert.True(embeddings.Enabled);
+        await services.GetRequiredService<IChatClient>().GetResponseAsync(messages, cancellationToken: Ct);
+        Assert.Equal(("/v1/chat/completions", Key), Assert.Single(cloud));
+    }
+
+    [Fact]
+    public async Task Switching_to_local_mode_keeps_the_cost_of_an_in_flight_mistral_request()
+    {
+        using var folder = new TempFolder();
+        var keyFile = Path.Combine(folder.Path, "test-key");
+        await File.WriteAllTextAsync(keyFile, Key, Ct);
+        await using var app = new KennyWebFactory(new Dictionary<string, string?> { ["Kenny:Ai:KeyFile"] = keyFile });
+        var requests = new ConcurrentQueue<(string Path, string? Key)>();
+        var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient<MistralChatClient>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(
+                requests, async cancellationToken =>
+                {
+                    received.SetResult();
+                    await release.Task.WaitAsync(cancellationToken);
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(MistralMock.ChatAnswer("Synthetic answer")),
+                    };
+                }))));
+        var services = host.Services;
+        var editor = services.GetRequiredService<AiSettings>();
+        var admin = await AccountAsync(services, true);
+        var tasks = services.GetRequiredService<AiTaskChat>();
+        var source = AiTaskSource.ForSource("test", "synthetic", 1);
+        var task = await tasks.StartAsync(new AiTaskDefinition("test", source, 1, "v1"), Ct);
+        var pending = tasks.SendAsync(task, [new ChatMessage(ChatRole.User, "Synthetic question")],
+            new ChatOptions { MaxOutputTokens = 1000 }, Ct);
+        try
+        {
+            await received.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            Assert.True((await editor.SaveAsync(admin, AiProvider.Local, null, new LocalAiOptions { Model = "local-model" }, Ct)).Saved);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        var reply = await pending;
+
+        Assert.Equal(0.00175m, reply.CostUsd);
+        Assert.Equal(0.00175m, (await services.GetRequiredService<Spending>().SummaryAsync(Ct)).TodayUsd);
+        Assert.Equal(("/v1/chat/completions", Key), Assert.Single(requests));
     }
 
     static async Task<SignedInUser> AccountAsync(IServiceProvider services, bool admin)
@@ -153,12 +275,14 @@ public sealed class AiSettingsTests
         return Assert.IsType<SignedInUser>(result.Account);
     }
 
-    sealed class RecordingHandler(ConcurrentQueue<(string Path, string? Key)> requests) : HttpMessageHandler
+    sealed class RecordingHandler(
+        ConcurrentQueue<(string Path, string? Key)> requests,
+        Func<CancellationToken, Task<HttpResponseMessage>>? respond = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             requests.Enqueue((request.RequestUri?.AbsolutePath ?? "", request.Headers.Authorization?.Parameter));
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+            return respond?.Invoke(cancellationToken) ?? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
         }
     }
 }

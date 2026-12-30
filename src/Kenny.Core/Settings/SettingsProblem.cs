@@ -18,4 +18,6 @@ public enum SettingsProblem
     AiKeyInvalid,
     AiKeyRequired,
     AiKeyProtectionFailed,
+    AiLocalEndpoint,
+    AiLocalModel,
 }

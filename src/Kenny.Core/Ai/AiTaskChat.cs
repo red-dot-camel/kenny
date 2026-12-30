@@ -23,7 +23,7 @@ public sealed class AiTaskChat(
     {
         ArgumentNullException.ThrowIfNull(definition);
         definition.Validate();
-        var metadata = Metadata();
+        var metadata = Metadata(CurrentClient());
         await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var run = new AiTaskRun
         {
@@ -42,7 +42,7 @@ public sealed class AiTaskChat(
         };
         db.AiTaskRuns.Add(run);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new AiTaskContext(run.Id, definition);
+        return new AiTaskContext(run.Id, definition, run.Provider);
     }
 
     /// <summary>Sends one attempt with an atomic shared-budget reservation and records usage for the task.</summary>
@@ -55,12 +55,19 @@ public sealed class AiTaskChat(
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(chatOptions);
-        var input = messages.ToList();
-        chatOptions = AiChatOptions.Prepare(chatOptions, options.CurrentValue.Ai);
-        var metadata = Metadata();
+        var client = CurrentClient();
+        var ai = options.CurrentValue.Ai;
+        var metadata = Metadata(client);
         var provider = metadata.ProviderName ?? Unnamed.ProviderName!;
+        // Never send a retry to a different provider after an administrator switches modes.
+        if (!string.Equals(task.Provider, provider, StringComparison.Ordinal)
+            || (chat is ConfiguredChatClient && !string.Equals(ai.Provider, provider, StringComparison.Ordinal)))
+            return new AiChatReply(new ChatResponse(), new ChatAnswer(null, ChatUsage.None, null, ChatFailure.Unreachable, 0), false, 0);
+
+        var input = messages.ToList();
+        chatOptions = AiChatOptions.Prepare(chatOptions, ai);
         var model = chatOptions.ModelId ?? metadata.DefaultModelId ?? Unnamed.DefaultModelId!;
-        var estimate = Estimate(provider, input, chatOptions.MaxOutputTokens ?? 0);
+        var estimate = Price(ai, provider, input.Sum(m => m.Text.Length) / 3, chatOptions.MaxOutputTokens ?? 0);
         SpendingReservation? reservation = null;
         if (estimate > 0)
         {
@@ -79,11 +86,11 @@ public sealed class AiTaskChat(
 
         try
         {
-            var response = await chat.GetResponseAsync(input, chatOptions, cancellationToken).ConfigureAwait(false);
+            var response = await client.GetResponseAsync(input, chatOptions, cancellationToken).ConfigureAwait(false);
             var answer = response.RawRepresentation as ChatAnswer;
             var promptTokens = (int)(response.Usage?.InputTokenCount ?? answer?.Usage.PromptTokens ?? 0);
             var completionTokens = (int)(response.Usage?.OutputTokenCount ?? answer?.Usage.CompletionTokens ?? 0);
-            var cost = Price(provider, promptTokens, completionTokens);
+            var cost = Price(ai, provider, promptTokens, completionTokens);
             var outcomeUnknown = answer?.Failure is ChatFailure.Unreachable or ChatFailure.InvalidResponse;
             if (reservation is not null && (promptTokens + completionTokens > 0 || !outcomeUnknown))
                 await spending.SettleAsync(reservation, promptTokens + completionTokens, cost, cancellationToken).ConfigureAwait(false);
@@ -139,21 +146,16 @@ public sealed class AiTaskChat(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    ChatClientMetadata Metadata() => chat.GetService<ChatClientMetadata>() ?? Unnamed;
+    IChatClient CurrentClient() => chat is ConfiguredChatClient configured ? configured.Current : chat;
 
-    decimal Estimate(string provider, IReadOnlyList<ChatMessage> messages, int maxOutputTokens) =>
-        string.Equals(provider, options.CurrentValue.Ai.Provider, StringComparison.OrdinalIgnoreCase)
-        && !AiProvider.IsLocal(options.CurrentValue.Ai.Provider, options.CurrentValue.Ai.Url)
-            ? Price(provider, messages.Sum(m => m.Text.Length) / 3, maxOutputTokens)
-            : 0;
+    static ChatClientMetadata Metadata(IChatClient client) => client.GetService<ChatClientMetadata>() ?? Unnamed;
 
     static int EstimatedUnits(IReadOnlyList<ChatMessage> messages, int maxOutputTokens) =>
         messages.Sum(m => m.Text.Length) / 3 + maxOutputTokens;
 
-    decimal Price(string provider, int promptTokens, int completionTokens) =>
-        string.Equals(provider, options.CurrentValue.Ai.Provider, StringComparison.OrdinalIgnoreCase)
-        && !AiProvider.IsLocal(options.CurrentValue.Ai.Provider, options.CurrentValue.Ai.Url)
-            ? (promptTokens * options.CurrentValue.Ai.ChatInputPricePerMillionUsd
-                + completionTokens * options.CurrentValue.Ai.ChatOutputPricePerMillionUsd) / 1_000_000m
+    static decimal Price(AiOptions ai, string provider, int promptTokens, int completionTokens) =>
+        string.Equals(provider, ai.Provider, StringComparison.OrdinalIgnoreCase)
+        && !AiProvider.IsLocal(ai.Provider, ai.Url)
+            ? (promptTokens * ai.ChatInputPricePerMillionUsd + completionTokens * ai.ChatOutputPricePerMillionUsd) / 1_000_000m
             : 0;
 }

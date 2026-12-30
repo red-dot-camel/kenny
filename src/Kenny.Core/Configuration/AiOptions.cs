@@ -23,4 +23,8 @@ public sealed class AiOptions
 
     public decimal ChatOutputPricePerMillionUsd { get; set; } = 2.10m;
     public AiEmbeddingOptions Embeddings { get; set; } = new();
+    public LocalAiOptions Local { get; set; } = new();
+
+    internal bool EmbeddingsEnabled =>
+        Provider != AiProvider.Local && AiProvider.Enabled(Provider) && AiProvider.Enabled(Embeddings.Provider);
 }

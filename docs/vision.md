@@ -305,8 +305,9 @@ and separate permanent deletion.
 
 ## 7. AI as a shared capability
 
-Design around capabilities, not provider names. Start with Mistral. Add
-Lumo and local models later, without requiring every provider to do everything.
+Design around capabilities, not provider names. Start with Mistral, then add
+[local chat models](design.md#shared-ai-tasks). Consider Lumo separately, without
+requiring every provider to do everything.
 
 | Capability | Ingest | Research | Maintenance |
 | --- | --- | --- | --- |
