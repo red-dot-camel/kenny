@@ -35,3 +35,5 @@ Administratoren können unter *Einstellungen → KI-Einstellungen* **Mistral**, 
 Für **Lokales Modell** gibst du die URL und Modell-ID des OpenAI-kompatiblen Servers ein. Nutze eine private oder Loopback-IP-Adresse und den Pfad `/v1/`. Kenny verbindet sich von seinem eigenen Server oder Container aus, nicht von deinem Browser. Cloud-Embeddings sind aus. Wenn der lokale Server ausfällt, wechselt Kenny nicht zu einem Cloud-Modell. Separat aktivierte Online-Texterkennung bleibt eingeschaltet.
 
 *Servermodus verwenden* übernimmt den Modus des Servers, ohne den Schlüssel oder die Einstellungen für das lokale Modell zu entfernen. Portable Exporte enthalten weder diese Verbindungsdaten noch den KI-Modus.
+
+Wähle nach dem Speichern *Verbindung prüfen*, um den Chat mit dem aktiven Modell und Schlüssel zu testen. Der Status zeigt, ob das Modell geantwortet hat oder warum die Prüfung fehlgeschlagen ist. Kenny sendet eine kurze Testnachricht, keinen Dokumenttext. Beim Online-Anbieter können im Rahmen des Tageslimits Kosten entstehen.

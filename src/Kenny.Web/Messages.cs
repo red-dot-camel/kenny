@@ -205,6 +205,8 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
 
     public string For(SettingsProblem problem) => Get(problem);
 
+    public string For(AiConnectionStatus status) => Get(status);
+
     public string For(ScannerSettingsProblem problem) => Get(problem);
 
     public string For(TagProblem problem) => problem switch

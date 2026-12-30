@@ -163,6 +163,7 @@ public static class KennyServices
         services.AddSingleton<SettingsStore>();
         services.AddDataProtection();
         services.AddSingleton<AiSettings>();
+        services.AddSingleton<AiConnectionCheck>();
         services.AddSingleton<IPostConfigureOptions<KennyOptions>, KennyOptionsMigration>();
         services.AddSingleton<SettingsOverlay>();
         services.AddSingleton<IPostConfigureOptions<KennyOptions>>(provider => provider.GetRequiredService<SettingsOverlay>());

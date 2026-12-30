@@ -58,6 +58,7 @@ public sealed class AiSettingsTests
         context.AddAuthorization().SetAuthorized(admin.Username);
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(editor);
+        context.Services.AddSingleton(services.GetRequiredService<AiConnectionCheck>());
         context.Services.AddSingleton(monitor);
         var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
             Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
@@ -79,6 +80,8 @@ public sealed class AiSettingsTests
         page.Find("#ai-provider").Change(AiProvider.None);
         await page.Find("form").SubmitAsync();
         Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
+        Assert.Equal("No AI connection: Disabled", page.Find("#ai-connection-status").TextContent.Trim());
+        Assert.Empty(page.FindAll("#ai-check-connection"));
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await chat.GetResponseAsync(messages, cancellationToken: Ct));
         Assert.Empty(await embeddings.GenerateAsync(["Synthetic text"], cancellationToken: Ct));
         await ocr.ReadAsync([1], Ct);
@@ -108,6 +111,58 @@ public sealed class AiSettingsTests
         Assert.DoesNotContain("synthetic-", exported, StringComparison.Ordinal);
         Assert.True((await editor.SaveAsync(admin, null, null, null, Ct)).Saved);
         Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, false, "Connected. The chat model replied.")]
+    [InlineData(HttpStatusCode.Unauthorized, false, "The provider rejected the key or denied access.")]
+    [InlineData(HttpStatusCode.OK, true, "The request would exceed the daily AI spending limit.")]
+    public async Task Connection_status_checks_the_saved_key_with_a_single_synthetic_request(
+        HttpStatusCode response, bool atLimit, string status)
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>
+        {
+            ["Kenny:Ai:Provider"] = AiProvider.None,
+            ["Kenny:Ai:KeyFile"] = "",
+            ["Kenny:Ai:DailyLimitUsd"] = atLimit ? "0" : "2",
+        });
+        var requests = new ConcurrentQueue<(string Path, string? Key)>();
+        await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient<MistralChatClient>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(
+                requests, async (request, cancellationToken) =>
+                {
+                    var content = Assert.IsAssignableFrom<HttpContent>(request.Content);
+                    using var body = JsonDocument.Parse(await content.ReadAsStringAsync(cancellationToken));
+                    var message = Assert.Single(body.RootElement.GetProperty("messages").EnumerateArray());
+                    Assert.Equal("Reply with OK only.", message.GetProperty("content").GetString());
+                    return new HttpResponseMessage(response) { Content = new StringContent(MistralMock.ChatAnswer("OK")) };
+                }))));
+        var services = host.Services;
+        var admin = await AccountAsync(services, true);
+        var editor = services.GetRequiredService<AiSettings>();
+        Assert.True((await editor.SaveAsync(admin, AiProvider.Mistral, Key, null, Ct)).Saved);
+
+        using var context = new BunitContext();
+        context.AddAuthorization().SetAuthorized(admin.Username);
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton(editor);
+        context.Services.AddSingleton(services.GetRequiredService<AiConnectionCheck>());
+        var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
+            Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
+
+        page.WaitForElement("#ai-check-connection", TimeSpan.FromSeconds(15));
+        Assert.Equal("Mistral connection: Not checked", page.Find("#ai-connection-status").TextContent.Trim());
+        Assert.Empty(requests);
+        await page.Find("#ai-check-connection").ClickAsync();
+
+        Assert.Equal($"Mistral connection: {status}", page.Find("#ai-connection-status").TextContent.Trim());
+        if (atLimit)
+            Assert.Empty(requests);
+        else
+            Assert.Equal(("/v1/chat/completions", Key), Assert.Single(requests));
+        Assert.DoesNotContain(Key, page.Markup, StringComparison.Ordinal);
+        page.Find("#mistral-key").Change("unsaved-test-key");
+        Assert.True(page.Find("#ai-check-connection").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -181,6 +236,7 @@ public sealed class AiSettingsTests
         context.AddAuthorization().SetAuthorized(admin.Username);
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(editor);
+        context.Services.AddSingleton(services.GetRequiredService<AiConnectionCheck>());
         context.Services.AddSingleton(services.GetRequiredService<IOptionsMonitor<KennyOptions>>());
         var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
             Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
@@ -234,7 +290,7 @@ public sealed class AiSettingsTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.AddHttpClient<MistralChatClient>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(
-                requests, async cancellationToken =>
+                requests, async (_, cancellationToken) =>
                 {
                     received.SetResult();
                     await release.Task.WaitAsync(cancellationToken);
@@ -277,12 +333,12 @@ public sealed class AiSettingsTests
 
     sealed class RecordingHandler(
         ConcurrentQueue<(string Path, string? Key)> requests,
-        Func<CancellationToken, Task<HttpResponseMessage>>? respond = null) : HttpMessageHandler
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? respond = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             requests.Enqueue((request.RequestUri?.AbsolutePath ?? "", request.Headers.Authorization?.Parameter));
-            return respond?.Invoke(cancellationToken) ?? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+            return respond?.Invoke(request, cancellationToken) ?? Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
         }
     }
 }

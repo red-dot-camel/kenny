@@ -39,3 +39,5 @@ Administrators can choose **Mistral**, **Local model**, or **No AI** under *Sett
 For **Local model**, enter the OpenAI-compatible server's URL and model ID. Use a private or loopback IP address and the `/v1/` path. Kenny connects from its own server or container, not from your browser. Cloud embeddings are off, and Kenny does not switch to a hosted model when the local server fails. Any remote text recognition configured separately stays on.
 
 *Use deployment mode* restores the server's chosen mode without removing the saved key or local model settings. Portable exports leave out these connection settings and the AI mode.
+
+After saving, select *Check connection* to test chat with the active model and key. The status shows whether the model replied or why the check failed. The check sends one short test message, not document text. Hosted providers may charge for it, within the daily spending limit.
