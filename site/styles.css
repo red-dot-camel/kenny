@@ -98,6 +98,10 @@ header.site .wrap { display: flex; align-items: center; justify-content: space-b
 nav ul { display: flex; gap: 0.25rem 1.25rem; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; justify-content: flex-end; }
 nav a { color: var(--text); text-decoration: none; font-weight: 600; padding: 0.4rem 0.2rem; }
 nav a:hover { color: var(--accent); text-decoration: underline; }
+nav li.lang { display: flex; gap: 0.9rem; }
+nav li.lang a { display: inline-flex; align-items: center; gap: 0.4rem; }
+nav li.lang a[aria-current] { text-decoration: underline; text-underline-offset: 0.25em; }
+.flag { border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
 
 /* Buttons */
 .btn { display: inline-block; padding: 0.8rem 1.4rem; border-radius: 999px; font-weight: 700; text-decoration: none; border: 2px solid var(--accent); min-height: 44px; }
@@ -187,6 +191,7 @@ footer ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: w
 }
 @media (max-width: 600px) {
   nav li:not(.lang) { display: none; }
+  nav li.lang span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .grid.cols-3, .grid.cols-2, .steps { grid-template-columns: 1fr; }
   .shots-mobile { grid-template-columns: 1fr 1fr; }
 }
