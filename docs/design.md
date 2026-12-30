@@ -336,6 +336,10 @@ selection with the current filters, so a selected ID retained by R2 outside the 
 reintroduced. With no selection, the current filtered R1 result page is the scope. The *Back to results* action returns to
 the same persisted workspace.
 
+On opening either route, the prerendered indexing status or visible scope summary is handed to the interactive page
+so the form does not flash back to a loading screen. Scoped questions wait for the account's workspace to be
+rechecked. The handoff does not include selected document IDs, questions or answers.
+
 `IResearchEvidenceRetriever` is the provider boundary. `HybridResearchEvidenceRetriever` calls Q1 `DocumentSearch`, so
 classic and vector rank fusion, access checks and the no-embedding fallback remain in one retrieval implementation. It
 chooses at most one page-text engine in the order Embedded, Mistral, Tesseract and refuses an over-large evidence set

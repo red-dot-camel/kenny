@@ -11,20 +11,20 @@
 
 <PageTitle>@Text["AskKenny.Title"] – Kenny</PageTitle>
 
-@if (!_loaded)
+@if (!_loaded && _scope is null)
 {
     <p class="muted mt-[18vh] flex items-center justify-center gap-2" role="status">
         <span class="spinner"></span> @Text["Research.Opening"]
     </p>
 }
-else if (_workspace is null)
+else if (_scoped && _scope is null)
 {
-    <p class="alert alert-problem mt-6" role="alert">@_problem</p>
+    <p class="alert alert-problem mt-6" role="alert">@Text["Research.Unavailable"]</p>
 }
 else
 {
     <div class="mx-auto w-full max-w-3xl @(_conversation.Count == 0 && !_asking ? "mt-[12vh]" : "mt-6")">
-        @if (_scoped)
+        @if (_scope is { } scope)
         {
             <div class="flex flex-wrap items-end justify-between gap-4">
                 <div>
@@ -36,8 +36,8 @@ else
 
             <section class="card mt-6" aria-label="@Text["AskKenny.ScopeLabel"]">
                 <p class="text-sm">
-                    <strong>@(_workspace.SelectedIds.Count > 0 ? Text.Format("AskKenny.SelectedDocuments", _workspace.SelectedIds.Count) : Text["AskKenny.FilteredPage"])</strong>
-                    · @ScopeSummary(_workspace)
+                    <strong>@(scope.SelectedCount > 0 ? Text.Format("AskKenny.SelectedDocuments", scope.SelectedCount) : Text["AskKenny.FilteredPage"])</strong>
+                    · @scope.Summary
                 </p>
                 <p class="muted mt-2 text-sm">@Text["AskKenny.ScopeHint"]</p>
             </section>
@@ -114,7 +114,7 @@ else
                        type="search" @bind="_question" @bind:event="oninput" maxlength="1000" autofocus
                        autocomplete="off" placeholder="@Text["AskKenny.HomePlaceholder"]" required />
                 <button class="btn btn-primary rounded-full" type="submit"
-                        disabled="@(_asking || string.IsNullOrWhiteSpace(_question))">
+                        disabled="@(_workspace is null || _asking || string.IsNullOrWhiteSpace(_question))">
                     @Text["AskKenny.Ask"]
                 </button>
             </div>
@@ -138,14 +138,22 @@ else
     [CascadingParameter]
     Task<AuthenticationState>? Authentication { get; set; }
 
+    /// <summary>Keeps the visible scope in place while the circuit rechecks the saved workspace.</summary>
+    [PersistentState(AllowUpdates = true, RestoreBehavior = RestoreBehavior.SkipLastSnapshot)]
+    public ScopePreview? PrerenderedScope { get; set; }
+
+    /// <summary>Keeps the indexing notice in place until the next progress poll.</summary>
+    [PersistentState(AllowUpdates = true, RestoreBehavior = RestoreBehavior.SkipLastSnapshot)]
+    public DocumentEmbeddingIndexStatus.Snapshot? PrerenderedIndexing { get; set; }
+
     readonly Guid _conversationId = Guid.NewGuid();
     readonly CancellationTokenSource _closed = new();
     readonly List<ConversationEntry> _conversation = [];
     Task? _following;
     ResearchWorkspaceState? _workspace;
+    ScopePreview? _scope;
     ResearchAnswerStage _stage = ResearchAnswerStage.Planning;
     DocumentEmbeddingIndexStatus.Snapshot? _indexing;
-    string? _problem;
     string _question = "";
     bool _asking;
     bool _loaded;
@@ -160,19 +168,25 @@ else
             Navigation.NavigateTo(_scoped ? "research" : "home");
             return;
         }
-        var state = Authentication is null ? null : await Authentication;
-        var caller = state is null ? null : KennyClaims.SignedIn(state.User);
         if (_scoped)
         {
+            var state = Authentication is null ? null : await Authentication;
+            var caller = state is null ? null : KennyClaims.SignedIn(state.User);
+            _scope = PrerenderedScope is { } preview && preview.AccountId == caller?.Id ? preview : null;
+            PrerenderedScope = null;
             var snapshot = await Workspace.GetAsync(caller, CancellationToken.None);
             _workspace = snapshot?.State;
-            if (_workspace is null)
-                _problem = Text["Research.Unavailable"];
+            _scope = _workspace is { } workspace && caller is not null
+                ? new(caller.Id, workspace.SelectedIds.Count, ScopeSummary(workspace))
+                : null;
+            if (!RendererInfo.IsInteractive)
+                PrerenderedScope = _scope;
         }
         else
         {
             _workspace = new();
-            _indexing = await IndexStatus.GetAsync(_closed.Token);
+            _indexing = PrerenderedIndexing ?? await IndexStatus.GetAsync(_closed.Token);
+            PrerenderedIndexing = RendererInfo.IsInteractive ? null : _indexing;
         }
         _loaded = true;
     }
@@ -328,6 +342,9 @@ else
             filters.Add(Text.Format("AskKenny.Filter.Numeric", workspace.Filters.NumericRanges.Count));
         return filters.Count == 0 ? Text["AskKenny.AllVisible"] : string.Join(", ", filters);
     }
+
+    /// <summary>The selection count and filter summary for the signed-in account.</summary>
+    public sealed record ScopePreview(int AccountId, int SelectedCount, string Summary);
 
     sealed record ConversationEntry(string Question, ResearchAnswer Answer);
 }
