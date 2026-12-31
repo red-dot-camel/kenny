@@ -1,0 +1,15 @@
+{
+  "imageWidth": 1672,
+  "imageHeight": 941,
+  "readingOrder": "row-major",
+  "layout": "3 columns, 2 rows",
+  "units": "source-image pixels; approximate speech safe rectangles, tune per locale",
+  "panels": [
+    {"id":"paperwork","panel":{"x":0,"y":0,"width":557,"height":477},"speech":{"x":86,"y":54,"width":279,"height":115},"fontSize":36},
+    {"id":"mission","panel":{"x":557,"y":0,"width":557,"height":477},"speech":{"x":675,"y":51,"width":245,"height":126},"fontSize":35},
+    {"id":"question","panel":{"x":1114,"y":0,"width":558,"height":477},"speech":{"x":1234,"y":48,"width":335,"height":137},"fontSize":36},
+    {"id":"options","panel":{"x":0,"y":477,"width":557,"height":464},"speech":{"x":107,"y":518,"width":372,"height":125},"fontSize":35},
+    {"id":"ownership","panel":{"x":557,"y":477,"width":557,"height":464},"speech":{"x":716,"y":515,"width":345,"height":133},"fontSize":32},
+    {"id":"ready","panel":{"x":1114,"y":477,"width":558,"height":464},"speech":{"x":1290,"y":515,"width":233,"height":127},"fontSize":35}
+  ]
+}

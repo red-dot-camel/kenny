@@ -1,0 +1,13 @@
+{
+  "language": "de",
+  "title": "Kenny und der Papierberg",
+  "continueLabel": "Kenny einrichten",
+  "panels": [
+    {"id":"paperwork","speech":"Na… ist das dein Papierkram?","scene":"Kenny schaut zu einem wackeligen Papierberg hinauf. Ein Blatt landet auf seiner Nase."},
+    {"id":"mission","speech":"Keine Sorge. Das kriegen wir hin!","scene":"Entschlossen zieht Kenny einen kleinen Wagen mit einer Rechnung und Ordnern."},
+    {"id":"question","speech":"Aber zuerst: Wie viel KI-Hilfe möchtest du?","scene":"Kenny hält nachdenklich neben einem Dokumentenscanner inne."},
+    {"id":"options","speech":"Ohne KI, mit eigener KI oder mit einem Online-Dienst.","scene":"Kenny präsentiert eine Papierablage, einen eigenen Server und einen Cloud-Dienst."},
+    {"id":"ownership","speech":"Deine Dokumente gehören dir. Du entscheidest, was du teilst.","scene":"Kenny reicht dem Betrachter den Schlüssel zu einem verschlossenen Archivschrank."},
+    {"id":"ready","speech":"Bereit? Dann schaffen wir Ordnung!","scene":"Ein glücklicher Kenny sitzt neben seinem aufgeräumten Archiv."}
+  ]
+}
