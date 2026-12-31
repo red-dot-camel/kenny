@@ -62,7 +62,7 @@
     SettingsSaveResult? _result;
     bool _saving;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task LoadInitialAsync() => await LoadAsync();
 
     async Task LoadAsync()
     {

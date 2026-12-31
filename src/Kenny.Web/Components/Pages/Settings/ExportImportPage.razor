@@ -2,7 +2,7 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = KennyClaims.AdminRole)]
 @* Not OperationComponentBase: a click must not hold the operation gate that a restore needs at its end. *@
-@inherits ComponentBase
+@inherits InitialLoadComponentBase
 @implements IAsyncDisposable
 @inject TransferService Transfer
 @inject DateDisplay Dates
@@ -149,7 +149,7 @@
     bool IsBusy => _status.Activity != TransferActivity.None;
     bool IsImporting => _status.Activity is TransferActivity.Checking or TransferActivity.Restoring or TransferActivity.CleaningUp;
 
-    protected override Task OnInitializedAsync() => RefreshAsync();
+    protected override Task LoadInitialAsync() => RefreshAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

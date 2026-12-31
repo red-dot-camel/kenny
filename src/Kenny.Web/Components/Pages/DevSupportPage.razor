@@ -1,7 +1,7 @@
 @page "/settings/dev-support"
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = KennyClaims.AdminRole)]
-@inherits ComponentBase
+@inherits InitialLoadComponentBase
 @inject DevPaperlessImport Import
 @inject DevelopmentReset Reset
 @inject DocumentVisibilityMigration VisibilityMigration
@@ -216,7 +216,7 @@
         _ => Text["DevSupport.VisibilityFailed"],
     };
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task LoadInitialAsync()
     {
         _sampleLanguages = Samples.Languages();
         var preferred = (await UserAsync())?.Language;

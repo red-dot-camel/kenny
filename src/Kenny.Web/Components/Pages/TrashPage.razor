@@ -71,7 +71,7 @@ else
     DocumentDeletionStatus? _status;
     bool _loaded, _busy;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task LoadInitialAsync() => await LoadAsync();
 
     async Task LoadAsync()
     {

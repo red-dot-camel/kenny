@@ -226,7 +226,7 @@ else
             || item.Aliases.Any(alias => alias.Contains(_search, StringComparison.OrdinalIgnoreCase)))
         .OrderBy(item => item.Name, StringComparer.Ordinal).Take(100);
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task LoadInitialAsync() => LoadAsync();
 
     async Task LoadAsync()
     {

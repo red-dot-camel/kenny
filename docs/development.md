@@ -106,6 +106,13 @@ Open `http://localhost:5080`. Once saved, the database scanner list wins over th
 see [Scanners](#scanners). Without the overrides, `dotnet watch --project src/Kenny.Web` uses
 the configured scanners.
 
+To check that a page does not blank or show a loading state when the interactive circuit starts, run the probe
+against a running Kenny with a synthetic account and Playwright installed; it exits 1 on a flicker:
+
+```bash
+KENNY_USER=demo KENNY_PASSWORD=... node tools/stability-probe/probe.js /trash /maintenance /settings/tags
+```
+
 Every build turns `src/Kenny.Web/Styles/app.css` into `wwwroot/app.css` with Tailwind.
 Hot reload does not. When adding classes under `dotnet watch`, use a third terminal:
 

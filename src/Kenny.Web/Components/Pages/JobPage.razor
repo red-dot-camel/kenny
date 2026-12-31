@@ -482,7 +482,27 @@ else
 
     string Source(CapturedPage page) => $"/jobs/{Id}/pages/{page.Number}?v={page.Version}";
 
+    bool _skipParametersSet;
+
+    // The first view loads before the first render, so the interactive page replaces the prerendered one without a
+    // loading state; OnParametersSetAsync then loads only when the job changes.
+    protected override async Task LoadInitialAsync()
+    {
+        await LoadJobAsync();
+        _skipParametersSet = true;
+    }
+
     protected override async Task OnParametersSetAsync()
+    {
+        if (_skipParametersSet)
+        {
+            _skipParametersSet = false;
+            return;
+        }
+        await LoadJobAsync();
+    }
+
+    async Task LoadJobAsync()
     {
         Events.Changed -= OnJobChanged;
         Events.Changed += OnJobChanged;

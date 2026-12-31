@@ -231,8 +231,12 @@ public sealed partial class ExportImportTests
         return context;
     }
 
-    static IRenderedComponent<ExportImportPage> Render(BunitContext context, SignedInUser admin) =>
-        context.Render<ExportImportPage>(parameters => parameters.AddCascadingValue(Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
+    static IRenderedComponent<ExportImportPage> Render(BunitContext context, SignedInUser admin)
+    {
+        var page = context.Render<ExportImportPage>(parameters => parameters.AddCascadingValue(Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
+        page.WaitForState(() => page.Markup.Length > 0);
+        return page;
+    }
 
     static async Task<JsonNode> BeginAsync(HttpClient client, long bytes)
     {

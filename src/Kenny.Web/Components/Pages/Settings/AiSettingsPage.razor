@@ -213,8 +213,22 @@
     async Task<SignedInUser?> CallerAsync() =>
         Authentication is null ? null : KennyClaims.SignedIn((await Authentication).User);
 
+    bool _skipParametersSet;
+
+    // The first view loads before the first render; OnParametersSetAsync then reloads only on later navigation.
+    protected override async Task LoadInitialAsync()
+    {
+        await LoadAsync(await CallerAsync());
+        _skipParametersSet = true;
+    }
+
     protected override async Task OnParametersSetAsync()
     {
+        if (_skipParametersSet)
+        {
+            _skipParametersSet = false;
+            return;
+        }
         Cancel();
         await LoadAsync(await CallerAsync());
     }
