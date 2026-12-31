@@ -778,6 +778,9 @@ Drawings of Kenny show what he is doing (owner decision, 2026-12-23). They are W
 | `kenny-ai` | Reading with the AI | A job's Mistral OCR and analysis steps; *Ask Kenny* while it searches |
 | `kenny-review` | Puzzled, or needs a person | *Decision needed* in the review; Research without matches; page not found |
 
+The six-panel welcome comic *Kenny and the Paper Mountain* is kept as a
+[design asset](assets/first-run-comic/README.md) in German, English and without text. The app does not use it yet.
+
 The palette complements the cream and tan fur instead of copying it:
 
 | Name | Role | Main tone |

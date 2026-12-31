@@ -1,0 +1,13 @@
+{
+  "language": "en",
+  "title": "Kenny and the Paper Mountain",
+  "continueLabel": "Let's set up Kenny",
+  "panels": [
+    {"id":"paperwork","speech":"So… this is your paperwork?","scene":"Kenny looks up at a teetering tower of paperwork while a sheet lands on his nose."},
+    {"id":"mission","speech":"Don't worry. I've got this!","scene":"A determined Kenny pulls a little cart containing an invoice and folders."},
+    {"id":"question","speech":"But first… how much help would you like from AI?","scene":"Kenny thoughtfully pauses beside a document scanner."},
+    {"id":"options","speech":"No AI, your own AI, or an online provider.","scene":"Kenny presents a paper archive, a home server and a cloud service."},
+    {"id":"ownership","speech":"Your documents belong to you. You decide what you share.","scene":"Kenny offers the key to a locked filing cabinet to the reader."},
+    {"id":"ready","speech":"Ready? Let's get organized!","scene":"A happy Kenny sits next to his neatly organized archive."}
+  ]
+}
