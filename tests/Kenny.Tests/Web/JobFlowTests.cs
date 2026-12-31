@@ -151,7 +151,7 @@ public sealed partial class JobFlowTests
         var wait = TimeSpan.FromSeconds(20);
         page.WaitForAssertion(() => Assert.Contains("Tags could not be checked.", page.Find("[data-tag-status]").TextContent, StringComparison.Ordinal), wait);
 
-        page.Find("#suggest-tags").Click();
+        await page.InvokeAsync(() => page.Find("#suggest-tags").Click());
         page.WaitForAssertion(() =>
         {
             Assert.Contains("Remove Familie Muster", page.Markup, StringComparison.Ordinal);
@@ -160,13 +160,13 @@ public sealed partial class JobFlowTests
         }, wait);
         Assert.Contains("Familie Muster", (await drafts.GetAsync(id, Ct))!.Tags);
 
-        page.Find("button[aria-label='Remove Familie Muster']").Click();
+        await page.InvokeAsync(() => page.Find("button[aria-label='Remove Familie Muster']").Click());
         page.WaitForAssertion(() =>
         {
             Assert.DoesNotContain("Remove Familie Muster", page.Markup, StringComparison.Ordinal);
             Assert.Contains("✓ Saved", page.Markup, StringComparison.Ordinal);
         }, wait);
-        page.Find("#suggest-tags").Click();
+        await page.InvokeAsync(() => page.Find("#suggest-tags").Click());
         page.WaitForAssertion(() =>
         {
             Assert.Equal(2, mistral.ChatRequests.Count);
