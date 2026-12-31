@@ -253,11 +253,50 @@ public sealed class MetadataAnalyzerTests : IDisposable
     {
         _mistral.Chat(Ok("", "length"), Ok(MistralMock.ValidReply));
         await using var kenny = await Kenny();
+        var progress = kenny.GetRequired<JobAiProgressStore>();
+        var seen = new List<JobAiProgress>();
+        kenny.GetRequired<JobEvents>().Changed += (_, jobId) =>
+        {
+            if (jobId == "job" && progress.Get(jobId) is { } current)
+                seen.Add(current);
+        };
 
         var result = await kenny.Analyzer.AnalyseAsync("job", Ocr, Ct);
 
         Assert.Null(result.Problem);
         Assert.Equal([32768, 65536], _mistral.ChatRequests.Select(r => r.RootElement.GetProperty("max_tokens").GetInt32()));
+        Assert.Contains(seen, current =>
+            current is
+            {
+                Stage: JobAiProgress.StageKind.Retrying,
+                Attempt: 1,
+                MaximumAttempts: 3,
+                RetryReason: JobAiProgress.RetryReasonKind.TokenLimit,
+            });
+    }
+
+    [Fact]
+    public async Task Token_limit_retry_on_last_attempt_stays_within_the_attempt_count()
+    {
+        _mistral.Chat(Ok("not json"), Ok("not json"), Ok("", "length"), Ok(MistralMock.ValidReply));
+        await using var kenny = await Kenny();
+        var progress = kenny.GetRequired<JobAiProgressStore>();
+        var seen = new List<JobAiProgress>();
+        kenny.GetRequired<JobEvents>().Changed += (_, jobId) =>
+        {
+            if (jobId == "job" && progress.Get(jobId) is { } current)
+                seen.Add(current);
+        };
+
+        var result = await kenny.Analyzer.AnalyseAsync("job", Ocr, Ct);
+
+        Assert.Null(result.Problem);
+        Assert.Equal(4, result.Requests);
+        Assert.All(seen.Where(current => current.Stage == JobAiProgress.StageKind.Retrying)
+            .Where(current => current.RetryReason == JobAiProgress.RetryReasonKind.TokenLimit),
+            current => Assert.Equal(3, current.Attempt));
+        Assert.Equal([32768, 32768, 32768, 65536],
+            _mistral.ChatRequests.Select(r => r.RootElement.GetProperty("max_tokens").GetInt32()));
     }
 
     [Fact]
@@ -307,8 +346,27 @@ public sealed class MetadataAnalyzerTests : IDisposable
     {
         _mistral.Chat((429, "{}"), Ok(MistralMock.ValidReply));
         await using var kenny = await Kenny();
+        var progress = kenny.GetRequired<JobAiProgressStore>();
+        var seen = new List<JobAiProgress>();
+        kenny.GetRequired<JobEvents>().Changed += (_, jobId) =>
+        {
+            if (jobId == "job" && progress.Get(jobId) is { } current)
+                seen.Add(current);
+        };
 
         Assert.Null((await kenny.Analyzer.AnalyseAsync("job", Ocr, Ct)).Problem);
+        Assert.Contains(seen, current =>
+            current is
+            {
+                Task: JobAiProgress.TaskKind.Metadata,
+                Stage: JobAiProgress.StageKind.Retrying,
+                Attempt: 2,
+                MaximumAttempts: 3,
+                RetryReason: JobAiProgress.RetryReasonKind.RateLimited,
+            });
+        Assert.Equal(
+            JobAiProgress.StageKind.Validating,
+            seen.Where(current => current.Attempt == 2).Last().Stage);
     }
 
     [Fact]

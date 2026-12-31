@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Kenny.Core.Configuration;
+using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
 using Kenny.Core.Tags;
 using Microsoft.Extensions.AI;
@@ -19,6 +20,7 @@ public sealed partial class TagAnalyzer(
     MistralTimings timings,
     Random random,
     TimeProvider time,
+    JobAiProgressStore progress,
     ILogger<TagAnalyzer> logger)
 {
     public const int TokenLimit = 32_768;
@@ -82,6 +84,7 @@ public sealed partial class TagAnalyzer(
             new AiTaskDefinition(taskName, source, TaggingPrompt.Version, CheckVersion),
             cancellationToken).ConfigureAwait(false);
         var sourceId = source.JobId ?? source.DocumentId?.ToString("N") ?? source.SourceItemId ?? "tag-trial";
+        Report(source.JobId, JobAiProgress.StageKind.Preparing, itemCount: candidates.Count);
         if (candidates.Count == 0)
         {
             await tasks.CompleteAsync(task, AiTaskState.Skipped, "NoCandidates", [], cancellationToken).ConfigureAwait(false);
@@ -99,6 +102,7 @@ public sealed partial class TagAnalyzer(
         {
             for (var attempt = 1; attempt <= Attempts; attempt++)
             {
+                Report(source.JobId, JobAiProgress.StageKind.Requesting, attempt, Attempts, candidates.Count);
                 var reply = await tasks.SendAsync(task,
                     [
                         new ChatMessage(ChatRole.System, TaggingPrompt.System(candidates, formatError)),
@@ -127,6 +131,7 @@ public sealed partial class TagAnalyzer(
                 requests++;
                 usage = usage.Add(answer.Usage);
                 cost += reply.CostUsd;
+                Report(source.JobId, JobAiProgress.StageKind.Validating, attempt, Attempts, candidates.Count);
                 if (answer.FinishReason == "length")
                 {
                     LogTokenLimit(sourceId, limit);
@@ -137,6 +142,13 @@ public sealed partial class TagAnalyzer(
                         return new(null, AnalysisProblem.TokenLimit, usage, cost, requests);
                     }
                     limit = largerTokenLimit;
+                    Report(
+                        source.JobId,
+                        JobAiProgress.StageKind.Retrying,
+                        attempt,
+                        Attempts,
+                        candidates.Count,
+                        JobAiProgress.RetryReasonKind.TokenLimit);
                     attempt--;
                     continue;
                 }
@@ -184,8 +196,18 @@ public sealed partial class TagAnalyzer(
                     problem = answer.Failure == ChatFailure.InvalidResponse ? AnalysisProblem.InvalidReply : AnalysisProblem.Unreachable;
                 }
                 if (attempt < Attempts)
-                    await Task.Delay(timings.ChatRetryStep * attempt + TimeSpan.FromSeconds(random.NextDouble()), time, cancellationToken)
-                        .ConfigureAwait(false);
+                {
+                    var delay = timings.ChatRetryStep * attempt + TimeSpan.FromSeconds(random.NextDouble());
+                    Report(
+                        source.JobId,
+                        JobAiProgress.StageKind.Retrying,
+                        attempt + 1,
+                        Attempts,
+                        candidates.Count,
+                        RetryReason(problem),
+                        delay);
+                    await Task.Delay(delay, time, cancellationToken).ConfigureAwait(false);
+                }
             }
             await tasks.CompleteAsync(task, AiTaskState.Failed, problem.ToString(), [], cancellationToken).ConfigureAwait(false);
             LogFailed(sourceId, problem, requests);
@@ -233,6 +255,34 @@ public sealed partial class TagAnalyzer(
             ? new ChatAnswer(null, usage, finish, ChatFailure.NoText, 0)
             : new ChatAnswer(response.Text, usage, finish, null, 0);
     }
+
+    void Report(
+        string? jobId,
+        JobAiProgress.StageKind stage,
+        int? attempt = null,
+        int? maximumAttempts = null,
+        int? itemCount = null,
+        JobAiProgress.RetryReasonKind? retryReason = null,
+        TimeSpan? retryDelay = null)
+    {
+        if (jobId is null)
+            return;
+        progress.Report(jobId, new JobAiProgress(
+            JobAiProgress.TaskKind.Tags,
+            stage,
+            attempt,
+            maximumAttempts,
+            retryReason,
+            itemCount,
+            retryDelay));
+    }
+
+    static JobAiProgress.RetryReasonKind RetryReason(AnalysisProblem problem) => problem switch
+    {
+        AnalysisProblem.RateLimited => JobAiProgress.RetryReasonKind.RateLimited,
+        AnalysisProblem.InvalidReply => JobAiProgress.RetryReasonKind.InvalidReply,
+        _ => JobAiProgress.RetryReasonKind.TemporaryProviderFailure,
+    };
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId}: tag proposal after {Requests} requests, {PromptTokens} prompt and {CompletionTokens} completion tokens, estimated {CostUsd} USD")]
     partial void LogAnalysed(string jobId, int requests, int promptTokens, int completionTokens, decimal costUsd);

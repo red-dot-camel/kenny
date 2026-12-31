@@ -15,7 +15,7 @@ public sealed class TagAnalyzerTests : IDisposable
     readonly MistralMock _mistral = new();
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    static (int, string) Ok(object content) => (200, MistralMock.ChatAnswer(content));
+    static (int, string) Ok(object content, string finish = "stop") => (200, MistralMock.ChatAnswer(content, finish));
 
     [Fact]
     public async Task Separate_task_asks_for_every_candidate_and_records_only_safe_decisions()
@@ -35,11 +35,26 @@ public sealed class TagAnalyzerTests : IDisposable
             }),
         });
         _mistral.Chat(Ok(reply));
+        var progress = kenny.GetRequired<JobAiProgressStore>();
+        var seen = new List<JobAiProgress>();
+        kenny.GetRequired<JobEvents>().Changed += (_, jobId) =>
+        {
+            if (jobId == "job" && progress.Get(jobId) is { } current)
+                seen.Add(current);
+        };
 
         var result = await kenny.GetRequired<TagAnalyzer>().AnalyseAsync("job", Ocr, Proposal(), Ct);
 
         Assert.Null(result.Problem);
         Assert.Equal(1, result.Requests);
+        Assert.Contains(seen, current =>
+            current is
+            {
+                Task: JobAiProgress.TaskKind.Tags,
+                Stage: JobAiProgress.StageKind.Requesting,
+                Attempt: 1,
+                MaximumAttempts: 3,
+            } && current.ItemCount == candidates.Count);
         var request = _mistral.ChatRequests.Single().RootElement;
         var messages = request.GetProperty("messages");
         Assert.Contains("Versicherung", messages[0].GetProperty("content").GetString(), StringComparison.Ordinal);
@@ -82,6 +97,32 @@ public sealed class TagAnalyzerTests : IDisposable
         Assert.Null(result.Problem);
         Assert.Equal(2, result.Requests);
         Assert.Contains("fehlende Tag-Urteile", _mistral.ChatRequests[1].RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
+    }
+
+    [Fact]
+    public async Task Token_limit_retry_reports_the_attempt_that_will_repeat()
+    {
+        await using var kenny = await HarnessAsync();
+        _mistral.Chat(Ok("", "length"), Ok(await RejectingReplyAsync(kenny)));
+        var progress = kenny.GetRequired<JobAiProgressStore>();
+        var seen = new List<JobAiProgress>();
+        kenny.GetRequired<JobEvents>().Changed += (_, jobId) =>
+        {
+            if (jobId == "job" && progress.Get(jobId) is { } current)
+                seen.Add(current);
+        };
+
+        var result = await kenny.GetRequired<TagAnalyzer>().AnalyseAsync("job", Ocr, Proposal(), Ct);
+
+        Assert.Null(result.Problem);
+        Assert.Contains(seen, current =>
+            current is
+            {
+                Stage: JobAiProgress.StageKind.Retrying,
+                Attempt: 1,
+                MaximumAttempts: 3,
+                RetryReason: JobAiProgress.RetryReasonKind.TokenLimit,
+            });
     }
 
     [Fact]

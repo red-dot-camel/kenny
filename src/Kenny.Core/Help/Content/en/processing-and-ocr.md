@@ -16,11 +16,13 @@ After a scan or upload, Kenny works through the document step by step. You do no
 2. **Reading the text (OCR).** *OCR* turns the picture of a page into searchable text. Kenny does this on your own server with Tesseract. An uploaded PDF that already has a usable text layer keeps it.
 3. **Proposing details.** Kenny proposes a title, summary, date, correspondent, document type and tags, and checks each proposal against the text. Proposals that look doubtful are held back and shown to you.
 
-Only one job is processed at a time. Others wait their turn and start by themselves.
+Only one job is processed at a time. Others wait their turn and start by themselves. While AI work
+runs, the job page says whether Kenny is preparing metadata or tag rules, waiting for the AI,
+checking a reply, or retrying after a temporary problem. This status contains no document text.
 
 ## Optional online services
 
-Depending on how your Kenny is set up, an AI service may read the text to propose the details and may also be used for text recognition. If it is not available, you can still fill in the details by hand. Estimated costs are shown under *AI usage & limits*, and a daily limit protects against surprises; see [General settings](help:general-settings). What is sent where is explained in [Privacy and data handling](help:privacy-and-data).
+Depending on how your Kenny is set up, an AI service may read the text to propose the details and may also be used for text recognition. If it is not available, you can still fill in the details by hand. A retry shown on the job page is automatic and does not need a new action from you. Estimated costs are shown under *AI usage & limits*, and a daily limit protects against surprises; see [General settings](help:general-settings). What is sent where is explained in [Privacy and data handling](help:privacy-and-data).
 
 ## When it does not work
 

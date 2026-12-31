@@ -55,8 +55,12 @@ Every step records its result before the next one starts, so a container restart
 **Continuous capture.** Opening a capture remembers the configured scanner and preset on the signed-in account, including across devices and after job expiry. Home waits for scanner probes and the saved selection before showing its action cards, and offers that pair again when the current scanner probe says it is supported. A slow or unreachable scanner can therefore delay the entire home page, including upload, until the probe finishes or times out. Page counts follow committed files, and previews are independent of enhancement. The scanner lock is released before processing is queued: *Capture saved* acknowledges the stored originals and *Scan next document* starts a new job with the same pair while OCR or analysis can still be running. An empty, busy, jammed or interrupted capture does not auto-finish; recover it in place or explicitly finish the pages already saved.
 
 **Processing.** One job at a time runs the applicable enhancement, [OCR](#ocr) and analysis steps.
-The job page shows the current step. Results in the private job folder (previews, page manifest,
-PDF, text and proposals) allow completed steps to be skipped on restart. Missing or failed local
+The job page shows the current step. During AI work it also shows whether Kenny is preparing
+metadata or tag rules, requesting the proposal, validating the reply, or retrying after a temporary
+provider, rate-limit or format problem. This live detail contains only task, attempt, retry-category
+and count information, is announced through the job event channel and disappears when the task ends.
+The persisted processing step remains the fallback after a restart. Results in the private job folder
+(previews, page manifest, PDF, text and proposals) allow completed steps to be skipped on restart. Missing or failed local
 tools and unsupported page formats put the job in `Failed` with *Process again* and *Discard*.
 Unavailable AI still permits [manual review](#review-screen). Local checks run again on every
 review load against the current archive context.
