@@ -1,0 +1,17 @@
+<p class="mt-2">@Text.Format("PrivacyAi.Configured", Text.For(State.ConfiguredOcr))</p>
+<p class="mt-2">@Text[State.UsesRemoteOcr
+    ? State.ConfiguredOcr == OcrEngine.Compare ? "PrivacyAi.CompareOcr" : "PrivacyAi.RemoteOcr"
+    : State.ConfiguredOcr == OcrEngine.Tesseract ? "PrivacyAi.LocalOcr" : "PrivacyAi.BlockedOcr"]</p>
+@if (State.UsesRemoteOcr)
+{
+    <p class="mt-2">@Text.Format("PrivacyAi.Destination", Text.For(State.OcrOperator))</p>
+    <p class="mt-2">@Text[State.OcrRetentionConfirmed ? "PrivacyAi.RetentionConfirmed" : "PrivacyAi.RetentionUnconfirmed"]</p>
+    @if (State.OcrTestDocumentsOnly)
+    {
+        <p class="mt-2 font-semibold">@Text["PrivacyAi.TestOnly"]</p>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public required AiCapabilities State { get; set; }
+}

@@ -20,4 +20,7 @@ public enum SettingsProblem
     AiKeyProtectionFailed,
     AiLocalEndpoint,
     AiLocalModel,
+    SignInRequired,
+    AiSettingsChanged,
+    AiWouldEnableRemoteOcr,
 }

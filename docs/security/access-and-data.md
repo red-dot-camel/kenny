@@ -115,7 +115,7 @@ such as a web page, is offered as a download and never opened inside Kenny.
 | Scanner | eSCL over the configured HTTP or HTTPS connection. Kenny disables redirects and checks the returned job location. |
 | Watched folder | Optional local or NAS-mounted folder. It is not a web endpoint and not part of Kenny's private data volume. Anyone with write access to the share can submit a PDF as any configured account by choosing that subfolder, so the SMB/SFTP/NFS access boundary must be trusted. Kenny reads only regular files in the root or one account-named level, refuses links and never writes paths or names to logs. |
 | Mistral OCR | The enhanced PDF when the configured [OCR policy](../design.md#ocr) permits it. Chat retention assurances do not establish OCR retention. |
-| Task chat | Metadata and tagging use document text and relevant context, rules or examples. Tag trials can send sampled content. Ask Kenny sends the question, follow-up conversation and scoped page evidence. Its conversation is held only in the current browser tab, not persisted by Kenny. |
+| Task chat | Metadata and tagging use document text and relevant context, rules or examples. Tag trials can send sampled content. Ask Kenny sends the question, follow-up conversation, and scoped page or passage text with document titles and dates, document and page IDs, and page numbers. Its conversation is held only in the current browser tab, not persisted by Kenny. |
 | Embeddings | [Background indexing](../design.md#hybrid-archive-retrieval) can send titles, summaries and page text without a user opening search. Hybrid retrieval can also send query text. Selecting local OCR does not disable these requests or chat. |
 | Paperless | Optional read-only [development import](../design.md#development-paperless) against an independent export. No upload or authentication fallback. Exports can contain credentials as well as documents. |
 
@@ -123,7 +123,14 @@ In **Local model** mode, configure only a trusted OpenAI-compatible server on th
 Plain HTTP exposes requests to that network; use HTTPS where available. Kenny does not use a proxy,
 follow redirects, send a cloud credential, or switch to hosted AI when the server fails. Cloud
 embeddings are off in this mode. Separately configured remote OCR still follows its own retention
-and spending policy.
+and spending policy. Kenny cannot tell whether the self-hosted server forwards requests elsewhere.
+
+Opening the **Privacy & AI Center** or drafting a provider change sends no provider requests.
+The signed-in overview does not expose endpoint addresses or credentials. Only a current administrator
+can apply a reviewed provider change or run an explicit, budgeted synthetic chat check. Both activation
+and restoring the deployment mode reject a change that would implicitly enable remote OCR.
+The browser tab may retain only the synthetic check outcome and an opaque configuration revision
+until the tab closes. No address, credential, provider response or archive content is stored with it.
 
 ## Secrets and diagnostics
 
@@ -132,7 +139,7 @@ outside Git and images. Use [private development files](../development.md#privat
 [production mounts](../operations/nas.md#storage-and-secrets). The database context and its
 mode-600 export both contain private names and rules. Tests use synthetic data only.
 
-Administrators can also set a write-only Mistral key in Settings over the trusted HTTPS
+Administrators can also set a write-only Mistral key in the Privacy & AI Center over the trusted HTTPS
 connection. Kenny stores only its Data Protection ciphertext in PostgreSQL and binds its use to the
 configured official Mistral HTTPS host. Mistral clients do not follow redirects. This is not a
 retention or regional compliance check. Protect the database and [key ring](../operations/nas.md#aspnet-core-data-protection-keys)

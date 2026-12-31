@@ -1,17 +1,23 @@
 @page "/settings/ai"
+@page "/privacy-ai/providers"
+@page "/privacy-ai/setup"
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = KennyClaims.AdminRole)]
 @inject AiSettings Editor
 @inject AiConnectionCheck Connection
+@inject AiProbeHistory ProbeHistory
+@inject IOptionsMonitor<KennyOptions> Options
+@inject NavigationManager Navigation
+@implements IDisposable
 
 <PageTitle>@Text["AiSettings.Title"] – Kenny</PageTitle>
 
-<h1>@Text["AiSettings.Title"]</h1>
+<div class="privacy-ai-surface rounded-2xl p-4 md:p-6">
+<h1>@Text["PrivacyAi.Title"]</h1>
+<PrivacyAiNav />
 <p class="muted mt-1">@Text["AiSettings.Intro"]</p>
 
 <div class="settings-layout">
-    <SettingsNav />
-
     <section class="card max-w-3xl md:p-7" aria-labelledby="ai-mode">
         <h2 id="ai-mode">@Text["AiSettings.Mode"]</h2>
         @if (_active is not { } active)
@@ -23,7 +29,7 @@
             <p id="ai-connection-status" class="mt-4 font-semibold" role="status">
                 @Text.Format("AiSettings.ConnectionStatus", ProviderLabel(active.Provider), ConnectionStatus)
             </p>
-            @if (AiProvider.Enabled(active.Provider))
+            @if (!Setup && AiProvider.Enabled(active.Provider))
             {
                 <p id="ai-connection-hint" class="muted mt-1">
                     @(HasUnsavedChanges ? Text["AiSettings.ConnectionSaveFirst"] : Text["AiSettings.ConnectionHint"])
@@ -32,22 +38,44 @@
                         disabled="@(_checking || _saving || HasUnsavedChanges)" @onclick="CheckAsync">@Text["AiSettings.CheckConnection"]</button>
             }
 
-            <form method="post" class="mt-5" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            @if (_step == Step.Choose)
+            {
+                <fieldset class="mt-5">
+                    <legend class="label">@Text["PrivacyAi.Choose"]</legend>
+                    <InputRadioGroup TValue="string" @bind-Value="_provider" @bind-Value:after="ClearKey" Name="ai-provider">
+                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            @foreach (var provider in Selectable)
+                            {
+                                <label class="card flex cursor-pointer items-start gap-3 p-3">
+                                    <InputRadio Value="@provider" class="mt-1" />
+                                    <span><strong>@ProviderLabel(provider)</strong><br />@Hint(provider)</span>
+                                </label>
+                            }
+                            <div class="card p-3"><strong>Lumo</strong><br />@Text["PrivacyAi.Planned"]</div>
+                        </div>
+                    </InputRadioGroup>
+                </fieldset>
+                <button id="ai-understand" type="button" class="btn btn-primary mt-4" disabled="@(!EditableMode || _checking)" @onclick="Understand">@Text["PrivacyAi.Continue"]</button>
+                @if (!Setup)
+                {
+                    <button type="button" class="btn mt-4" disabled="@_checking" @onclick="ReviewDeployment">@Text["AiSettings.RestoreMode"]</button>
+                }
+            }
+            else if (_step == Step.Understand)
+            {
+                <h3 class="mt-4">@Text["PrivacyAi.Understand"]</h3>
+                <p class="mt-2">@Hint(_provider)</p>
+                @if (_preview is { } choice)
+                {
+                    <PrivacyAiDisclosure State="choice" />
+                }
+                <button id="ai-configure" type="button" class="btn btn-primary mt-4" @onclick="Configure">@Text["PrivacyAi.Continue"]</button>
+            }
+            else if (_step == Step.Configure)
+            {
+            <form method="post" class="mt-5" @onsubmit="Review" @onsubmit:preventDefault>
                 <fieldset disabled="@(_saving || _checking)">
                     <div class="form-grid">
-                        <label for="ai-provider" class="label">@Text["AiSettings.Provider"]</label>
-                        <div>
-                            <select id="ai-provider" class="input w-full max-w-xs" @bind="_provider" @bind:after="ClearKey" aria-describedby="ai-provider-hint">
-                                @if (!EditableMode)
-                                {
-                                    <option value="@_provider" disabled>@Text["AiSettings.DeploymentProvider"]</option>
-                                }
-                                <option value="@AiProvider.None">@Text["AiSettings.None"]</option>
-                                <option value="@AiProvider.Mistral">Mistral</option>
-                                <option value="@AiProvider.Local">@Text["AiSettings.Local"]</option>
-                            </select>
-                            <p id="ai-provider-hint" class="muted mt-1">@ProviderHint</p>
-                        </div>
                         @if (_provider == AiProvider.Mistral)
                         {
                             <label for="mistral-key" class="label">@Text["AiSettings.Key"]</label>
@@ -74,12 +102,43 @@
                             </div>
                         }
                     </div>
-                    <button type="submit" class="btn btn-primary mt-6" disabled="@(!EditableMode)">
-                        @(_saving ? Text["Common.Saving"] : Text["Common.Save"])
-                    </button>
-                    <button type="button" class="btn mt-6" @onclick="RestoreModeAsync">@Text["AiSettings.RestoreMode"]</button>
+                    <button type="submit" class="btn btn-primary mt-6">@Text["PrivacyAi.Review"]</button>
                 </fieldset>
             </form>
+            }
+            else
+            {
+                <h3 class="mt-4">@Text["PrivacyAi.Review"]</h3>
+                @if (_preview is { } preview)
+                {
+                    <p class="mt-2 font-semibold">@ProviderLabel(preview.Provider) @preview.ChatModel</p>
+                    <p class="mt-2">@Hint(preview.Provider)</p>
+                    <p class="mt-2">@Text[preview.EmbeddingsEnabled ? "PrivacyAi.IndexOn" : "PrivacyAi.IndexOff"]</p>
+                    @if (preview.EmbeddingsEnabled)
+                    {
+                        <p class="mt-2">@Text.Format("PrivacyAi.VectorReuse", preview.EmbeddingModel, preview.EmbeddingDimensions)</p>
+                    }
+                    else
+                    {
+                        <p class="mt-2">@Text["PrivacyAi.VectorsInactive"]</p>
+                    }
+                    <PrivacyAiRecognition State="preview" />
+                    @if (WouldEnableOcr)
+                    {
+                        <p class="alert alert-warn mt-2" role="status">@Text.For(SettingsProblem.AiWouldEnableRemoteOcr)</p>
+                    }
+                }
+                <p class="mt-2">@Text["PrivacyAi.Transition"]</p>
+                <p class="mt-2">@Text["PrivacyAi.BudgetUnchanged"]</p>
+                <button id="ai-apply" type="button" class="btn btn-primary mt-4" disabled="@(_saving || WouldEnableOcr)" @onclick="SaveAsync">
+                    @(_saving ? Text["Common.Saving"] : Text["PrivacyAi.Apply"])
+                </button>
+            }
+
+            @if (_step != Step.Choose)
+            {
+                <button id="ai-cancel" type="button" class="btn mt-4" disabled="@_saving" @onclick="Cancel">@Text["Common.Cancel"]</button>
+            }
 
             @if (_result is { Saved: false } result)
             {
@@ -97,6 +156,7 @@
         }
     </section>
 </div>
+</div>
 
 @code {
     [CascadingParameter]
@@ -112,14 +172,24 @@
     int _keyInputVersion;
     bool _saving;
     bool _checking;
+    bool _restore;
+    KennyOptions? _expected;
+    AiCapabilities? _preview;
+    Step _step;
+    static readonly string[] Selectable = [AiProvider.None, AiProvider.Local, AiProvider.Mistral];
+
+    bool Setup => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0] == "privacy-ai/setup";
+    bool WouldEnableOcr => _preview is { UsesRemoteOcr: true } && _expected is { } current
+        && !AiCapabilities.From(current).UsesRemoteOcr;
+    LocalAiOptions? DraftLocal => !_restore && _provider == AiProvider.Local
+        ? new() { Endpoint = _localEndpoint, Model = _localModel.Trim() } : null;
 
     bool EditableMode => _provider is AiProvider.None or AiProvider.Mistral or AiProvider.Local;
 
-    bool HasUnsavedChanges => _active is { } active
-        && (_provider != active.Provider || !string.IsNullOrWhiteSpace(_key)
-            || (_provider == AiProvider.Local && (_localEndpoint != active.Local.Endpoint || _localModel != active.Local.Model)));
+    bool HasUnsavedChanges => _step != Step.Choose || _provider != _active?.Provider;
 
     string ConnectionStatus => _checking ? Text["AiSettings.CheckingConnection"]
+        : _connection is not null && !ReferenceEquals(_expected, Options.CurrentValue) ? Text["PrivacyAi.StaleTest"]
         : _connection is { } status ? Text.For(status)
         : _active?.Provider == AiProvider.None ? Text.For(AiConnectionStatus.Disabled)
         : Text["AiSettings.ConnectionNotChecked"];
@@ -132,7 +202,7 @@
         _ => provider,
     };
 
-    string ProviderHint => _provider switch
+    string Hint(string? provider) => provider switch
     {
         AiProvider.None => Text["AiSettings.NoneHint"],
         AiProvider.Mistral => Text["AiSettings.MistralHint"],
@@ -143,13 +213,32 @@
     async Task<SignedInUser?> CallerAsync() =>
         Authentication is null ? null : KennyClaims.SignedIn((await Authentication).User);
 
-    protected override async Task LoadInitialAsync() => await LoadAsync(await CallerAsync());
+    bool _skipParametersSet;
+
+    // The first view loads before the first render; OnParametersSetAsync then reloads only on later navigation.
+    protected override async Task LoadInitialAsync()
+    {
+        await LoadAsync(await CallerAsync());
+        _skipParametersSet = true;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_skipParametersSet)
+        {
+            _skipParametersSet = false;
+            return;
+        }
+        Cancel();
+        await LoadAsync(await CallerAsync());
+    }
 
     async Task LoadAsync(SignedInUser? caller)
     {
+        _expected = Options.CurrentValue;
         _active = await Editor.ReadAsync(caller, CancellationToken.None);
         _connection = null;
-        _provider = _active?.Provider;
+        _provider = Setup ? null : _active?.Provider;
         if (_active is { } state)
         {
             _localEndpoint = state.Local.Endpoint;
@@ -164,7 +253,17 @@
         _checking = true;
         try
         {
-            _connection = await Connection.CheckAsync(await CallerAsync(), active, CancellationToken.None);
+            var caller = await CallerAsync();
+            if (_expected is { } expected && ReferenceEquals(expected, Options.CurrentValue))
+            {
+                var result = await Connection.CheckAsync(caller, active, CancellationToken.None);
+                _connection = result;
+                await ProbeHistory.RememberAsync(expected, result);
+            }
+            else
+            {
+                _connection = AiConnectionStatus.SettingsChanged;
+            }
         }
         finally
         {
@@ -180,27 +279,78 @@
         _keyInputVersion++;
     }
 
-    Task SaveAsync() => SaveModeAsync(_provider, _key, _provider == AiProvider.Local
-        ? new LocalAiOptions { Endpoint = _localEndpoint, Model = _localModel } : null);
-
-    Task RestoreModeAsync() => SaveModeAsync(null, null, null);
-
-    async Task SaveModeAsync(string? provider, string? key, LocalAiOptions? local)
+    void Understand()
     {
-        if (_saving || _checking || _provider is null)
+        if (_expected is not { } expected || !EditableMode)
+            return;
+        _preview = Editor.Preview(expected, _provider, DraftLocal);
+        _step = Step.Understand;
+    }
+    void Configure()
+    {
+        if (_provider == AiProvider.None)
+            Review();
+        else
+            _step = Step.Configure;
+    }
+
+    void Review()
+    {
+        if (_expected is not { } expected)
+            return;
+        _preview = Editor.Preview(expected, _restore ? null : _provider, DraftLocal);
+        _step = Step.Review;
+    }
+    void ReviewDeployment()
+    {
+        ClearKey();
+        _restore = true;
+        Review();
+    }
+
+    void Cancel()
+    {
+        ClearKey();
+        _step = Step.Choose;
+        _restore = false;
+        _preview = null;
+        _result = null;
+        _provider = Setup ? null : _active?.Provider;
+        _localEndpoint = _active?.Local.Endpoint ?? "";
+        _localModel = _active?.Local.Model ?? "";
+    }
+
+    async Task SaveAsync()
+    {
+        if (_saving || _checking || _step != Step.Review || _expected is not { } expected || (!_restore && !EditableMode))
             return;
         _saving = true;
+        var provider = _restore ? null : _provider;
+        var local = DraftLocal;
+        var key = _key;
+        ClearKey();
         try
         {
             var caller = await CallerAsync();
-            _result = await Editor.SaveAsync(caller, provider, key, local, CancellationToken.None);
-            if (_result.Saved)
+            var result = await Editor.ConfirmAsync(caller, provider, key, local, expected, CancellationToken.None);
+            if (result.Saved || result.Problems.Contains(SettingsProblem.AiSettingsChanged))
+            {
+                Cancel();
                 await LoadAsync(caller);
+            }
+            else if (!_restore && _provider != AiProvider.None)
+            {
+                _step = Step.Configure;
+            }
+            _result = result;
         }
         finally
         {
-            ClearKey();
             _saving = false;
         }
     }
+
+    public void Dispose() => ClearKey();
+
+    enum Step { Choose, Understand, Configure, Review }
 }

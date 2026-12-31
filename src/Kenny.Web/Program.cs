@@ -62,6 +62,7 @@ builder.Services.AddOptions<KennyOptions>()
 
 builder.Services.AddKennyCore();
 builder.Services.AddScoped<ResetCircuit>();
+builder.Services.AddScoped<AiProbeHistory>();
 builder.Services.Configure<Kenny.Core.Paperless.DevPaperlessImportOptions>(
     builder.Configuration.GetSection(Kenny.Core.Paperless.DevPaperlessImportOptions.Section));
 // The database is found from the configuration directly: the options are built from the settings stored in it.

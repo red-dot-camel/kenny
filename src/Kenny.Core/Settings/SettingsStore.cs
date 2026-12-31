@@ -38,8 +38,9 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
 
     internal AiSettingsSection? Ai => Read<AiSettingsSection>(AiKey);
 
-    internal Task SaveAiAsync(AiSettingsSection settings, string changedBy, CancellationToken cancellationToken) =>
-        SaveAsync(AiKey, settings, changedBy, cancellationToken);
+    internal Task<SettingsProblem?> SaveAiAsync(AiSettingsSection settings, string changedBy,
+        Func<SettingsProblem?> check, CancellationToken cancellationToken) =>
+        SaveAsync<AiSettingsSection>(AiKey, _ => settings, changedBy, cancellationToken, check: check);
 
     /// <summary>Fires once after the next save.</summary>
     public IChangeToken GetChangeToken()
@@ -50,6 +51,9 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
 
     public Task SaveGeneralAsync(GeneralSettings settings, string changedBy, CancellationToken cancellationToken) =>
         SaveAsync(GeneralKey, settings, changedBy, cancellationToken);
+
+    internal Task UpdateGeneralAsync(Func<GeneralSettings, GeneralSettings> update, string changedBy, CancellationToken cancellationToken) =>
+        SaveAsync<GeneralSettings>(GeneralKey, row => update(row is null ? new() : ReadGeneral(row.Json) ?? new()), changedBy, cancellationToken);
 
     /// <summary>Discards cached settings and notifies options after the database has been reset.</summary>
     public async Task ReloadAfterResetAsync(CancellationToken cancellationToken)
@@ -105,9 +109,13 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
         }
     }
 
-    async Task SaveAsync<T>(string key, T value, string changedBy, CancellationToken cancellationToken, string? oldScannerName = null, string? newScannerName = null)
+    Task<SettingsProblem?> SaveAsync<T>(string key, T value, string changedBy, CancellationToken cancellationToken,
+        string? oldScannerName = null, string? newScannerName = null) where T : class =>
+        SaveAsync<T>(key, _ => value, changedBy, cancellationToken, oldScannerName, newScannerName);
+
+    async Task<SettingsProblem?> SaveAsync<T>(string key, Func<SettingRow?, T> update, string changedBy, CancellationToken cancellationToken,
+        string? oldScannerName = null, string? newScannerName = null, Func<SettingsProblem?>? check = null) where T : class
     {
-        var json = JsonSerializer.Serialize(value, Json);
         await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -115,6 +123,7 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
             await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             var row = await db.Settings.FindAsync([key], cancellationToken).ConfigureAwait(false);
+            var json = JsonSerializer.Serialize(update(row), Json);
             if (row is null)
             {
                 row = new SettingRow { Key = key, Json = json, ChangedBy = changedBy, Changed = time.GetUtcNow() };
@@ -137,6 +146,8 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
                 }
             }
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            if (check?.Invoke() is { } problem)
+                return problem;
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
             CancellationTokenSource changed;
@@ -150,6 +161,7 @@ public sealed partial class SettingsStore(IDbContextFactory<KennyDb> databases, 
             // Outside the lock: listeners rebuild the options, which reads the rows again.
             await changed.CancelAsync().ConfigureAwait(false);
             changed.Dispose();
+            return null;
         }
         finally
         {

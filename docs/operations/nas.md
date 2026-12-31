@@ -76,7 +76,15 @@ chown 999:999 $K/postgres
 chmod 700 $K/postgres
 ```
 
-To use the UI, sign in as an administrator over HTTPS and open **Settings → AI settings**. The saved
+For a brand-new archive, set `COMPOSE_FILE=docker-compose.yml:compose.fresh.yml` in the instance's `.env`
+to include [compose.fresh.yml](../../deploy/compose.fresh.yml) on every Compose command.
+It starts with **No AI** by default; the empty Mistral secret file satisfies the mount without supplying a key.
+Keep that `.env` on subsequent starts and upgrades; passing `-f` overrides `COMPOSE_FILE`. To deliberately start in Mistral
+mode, set `KENNY_AI_PROVIDER=Mistral` for that overlay and provide a deployment key. Do not introduce the
+overlay when upgrading an existing deployment or running against an existing restore destination. Keep the
+destination's existing Compose files and configuration.
+
+To use the UI, sign in as an administrator over HTTPS and open **Privacy & AI Center → Guided setup**. The saved
 key uses the installation's Data Protection key ring and takes precedence over the mounted key for
 requests to the configured Mistral host. To use the deployment key file instead on a new installation,
 store the key without echoing it:
@@ -92,6 +100,7 @@ DSM shared folders carry ACLs that can grant access beyond these modes; keep the
 Then, in the folder with the Compose file and `.env`:
 
 ```bash
+docker compose config --quiet
 docker compose up -d --wait
 docker exec -it kenny /app/kenny accounts add username --admin --language de
 ```
@@ -122,13 +131,15 @@ In DSM:
    later; do not enable SMB1.
 3. Create or choose a DSM group for the share. Give that group permission to create, move and delete
    its own entries. Record only its numeric GID, then set `KENNY_INTAKE_GID` to that value.
-4. Use the optional Compose file and set `KENNY_INTAKE_DIR` to the absolute DSM path plus
+4. Append `:compose.intake.yml` to the current `COMPOSE_FILE` in `.env`. If there is no file list yet,
+   set `COMPOSE_FILE=docker-compose.yml:compose.intake.yml`. A fresh archive's list should be
+   `docker-compose.yml:compose.fresh.yml:compose.intake.yml`. Set `KENNY_INTAKE_DIR` to the absolute DSM path plus
    `KENNY_INTAKE_ACCOUNT` to an existing, enabled Kenny username. The account is the owner for root
    files. Account-named immediate subfolders select other enabled accounts.
 
 ```bash
-docker compose -f docker-compose.yml -f compose.intake.yml config
-docker compose -f docker-compose.yml -f compose.intake.yml up -d --wait
+docker compose config --quiet
+docker compose up -d --wait
 ```
 
 `compose.intake.yml` mounts the share at `/intake` with `create_host_path: false`; a missing path
@@ -200,7 +211,15 @@ instead of DSM's default. Clients must trust the issuing root CA.
 ## Upgrades and rollback
 
 **Upgrade:** [back up](#backup-and-restore) before the owner merges the infrastructure PR.
-For manual Compose deployments, set the new `KENNY_IMAGE` and run `docker compose up -d --wait`.
+For manual Compose deployments, keep the instance's existing `COMPOSE_FILE`. If you previously
+selected files with `-f` flags, first put those same files in the same order in the instance's `.env`,
+separated by colons. For example, an existing watched-folder deployment using the base and intake
+files should set `COMPOSE_FILE=docker-compose.yml:compose.intake.yml`. Do not add the fresh overlay
+unless it was already part of that deployment.
+
+Set the new `KENNY_IMAGE`, then run `docker compose config --quiet` and `docker compose up -d --wait`
+from the directory containing the instance's `.env`. Use the same file list for recovery commands;
+do not copy the source instance's Compose settings over a restore destination.
 The old `kenny` may still be running while [migrations](../deployment.md#database-migrations) run.
 Keep the existing database, data and context. Saved limits, scanners and tags must survive an upgrade.
 Never use the [administrator reset](../design.md#development-document-reset) as an upgrade step.

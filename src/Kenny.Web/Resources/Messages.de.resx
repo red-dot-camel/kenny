@@ -262,6 +262,54 @@
   <data name="AiSettings.Saved" xml:space="preserve"><value>KI-Einstellungen gespeichert.</value></data>
   <data name="AiSettings.RestoreMode" xml:space="preserve"><value>Servermodus verwenden</value></data>
   <data name="SettingsProblem.AiAdminRequired" xml:space="preserve"><value>Nur aktuell berechtigte Administratoren können die KI-Einstellungen ändern.</value></data>
+  <data name="SettingsProblem.SignInRequired" xml:space="preserve"><value>Melde dich erneut an, bevor du das Limit änderst.</value></data>
+  <data name="SettingsProblem.AiSettingsChanged" xml:space="preserve"><value>Die Einstellungen wurden geändert. Prüfe die aktuelle Konfiguration und bestätige erneut.</value></data>
+  <data name="SettingsProblem.AiWouldEnableRemoteOcr" xml:space="preserve"><value>Diese Änderung würde auch die externe Texterkennung aktivieren. Prüfe zuerst die OCR-Konfiguration der Installation. Es wurde nichts gespeichert.</value></data>
+  <data name="PrivacyAi.Title" xml:space="preserve"><value>Datenschutz &amp; KI</value></data>
+  <data name="PrivacyAi.Overview" xml:space="preserve"><value>Übersicht</value></data>
+  <data name="PrivacyAi.Recognition" xml:space="preserve"><value>Texterkennung</value></data>
+  <data name="PrivacyAi.Setup" xml:space="preserve"><value>Geführte Einrichtung</value></data>
+  <data name="PrivacyAi.Choose" xml:space="preserve"><value>Wähle, wie dieses Archiv KI verwendet</value></data>
+  <data name="PrivacyAi.Planned" xml:space="preserve"><value>Geplant, noch nicht auswählbar.</value></data>
+  <data name="PrivacyAi.Continue" xml:space="preserve"><value>Weiter</value></data>
+  <data name="PrivacyAi.Understand" xml:space="preserve"><value>Verstehen, welche Daten übertragen werden</value></data>
+  <data name="PrivacyAi.Review" xml:space="preserve"><value>Änderung prüfen</value></data>
+  <data name="PrivacyAi.Apply" xml:space="preserve"><value>Bestätigen und für dieses Archiv übernehmen</value></data>
+  <data name="PrivacyAi.Transition" xml:space="preserve"><value>Bereits gespeicherte Texte, Metadaten und Vektoren bleiben erhalten. Laufende Aufträge können die neuen Einstellungen zwischen Arbeitsschritten übernehmen. Bereits gesendete Anfragen lassen sich nicht zurückrufen. Diese Änderung kann externe OCR nicht nebenbei aktivieren.</value></data>
+  <data name="PrivacyAi.VectorReuse" xml:space="preserve"><value>Das Einbettungsmodell ist {0} ({1} Dimensionen). Die Suche kann passende Vektoren für die aktuelle Dokumentversion weiterverwenden. Die Indexierung kann fehlende oder veraltete Einträge neu erstellen und dafür freigegebene Archivtexte schon vor der ersten Suche übertragen.</value></data>
+  <data name="PrivacyAi.VectorsInactive" xml:space="preserve"><value>Solange Einbettungen deaktiviert sind, verwendet die semantische Suche keine gespeicherten Vektoren. Die Indexierung erneuert sie nicht. Die klassische Suche funktioniert weiterhin.</value></data>
+  <data name="PrivacyAi.BudgetUnchanged" xml:space="preserve"><value>Das Tageslimit bleibt unverändert. Es gilt für kostenpflichtige Anfragen, auch bei der Indexierung und bei erlaubter externer Texterkennung.</value></data>
+  <data name="PrivacyAi.BudgetReached" xml:space="preserve"><value>Heute ist kein geschätztes Budget mehr für kostenpflichtige Anfragen verfügbar.</value></data>
+  <data name="PrivacyAi.Estimate" xml:space="preserve"><value>Die Kosten sind Schätzungen, keine Rechnung. Das Limit gilt für budgetierte Anfragen, nicht für den Betrieb eines eigenen Servers.</value></data>
+  <data name="PrivacyAi.DataFlows" xml:space="preserve"><value>Wohin Daten übertragen werden</value></data>
+  <data name="PrivacyAi.FlowOcr" xml:space="preserve"><value>Bei lokaler Erkennung bleibt das Dokument in Kenny. Wenn externe OCR erlaubt ist, erhält der konfigurierte Endpunkt ein aufbereitetes PDF direkt in der Anfrage, nicht über Mistral Files.</value></data>
+  <data name="PrivacyAi.FlowChat" xml:space="preserve"><value>Für Vorschläge können erkannte Texte, Metadaten, passende Archivregeln und Beispiele an den konfigurierten Chatbetreiber gehen. Schlagworttests können Textproben übertragen.</value></data>
+  <data name="PrivacyAi.FlowEmbeddings" xml:space="preserve"><value>Ist die Indexierung aktiv, kann sie Titel, Zusammenfassungen und Seitentexte schon vor der ersten Suche an den Einbettungsendpunkt senden. Die semantische Suche kann auch Suchanfragen dorthin senden.</value></data>
+  <data name="PrivacyAi.FlowAsk" xml:space="preserve"><value>Frag Kenny kann deine Frage, relevante Gesprächsinhalte und Text aus passenden Seiten oder Abschnitten an den konfigurierten Chatbetreiber senden. Dazu kommen Dokumenttitel und -daten, Dokument- und Seiten-IDs sowie Seitenzahlen.</value></data>
+  <data name="PrivacyAi.PrivacyEvidence" xml:space="preserve"><value>Angaben zur Aufbewahrung und zur Nutzung für Training sind getrennt zu betrachten. Kenny kann Einstellungen für Konto, Region oder Modell nicht prüfen. Auch ein selbst betriebener Endpunkt kann Anfragen weiterleiten.</value></data>
+  <data name="PrivacyAi.Costs" xml:space="preserve"><value>Tempo und Qualität hängen von Modell und Hardware ab. Ein eigener Server muss laufen und gewartet werden. Tatsächliche Anbieterpreise und Betriebskosten sind hier nicht bekannt.</value></data>
+  <data name="PrivacyAi.IndexOn" xml:space="preserve"><value>Die semantische Indexierung ist aktiv.</value></data>
+  <data name="PrivacyAi.IndexOff" xml:space="preserve"><value>Die semantische Indexierung ist deaktiviert.</value></data>
+  <data name="PrivacyAi.ProbeScope" xml:space="preserve"><value>Letzter Chattest in diesem Tab. Er prüft weder OCR noch Einbettungen oder Datenschutzrichtlinien.</value></data>
+  <data name="PrivacyAi.StaleTest" xml:space="preserve"><value>Die Einstellungen wurden seit dem letzten Test geändert. Dieses Ergebnis gilt nicht mehr.</value></data>
+  <data name="PrivacyAi.Configured" xml:space="preserve"><value>Konfigurierte Texterkennung: {0}</value></data>
+  <data name="PrivacyAi.RemoteOcr" xml:space="preserve"><value>Der konfigurierte OCR-Endpunkt kann geeignete PDFs erhalten. Die Richtlinie der Installation und die Anfragelimits gelten weiterhin.</value></data>
+  <data name="PrivacyAi.CompareOcr" xml:space="preserve"><value>Im Vergleichsmodus läuft die lokale Erkennung. Geeignete PDFs können zusätzlich an den konfigurierten Endpunkt gehen. Beide Ergebnisse bleiben zum Vergleich erhalten.</value></data>
+  <data name="PrivacyAi.Enrichment" xml:space="preserve"><value>Vorschläge für Angaben und Schlagwörter</value></data>
+  <data name="PrivacyAi.Embeddings" xml:space="preserve"><value>Semantische Indexierung und Suche</value></data>
+  <data name="PrivacyAi.Ask" xml:space="preserve"><value>Frag Kenny</value></data>
+  <data name="PrivacyAi.Inactive" xml:space="preserve"><value>In diesem Modus inaktiv. Dafür werden keine Anfragen gesendet.</value></data>
+  <data name="PrivacyAi.Destination" xml:space="preserve"><value>Erster Empfänger: {0}.</value></data>
+  <data name="AiOperator.Mistral" xml:space="preserve"><value>Mistral</value></data>
+  <data name="AiOperator.SelfHosted" xml:space="preserve"><value>Betreiber deines eigenen Servers</value></data>
+  <data name="AiOperator.Unverified" xml:space="preserve"><value>in der Installation konfigurierter Betreiber (nicht bestätigt)</value></data>
+  <data name="PrivacyAi.LocalOcr" xml:space="preserve"><value>Die Texterkennung läuft lokal.</value></data>
+  <data name="PrivacyAi.BlockedOcr" xml:space="preserve"><value>„Keine KI“ blockiert die konfigurierte externe OCR. Kenny nutzt stattdessen lokale Texterkennung.</value></data>
+  <data name="PrivacyAi.RetentionConfirmed" xml:space="preserve"><value>Die Installation markiert die Aufbewahrung als bestätigt. Kenny hat das nicht unabhängig geprüft.</value></data>
+  <data name="PrivacyAi.RetentionUnconfirmed" xml:space="preserve"><value>Die Installation markiert die Aufbewahrung nicht als bestätigt.</value></data>
+  <data name="PrivacyAi.TestOnly" xml:space="preserve"><value>Nur Testdokumente verwenden.</value></data>
+  <data name="PrivacyAi.LocalWork" xml:space="preserve"><value>Klassische Suche, lokale Texterkennung und manuelle Ablage bleiben ohne KI verfügbar. Das Öffnen dieser Seiten und das Erstellen eines Entwurfs kontaktieren keinen Anbieter.</value></data>
+  <data name="PrivacyAi.Unknown" xml:space="preserve"><value>Unbekannter Anbieter</value></data>
   <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Wähle Mistral, Lokales Modell oder Keine KI.</value></data>
   <data name="SettingsProblem.AiKeyEndpoint" xml:space="preserve"><value>Um Mistral hier zu aktivieren, muss Kenny für einen offiziellen Mistral-HTTPS-Endpunkt konfiguriert sein.</value></data>
   <data name="SettingsProblem.AiKeyInvalid" xml:space="preserve"><value>Gib einen Schlüssel mit höchstens 512 Zeichen ohne Leerzeichen oder Zeilenumbrüche ein.</value></data>

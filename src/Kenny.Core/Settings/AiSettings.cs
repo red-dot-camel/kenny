@@ -31,7 +31,31 @@ public sealed partial class AiSettings(
 
     /// <summary>Changes the mode and optionally replaces the key. A null mode restores deployment configuration.</summary>
     public async Task<SettingsSaveResult> SaveAsync(SignedInUser? caller, string? provider, string? key, LocalAiOptions? local,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        await SaveCoreAsync(caller, provider, key, local, expected: null, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Applies an explicit review of the current runtime configuration; never implicitly activates remote OCR.</summary>
+    public Task<SettingsSaveResult> ConfirmAsync(SignedInUser? caller, string? provider, string? key, LocalAiOptions? local,
+        KennyOptions expected, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        return SaveCoreAsync(caller, provider, key, local, expected, cancellationToken);
+    }
+
+    /// <summary>Describes the proposed mode without credentials or network activity.</summary>
+    public AiCapabilities Preview(KennyOptions expected, string? provider, LocalAiOptions? local) =>
+        AiCapabilities.From(Candidate(expected, provider, local));
+
+    KennyOptions Candidate(KennyOptions effective, string? provider, LocalAiOptions? local)
+    {
+        var candidate = SettingsEditor.Clone(effective);
+        candidate.Ai.Provider = provider ?? overlay.AiProviderDefault;
+        candidate.Ai.Local = local ?? overlay.LocalAiDefault;
+        return candidate;
+    }
+
+    async Task<SettingsSaveResult> SaveCoreAsync(SignedInUser? caller, string? provider, string? key, LocalAiOptions? local,
+        KennyOptions? expected, CancellationToken cancellationToken)
     {
         await _write.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -41,9 +65,12 @@ public sealed partial class AiSettings(
             if (provider is not (null or AiProvider.None or AiProvider.Mistral or AiProvider.Local))
                 return new([SettingsProblem.AiProvider]);
 
-            var candidate = SettingsEditor.Clone(options.CurrentValue);
-            candidate.Ai.Provider = provider ?? overlay.AiProviderDefault;
-            candidate.Ai.Local = overlay.LocalAiDefault;
+            var effective = options.CurrentValue;
+            if (expected is not null && !ReferenceEquals(effective, expected))
+                return new([SettingsProblem.AiSettingsChanged]);
+            var candidate = Candidate(effective, provider, null);
+            if (CheckConfirmation(expected, candidate) is { } problemBeforeWrite)
+                return new([problemBeforeWrite]);
             var current = store.Ai;
             var savedLocal = current?.Local;
             if (provider == AiProvider.Local)
@@ -92,14 +119,27 @@ public sealed partial class AiSettings(
                     return new([SettingsProblem.AiKeyRequired]);
             }
 
-            await store.SaveAiAsync(new(provider, current?.ProtectedKey, current?.KeyHost, savedLocal), admin.Username, cancellationToken)
+            var problem = await store.SaveAiAsync(new(provider, current?.ProtectedKey, current?.KeyHost, savedLocal), admin.Username,
+                () => CheckConfirmation(expected, candidate), cancellationToken)
                 .ConfigureAwait(false);
-            return SettingsSaveResult.Ok;
+            return problem is { } rejected ? new([rejected]) : SettingsSaveResult.Ok;
         }
         finally
         {
             _write.Release();
         }
+
+    }
+
+    SettingsProblem? CheckConfirmation(KennyOptions? expected, KennyOptions candidate)
+    {
+        if (expected is null)
+            return null;
+        var current = options.CurrentValue;
+        if (!ReferenceEquals(current, expected))
+            return SettingsProblem.AiSettingsChanged;
+        return !AiCapabilities.UsesRemoteRecognition(current) && AiCapabilities.UsesRemoteRecognition(candidate)
+            ? SettingsProblem.AiWouldEnableRemoteOcr : null;
     }
 
     internal string? ReadKey(Uri? destination, out bool hasSavedKey)
@@ -125,7 +165,7 @@ public sealed partial class AiSettings(
         }
     }
 
-    static string? OfficialMistralHost(Uri? destination) =>
+    internal static string? OfficialMistralHost(Uri? destination) =>
         destination is
         {
             IsAbsoluteUri: true,

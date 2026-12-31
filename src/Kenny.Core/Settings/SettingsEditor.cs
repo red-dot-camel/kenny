@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Kenny.Core.Access;
 using Kenny.Core.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -14,6 +15,7 @@ public sealed partial class SettingsEditor(
     ArchiveContextStore archiveContext,
     SettingsOverlay overlay,
     IOptionsMonitor<KennyOptions> options,
+    AccountService accounts,
     ILogger<SettingsEditor> logger)
 {
     /// <summary>The general values in effect.</summary>
@@ -34,8 +36,7 @@ public sealed partial class SettingsEditor(
         archiveContext.SaveAsync(json, username, cancellationToken);
 
     /// <summary>
-    /// Saves the general settings. Every value must be set (the page always sends all of them); values that equal the
-    /// defaults are stored as unset. <paramref name="username"/> is recorded as the one who changed them.
+    /// Saves general settings. An omitted daily limit preserves the existing override; values equal to defaults are unset.
     /// </summary>
     public async Task<SettingsSaveResult> SaveGeneralAsync(GeneralSettings settings, string username, CancellationToken cancellationToken)
     {
@@ -55,7 +56,23 @@ public sealed partial class SettingsEditor(
             return new([SettingsProblem.InvalidConfiguration]);
         }
 
-        await store.SaveGeneralAsync(settings.WithoutDefaults(defaults), username, cancellationToken).ConfigureAwait(false);
+        var overrides = settings.WithoutDefaults(defaults);
+        await store.UpdateGeneralAsync(current => settings.DailyLimitUsd is null
+            ? overrides with { DailyLimitUsd = current.DailyLimitUsd }
+            : overrides, username, cancellationToken).ConfigureAwait(false);
+        return SettingsSaveResult.Ok;
+    }
+
+    /// <summary>Changes only the archive's daily spending cap for a current signed-in account.</summary>
+    public async Task<SettingsSaveResult> SaveDailyLimitAsync(SignedInUser? caller, decimal? limit, CancellationToken cancellationToken)
+    {
+        if (caller is null || await accounts.CurrentAsync(caller.Id, caller.SecurityStamp, cancellationToken).ConfigureAwait(false) is not { } account)
+            return new([SettingsProblem.SignInRequired]);
+        if (limit is not (>= 0 and <= KennyOptionsValidator.MaxDailyLimitUsd))
+            return new([SettingsProblem.DailyLimit]);
+
+        var saved = limit == overlay.Defaults.DailyLimitUsd ? null : limit;
+        await store.UpdateGeneralAsync(current => current with { DailyLimitUsd = saved }, account.Username, cancellationToken).ConfigureAwait(false);
         return SettingsSaveResult.Ok;
     }
 
@@ -66,7 +83,7 @@ public sealed partial class SettingsEditor(
             problems.Add(SettingsProblem.DateFormat);
         if (settings.TimeFormat is not { } timeOfDay || !KennyOptionsValidator.IsTimeFormat(timeOfDay))
             problems.Add(SettingsProblem.TimeFormat);
-        if (settings.DailyLimitUsd is not (>= 0 and <= KennyOptionsValidator.MaxDailyLimitUsd))
+        if (settings.DailyLimitUsd is < 0 or > KennyOptionsValidator.MaxDailyLimitUsd)
             problems.Add(SettingsProblem.DailyLimit);
         if (settings.RetentionDays is not (>= 1 and <= 365))
             problems.Add(SettingsProblem.RetentionDays);

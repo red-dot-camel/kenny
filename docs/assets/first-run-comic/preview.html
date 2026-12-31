@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kenny · First-run comic preview</title>
+<style>
+:root{color-scheme:light dark;--paper:#faf5eb;--ink:#17272d;--teal:#206d6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:16px}
+main{max-width: min(1320px,calc((100svh - 135px) * 1.777));margin:auto}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:clamp(18px,2.4vw,25px);margin:0 auto 0 0}
+label{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
+select{font:inherit;color:var(--ink);background:white;border:1px solid #c7d0cd;border-radius:7px;padding:7px}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;align-items:start}
+.panel{position:relative;overflow:hidden;background-repeat:no-repeat;container-type:inline-size}
+.speech{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.04;font-family:"Comic Sans MS","Trebuchet MS",system-ui,sans-serif;font-weight:800;letter-spacing:-.03em;color:#17130f;overflow-wrap:normal;hyphens:auto}
+.speech span{display:block;max-width:100%}
+.footer{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:12px;flex-wrap:wrap}
+.cta{border:0;border-radius:8px;background:var(--teal);color:white;padding:11px 22px;font:inherit;font-weight:700;cursor:pointer}
+.preview-note{color:#4d6265;font-size:12px}
+.cta:focus-visible,select:focus-visible{outline:2px solid #cf785a;outline-offset:3px}
+@media(max-width:850px){main{max-width:100%}.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){body{padding:9px}.strip{grid-template-columns:1fr}header{gap:9px}h1{width:100%}}
+@media(prefers-color-scheme:dark){:root{--paper:#152126;--ink:#e7e9e3;--teal:#287d79}select{background:#26363b;color:var(--ink)}.preview-note{color:#b4c6c5}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1 id="heading">Kenny und der Papierberg</h1>
+<label>Sprache / Language<select id="locale"><option value="de">Deutsch</option><option value="en">English</option></select></label>
+<label>Ansicht / View<select id="mode"><option value="baked">Original lettering</option><option value="dynamic">HTML lettering</option><option value="blank">Blank master</option></select></label>
+</header>
+<div id="comic" class="strip" aria-label="Comic strip"></div>
+<div class="footer"><button class="cta" id="cta" type="button">Kenny einrichten →</button><span class="preview-note" id="status" role="status">Offline asset preview</span></div>
+</main>
+<script src="preview-data.js"></script>
+<script>
+(() => {
+  const locale=document.getElementById('locale'),mode=document.getElementById('mode'),comic=document.getElementById('comic'),status=document.getElementById('status');
+  const {imageWidth:W,imageHeight:H,panels}=KENNY_COMIC.layout;
+  let observers=[];
+  function render(){
+    observers.forEach(o=>o.disconnect());observers=[];
+    const strings=KENNY_COMIC[locale.value],kind=mode.value==='baked'?locale.value:'blank';
+    document.documentElement.lang=locale.value;document.getElementById('heading').textContent=strings.title;document.getElementById('cta').textContent=strings.continueLabel+' →';
+    comic.replaceChildren();
+    panels.forEach((spec,i)=>{
+      const p=spec.panel, b=spec.speech, t=strings.panels[i];
+      const node=document.createElement('section');node.className='panel';node.setAttribute('role','img');node.setAttribute('aria-label',mode.value==='blank'?t.scene:t.scene+' '+t.speech);
+      node.style.aspectRatio=p.width+'/'+p.height;
+      node.style.backgroundImage='url("artwork/web/kenny-first-run-'+kind+'.webp")';
+      node.style.backgroundSize=(W/p.width*100)+'% '+(H/p.height*100)+'%';
+      node.style.backgroundPosition=(p.x/(W-p.width)*100)+'% '+(p.y/(H-p.height)*100)+'%';
+      comic.appendChild(node);
+      if(mode.value==='dynamic'){
+        const bubble=document.createElement('div'),text=document.createElement('span');bubble.className='speech';bubble.setAttribute('aria-hidden','true');
+        text.textContent=t.speech;bubble.appendChild(text);
+        Object.assign(bubble.style,{left:(b.x-p.x)/p.width*100+'%',top:(b.y-p.y)/p.height*100+'%',width:b.width/p.width*100+'%',height:b.height/p.height*100+'%'});
+        node.appendChild(bubble);
+        const fit=()=>{let px=node.clientWidth*spec.fontSize/p.width;bubble.style.fontSize=px+'px';for(let j=0;j<20&&text.scrollHeight>bubble.clientHeight&&px>10;j++){px*=0.95;bubble.style.fontSize=px+'px';}};
+        fit();if(window.ResizeObserver){const obs=new ResizeObserver(fit);obs.observe(node);observers.push(obs);}
+      }
+    });
+    status.textContent=locale.value==='de'?'Offline-Asset-Vorschau · keine Einstellungen werden geändert':'Offline asset preview · no settings are changed';
+  }
+  locale.addEventListener('change',render);mode.addEventListener('change',render);
+  document.getElementById('cta').addEventListener('click',()=>{status.textContent=locale.value==='de'?'Vorschau: Hier öffnet sich die KI- und Datenschutz-Einrichtung.':'Preview: this opens AI and privacy setup.';});
+  render();
+})();
+</script>
+</body>
+</html>

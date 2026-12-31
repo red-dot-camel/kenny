@@ -75,7 +75,10 @@ chmod 700 $K/data $K/context $K/secrets $K/postgres && chmod 400 $K/secrets/*
 **2. Get the Compose files** from the [`deploy/`](deploy/) folder, copy `deploy/.env.example` to `.env`
 and set at least `KENNY_IMAGE` (a [published release](docs/operations/releases.md), pinned by digest),
 `KENNY_DIR`, `KENNY_ALLOWED_HOSTS` (your Kenny host name), `TZ` and, if you have one, `KENNY_SCANNER_URL`.
-Optional: add [`compose.intake.yml`](deploy/compose.intake.yml) for the watched folder.
+For a **new archive**, set `COMPOSE_FILE=docker-compose.yml:compose.fresh.yml` in that instance's `.env`.
+The [fresh-install overlay](deploy/compose.fresh.yml) defaults to **No AI**, and the mounted Mistral key file can
+remain empty. Keep the same `.env` for later starts and upgrades. To add the watched folder, append
+`:compose.intake.yml` to the file list. Do not add the fresh overlay to an existing installation or restore destination.
 
 **3. Start and create the first account:**
 
@@ -94,9 +97,9 @@ docker exec -it kenny /app/kenny accounts add yourname --admin --language en
 **Get a Mistral API key (optional).** Mistral reads your pages and proposes titles, correspondents and tags.
 Create an account at [console.mistral.ai](https://console.mistral.ai), add billing (usage is paid per request, so set a
 modest budget there too), open *API keys* and create a key. Over your trusted HTTPS connection, sign in
-to Kenny as an administrator and use *Settings → AI settings → Mistral* to save or replace the key.
+to Kenny as an administrator and use *Privacy & AI Center → Guided setup → Mistral* to save or replace the key.
 Existing [deployment key files](docs/operations/nas.md#storage-and-secrets) still work. Kenny has its own daily cost cap
-(default 2 USD, adjustable in Settings). To work without a key, select **No AI** for local OCR and
+(default 2 USD, adjustable under *Privacy & AI Center → AI usage & limits*). Keep **No AI** for local OCR and
 manual review. Document text and, if remote OCR is enabled, page images go to Mistral, so
 request **Zero Data Retention (ZDR)**: Mistral then does not store your requests and replies after processing. ZDR is not a switch in Kenny
 or a checkbox at sign-up. It is an agreement on your Mistral organisation, which you request from Mistral (see their
@@ -147,7 +150,7 @@ A real development-export rehearsal and an owner-run NAS restore are still neede
 ## AI providers, local models and no-AI mode
 
 AI is optional. Administrators can choose **Mistral**, **Local model**, or **No AI** and set a Mistral API key under
-[*Settings → AI settings*](docs/design.md#settings). Until a mode is saved there, chat tasks
+[*Privacy & AI Center*](docs/design.md#settings). Until a mode is saved there, chat tasks
 (metadata proposals, tagging, *Ask Kenny*) use `Kenny:Ai:Provider` (environment variable
 `Kenny__Ai__Provider`, [configuration](docs/design.md#configuration)):
 
