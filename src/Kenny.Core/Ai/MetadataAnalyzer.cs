@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Kenny.Core.Configuration;
+using Kenny.Core.Jobs;
 using Kenny.Core.Maintenance;
 using Kenny.Core.Ocr;
 using Kenny.Core.Rules;
@@ -23,6 +24,7 @@ public sealed partial class MetadataAnalyzer(
     MistralTimings timings,
     Random random,
     TimeProvider time,
+    JobAiProgressStore progress,
     ILogger<MetadataAnalyzer> logger)
 {
     public const int TokenLimit = 32_768;
@@ -69,6 +71,7 @@ public sealed partial class MetadataAnalyzer(
         var task = await tasks.StartAsync(
             new AiTaskDefinition(TaskName, source, MetadataPrompt.Version, CheckVersion),
             cancellationToken).ConfigureAwait(false);
+        Report(source.JobId, JobAiProgress.StageKind.Preparing);
         if (string.IsNullOrWhiteSpace(ocrText))
         {
             await CompleteAsync(task, AiTaskState.Skipped, AnalysisProblem.NoText, [], cancellationToken).ConfigureAwait(false);
@@ -94,6 +97,7 @@ public sealed partial class MetadataAnalyzer(
             var tags = await tagStore.CatalogAsync(cancellationToken).ConfigureAwait(false);
             for (var attempt = 1; attempt <= Attempts; attempt++)
             {
+                Report(source.JobId, JobAiProgress.StageKind.Requesting, attempt, Attempts);
                 var system = MetadataPrompt.System(context, tags, ocrText, formatError, support);
                 var reply = await tasks.SendAsync(
                     task,
@@ -124,6 +128,7 @@ public sealed partial class MetadataAnalyzer(
                 requests++;
                 usage = usage.Add(answer.Usage);
                 cost += reply.CostUsd;
+                Report(source.JobId, JobAiProgress.StageKind.Validating, attempt, Attempts);
 
                 if (answer.FinishReason == "length")
                 {
@@ -134,6 +139,12 @@ public sealed partial class MetadataAnalyzer(
                         return new AnalysisResult(null, AnalysisProblem.TokenLimit, usage, cost, requests);
                     }
                     limit = LargerTokenLimit;
+                    Report(
+                        source.JobId,
+                        JobAiProgress.StageKind.Retrying,
+                        attempt,
+                        Attempts,
+                        JobAiProgress.RetryReasonKind.TokenLimit);
                     attempt--;
                     continue;
                 }
@@ -182,7 +193,17 @@ public sealed partial class MetadataAnalyzer(
                 }
 
                 if (attempt < Attempts)
-                    await Task.Delay(timings.ChatRetryStep * attempt + TimeSpan.FromSeconds(random.NextDouble()), time, cancellationToken).ConfigureAwait(false);
+                {
+                    var delay = timings.ChatRetryStep * attempt + TimeSpan.FromSeconds(random.NextDouble());
+                    Report(
+                        source.JobId,
+                        JobAiProgress.StageKind.Retrying,
+                        attempt + 1,
+                        Attempts,
+                        RetryReason(problem),
+                        retryDelay: delay);
+                    await Task.Delay(delay, time, cancellationToken).ConfigureAwait(false);
+                }
             }
             await CompleteAsync(task, AiTaskState.Failed, problem, [], cancellationToken).ConfigureAwait(false);
             LogFailed(logId, problem, requests);
@@ -239,6 +260,32 @@ public sealed partial class MetadataAnalyzer(
             ? new ChatAnswer(null, usage, finish, ChatFailure.NoText, 0)
             : new ChatAnswer(response.Text, usage, finish, null, 0);
     }
+
+    void Report(
+        string? jobId,
+        JobAiProgress.StageKind stage,
+        int? attempt = null,
+        int? maximumAttempts = null,
+        JobAiProgress.RetryReasonKind? retryReason = null,
+        TimeSpan? retryDelay = null)
+    {
+        if (jobId is null)
+            return;
+        progress.Report(jobId, new JobAiProgress(
+            JobAiProgress.TaskKind.Metadata,
+            stage,
+            attempt,
+            maximumAttempts,
+            retryReason,
+            RetryDelay: retryDelay));
+    }
+
+    static JobAiProgress.RetryReasonKind RetryReason(AnalysisProblem problem) => problem switch
+    {
+        AnalysisProblem.RateLimited => JobAiProgress.RetryReasonKind.RateLimited,
+        AnalysisProblem.InvalidReply => JobAiProgress.RetryReasonKind.InvalidReply,
+        _ => JobAiProgress.RetryReasonKind.TemporaryProviderFailure,
+    };
 
     static List<AiTaskCheck> Provenance(ReviewResult review, CorrectionProposalSupport support)
     {

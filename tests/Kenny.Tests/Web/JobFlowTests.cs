@@ -187,6 +187,7 @@ public sealed partial class JobFlowTests
         context.Services.AddSingleton(app.Services.GetRequiredService<JobRunner>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobFolders>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobAiProgressStore>());
         context.Services.AddSingleton(app.Services.GetRequiredService<DocumentReader>());
         context.Services.AddSingleton(app.Services.GetRequiredService<ReviewDrafts>());
         context.Services.AddSingleton(app.Services.GetRequiredService<ReviewNavigator>());
@@ -454,6 +455,32 @@ public sealed partial class JobFlowTests
         Assert.StartsWith($"img/{drawing}.", source, StringComparison.Ordinal);
         using var image = await client.GetAsync(new Uri("/" + source, UriKind.Relative), Ct);
         Assert.Equal("image/webp", image.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Processing_job_shows_detailed_ai_retry_progress()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        using var client = app.CreateClient();
+        var id = await SeedJobAsync(app, JobState.Processing);
+        await app.Services.GetRequiredService<JobStore>().UpdateAsync(
+            id,
+            job => job.Step = ProcessingStep.Analysing,
+            Ct);
+        app.Services.GetRequiredService<JobAiProgressStore>().Report(id, new JobAiProgress(
+            JobAiProgress.TaskKind.Metadata,
+            JobAiProgress.StageKind.Retrying,
+            2,
+            3,
+            JobAiProgress.RetryReasonKind.RateLimited,
+            RetryDelay: TimeSpan.FromSeconds(2)));
+
+        var html = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
+        var progress = (await new HtmlParser().ParseDocumentAsync(html, Ct)).QuerySelector("[data-ai-progress]");
+
+        Assert.NotNull(progress);
+        Assert.Contains("The AI service is limiting requests.", progress.TextContent, StringComparison.Ordinal);
+        Assert.Contains("attempt 2 of 3 in 2 seconds", progress.TextContent, StringComparison.Ordinal);
     }
 
     static async Task<string> SeedJobAsync(KennyWebFactory app, JobState state, ReviewDraft? draft = null)

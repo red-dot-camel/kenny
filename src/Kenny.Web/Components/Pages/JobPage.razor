@@ -6,6 +6,7 @@
 @inject JobProcessor Processor
 @inject JobFolders Folders
 @inject JobEvents Events
+@inject JobAiProgressStore AiProgress
 @inject DocumentReader Documents
 @inject ReviewDrafts Drafts
 @inject ReviewNavigator Queue
@@ -160,7 +161,7 @@ else
                         <span class="spinner ml-1 text-lagoon-500" aria-hidden="true"></span>
                     }
                 </p>
-                <p class="muted text-sm">@Text[_job.Step is null or ProcessingStep.Waiting ? "Job.WaitingHint" : "Job.ProcessingHint"]</p>
+                <p class="muted text-sm" data-ai-progress>@(ProgressText(AiProgress.Get(Id)) ?? Text[_job.Step is null or ProcessingStep.Waiting ? "Job.WaitingHint" : "Job.ProcessingHint"])</p>
             </div>
             <button class="btn btn-danger ml-auto min-h-11" disabled="@_confirmCancel" @onclick="() => _confirmCancel = true">@Text["Job.DiscardJobButton"]</button>
         </div>
@@ -255,7 +256,7 @@ else
                         <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-500" data-tag-status aria-live="polite">
                             @if (Runner.IsTagging(Id))
                             {
-                                <span class="spinner"></span> @Text["Job.TagsRunning"]
+                                <span class="spinner"></span> @(ProgressText(AiProgress.Get(Id)) ?? Text["Job.TagsRunning"])
                             }
                             else
                             {
@@ -479,6 +480,46 @@ else
     bool ScanControlsDisabled => _captureCommand || _confirmCancel || _job?.Scanning == true;
 
     bool AiEnabled => AiProvider.Enabled(Options.CurrentValue.Ai.Provider);
+
+    string? ProgressText(JobAiProgress? progress)
+    {
+        if (progress is null)
+            return null;
+        if (progress.Stage == JobAiProgress.StageKind.Retrying)
+        {
+            var reason = Text[progress.RetryReason switch
+            {
+                JobAiProgress.RetryReasonKind.RateLimited => "Job.Progress.RetryReason.RateLimited",
+                JobAiProgress.RetryReasonKind.InvalidReply => "Job.Progress.RetryReason.InvalidReply",
+                JobAiProgress.RetryReasonKind.TokenLimit => "Job.Progress.RetryReason.TokenLimit",
+                _ => "Job.Progress.RetryReason.TemporaryProviderFailure",
+            }];
+            var attempt = progress.Attempt ?? 1;
+            var maximumAttempts = progress.MaximumAttempts ?? 3;
+            return progress.RetryDelay is { TotalSeconds: > 0 } delay
+                ? Text.Format("Job.Progress.RetryingDelayed", reason, attempt, maximumAttempts,
+                    Math.Ceiling(delay.TotalSeconds))
+                : Text.Format("Job.Progress.RetryingNow", reason, attempt, maximumAttempts);
+        }
+        var key = progress.Task switch
+        {
+            JobAiProgress.TaskKind.Metadata when progress.Stage == JobAiProgress.StageKind.Preparing =>
+                "Job.Progress.Metadata.Preparing",
+            JobAiProgress.TaskKind.Metadata when progress.Stage == JobAiProgress.StageKind.Requesting =>
+                "Job.Progress.Metadata.Requesting",
+            JobAiProgress.TaskKind.Metadata => "Job.Progress.Metadata.Validating",
+            JobAiProgress.TaskKind.Tags when progress.Stage == JobAiProgress.StageKind.Preparing =>
+                "Job.Progress.Tags.Preparing",
+            JobAiProgress.TaskKind.Tags when progress.Stage == JobAiProgress.StageKind.Requesting =>
+                "Job.Progress.Tags.Requesting",
+            _ => "Job.Progress.Tags.Validating",
+        };
+        var displayedAttempt = progress.Attempt ?? 1;
+        var displayedMaximumAttempts = progress.MaximumAttempts ?? 3;
+        return progress.ItemCount is { } count
+            ? Text.Format(key, count, displayedAttempt, displayedMaximumAttempts)
+            : Text.Format(key, displayedAttempt, displayedMaximumAttempts);
+    }
 
     string Source(CapturedPage page) => $"/jobs/{Id}/pages/{page.Number}?v={page.Version}";
 

@@ -182,6 +182,7 @@ public static class KennyServices
         services.AddSingleton<DatabaseStartup>();
         services.AddSingleton<DatabaseLeaseAccessor>();
         services.AddSingleton<JobEvents>();
+        services.AddSingleton<JobAiProgressStore>();
         services.AddSingleton<JobStore>();
         services.AddSingleton<DocumentReader>();
         services.AddSingleton<DocumentEditor>();

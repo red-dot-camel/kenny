@@ -78,7 +78,7 @@
   <data name="ProcessingStep.Enhancing" xml:space="preserve"><value>Seiten werden verbessert…</value></data>
   <data name="ProcessingStep.Tesseract" xml:space="preserve"><value>PDF wird erstellt und mit Tesseract gelesen…</value></data>
   <data name="ProcessingStep.MistralOcr" xml:space="preserve"><value>PDF wird mit Mistral OCR gelesen…</value></data>
-  <data name="ProcessingStep.Analysing" xml:space="preserve"><value>Mistral erstellt den Metadatenvorschlag…</value></data>
+  <data name="ProcessingStep.Analysing" xml:space="preserve"><value>Kennys KI erstellt den Metadatenvorschlag…</value></data>
   <data name="ProcessingProblem.ToolMissing" xml:space="preserve"><value>ocrmypdf ist auf dem Server nicht installiert.</value></data>
   <data name="ProcessingProblem.TesseractFailed" xml:space="preserve"><value>ocrmypdf konnte das PDF nicht erstellen. Das Protokoll enthält den Exitcode.</value></data>
   <data name="ProcessingProblem.UnsupportedPageFormat" xml:space="preserve"><value>Der Scanner hat Seiten in einem Format geliefert, das Kenny noch nicht verarbeiten kann.</value></data>
@@ -673,6 +673,18 @@
   <data name="Job.CancelJob" xml:space="preserve"><value>Auftrag abbrechen</value></data>
   <data name="Job.ProcessingHint" xml:space="preserve"><value>Kenny ist dran. Du kannst diese Seite schließen; der Auftrag läuft weiter.</value></data>
   <data name="Job.WaitingHint" xml:space="preserve"><value>Kenny döst, bis dieser Auftrag an der Reihe ist. Du kannst diese Seite schließen; der Auftrag startet von selbst.</value></data>
+  <data name="Job.Progress.Metadata.Preparing" xml:space="preserve"><value>Archivkontext und Korrekturbeispiele werden vorbereitet…</value></data>
+  <data name="Job.Progress.Metadata.Requesting" xml:space="preserve"><value>Die KI wird nach Titel, Datum, Korrespondent, Typ und Zusammenfassung gefragt (Versuch {0} von {1})…</value></data>
+  <data name="Job.Progress.Metadata.Validating" xml:space="preserve"><value>Die Antwort der KI wird auf ihr vorgeschriebenes Format geprüft…</value></data>
+  <data name="Job.Progress.Tags.Preparing" xml:space="preserve"><value>{0} Tag-Regeln werden vorbereitet…</value></data>
+  <data name="Job.Progress.Tags.Requesting" xml:space="preserve"><value>{0} Tag-Regeln werden geprüft (Versuch {1} von {2})…</value></data>
+  <data name="Job.Progress.Tags.Validating" xml:space="preserve"><value>Die Tag-Antwort wird auf ihr vorgeschriebenes Format geprüft…</value></data>
+  <data name="Job.Progress.RetryReason.RateLimited" xml:space="preserve"><value>Der KI-Dienst begrenzt gerade Anfragen.</value></data>
+  <data name="Job.Progress.RetryReason.TemporaryProviderFailure" xml:space="preserve"><value>Der KI-Dienst konnte vorübergehend nicht antworten.</value></data>
+  <data name="Job.Progress.RetryReason.InvalidReply" xml:space="preserve"><value>Die Antwort der KI hatte nicht das vorgeschriebene Format.</value></data>
+  <data name="Job.Progress.RetryReason.TokenLimit" xml:space="preserve"><value>Die Antwort der KI braucht mehr Platz.</value></data>
+  <data name="Job.Progress.RetryingDelayed" xml:space="preserve"><value>{0} Kenny versucht es in {3} Sekunden als Versuch {1} von {2} erneut.</value></data>
+  <data name="Job.Progress.RetryingNow" xml:space="preserve"><value>{0} Kenny versucht es jetzt als Versuch {1} von {2} erneut.</value></data>
   <data name="Job.DiscardJobButton" xml:space="preserve"><value>Auftrag verwerfen</value></data>
   <data name="Job.ProcessAgain" xml:space="preserve"><value>Erneut verarbeiten</value></data>
   <data name="Job.DecisionNeeded" xml:space="preserve"><value>Entscheidung nötig:</value></data>
