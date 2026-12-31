@@ -1,0 +1,37 @@
+@* The first-run welcome comic. Shows local artwork only; it starts no requests and changes no settings. *@
+<section class="card grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:p-5" aria-labelledby="comic-title">
+    <h2 id="comic-title" class="text-xl md:text-2xl">@Text["Comic.Title"]</h2>
+    @* After the story on small screens; beside the title on wider ones so it stays above the fold. *@
+    <div class="order-last flex flex-wrap items-center gap-3 md:order-none">
+        <button id="ai-welcome-start" type="button" class="btn btn-primary" @onclick="OnStart">
+            <Icon Name="paw-print" Class="size-4 shrink-0" />@Text["Comic.Start"]
+        </button>
+        <a id="ai-welcome-skip" class="btn no-underline hover:no-underline" href="privacy-ai">@Text["Comic.Skip"]</a>
+    </div>
+    <img class="comic-strip hidden md:col-span-2 md:block" src="@Strip" alt="@Text["Comic.Alt"]" width="1672" height="941" decoding="async" />
+    <div class="grid grid-cols-2 gap-2 sm:gap-3 md:hidden" role="img" aria-label="@Text["Comic.Alt"]" style="--comic: url('@Strip')">
+        @for (var panel = 1; panel <= 6; panel++)
+        {
+            <div class="comic-panel comic-panel-@panel"></div>
+        }
+    </div>
+    <details class="text-sm md:col-span-2">
+        <summary class="cursor-pointer font-semibold text-lagoon-600">@Text["Comic.Transcript"]</summary>
+        <ol class="mt-2 max-w-3xl list-decimal space-y-2 pl-5">
+            @foreach (var panel in Panels)
+            {
+                <li><span class="font-semibold">@Text[$"Comic.{panel}.Speech"]</span> <span class="muted">@Text[$"Comic.{panel}.Scene"]</span></li>
+            }
+        </ol>
+    </details>
+</section>
+
+@code {
+    static readonly string[] Panels = ["Paperwork", "Mission", "Question", "Options", "Ownership", "Ready"];
+
+    [Parameter] public EventCallback OnStart { get; set; }
+
+    string Strip => Assets[CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de"
+        ? "img/first-run/kenny-first-run-de.webp"
+        : "img/first-run/kenny-first-run-en.webp"];
+}

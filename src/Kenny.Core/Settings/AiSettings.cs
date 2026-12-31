@@ -20,6 +20,9 @@ public sealed partial class AiSettings(
     readonly IDataProtector _protector = protection.CreateProtector("Kenny.Settings.MistralApiKey.v1");
     readonly SemaphoreSlim _write = new(1, 1);
 
+    /// <summary>Whether an administrator has confirmed an AI choice, including an explicit return to the deployment default.</summary>
+    public bool HasSavedChoice => store.Ai is not null;
+
     /// <summary>Returns the editable configuration only to a currently authorized administrator.</summary>
     public async Task<AiSettingsState?> ReadAsync(SignedInUser? caller, CancellationToken cancellationToken)
     {

@@ -1,0 +1,57 @@
+@* Explains a provider choice before it is saved. Features and the map come from the previewed configuration. *@
+<section class="card p-5 md:p-6" aria-labelledby="provider-detail-title">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="provider-detail-title" class="sr-only">@Text["PrivacyAi.DetailTitle"]</h2>
+        <ProviderMark Provider="@Provider" />
+        <span class="chip chip-neutral"><Icon Name="info" Class="size-3.5 shrink-0" />@Text["PrivacyAi.NothingChanges"]</span>
+    </div>
+
+    <div class="mt-5 grid gap-5 md:grid-cols-2">
+        @Fact("cloud", "PrivacyAi.WhereTitle", "Where")
+        <div>
+            <h3 class="flex items-center gap-2 text-sm"><Icon Name="sparkles" Class="size-4 shrink-0 text-lagoon-600" />@Text["PrivacyAi.FeaturesTitle"]</h3>
+            <ul class="fact-list">
+                @Feature(AiProvider.Enabled(Preview.Provider), "PrivacyAi.Enrichment")
+                @Feature(Preview.EmbeddingsEnabled, "PrivacyAi.Embeddings")
+                @Feature(AiProvider.Enabled(Preview.Provider), "PrivacyAi.Ask")
+                <li><Icon Name="scan-text" Class="mt-0.5 size-4 shrink-0 text-lagoon-600" />
+                    @Text.Format("PrivacyAi.Configured", Text.For(Preview.UsesRemoteOcr ? Preview.ConfiguredOcr : OcrEngine.Tesseract))</li>
+            </ul>
+        </div>
+        @Fact("circle-alert", "PrivacyAi.LimitsTitle", "Limits")
+        @Fact("shield-check", "PrivacyAi.PrivacyTitle", "Privacy")
+        @Fact("coins", "PrivacyAi.CostsTitle", "Costs")
+        @Fact("check-circle", "PrivacyAi.NeedsTitle", "Needs")
+    </div>
+
+    @if (ShowMap)
+    {
+        <h3 class="mt-6 text-sm">@Text["PrivacyAi.DataFlows"]</h3>
+        <div class="mt-2"><DataFlowMap State="Preview" IdPrefix="detail-flow" /></div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required string Provider { get; set; }
+
+    /// <summary>The configuration this choice would produce, from <see cref="AiSettings.Preview"/>.</summary>
+    [Parameter, EditorRequired] public required AiCapabilities Preview { get; set; }
+
+    [Parameter] public bool ShowMap { get; set; } = true;
+
+    RenderFragment Fact(string icon, string title, string part) => __builder =>
+    {
+        <div>
+            <h3 class="flex items-center gap-2 text-sm"><Icon Name="@icon" Class="size-4 shrink-0 text-lagoon-600" />@Text[title]</h3>
+            <p class="mt-2 text-sm text-ink-700">@Text[$"PrivacyAi.{Provider}.{part}"]</p>
+        </div>
+    };
+
+    RenderFragment Feature(bool on, string label) => __builder =>
+    {
+        <li class="@(on ? "" : "text-ink-500")">
+            <Icon Name="@(on ? "check" : "ban")" Class="@(on ? "mt-0.5 size-4 shrink-0 text-lagoon-600" : "mt-0.5 size-4 shrink-0")" />
+            <span>@Text[label]<span class="sr-only">: @Text[on ? "PrivacyAi.On" : "PrivacyAi.Off"]</span></span>
+        </li>
+    };
+}

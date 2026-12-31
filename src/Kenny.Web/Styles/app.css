@@ -84,24 +84,186 @@
 }
 
 @layer components {
-    @media (prefers-color-scheme: dark) {
-        .privacy-ai-surface {
-            color-scheme: dark;
-            --color-white: #21303c;
-            --color-cream-50: #17242e;
-            --color-cream-200: #405261;
-            --color-cream-300: #536978;
-            --color-ink-500: #c3ced7;
-            --color-ink-700: #dde6ed;
-            --color-ink-900: #f0f5f8;
-            --color-lagoon-50: #254342;
-            --color-lagoon-800: #d3f3ee;
-            @apply bg-ink-950 text-ink-900;
-        }
+    /* Privacy & AI Center: friendly header, underline tabs, status tiles, decision cards and the data-flow map. */
+    .privacy-hero {
+        @apply flex items-center gap-6 rounded-3xl border border-cream-200 bg-gradient-to-r from-white via-cream-50 to-lagoon-50
+            p-5 md:p-7;
+    }
 
-        .privacy-ai-surface .btn-primary {
-            color: #fff;
-        }
+    .privacy-hero-compact {
+        @apply py-4 md:py-4;
+    }
+
+    .privacy-kicker {
+        @apply flex items-center gap-1.5 text-sm font-bold text-lagoon-600;
+    }
+
+    .privacy-tabs {
+        @apply mt-4 flex gap-1 overflow-x-auto border-b border-cream-300;
+        scrollbar-width: thin;
+    }
+
+    .privacy-tab {
+        @apply -mb-px flex shrink-0 items-center gap-2 border-b-2 border-transparent px-2 py-2.5 text-sm font-semibold sm:px-3
+            whitespace-nowrap text-ink-500 no-underline hover:border-cream-400 hover:text-ink-900 hover:no-underline;
+    }
+
+    .privacy-tab-active {
+        @apply border-lagoon-600 text-lagoon-700 hover:border-lagoon-600 hover:text-lagoon-700;
+    }
+
+    /* On phones inactive sections show only their icon so every section fits; the label stays for screen readers. */
+    .privacy-tab:not(.privacy-tab-active) .privacy-tab-label {
+        @apply max-sm:sr-only;
+    }
+
+    .status-tile {
+        @apply flex flex-col gap-2 rounded-2xl border border-cream-200 bg-white p-4 shadow-sm shadow-cream-300/40;
+    }
+
+    .status-icon {
+        @apply grid size-10 shrink-0 place-items-center rounded-xl bg-lagoon-50 text-lagoon-600;
+    }
+
+    .status-icon-warn {
+        @apply bg-honey-100 text-honey-800;
+    }
+
+    .status-icon-muted {
+        @apply bg-cream-200 text-ink-500;
+    }
+
+    .chip {
+        @apply inline-flex items-center gap-1 rounded-md bg-lagoon-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap
+            text-lagoon-700;
+    }
+
+    .chip-neutral {
+        @apply border border-cream-300 bg-cream-50 text-ink-500;
+    }
+
+    .chip-warn {
+        @apply bg-honey-100 text-honey-800;
+    }
+
+    .decision-card {
+        @apply relative flex h-full cursor-pointer flex-col gap-2 rounded-2xl border border-cream-200 bg-white p-4 text-left
+            shadow-sm transition hover:border-lagoon-300;
+    }
+
+    .decision-card:has(input:focus-visible) {
+        @apply outline-2 outline-offset-2 outline-lagoon-400;
+    }
+
+    .decision-card-selected {
+        @apply border-2 border-lagoon-600 bg-lagoon-50 p-[calc(--spacing(4)-1px)] hover:border-lagoon-600;
+    }
+
+    .decision-card-disabled {
+        @apply cursor-default border-dashed bg-cream-50 hover:border-cream-200;
+    }
+
+    .provider-logo {
+        @apply h-7 w-auto max-w-28 object-contain;
+    }
+
+    .fact-list {
+        @apply mt-2 space-y-2 text-sm text-ink-700;
+    }
+
+    .fact-list li {
+        @apply flex items-start gap-2;
+    }
+
+    .flow-zone {
+        @apply rounded-xl border border-cream-200 bg-cream-50 p-3;
+    }
+
+    .flow-zone-self {
+        @apply border-lagoon-200 bg-lagoon-50;
+    }
+
+    .flow-zone-external {
+        @apply border-2 border-dashed border-coral-400 bg-coral-100/40;
+    }
+
+    .flow-zone-unverified {
+        @apply border-2 border-dashed border-honey-400 bg-honey-100/60;
+    }
+
+    .flow-stop {
+        @apply flex items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-sm font-semibold text-ink-700 shadow-sm;
+    }
+
+    .meter {
+        @apply h-3 overflow-hidden rounded-full bg-cream-200;
+    }
+
+    .privacy-art {
+        @apply relative shrink-0;
+    }
+
+    /* Fills the speech bubble painted into kenny-privacy.webp; the offsets follow the artwork. */
+    .privacy-art-bubble {
+        @apply absolute flex items-center justify-center text-center font-display text-sm leading-tight font-bold text-ink-900 lg:text-base;
+        left: 26%;
+        top: 4%;
+        width: 68%;
+        height: 34%;
+        padding: 0 6%;
+    }
+
+    .meter-fill {
+        @apply h-full rounded-full bg-lagoon-500 transition-[width];
+    }
+
+    /* Keeps a small but real spend visible. */
+    .meter-fill-used {
+        min-width: 0.5rem;
+    }
+
+    .meter-fill-full {
+        @apply bg-coral-400;
+    }
+
+    .tile-link {
+        @apply mt-auto inline-flex items-center gap-1 self-start pt-1 text-sm font-semibold;
+    }
+
+    .step-bar {
+        @apply h-1 rounded-full bg-cream-300;
+    }
+
+    .step-bar-done {
+        @apply bg-lagoon-600;
+    }
+
+    /* Welcome comic: on narrow screens each panel is a sprite crop of the localized strip (1672 x 941, 3 x 2 panels). */
+    .comic-panel {
+        @apply w-full rounded-xl border border-cream-200 bg-no-repeat;
+        background-image: var(--comic);
+    }
+
+    .comic-panel-1, .comic-panel-2, .comic-panel-3 {
+        aspect-ratio: 557 / 477;
+        background-size: 300.18% 197.27%;
+    }
+
+    .comic-panel-4, .comic-panel-5, .comic-panel-6 {
+        aspect-ratio: 557 / 464;
+        background-size: 300.18% 202.8%;
+    }
+
+    .comic-panel-1 { background-position: 0% 0%; }
+    .comic-panel-2 { background-position: 49.96% 0%; }
+    .comic-panel-3 { background-position: 100% 0%; }
+    .comic-panel-4 { background-position: 0% 100%; }
+    .comic-panel-5 { background-position: 49.96% 100%; }
+    .comic-panel-6 { background-position: 100% 100%; }
+
+    .comic-strip {
+        @apply mx-auto block h-auto w-auto max-w-full rounded-2xl border border-cream-200 shadow-sm;
+        max-height: max(18rem, calc(100dvh - 28rem));
     }
 
     .pdf-drop-active {

@@ -1,0 +1,35 @@
+@* Shared frame for every Privacy & AI Center page: friendly header, section tabs and the page content. *@
+<div class="mx-auto max-w-7xl">
+    <header class="privacy-hero @(Compact ? "privacy-hero-compact" : "")">
+        <div class="min-w-0 flex-1">
+            <p class="privacy-kicker"><Icon Name="shield-check" Class="size-4 shrink-0" />@Text["PrivacyAi.Kicker"]</p>
+            <h1 class="mt-1 @(Compact ? "text-2xl" : "text-3xl")">@Text["PrivacyAi.Title"]</h1>
+            @if (!Compact)
+            {
+                <p class="muted mt-2 max-w-2xl text-base">@Text["PrivacyAi.Lead"]</p>
+                <AuthorizeView Roles="@KennyClaims.AdminRole">
+                    <a id="privacy-ai-start-setup" class="btn btn-small mt-3 no-underline hover:no-underline" href="privacy-ai/setup">
+                        <Icon Name="paw-print" Class="size-4 shrink-0" />@Text["PrivacyAi.StartSetup"]
+                    </a>
+                </AuthorizeView>
+            }
+        </div>
+        @if (!Compact)
+        {
+            <div class="privacy-art hidden sm:block" aria-hidden="true">
+                <img src="@Assets["img/kenny-privacy.webp"]" alt="" width="557" height="464" decoding="async"
+                     class="h-40 w-auto rounded-2xl border border-cream-200 lg:h-48" />
+                <span class="privacy-art-bubble">@Text["PrivacyAi.Bubble"]</span>
+            </div>
+        }
+    </header>
+    <PrivacyAiNav />
+    <div class="mt-6">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required RenderFragment ChildContent { get; set; }
+
+    /// <summary>Drops the lead text and artwork, for example while the welcome comic needs the room.</summary>
+    [Parameter] public bool Compact { get; set; }
+}

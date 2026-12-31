@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using System.Text.Json;
@@ -15,11 +16,13 @@ using Kenny.Web;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages.Settings;
 using Kenny.Web.Components.Settings;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
@@ -231,6 +234,142 @@ public sealed class AiSettingsTests
     }
 
     [Fact]
+    public void Data_flow_map_marks_external_unverified_and_inactive_paths()
+    {
+        var options = new KennyOptions();
+        options.Ai.Provider = AiProvider.Mistral;
+        options.Ocr.Provider = OcrEngine.Compare;
+        options.Ocr.Url = "https://synthetic-operator.invalid/";
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+
+        var remote = context.Render<DataFlowMap>(p => p.Add(c => c.State, AiCapabilities.From(options)));
+
+        Assert.Contains("Metadata and tag suggestions", remote.Find(".flow-zone-external").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Text recognition", remote.Find(".flow-zone-unverified").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Nothing is sent here.", remote.Find(".flow-zone-self").TextContent, StringComparison.Ordinal);
+
+        options.Ai.Provider = AiProvider.None;
+        var disabled = context.Render<DataFlowMap>(p => p.Add(c => c.State, AiCapabilities.From(options)));
+
+        Assert.Empty(disabled.FindAll(".flow-zone-unverified"));
+        Assert.Contains("Nothing is sent here.", disabled.Find(".flow-zone-external").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Text recognition", disabled.Find(".flow-zone:not(.flow-zone-self):not(.flow-zone-external)").TextContent,
+            StringComparison.Ordinal);
+        Assert.Contains("Off in this mode: Metadata and tag suggestions", disabled.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Guided_setup_welcomes_with_the_comic_previews_choices_without_saving_and_needs_explicit_confirmation()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>
+        {
+            ["Kenny:Ai:Provider"] = AiProvider.Mistral,
+            ["Kenny:Ai:KeyFile"] = "",
+        });
+        var requests = new ConcurrentQueue<(string Path, string? Key)>();
+        await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddHttpClient<MistralChatClient>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(requests));
+            services.AddHttpClient<MistralEmbeddingGenerator>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(requests));
+            services.AddHttpClient<MistralOcrClient>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(requests));
+        }));
+        var services = host.Services;
+        var editor = services.GetRequiredService<AiSettings>();
+        var monitor = services.GetRequiredService<IOptionsMonitor<KennyOptions>>();
+        var admin = await AccountAsync(services, true);
+        using var context = new BunitContext();
+        context.AddAuthorization().SetAuthorized(admin.Username).SetRoles(KennyClaims.AdminRole);
+        context.Services.AddKennyLocalization();
+        context.Services.AddScoped<AiProbeHistory>();
+        context.Services.AddSingleton(editor);
+        context.Services.AddSingleton(services.GetRequiredService<AiConnectionCheck>());
+        context.Services.AddSingleton(monitor);
+        context.Services.GetRequiredService<NavigationManager>().NavigateTo("privacy-ai/setup");
+
+        var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
+            Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
+
+        page.WaitForElement("#ai-welcome-start", TimeSpan.FromSeconds(15));
+        Assert.Contains("kenny-first-run-en.webp", page.Find("img.comic-strip").GetAttribute("src"), StringComparison.Ordinal);
+        Assert.Contains("So… this is your paperwork?", page.Find("details").TextContent, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("input[name='ai-provider']"));
+        page.Find("#ai-welcome-start").Click();
+
+        Assert.Empty(page.FindAll($"input[value='{ProviderMark.Lumo}']"));
+        Assert.Equal("true", page.Find($"[data-provider='{ProviderMark.Lumo}']").GetAttribute("data-planned"));
+        Choose(page, AiProvider.None);
+        Assert.True(page.Find("#ai-apply").HasAttribute("disabled"));
+        Assert.False(editor.HasSavedChoice);
+        page.Find("#ai-confirm").Change(true);
+        await page.Find("#ai-apply").ClickAsync();
+
+        page.WaitForAssertion(() => Assert.Contains("AI settings saved.", page.Markup, StringComparison.Ordinal));
+        Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
+        Assert.True(editor.HasSavedChoice);
+        Assert.Empty(requests);
+    }
+
+    [Fact]
+    public void Welcome_comic_uses_the_German_strip_and_transcript_for_German_users()
+    {
+        using var context = new BunitContext();
+        context.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+        context.Services.AddKennyLocalization();
+        context.Services.AddSingleton<IStringLocalizer<Messages>, StringLocalizer<Messages>>();
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(UiLanguage.German);
+
+            var comic = context.Render<FirstRunComic>();
+
+            Assert.Contains("kenny-first-run-de.webp", comic.Find("img.comic-strip").GetAttribute("src"), StringComparison.Ordinal);
+            Assert.Contains("kenny-first-run-de.webp", comic.Find("[role='img']").GetAttribute("style"), StringComparison.Ordinal);
+            Assert.Contains("Na… ist das dein Papierkram?", comic.Find("details").TextContent, StringComparison.Ordinal);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Fact]
+    public async Task Picking_a_provider_card_explains_it_without_saving_or_contacting_the_provider()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>
+        {
+            ["Kenny:Ai:Provider"] = AiProvider.None,
+            ["Kenny:Ai:KeyFile"] = "",
+        });
+        var requests = new ConcurrentQueue<(string Path, string? Key)>();
+        await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient<MistralChatClient>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(requests))));
+        var services = host.Services;
+        var editor = services.GetRequiredService<AiSettings>();
+        var monitor = services.GetRequiredService<IOptionsMonitor<KennyOptions>>();
+        var admin = await AccountAsync(services, true);
+        using var context = new BunitContext();
+        context.AddAuthorization().SetAuthorized(admin.Username);
+        context.Services.AddKennyLocalization();
+        context.Services.AddScoped<AiProbeHistory>();
+        context.Services.AddSingleton(editor);
+        context.Services.AddSingleton(services.GetRequiredService<AiConnectionCheck>());
+        context.Services.AddSingleton(monitor);
+        var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
+            Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
+
+        page.WaitForElement($"input[name='ai-provider'][value='{AiProvider.Mistral}']", TimeSpan.FromSeconds(15)).Change(AiProvider.Mistral);
+
+        page.WaitForAssertion(() => Assert.Contains("A Mistral API key.", page.Find("[aria-labelledby='provider-detail-title']").TextContent,
+            StringComparison.Ordinal));
+        Assert.Contains("Metadata and tag suggestions", page.Find(".flow-zone-external").TextContent, StringComparison.Ordinal);
+        Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
+        Assert.False(editor.HasSavedChoice);
+        Assert.Empty(requests);
+    }
+
+    [Fact]
     public async Task Only_a_current_admin_can_change_the_mode_and_a_configured_key_file_still_works()
     {
         using var folder = new TempFolder();
@@ -419,6 +558,7 @@ public sealed class AiSettingsTests
     static void Choose(IRenderedComponent<AiSettingsPage> page, string provider)
     {
         page.WaitForElement($"input[name='ai-provider'][value='{provider}']", TimeSpan.FromSeconds(15)).Change(provider);
+        page.WaitForElement($".decision-card-selected[data-provider='{provider}']");
         page.Find("#ai-understand").Click();
         page.Find("#ai-configure").Click();
     }

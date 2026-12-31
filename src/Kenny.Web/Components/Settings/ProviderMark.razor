@@ -1,0 +1,35 @@
+@* A provider's logo or symbol with its name. Logos identify providers only; they imply no endorsement. *@
+<span class="flex min-w-0 items-center gap-2.5">
+    @switch (Provider)
+    {
+        case AiProvider.Mistral:
+            <img src="@Assets["img/providers/mistral.webp"]" alt="" width="805" height="182" class="provider-logo" />
+            <span class="sr-only">Mistral AI</span>
+            break;
+        case AiProvider.Local:
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl border border-cream-200 bg-white">
+                <img src="@Assets["img/providers/ollama.svg"]" alt="" width="17" height="25" class="h-6 w-auto" />
+            </span>
+            <span class="font-display text-base font-bold text-ink-900">@Text["PrivacyAi.LocalName"]</span>
+            break;
+        case Lumo:
+            <img src="@Assets["img/providers/lumo.svg"]" alt="" width="89" height="22" class="provider-logo" />
+            <span class="sr-only">Lumo</span>
+            break;
+        case AiProvider.None:
+            <span class="status-icon status-icon-muted size-9"><Icon Name="ban" /></span>
+            <span class="font-display text-base font-bold text-ink-900">@Text["AiSettings.None"]</span>
+            break;
+        default:
+            <span class="status-icon status-icon-warn size-9"><Icon Name="server" /></span>
+            <span class="font-display text-base font-bold text-ink-900">@Text["AiSettings.DeploymentProvider"]</span>
+            break;
+    }
+</span>
+
+@code {
+    /// <summary>The planned provider, shown in the catalog but never selectable or saved.</summary>
+    public const string Lumo = "lumo";
+
+    [Parameter, EditorRequired] public required string Provider { get; set; }
+}
