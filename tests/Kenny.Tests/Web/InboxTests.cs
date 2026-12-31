@@ -61,7 +61,7 @@ public sealed class InboxTests
         Assert.DoesNotContain("Review next document", empty.Body?.TextContent, StringComparison.Ordinal);
         var menu = Assert.Single(empty.QuerySelectorAll("header details"));
         Assert.Single(menu.QuerySelectorAll("summary"));
-        Assert.Equal(["account", "settings", "help"], menu.QuerySelectorAll("a").Select(link => link.GetAttribute("href")));
+        Assert.Equal(["account", "privacy-ai", "settings", "help"], menu.QuerySelectorAll("a").Select(link => link.GetAttribute("href")));
         Assert.Single(menu.QuerySelectorAll("form[method='post'][action='sign-out']"));
         var emptyTabs = await InboxTabsAsync(parser, emptyHtml);
         Assert.Equal("Filing history", Assert.Single(emptyTabs.QuerySelectorAll("a[href='inbox/history']")).TextContent.Trim());
@@ -192,7 +192,7 @@ public sealed class InboxTests
             Assert.Contains("AI processing was limited", activity.Markup, StringComparison.Ordinal);
             Assert.Contains("href=\"continue\"", activity.Markup, StringComparison.Ordinal);
             Assert.Contains("inbox/attention", activity.Markup, StringComparison.Ordinal);
-            Assert.Contains("settings#usage", activity.Markup, StringComparison.Ordinal);
+            Assert.Contains("privacy-ai/usage", activity.Markup, StringComparison.Ordinal);
         });
         badge.WaitForAssertion(() => Assert.Contains(">2</span>", badge.Markup, StringComparison.Ordinal));
 

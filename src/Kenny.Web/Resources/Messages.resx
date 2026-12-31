@@ -262,6 +262,54 @@
   <data name="AiSettings.Saved" xml:space="preserve"><value>AI settings saved.</value></data>
   <data name="AiSettings.RestoreMode" xml:space="preserve"><value>Use deployment mode</value></data>
   <data name="SettingsProblem.AiAdminRequired" xml:space="preserve"><value>Only a current administrator can manage AI settings.</value></data>
+  <data name="SettingsProblem.SignInRequired" xml:space="preserve"><value>Sign in again before changing the limit.</value></data>
+  <data name="SettingsProblem.AiSettingsChanged" xml:space="preserve"><value>The settings changed. Review the current configuration and confirm again.</value></data>
+  <data name="SettingsProblem.AiWouldEnableRemoteOcr" xml:space="preserve"><value>This change would also enable remote recognition. Review the deployment OCR settings first. Nothing was saved.</value></data>
+  <data name="PrivacyAi.Title" xml:space="preserve"><value>Privacy &amp; AI Center</value></data>
+  <data name="PrivacyAi.Overview" xml:space="preserve"><value>Overview</value></data>
+  <data name="PrivacyAi.Recognition" xml:space="preserve"><value>Text recognition</value></data>
+  <data name="PrivacyAi.Setup" xml:space="preserve"><value>Guided setup</value></data>
+  <data name="PrivacyAi.Choose" xml:space="preserve"><value>Choose how this archive uses AI</value></data>
+  <data name="PrivacyAi.Planned" xml:space="preserve"><value>Planned; not available for selection.</value></data>
+  <data name="PrivacyAi.Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="PrivacyAi.Understand" xml:space="preserve"><value>Understand what is shared</value></data>
+  <data name="PrivacyAi.Review" xml:space="preserve"><value>Review change</value></data>
+  <data name="PrivacyAi.Apply" xml:space="preserve"><value>Confirm and apply to this archive</value></data>
+  <data name="PrivacyAi.Transition" xml:space="preserve"><value>Previously stored text, metadata and vectors are not deleted. Running jobs can observe the new settings between stages; requests already sent cannot be recalled. This change cannot implicitly enable remote OCR.</value></data>
+  <data name="PrivacyAi.VectorReuse" xml:space="preserve"><value>The embedding model is {0} ({1} dimensions). Search can reuse compatible vectors for the current document revision. Background indexing can regenerate missing or outdated entries; this can send eligible archive text before anyone searches.</value></data>
+  <data name="PrivacyAi.VectorsInactive" xml:space="preserve"><value>Stored vectors will not be used by semantic search or regenerated while embeddings are off. Conventional search still works.</value></data>
+  <data name="PrivacyAi.BudgetUnchanged" xml:space="preserve"><value>The daily cap is unchanged. Paid requests remain subject to the cap, including background indexing and any permitted remote recognition.</value></data>
+  <data name="PrivacyAi.BudgetReached" xml:space="preserve"><value>There is no remaining estimated budget for requests with a positive cost today.</value></data>
+  <data name="PrivacyAi.Estimate" xml:space="preserve"><value>Costs are estimates, not an invoice. This limit applies to budgeted requests, not to the operating cost of a self-hosted server.</value></data>
+  <data name="PrivacyAi.DataFlows" xml:space="preserve"><value>Where data goes</value></data>
+  <data name="PrivacyAi.FlowOcr" xml:space="preserve"><value>Local recognition keeps the document in Kenny. When remote OCR is allowed, its configured endpoint receives an enhanced PDF inline, not through Mistral Files.</value></data>
+  <data name="PrivacyAi.FlowChat" xml:space="preserve"><value>Enrichment can send recognized text, metadata and relevant archive rules or examples to the configured chat operator. Tag trials can send sampled text.</value></data>
+  <data name="PrivacyAi.FlowEmbeddings" xml:space="preserve"><value>If enabled, background indexing can send titles, summaries and page text to the embedding endpoint before anyone searches. Semantic search can send query text there too.</value></data>
+  <data name="PrivacyAi.FlowAsk" xml:space="preserve"><value>Ask Kenny can send your question, relevant conversation, and text from matching pages or passages to the configured chat operator, along with document titles and dates, document and page IDs, and page numbers.</value></data>
+  <data name="PrivacyAi.PrivacyEvidence" xml:space="preserve"><value>Provider statements about retention and training are separate; Kenny cannot verify account, region or model settings. A self-hosted endpoint is not proof that its operator cannot forward requests.</value></data>
+  <data name="PrivacyAi.Costs" xml:space="preserve"><value>Speed and quality depend on the model and hardware. Self-hosting requires a running server and maintenance. Actual provider prices and operating costs are unknown here.</value></data>
+  <data name="PrivacyAi.IndexOn" xml:space="preserve"><value>Semantic indexing is enabled.</value></data>
+  <data name="PrivacyAi.IndexOff" xml:space="preserve"><value>Semantic indexing is disabled.</value></data>
+  <data name="PrivacyAi.ProbeScope" xml:space="preserve"><value>Last chat check in this tab. The check does not verify OCR, embeddings or privacy policy.</value></data>
+  <data name="PrivacyAi.StaleTest" xml:space="preserve"><value>Settings changed since the last check. This result no longer applies.</value></data>
+  <data name="PrivacyAi.Configured" xml:space="preserve"><value>Configured recognition: {0}</value></data>
+  <data name="PrivacyAi.RemoteOcr" xml:space="preserve"><value>The configured OCR endpoint can receive eligible PDFs, subject to the deployment policy and request limits.</value></data>
+  <data name="PrivacyAi.CompareOcr" xml:space="preserve"><value>Comparison mode runs local recognition and can also send eligible PDFs to the configured endpoint. It keeps both results for comparison.</value></data>
+  <data name="PrivacyAi.Enrichment" xml:space="preserve"><value>Metadata and tag suggestions</value></data>
+  <data name="PrivacyAi.Embeddings" xml:space="preserve"><value>Semantic indexing and search</value></data>
+  <data name="PrivacyAi.Ask" xml:space="preserve"><value>Ask Kenny</value></data>
+  <data name="PrivacyAi.Inactive" xml:space="preserve"><value>Inactive in this mode; no requests for this operation.</value></data>
+  <data name="PrivacyAi.Destination" xml:space="preserve"><value>First recipient: {0}.</value></data>
+  <data name="AiOperator.Mistral" xml:space="preserve"><value>Mistral</value></data>
+  <data name="AiOperator.SelfHosted" xml:space="preserve"><value>the operator of your self-hosted server</value></data>
+  <data name="AiOperator.Unverified" xml:space="preserve"><value>the deployment-configured operator (not verified)</value></data>
+  <data name="PrivacyAi.LocalOcr" xml:space="preserve"><value>Text recognition runs locally.</value></data>
+  <data name="PrivacyAi.BlockedOcr" xml:space="preserve"><value>No AI blocks the configured remote OCR path. Kenny uses local text recognition instead.</value></data>
+  <data name="PrivacyAi.RetentionConfirmed" xml:space="preserve"><value>The deployment marks retention as confirmed. Kenny has not independently verified it.</value></data>
+  <data name="PrivacyAi.RetentionUnconfirmed" xml:space="preserve"><value>The deployment does not mark retention as confirmed.</value></data>
+  <data name="PrivacyAi.TestOnly" xml:space="preserve"><value>Use test documents only.</value></data>
+  <data name="PrivacyAi.LocalWork" xml:space="preserve"><value>Conventional search, local OCR and manual filing remain available without AI. Opening this center or drafting a change does not contact a provider.</value></data>
+  <data name="PrivacyAi.Unknown" xml:space="preserve"><value>Unknown provider</value></data>
   <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Choose Mistral, Local model, or No AI.</value></data>
   <data name="SettingsProblem.AiKeyEndpoint" xml:space="preserve"><value>To enable Mistral here, Kenny must be configured to use an official Mistral HTTPS endpoint.</value></data>
   <data name="SettingsProblem.AiKeyInvalid" xml:space="preserve"><value>Enter a key of up to 512 characters with no spaces or line breaks.</value></data>

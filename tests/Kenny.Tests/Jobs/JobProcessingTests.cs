@@ -5,10 +5,14 @@ using Kenny.Core.Documents;
 using Kenny.Core.Imaging;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
+using Kenny.Core.Settings;
 using Kenny.FakeScanner;
 using Kenny.Tests.Ocr;
+using WireMock;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
+using WireMock.Types;
+using WireMock.Util;
 
 namespace Kenny.Tests.Jobs;
 
@@ -74,6 +78,76 @@ public sealed class JobProcessingTests
         Assert.Equal("", draft.Title);
         Assert.Empty(draft.Tags);
         Assert.Empty(draft.OfferedTags ?? []);
+    }
+
+    [Fact]
+    public async Task Switching_to_no_ai_during_remote_ocr_lets_ocr_finish_but_skips_chat()
+    {
+        using var mistral = new MistralMock().Chat((200, MistralMock.ChatAnswer(MistralMock.ValidReply)));
+        var receivedOcr = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseOcr = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellationToken = Ct;
+        mistral.Server.Given(Request.Create().WithPath("/v1/ocr").UsingPost())
+            .RespondWith(Response.Create().WithCallback(async _ =>
+            {
+                receivedOcr.TrySetResult();
+                await releaseOcr.Task.WaitAsync(cancellationToken);
+                var response = new ResponseMessage
+                {
+                    StatusCode = 200,
+                    BodyData = new BodyData { BodyAsString = MistralMock.Answer("Synthetic text"), DetectedBodyType = BodyType.String },
+                    BodyDestination = BodyDestinationFormat.String,
+                };
+                response.AddHeader("Content-Type", "application/json");
+                return response;
+            }));
+        await using var kenny = Compare(mistral);
+        await kenny.PrepareAsync();
+        var id = JobFolders.NewId();
+        kenny.Folders.Create(id);
+        // Resume after local OCR so only the remote stages are under test.
+        await kenny.Folders.WritePageAsync(id, 1, FakePages.Jpeg(1, 150, "RGB24"), "image/jpeg", Ct);
+        await kenny.Folders.WriteAsync(id, JobFolders.PagesJson,
+            JsonSerializer.SerializeToUtf8Bytes(new[] { new EnhancedPage(1, 0, false, 0.02, false) }), Ct);
+        await kenny.Folders.WriteAsync(id, JobFolders.DocumentPdf, JobHarness.SyntheticPdf("remote-ocr"), Ct);
+        await kenny.Folders.WriteTextAsync(id, JobFolders.TesseractText, "Local synthetic text", Ct);
+        await kenny.Folders.WriteAsync(id, JobFolders.TesseractPagesJson, "[]"u8.ToArray(), Ct);
+        await kenny.Store.AddAsync(new Job
+        {
+            Id = id,
+            User = "tester",
+            Scanner = JobHarness.ScannerName,
+            Preset = JobHarness.PageByPage,
+            State = JobState.Processing,
+            Pages = 1,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+        var processing = kenny.Processor.ProcessAsync(id, Ct);
+        try
+        {
+            var first = await Task.WhenAny(receivedOcr.Task, processing).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            if (first == processing)
+            {
+                var early = await kenny.Store.GetAsync(id, Ct);
+                Assert.Fail($"Processing ended before remote OCR: {early?.State}, {early?.ProcessingProblem}, {early?.OcrProblem}.");
+            }
+            var result = await kenny.GetRequired<SettingsStore>().SaveAiAsync(new(AiProvider.None, null, null), "tester",
+                () => null, Ct);
+            Assert.Null(result);
+        }
+        finally
+        {
+            releaseOcr.TrySetResult();
+        }
+
+        await processing;
+        var job = Assert.IsType<Job>(await kenny.Store.GetAsync(id, Ct));
+        Assert.Equal(JobState.Review, job.State);
+        Assert.Equal(PageTextEngine.Mistral, job.TextSource);
+        Assert.Equal(1, mistral.OcrRequests);
+        Assert.Equal(AnalysisProblem.Disabled, job.AnalysisProblem);
+        Assert.Empty(mistral.ChatRequests);
     }
 
     [Fact]
