@@ -162,7 +162,7 @@
   <data name="DocumentCorrectionProblem.FieldInvalidWithDetail" xml:space="preserve"><value>Der Wert ist ungültig: {0}.</value></data>
   <data name="SettingsProblem.DateFormat" xml:space="preserve"><value>Das Datumsformat muss Tag, Monat und Jahr enthalten, zum Beispiel dd.MM.yyyy.</value></data>
   <data name="SettingsProblem.TimeFormat" xml:space="preserve"><value>Das Zeitformat ist kein gültiges .NET-Format, zum Beispiel HH:mm.</value></data>
-  <data name="SettingsProblem.DailyLimit" xml:space="preserve"><value>Das tägliche KI-Limit muss zwischen 0 $ und 1.000 $ liegen.</value></data>
+  <data name="SettingsProblem.DailyLimit" xml:space="preserve"><value>Gib ein tägliches Ausgabenlimit zwischen 0 und 1.000 USD ein.</value></data>
   <data name="SettingsProblem.RetentionDays" xml:space="preserve"><value>Die Aufbewahrung leerer Aufträge muss zwischen 1 und 365 Tagen liegen.</value></data>
   <data name="SettingsProblem.SessionDays" xml:space="preserve"><value>Die Sitzungsdauer muss zwischen 1 und 365 Tagen liegen.</value></data>
   <data name="SettingsProblem.InvalidConfiguration" xml:space="preserve"><value>Diese Einstellungen würden Kennys Konfiguration ungültig machen. Das Protokoll nennt die Einstellung.</value></data>
@@ -226,148 +226,148 @@
   <data name="Settings.ArchiveSetup" xml:space="preserve"><value>Archiveinrichtung</value></data>
   <data name="Settings.Administration" xml:space="preserve"><value>Verwaltung</value></data>
   <data name="AiSettings.Title" xml:space="preserve"><value>KI-Einstellungen</value></data>
-  <data name="AiSettings.Intro" xml:space="preserve"><value>Wähle, wie Kenny KI nutzt. Die Einstellung gilt für alle.</value></data>
-  <data name="AiSettings.Mode" xml:space="preserve"><value>KI-Modus</value></data>
+  <data name="AiSettings.Intro" xml:space="preserve"><value>Entscheide, ob und wie Kenny KI nutzt. Diese Einstellung gilt für alle.</value></data>
+  <data name="AiSettings.Mode" xml:space="preserve"><value>KI-Unterstützung</value></data>
   <data name="AiSettings.ConnectionStatus" xml:space="preserve"><value>{0} – Verbindung: {1}</value></data>
   <data name="AiSettings.ConnectionNotChecked" xml:space="preserve"><value>Nicht geprüft</value></data>
   <data name="AiSettings.CheckConnection" xml:space="preserve"><value>Verbindung prüfen</value></data>
   <data name="AiSettings.CheckingConnection" xml:space="preserve"><value>Wird geprüft…</value></data>
-  <data name="AiSettings.ConnectionHint" xml:space="preserve"><value>Sendet eine kurze Testnachricht mit den gespeicherten Einstellungen und dem Schlüssel. Es wird kein Dokumenttext gesendet. Beim Online-Anbieter können Kosten entstehen.</value></data>
+  <data name="AiSettings.ConnectionHint" xml:space="preserve"><value>Kenny sendet mit den gespeicherten Einstellungen eine kurze Testnachricht an den ausgewählten KI-Dienst. Dabei werden keine Dokumentinhalte übertragen. Bei einem externen Anbieter können für den Test Kosten entstehen.</value></data>
   <data name="AiSettings.ConnectionSaveFirst" xml:space="preserve"><value>Speichere deine Änderungen, bevor du die Verbindung prüfst.</value></data>
-  <data name="AiConnectionStatus.Connected" xml:space="preserve"><value>Verbunden. Das Chatmodell hat geantwortet.</value></data>
-  <data name="AiConnectionStatus.Disabled" xml:space="preserve"><value>Deaktiviert</value></data>
-  <data name="AiConnectionStatus.AdminRequired" xml:space="preserve"><value>Nur aktuell berechtigte Administratoren können die Verbindung prüfen.</value></data>
+  <data name="AiConnectionStatus.Connected" xml:space="preserve"><value>Verbindung erfolgreich geprüft. Der KI-Dienst hat geantwortet.</value></data>
+  <data name="AiConnectionStatus.Disabled" xml:space="preserve"><value>KI-Unterstützung ist ausgeschaltet</value></data>
+  <data name="AiConnectionStatus.AdminRequired" xml:space="preserve"><value>Zum Prüfen der Verbindung brauchst du Administratorrechte.</value></data>
   <data name="AiConnectionStatus.SettingsChanged" xml:space="preserve"><value>Die Einstellungen haben sich geändert. Lade die Seite neu und prüfe die Verbindung erneut.</value></data>
-  <data name="AiConnectionStatus.NoKey" xml:space="preserve"><value>Kein API-Schlüssel verfügbar.</value></data>
-  <data name="AiConnectionStatus.RejectedKey" xml:space="preserve"><value>Der Anbieter hat den Schlüssel abgelehnt oder den Zugriff verweigert.</value></data>
-  <data name="AiConnectionStatus.ModelNotFound" xml:space="preserve"><value>Der Anbieter hat das eingestellte Modell oder den Endpunkt nicht gefunden.</value></data>
-  <data name="AiConnectionStatus.DailyLimit" xml:space="preserve"><value>Die Anfrage würde das tägliche KI-Kostenlimit überschreiten.</value></data>
-  <data name="AiConnectionStatus.Unreachable" xml:space="preserve"><value>Der Anbieter war nicht erreichbar oder hat nicht rechtzeitig geantwortet.</value></data>
-  <data name="AiConnectionStatus.InvalidReply" xml:space="preserve"><value>Der Anbieter hat keine lesbare Chatantwort geliefert.</value></data>
+  <data name="AiConnectionStatus.NoKey" xml:space="preserve"><value>Kenny hat keinen API-Schlüssel gefunden. Prüfe den gespeicherten Schlüssel oder die Servereinstellungen.</value></data>
+  <data name="AiConnectionStatus.RejectedKey" xml:space="preserve"><value>Der KI-Dienst hat den Zugriff verweigert. Prüfe den API-Schlüssel und ob dein Konto dieses Modell nutzen darf.</value></data>
+  <data name="AiConnectionStatus.ModelNotFound" xml:space="preserve"><value>Der KI-Dienst hat das Modell oder die angeforderte Adresse nicht gefunden. Prüfe die Modell-ID und die Serveradresse.</value></data>
+  <data name="AiConnectionStatus.DailyLimit" xml:space="preserve"><value>Die geschätzten Kosten dieses Tests würden dein tägliches Ausgabenlimit überschreiten. Es wurde keine Testanfrage gesendet.</value></data>
+  <data name="AiConnectionStatus.Unreachable" xml:space="preserve"><value>Kenny konnte den KI-Dienst nicht erreichen oder hat nicht rechtzeitig eine Antwort erhalten. Prüfe die Verbindung und versuche es erneut.</value></data>
+  <data name="AiConnectionStatus.InvalidReply" xml:space="preserve"><value>Der KI-Dienst hat geantwortet, aber Kenny konnte die Antwort nicht verwenden. Prüfe, ob das ausgewählte Modell Chat-Anfragen unterstützt.</value></data>
   <data name="AiConnectionStatus.Failed" xml:space="preserve"><value>Die Testanfrage ist fehlgeschlagen. Prüfe die Anbietereinstellungen und versuche es erneut.</value></data>
-  <data name="AiSettings.Provider" xml:space="preserve"><value>Anbieter</value></data>
-  <data name="AiSettings.None" xml:space="preserve"><value>Keine KI</value></data>
-  <data name="AiSettings.NoneHint" xml:space="preserve"><value>Neue Aufträge nutzen lokale Texterkennung oder den vorhandenen PDF-Text. Gib die Angaben von Hand ein; die Volltextsuche bleibt verfügbar. Bereits gesendete Anfragen können noch abgeschlossen werden.</value></data>
-  <data name="AiSettings.MistralHint" xml:space="preserve"><value>Mistral kann Dokumenttext erhalten, um Angaben und Tags vorzuschlagen und die Suche zu unterstützen. Diese Einstellung aktiviert keine Online-Texterkennung und ändert das Kostenlimit nicht.</value></data>
-  <data name="AiSettings.Local" xml:space="preserve"><value>Lokales Modell</value></data>
-  <data name="AiSettings.LocalHint" xml:space="preserve"><value>Der Chat nutzt nur den eingestellten lokalen Server. Cloud-Embeddings sind aus. Separat aktivierte Online-Texterkennung bleibt eingeschaltet.</value></data>
-  <data name="AiSettings.LocalEndpoint" xml:space="preserve"><value>URL des lokalen Servers</value></data>
-  <data name="AiSettings.LocalEndpointHint" xml:space="preserve"><value>Nutze eine HTTP(S)-URL mit einer Loopback- oder privaten IP-Adresse und dem Pfad /v1/. Der Server muss für Kenny erreichbar sein, nicht nur für deinen Browser.</value></data>
+  <data name="AiSettings.Provider" xml:space="preserve"><value>KI-Unterstützung</value></data>
+  <data name="AiSettings.None" xml:space="preserve"><value>Ohne KI</value></data>
+  <data name="AiSettings.NoneHint" xml:space="preserve"><value>Kenny verwendet vorhandenen PDF-Text oder erkennt den Text lokal. Dokumentangaben und Tags trägst du selbst ein. Die Volltextsuche bleibt verfügbar.</value></data>
+  <data name="AiSettings.MistralHint" xml:space="preserve"><value>Mistral kann Dokumenttexte und weitere Angaben erhalten, um Vorschläge zu machen und Fragen zu beantworten. Ist die Suche nach Bedeutung aktiviert, können auch im Hintergrund Texte übertragen werden. Die externe Texterkennung wird getrennt eingerichtet.</value></data>
+  <data name="AiSettings.Local" xml:space="preserve"><value>Eigener KI-Server</value></data>
+  <data name="AiSettings.LocalHint" xml:space="preserve"><value>Für Dokumentvorschläge und „Frag Kenny“ nutzt Kenny deinen eigenen KI-Server. Die Suche nach Bedeutung ist ausgeschaltet. Die externe Texterkennung bleibt eingeschaltet, wenn sie bereits aktiviert war.</value></data>
+  <data name="AiSettings.LocalEndpoint" xml:space="preserve"><value>Adresse des KI-Servers</value></data>
+  <data name="AiSettings.LocalEndpointHint" xml:space="preserve"><value>Gib die Adresse ein, unter der Kenny deinen KI-Server erreicht, zum Beispiel http://192.168.1.20:11434/v1/. Verwende HTTP oder HTTPS und eine private oder Loopback-IP-Adresse, keinen Servernamen. Die Adresse muss vom Kenny-Server aus erreichbar sein, nicht nur von deinem Browser.</value></data>
   <data name="AiSettings.LocalModel" xml:space="preserve"><value>Modell-ID</value></data>
-  <data name="AiSettings.LocalModelHint" xml:space="preserve"><value>Gib die Modell-ID deines Servers ein. Kenny lädt das Modell nicht herunter und prüft beim Speichern die Verbindung nicht.</value></data>
-  <data name="AiSettings.DeploymentProvider" xml:space="preserve"><value>Auf dem Server konfigurierter Anbieter</value></data>
-  <data name="AiSettings.DeploymentHint" xml:space="preserve"><value>Dieser Anbieter wird außerhalb der Einstellungen konfiguriert. Du kannst hier den Modus wechseln oder den Servermodus wiederherstellen.</value></data>
+  <data name="AiSettings.LocalModelHint" xml:space="preserve"><value>Übernimm die Modell-ID genau so, wie sie auf deinem KI-Server angezeigt wird. Das Modell muss bereits installiert sein. Beim Speichern lädt Kenny es nicht herunter und prüft die Verbindung nicht.</value></data>
+  <data name="AiSettings.DeploymentProvider" xml:space="preserve"><value>Auf dem Server festgelegter KI-Anbieter</value></data>
+  <data name="AiSettings.DeploymentHint" xml:space="preserve"><value>Dieser KI-Anbieter ist auf dem Kenny-Server eingerichtet. Du kannst hier eine andere Option wählen oder zur Servervorgabe zurückkehren. Dabei bleiben dein gespeicherter API-Schlüssel und deine KI-Servereinstellungen erhalten.</value></data>
   <data name="AiSettings.Key" xml:space="preserve"><value>Mistral-API-Schlüssel</value></data>
-  <data name="AiSettings.KeyHint" xml:space="preserve"><value>Gib einen Schlüssel ein, um ihn zu speichern oder zu ersetzen. Lass das Feld leer, um den gespeicherten Schlüssel oder die konfigurierte Schlüsseldatei zu nutzen. Kenny zeigt den gespeicherten Schlüssel nie an.</value></data>
+  <data name="AiSettings.KeyHint" xml:space="preserve"><value>Gib deinen Mistral-API-Schlüssel ein, um ihn zu speichern oder zu ersetzen. Lass das Feld leer, wenn Kenny den gespeicherten oder auf dem Server hinterlegten Schlüssel verwenden soll. Gespeicherte Schlüssel zeigt Kenny nicht an. Der Schlüssel kann auch von aktivierten Mistral-Funktionen wie Texterkennung und Suche genutzt werden.</value></data>
   <data name="AiSettings.Saved" xml:space="preserve"><value>KI-Einstellungen gespeichert.</value></data>
-  <data name="AiSettings.RestoreMode" xml:space="preserve"><value>Servermodus verwenden</value></data>
-  <data name="SettingsProblem.AiAdminRequired" xml:space="preserve"><value>Nur aktuell berechtigte Administratoren können die KI-Einstellungen ändern.</value></data>
+  <data name="AiSettings.RestoreMode" xml:space="preserve"><value>Servervorgabe verwenden</value></data>
+  <data name="SettingsProblem.AiAdminRequired" xml:space="preserve"><value>Zum Ändern der KI-Einstellungen brauchst du Administratorrechte.</value></data>
   <data name="SettingsProblem.SignInRequired" xml:space="preserve"><value>Melde dich erneut an, bevor du das Limit änderst.</value></data>
-  <data name="SettingsProblem.AiSettingsChanged" xml:space="preserve"><value>Die Einstellungen wurden geändert. Prüfe die aktuelle Konfiguration und bestätige erneut.</value></data>
-  <data name="SettingsProblem.AiWouldEnableRemoteOcr" xml:space="preserve"><value>Diese Änderung würde auch die externe Texterkennung aktivieren. Prüfe zuerst die OCR-Konfiguration der Installation. Es wurde nichts gespeichert.</value></data>
+  <data name="SettingsProblem.AiSettingsChanged" xml:space="preserve"><value>Die Einstellungen haben sich während deiner Prüfung geändert. Es wurde nichts gespeichert. Prüfe die aktualisierten Einstellungen und bestätige erneut.</value></data>
+  <data name="SettingsProblem.AiWouldEnableRemoteOcr" xml:space="preserve"><value>Diese Änderung würde auch die externe Texterkennung einschalten. Dadurch könnten PDFs an einen anderen Dienst gesendet werden. Kenny hat die Änderung blockiert. Prüfe zuerst die Einstellungen zur Texterkennung auf dem Server.</value></data>
   <data name="PrivacyAi.Title" xml:space="preserve"><value>Datenschutz &amp; KI</value></data>
   <data name="PrivacyAi.Overview" xml:space="preserve"><value>Übersicht</value></data>
   <data name="PrivacyAi.Recognition" xml:space="preserve"><value>Texterkennung</value></data>
   <data name="PrivacyAi.Setup" xml:space="preserve"><value>Geführte Einrichtung</value></data>
-  <data name="PrivacyAi.Choose" xml:space="preserve"><value>Wähle, wie dieses Archiv KI verwendet</value></data>
-  <data name="PrivacyAi.Planned" xml:space="preserve"><value>Geplant, noch nicht auswählbar.</value></data>
+  <data name="PrivacyAi.Choose" xml:space="preserve"><value>Entscheide, ob und wie Kenny KI für alle in diesem Archiv nutzt</value></data>
+  <data name="PrivacyAi.Planned" xml:space="preserve"><value>Geplant – noch nicht verfügbar</value></data>
   <data name="PrivacyAi.Continue" xml:space="preserve"><value>Weiter</value></data>
-  <data name="PrivacyAi.Understand" xml:space="preserve"><value>Verstehen, welche Daten übertragen werden</value></data>
+  <data name="PrivacyAi.Understand" xml:space="preserve"><value>Welche Daten übertragen werden können</value></data>
   <data name="PrivacyAi.Review" xml:space="preserve"><value>Änderung prüfen</value></data>
-  <data name="PrivacyAi.Apply" xml:space="preserve"><value>Bestätigen und für dieses Archiv übernehmen</value></data>
-  <data name="PrivacyAi.Transition" xml:space="preserve"><value>Bereits gespeicherte Texte, Metadaten und Vektoren bleiben erhalten. Laufende Aufträge können die neuen Einstellungen zwischen Arbeitsschritten übernehmen. Bereits gesendete Anfragen lassen sich nicht zurückrufen. Diese Änderung kann externe OCR nicht nebenbei aktivieren.</value></data>
-  <data name="PrivacyAi.VectorReuse" xml:space="preserve"><value>Das Einbettungsmodell ist {0} ({1} Dimensionen). Die Suche kann passende Vektoren für die aktuelle Dokumentversion weiterverwenden. Die Indexierung kann fehlende oder veraltete Einträge neu erstellen und dafür freigegebene Archivtexte schon vor der ersten Suche übertragen.</value></data>
-  <data name="PrivacyAi.VectorsInactive" xml:space="preserve"><value>Solange Einbettungen deaktiviert sind, verwendet die semantische Suche keine gespeicherten Vektoren. Die Indexierung erneuert sie nicht. Die klassische Suche funktioniert weiterhin.</value></data>
-  <data name="PrivacyAi.BudgetUnchanged" xml:space="preserve"><value>Das Tageslimit bleibt unverändert. Es gilt für kostenpflichtige Anfragen, auch bei der Indexierung und bei erlaubter externer Texterkennung.</value></data>
-  <data name="PrivacyAi.BudgetReached" xml:space="preserve"><value>Heute ist kein geschätztes Budget mehr für kostenpflichtige Anfragen verfügbar.</value></data>
-  <data name="PrivacyAi.Estimate" xml:space="preserve"><value>Die Kosten sind Schätzungen, keine Rechnung. Das Limit gilt für budgetierte Anfragen, nicht für den Betrieb eines eigenen Servers.</value></data>
+  <data name="PrivacyAi.Apply" xml:space="preserve"><value>Für dieses Archiv übernehmen</value></data>
+  <data name="PrivacyAi.Transition" xml:space="preserve"><value>Bereits gespeicherte Dokumenttexte, Angaben und Suchdaten bleiben erhalten. Bei laufenden Aufträgen können die neuen Einstellungen für die nächsten Arbeitsschritte gelten. Bereits gesendete Anfragen lassen sich nicht zurücknehmen. Kenny schaltet die externe Texterkennung nicht automatisch ein.</value></data>
+  <data name="PrivacyAi.VectorReuse" xml:space="preserve"><value>Kenny kann vorhandene Suchdaten für unveränderte Dokumente weiterverwenden. Fehlende oder veraltete Suchdaten können im Hintergrund neu erstellt werden. Dabei können Dokumenttexte an den Suchdienst übertragen werden und Kosten entstehen, noch bevor jemand sucht.</value></data>
+  <data name="PrivacyAi.VectorsInactive" xml:space="preserve"><value>Vorhandene Suchdaten bleiben gespeichert. Solange die Suche nach Bedeutung ausgeschaltet ist, verwendet oder aktualisiert Kenny diese Daten dafür nicht. Die Volltextsuche funktioniert weiterhin.</value></data>
+  <data name="PrivacyAi.BudgetUnchanged" xml:space="preserve"><value>Eine Änderung der KI-Einstellungen ändert dein tägliches Ausgabenlimit nicht. Es gilt auch für die geschätzten Kosten der Suchaufbereitung im Hintergrund und der externen Texterkennung.</value></data>
+  <data name="PrivacyAi.BudgetReached" xml:space="preserve"><value>Das heutige Ausgabenlimit ist erreicht. Kenny sendet keine weiteren Anfragen mit geschätzten Kosten, solange das Limit nicht erhöht wird.</value></data>
+  <data name="PrivacyAi.Estimate" xml:space="preserve"><value>Kenny schätzt die Kosten anhand der auf dem Server hinterlegten Preise. Die Rechnung deines Anbieters kann davon abweichen. Die Betriebskosten deines eigenen KI-Servers sind nicht im Limit enthalten.</value></data>
   <data name="PrivacyAi.DataFlows" xml:space="preserve"><value>Wohin Daten übertragen werden</value></data>
-  <data name="PrivacyAi.FlowOcr" xml:space="preserve"><value>Bei lokaler Erkennung bleibt das Dokument in Kenny. Wenn externe OCR erlaubt ist, erhält der konfigurierte Endpunkt ein aufbereitetes PDF direkt in der Anfrage, nicht über Mistral Files.</value></data>
-  <data name="PrivacyAi.FlowChat" xml:space="preserve"><value>Für Vorschläge können erkannte Texte, Metadaten, passende Archivregeln und Beispiele an den konfigurierten Chatbetreiber gehen. Schlagworttests können Textproben übertragen.</value></data>
-  <data name="PrivacyAi.FlowEmbeddings" xml:space="preserve"><value>Ist die Indexierung aktiv, kann sie Titel, Zusammenfassungen und Seitentexte schon vor der ersten Suche an den Einbettungsendpunkt senden. Die semantische Suche kann auch Suchanfragen dorthin senden.</value></data>
-  <data name="PrivacyAi.FlowAsk" xml:space="preserve"><value>Frag Kenny kann deine Frage, relevante Gesprächsinhalte und Text aus passenden Seiten oder Abschnitten an den konfigurierten Chatbetreiber senden. Dazu kommen Dokumenttitel und -daten, Dokument- und Seiten-IDs sowie Seitenzahlen.</value></data>
-  <data name="PrivacyAi.PrivacyEvidence" xml:space="preserve"><value>Angaben zur Aufbewahrung und zur Nutzung für Training sind getrennt zu betrachten. Kenny kann Einstellungen für Konto, Region oder Modell nicht prüfen. Auch ein selbst betriebener Endpunkt kann Anfragen weiterleiten.</value></data>
+  <data name="PrivacyAi.FlowOcr" xml:space="preserve"><value>Für die externe Texterkennung sendet Kenny ein aufbereitetes PDF direkt an den Erkennungsdienst. Dieser erhält das Dokument selbst, nicht nur seinen Text. Kenny lädt es nicht zusätzlich zu Mistral Files hoch.</value></data>
+  <data name="PrivacyAi.FlowChat" xml:space="preserve"><value>Für Vorschläge zu Dokumentangaben und Tags kann Kenny Dokumenttexte, vorhandene Angaben, passende Archivregeln und Beispiele an den KI-Dienst senden. Beim Testen einer Tag-Regel können auch Texte aus Beispieldokumenten übertragen werden.</value></data>
+  <data name="PrivacyAi.FlowEmbeddings" xml:space="preserve"><value>Für die Suche nach Bedeutung kann Kenny im Hintergrund Dokumenttitel, Datumsangaben, Zusammenfassungen und Seitentexte an den Suchdienst senden. Das kann schon vor der ersten Suche geschehen. Bei einer Suche können auch deine Suchbegriffe an diesen Dienst übermittelt werden.</value></data>
+  <data name="PrivacyAi.FlowAsk" xml:space="preserve"><value>Um deine Frage zu beantworten, kann „Frag Kenny“ sie zusammen mit relevanten Teilen des Gesprächs und passenden Textstellen aus deinen Dokumenten an den KI-Dienst senden. Dazu können Dokumenttitel, Datumsangaben, Dokument- und Seiten-IDs sowie Seitenzahlen gehören.</value></data>
+  <data name="PrivacyAi.PrivacyEvidence" xml:space="preserve"><value>Wie lange ein Dienst deine Daten speichert und ob er sie zum Training von KI-Modellen nutzt, sind verschiedene Fragen. Prüfe die Bedingungen und Einstellungen für dein Konto, deine Region und dein Modell. Kenny kann sie nicht überprüfen. Auch dein eigener KI-Server kann je nach Konfiguration Anfragen weiterleiten. Manche Anbieter bieten „Zero Data Retention“ (ZDR) an. Prüfe, für welche Dienste und Anfragen die Vereinbarung gilt. ZDR für den Chat gilt nicht automatisch auch für Texterkennung oder Suche.</value></data>
   <data name="PrivacyAi.Costs" xml:space="preserve"><value>Tempo und Qualität hängen von Modell und Hardware ab. Ein eigener Server muss laufen und gewartet werden. Tatsächliche Anbieterpreise und Betriebskosten sind hier nicht bekannt.</value></data>
-  <data name="PrivacyAi.IndexOn" xml:space="preserve"><value>Die semantische Indexierung ist aktiv.</value></data>
-  <data name="PrivacyAi.IndexOff" xml:space="preserve"><value>Die semantische Indexierung ist deaktiviert.</value></data>
-  <data name="PrivacyAi.ProbeScope" xml:space="preserve"><value>Letzter Chattest in diesem Tab. Er prüft weder OCR noch Einbettungen oder Datenschutzrichtlinien.</value></data>
-  <data name="PrivacyAi.StaleTest" xml:space="preserve"><value>Die Einstellungen wurden seit dem letzten Test geändert. Dieses Ergebnis gilt nicht mehr.</value></data>
-  <data name="PrivacyAi.Configured" xml:space="preserve"><value>Konfigurierte Texterkennung: {0}</value></data>
-  <data name="PrivacyAi.RemoteOcr" xml:space="preserve"><value>Der konfigurierte OCR-Endpunkt kann geeignete PDFs erhalten. Die Richtlinie der Installation und die Anfragelimits gelten weiterhin.</value></data>
-  <data name="PrivacyAi.CompareOcr" xml:space="preserve"><value>Im Vergleichsmodus läuft die lokale Erkennung. Geeignete PDFs können zusätzlich an den konfigurierten Endpunkt gehen. Beide Ergebnisse bleiben zum Vergleich erhalten.</value></data>
-  <data name="PrivacyAi.Enrichment" xml:space="preserve"><value>Vorschläge für Angaben und Schlagwörter</value></data>
-  <data name="PrivacyAi.Embeddings" xml:space="preserve"><value>Semantische Indexierung und Suche</value></data>
+  <data name="PrivacyAi.IndexOn" xml:space="preserve"><value>Die Suche nach Bedeutung ist aktiv.</value></data>
+  <data name="PrivacyAi.IndexOff" xml:space="preserve"><value>Die Suche nach Bedeutung ist ausgeschaltet.</value></data>
+  <data name="PrivacyAi.ProbeScope" xml:space="preserve"><value>Hier siehst du die letzte Prüfung der Chatverbindung in diesem Browser-Tab. Texterkennung, Suche nach Bedeutung und der Umgang des Anbieters mit deinen Daten werden dabei nicht geprüft.</value></data>
+  <data name="PrivacyAi.StaleTest" xml:space="preserve"><value>Die Einstellungen haben sich seit der letzten Prüfung geändert. Prüfe die Verbindung erneut, um ein aktuelles Ergebnis zu erhalten.</value></data>
+  <data name="PrivacyAi.Configured" xml:space="preserve"><value>Texterkennung: {0}</value></data>
+  <data name="PrivacyAi.RemoteOcr" xml:space="preserve"><value>Kenny kann PDFs an den Erkennungsdienst senden, wenn die Servereinstellungen und das Ausgabenlimit dies erlauben.</value></data>
+  <data name="PrivacyAi.CompareOcr" xml:space="preserve"><value>Kenny erkennt den Text lokal und kann das PDF zusätzlich an einen separaten Erkennungsdienst senden. Liegen beide Ergebnisse vor, bewahrt Kenny sie zum Vergleich auf. Für die externe Erkennung können Kosten entstehen.</value></data>
+  <data name="PrivacyAi.Enrichment" xml:space="preserve"><value>Vorschläge für Dokumentangaben und Tags</value></data>
+  <data name="PrivacyAi.Embeddings" xml:space="preserve"><value>Suche nach Bedeutung</value></data>
   <data name="PrivacyAi.Ask" xml:space="preserve"><value>Frag Kenny</value></data>
-  <data name="PrivacyAi.Inactive" xml:space="preserve"><value>In diesem Modus inaktiv. Dafür werden keine Anfragen gesendet.</value></data>
-  <data name="PrivacyAi.Destination" xml:space="preserve"><value>Erster Empfänger: {0}.</value></data>
+  <data name="PrivacyAi.Inactive" xml:space="preserve"><value>Ausgeschaltet. Kenny sendet dafür keine neuen Anfragen.</value></data>
+  <data name="PrivacyAi.Destination" xml:space="preserve"><value>Kenny sendet diese Daten direkt an: {0}.</value></data>
   <data name="AiOperator.Mistral" xml:space="preserve"><value>Mistral</value></data>
   <data name="AiOperator.SelfHosted" xml:space="preserve"><value>Betreiber deines eigenen Servers</value></data>
-  <data name="AiOperator.Unverified" xml:space="preserve"><value>in der Installation konfigurierter Betreiber (nicht bestätigt)</value></data>
-  <data name="PrivacyAi.LocalOcr" xml:space="preserve"><value>Die Texterkennung läuft lokal.</value></data>
-  <data name="PrivacyAi.BlockedOcr" xml:space="preserve"><value>„Keine KI“ blockiert die konfigurierte externe OCR. Kenny nutzt stattdessen lokale Texterkennung.</value></data>
-  <data name="PrivacyAi.RetentionConfirmed" xml:space="preserve"><value>Die Installation markiert die Aufbewahrung als bestätigt. Kenny hat das nicht unabhängig geprüft.</value></data>
-  <data name="PrivacyAi.RetentionUnconfirmed" xml:space="preserve"><value>Die Installation markiert die Aufbewahrung nicht als bestätigt.</value></data>
-  <data name="PrivacyAi.TestOnly" xml:space="preserve"><value>Nur Testdokumente verwenden.</value></data>
-  <data name="PrivacyAi.LocalWork" xml:space="preserve"><value>Klassische Suche, lokale Texterkennung und manuelle Ablage bleiben ohne KI verfügbar. Das Öffnen dieser Seiten und das Erstellen eines Entwurfs kontaktieren keinen Anbieter.</value></data>
+  <data name="AiOperator.Unverified" xml:space="preserve"><value>vom Server konfigurierter Dienst (nicht bestätigt)</value></data>
+  <data name="PrivacyAi.LocalOcr" xml:space="preserve"><value>Kenny erkennt den Text auf diesem Server. Für diesen Schritt wird kein Dokument an einen anderen Dienst gesendet.</value></data>
+  <data name="PrivacyAi.BlockedOcr" xml:space="preserve"><value>Die externe Texterkennung ist eingerichtet, aber durch „Ohne KI“ ausgeschaltet. Kenny erkennt den Text stattdessen lokal.</value></data>
+  <data name="PrivacyAi.RetentionConfirmed" xml:space="preserve"><value>Laut Servereinstellungen wurden die Bedingungen zur Datenspeicherung bei der Texterkennung geprüft. Kenny kann nicht überprüfen, welche Daten der Dienst tatsächlich speichert.</value></data>
+  <data name="PrivacyAi.RetentionUnconfirmed" xml:space="preserve"><value>In den Servereinstellungen ist nicht bestätigt, wie lange der Erkennungsdienst deine Daten speichert.</value></data>
+  <data name="PrivacyAi.TestOnly" xml:space="preserve"><value>Nur Testdokumente verwenden. Verarbeite mit dieser Einstellung keine echten Dokumente.</value></data>
+  <data name="PrivacyAi.LocalWork" xml:space="preserve"><value>Auch ohne KI kannst du Texte lokal erkennen lassen, Dokumente durchsuchen und selbst ablegen. Wenn du diese Einstellungen ansiehst oder eine Option ausprobierst, stellt Kenny keine Anfrage an einen KI-Dienst.</value></data>
   <data name="PrivacyAi.Kicker" xml:space="preserve"><value>Dein Archiv, deine Regeln</value></data>
-  <data name="PrivacyAi.Lead" xml:space="preserve"><value>Sieh auf einen Blick, was Kenny mit deinen Dokumenten macht, wo KI hilft und welche Daten dein Zuhause verlassen.</value></data>
+  <data name="PrivacyAi.Lead" xml:space="preserve"><value>Hier siehst du, wie Kenny deine Dokumente verarbeitet, wobei KI helfen kann und welche Dienste deine Daten erhalten können.</value></data>
   <data name="PrivacyAi.StartSetup" xml:space="preserve"><value>Geführte Einrichtung</value></data>
   <data name="PrivacyAi.Sections" xml:space="preserve"><value>Bereiche von Datenschutz &amp; KI</value></data>
   <data name="PrivacyAi.AtAGlance" xml:space="preserve"><value>Auf einen Blick</value></data>
-  <data name="PrivacyAi.NotSetUp" xml:space="preserve"><value>KI-Hilfe ist noch nicht eingerichtet</value></data>
-  <data name="PrivacyAi.NotSetUpHint" xml:space="preserve"><value>Kenny nutzt die Vorgabe der Installation. Nimm dir zwei Minuten und wähle, wie viel KI-Hilfe du möchtest.</value></data>
+  <data name="PrivacyAi.NotSetUp" xml:space="preserve"><value>KI-Einstellungen prüfen</value></data>
+  <data name="PrivacyAi.NotSetUpHint" xml:space="preserve"><value>Kenny verwendet die Voreinstellungen des Servers. Entscheide, ob und wie du KI für dieses Archiv nutzen möchtest.</value></data>
   <data name="PrivacyAi.On" xml:space="preserve"><value>An</value></data>
   <data name="PrivacyAi.Off" xml:space="preserve"><value>Aus</value></data>
-  <data name="PrivacyAi.NoModel" xml:space="preserve"><value>Kein Modell in Verwendung</value></data>
-  <data name="PrivacyAi.ChangeProvider" xml:space="preserve"><value>KI-Hilfe ändern</value></data>
+  <data name="PrivacyAi.NoModel" xml:space="preserve"><value>KI-Unterstützung ist ausgeschaltet</value></data>
+  <data name="PrivacyAi.ChangeProvider" xml:space="preserve"><value>KI-Einstellungen ändern</value></data>
   <data name="PrivacyAi.OcrLocalShort" xml:space="preserve"><value>Lokal</value></data>
   <data name="PrivacyAi.OcrExternalShort" xml:space="preserve"><value>Extern</value></data>
-  <data name="PrivacyAi.OcrLocalTile" xml:space="preserve"><value>Scans werden auf diesem Server gelesen.</value></data>
-  <data name="PrivacyAi.OcrExternalTile" xml:space="preserve"><value>Geeignete PDFs können an den konfigurierten OCR-Endpunkt gehen.</value></data>
+  <data name="PrivacyAi.OcrLocalTile" xml:space="preserve"><value>Kenny erkennt den Text auf diesem Server.</value></data>
+  <data name="PrivacyAi.OcrExternalTile" xml:space="preserve"><value>Kenny kann PDFs zur Texterkennung an einen separaten Dienst senden.</value></data>
   <data name="PrivacyAi.MoreAboutOcr" xml:space="preserve"><value>Mehr zur Texterkennung</value></data>
-  <data name="PrivacyAi.Destinations" xml:space="preserve"><value>Datenziele</value></data>
-  <data name="PrivacyAi.StaysHome" xml:space="preserve"><value>Bleibt bei dir</value></data>
-  <data name="PrivacyAi.StaysHomeHint" xml:space="preserve"><value>Kein externer Dienst erhält Archivdaten.</value></data>
-  <data name="PrivacyAi.LeavesHome" xml:space="preserve"><value>{0} externe Dienste</value></data>
-  <data name="PrivacyAi.LeavesHomeOne" xml:space="preserve"><value>{0} externer Dienst</value></data>
-  <data name="PrivacyAi.Bubble" xml:space="preserve"><value>Bei mir sicher!</value></data>
-  <data name="PrivacyAi.Connection" xml:space="preserve"><value>Verbindung</value></data>
+  <data name="PrivacyAi.Destinations" xml:space="preserve"><value>Wer deine Daten erhält</value></data>
+  <data name="PrivacyAi.StaysHome" xml:space="preserve"><value>Kein externer Dienst ausgewählt</value></data>
+  <data name="PrivacyAi.StaysHomeHint" xml:space="preserve"><value>Kenny verarbeitet Daten auf diesem Server oder sendet sie an deinen eigenen KI-Server. Ob dieser Daten weitergibt, hängt von seinen Einstellungen ab.</value></data>
+  <data name="PrivacyAi.LeavesHome" xml:space="preserve"><value>{0} externe oder unbekannte Empfänger</value></data>
+  <data name="PrivacyAi.LeavesHomeOne" xml:space="preserve"><value>{0} externer oder unbekannter Empfänger</value></data>
+  <data name="PrivacyAi.Bubble" xml:space="preserve"><value>Du entscheidest!</value></data>
+  <data name="PrivacyAi.Connection" xml:space="preserve"><value>KI-Verbindung</value></data>
   <data name="PrivacyAi.DisclosureSummary" xml:space="preserve"><value>Was die Dienste im Einzelnen erhalten können</value></data>
-  <data name="PrivacyAi.ShowFlow" xml:space="preserve"><value>Datenfluss anzeigen</value></data>
-  <data name="PrivacyAi.IndexOnShort" xml:space="preserve"><value>Semantische Suche an</value></data>
-  <data name="PrivacyAi.IndexOffShort" xml:space="preserve"><value>Semantische Suche aus</value></data>
+  <data name="PrivacyAi.ShowFlow" xml:space="preserve"><value>Datenübertragung ansehen</value></data>
+  <data name="PrivacyAi.IndexOnShort" xml:space="preserve"><value>Suche nach Bedeutung ist aktiv</value></data>
+  <data name="PrivacyAi.IndexOffShort" xml:space="preserve"><value>Suche nach Bedeutung ist aus</value></data>
   <data name="PrivacyAi.OfLimit" xml:space="preserve"><value>von {0} heute</value></data>
   <data name="PrivacyAi.EstimateShort" xml:space="preserve"><value>Geschätzte Kosten, keine Rechnung.</value></data>
-  <data name="PrivacyAi.ManageLimit" xml:space="preserve"><value>Nutzung und Limit</value></data>
+  <data name="PrivacyAi.ManageLimit" xml:space="preserve"><value>Nutzung und Kosten</value></data>
   <data name="PrivacyAi.ZoneArchive" xml:space="preserve"><value>Kenny-Archiv</value></data>
   <data name="PrivacyAi.ZoneArchiveHint" xml:space="preserve"><value>Auf diesem Server</value></data>
-  <data name="PrivacyAi.FlowArchive" xml:space="preserve"><value>Klassische Suche und Ablage</value></data>
-  <data name="PrivacyAi.ZoneSelf" xml:space="preserve"><value>Dein eigener Server</value></data>
-  <data name="PrivacyAi.ZoneSelfHint" xml:space="preserve"><value>Ein Server, den du betreibst, z. B. Ollama</value></data>
+  <data name="PrivacyAi.FlowArchive" xml:space="preserve"><value>Volltextsuche und Ablage</value></data>
+  <data name="PrivacyAi.ZoneSelf" xml:space="preserve"><value>Dein eigener KI-Server</value></data>
+  <data name="PrivacyAi.ZoneSelfHint" xml:space="preserve"><value>Ein KI-Server, den du selbst betreibst, zum Beispiel mit Ollama</value></data>
   <data name="PrivacyAi.ZoneExternal" xml:space="preserve"><value>Externer Dienst: Mistral</value></data>
-  <data name="PrivacyAi.ZoneExternalHint" xml:space="preserve"><value>Verlässt dein Heimnetz</value></data>
-  <data name="PrivacyAi.ZoneUnverified" xml:space="preserve"><value>Konfigurierter Endpunkt (nicht bestätigt)</value></data>
-  <data name="PrivacyAi.ZoneUnverifiedHint" xml:space="preserve"><value>Kenny kann nicht erkennen, wer ihn betreibt. Behandle ihn als extern.</value></data>
-  <data name="PrivacyAi.ZoneEmpty" xml:space="preserve"><value>Hierhin wird nichts gesendet.</value></data>
+  <data name="PrivacyAi.ZoneExternalHint" xml:space="preserve"><value>Kenny sendet Daten an Mistral AI</value></data>
+  <data name="PrivacyAi.ZoneUnverified" xml:space="preserve"><value>Unbekannter Dienst</value></data>
+  <data name="PrivacyAi.ZoneUnverifiedHint" xml:space="preserve"><value>Kenny kann nicht feststellen, wer diesen Dienst betreibt. Behandle ihn als externen Dienst, solange du das nicht selbst geprüft hast.</value></data>
+  <data name="PrivacyAi.ZoneEmpty" xml:space="preserve"><value>Keine der gezeigten Funktionen nutzt diesen Dienst.</value></data>
   <data name="PrivacyAi.FlowOff" xml:space="preserve"><value>In diesem Modus aus: {0}.</value></data>
-  <data name="PrivacyAi.OcrLead" xml:space="preserve"><value>Die Texterkennung (OCR) macht Scans durchsuchbar. Sie wird getrennt von der KI-Hilfe eingestellt.</value></data>
-  <data name="PrivacyAi.OcrLocalTitle" xml:space="preserve"><value>Lokale Erkennung</value></data>
-  <data name="PrivacyAi.OcrLocalWhere" xml:space="preserve"><value>Tesseract liest Scans auf diesem Server.</value></data>
-  <data name="PrivacyAi.OcrLocalEffect" xml:space="preserve"><value>Nichts verlässt den Server. Schwer lesbare Seiten brauchen eventuell mehr Korrekturen.</value></data>
-  <data name="PrivacyAi.OcrRemoteTitle" xml:space="preserve"><value>Externe OCR</value></data>
-  <data name="PrivacyAi.OcrRemoteWhere" xml:space="preserve"><value>Geeignete PDFs gehen an den konfigurierten OCR-Endpunkt.</value></data>
-  <data name="PrivacyAi.OcrRemoteEffect" xml:space="preserve"><value>Oft genauer. Dokumente verlassen dein Zuhause und zählen zum Tageslimit.</value></data>
-  <data name="PrivacyAi.OcrCompareTitle" xml:space="preserve"><value>Vergleich</value></data>
-  <data name="PrivacyAi.OcrCompareWhere" xml:space="preserve"><value>Beides läuft: lokal und am konfigurierten OCR-Endpunkt.</value></data>
-  <data name="PrivacyAi.OcrCompareEffect" xml:space="preserve"><value>Beide Ergebnisse bleiben zum Vergleich erhalten. Dokumente verlassen dein Zuhause wie bei externer OCR.</value></data>
+  <data name="PrivacyAi.OcrLead" xml:space="preserve"><value>Die Texterkennung (OCR) macht gescannte Dokumente durchsuchbar. Enthält ein PDF bereits verwendbaren Text, kann Kenny ihn direkt nutzen. Die Texterkennung wird getrennt von der KI-Unterstützung eingerichtet. „Ohne KI“ schaltet jedoch auch die externe Texterkennung aus.</value></data>
+  <data name="PrivacyAi.OcrLocalTitle" xml:space="preserve"><value>Lokale Texterkennung</value></data>
+  <data name="PrivacyAi.OcrLocalWhere" xml:space="preserve"><value>Kenny erkennt den Text mit Tesseract auf diesem Server.</value></data>
+  <data name="PrivacyAi.OcrLocalEffect" xml:space="preserve"><value>Für diesen Schritt wird kein Dokument an einen anderen Dienst gesendet. Bei schwer lesbaren Scans können mehr Korrekturen nötig sein.</value></data>
+  <data name="PrivacyAi.OcrRemoteTitle" xml:space="preserve"><value>Externe Texterkennung</value></data>
+  <data name="PrivacyAi.OcrRemoteWhere" xml:space="preserve"><value>Kenny kann ein aufbereitetes PDF zusätzlich an einen separaten Erkennungsdienst senden.</value></data>
+  <data name="PrivacyAi.OcrRemoteEffect" xml:space="preserve"><value>Die Ergebnisse können sich unterscheiden, besonders bei schwer lesbaren Scans. Geschätzte Kosten zählen zum täglichen Ausgabenlimit.</value></data>
+  <data name="PrivacyAi.OcrCompareTitle" xml:space="preserve"><value>Ergebnisse vergleichen</value></data>
+  <data name="PrivacyAi.OcrCompareWhere" xml:space="preserve"><value>Kenny erkennt den Text lokal und kann das PDF zusätzlich an einen separaten Erkennungsdienst senden.</value></data>
+  <data name="PrivacyAi.OcrCompareEffect" xml:space="preserve"><value>Liegen beide Ergebnisse vor, bewahrt Kenny sie zum Vergleich auf. Für die externe Erkennung können Kosten entstehen.</value></data>
   <data name="PrivacyAi.InUse" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="PrivacyAi.OcrPaused" xml:space="preserve"><value>Konfiguriert, durch „Keine KI“ pausiert</value></data>
-  <data name="PrivacyAi.NoAiNote" xml:space="preserve"><value>„Keine KI“ ist gewählt. Kenny nutzt deshalb lokale Texterkennung, auch wenn externe OCR konfiguriert ist. Vorschläge, semantische Suche und Frag Kenny sind aus.</value></data>
+  <data name="PrivacyAi.OcrPaused" xml:space="preserve"><value>Durch „Ohne KI“ ausgeschaltet</value></data>
+  <data name="PrivacyAi.NoAiNote" xml:space="preserve"><value>Mit „Ohne KI“ verwendet Kenny vorhandenen PDF-Text oder erkennt den Text lokal. KI-Vorschläge, die Suche nach Bedeutung und „Frag Kenny“ sind ausgeschaltet. Die Volltextsuche funktioniert weiterhin.</value></data>
   <data name="PrivacyAi.OcrDetails" xml:space="preserve"><value>Details</value></data>
-  <data name="PrivacyAi.OcrDeployment" xml:space="preserve"><value>Der Erkennungsmodus gehört zur Konfiguration der Installation und lässt sich auf dieser Seite nicht ändern.</value></data>
-  <data name="PrivacyAi.UsedToday" xml:space="preserve"><value>Heute verbraucht</value></data>
-  <data name="PrivacyAi.DailyLimit" xml:space="preserve"><value>Tageslimit</value></data>
-  <data name="PrivacyAi.Remaining" xml:space="preserve"><value>Verbleibend</value></data>
+  <data name="PrivacyAi.OcrDeployment" xml:space="preserve"><value>Die Texterkennung wird auf dem Kenny-Server eingerichtet. Hier kannst du die Einstellungen ansehen, aber nicht ändern.</value></data>
+  <data name="PrivacyAi.UsedToday" xml:space="preserve"><value>Geschätzte Kosten heute</value></data>
+  <data name="PrivacyAi.DailyLimit" xml:space="preserve"><value>Tägliches Ausgabenlimit</value></data>
+  <data name="PrivacyAi.Remaining" xml:space="preserve"><value>Verbleibendes Budget</value></data>
   <data name="PrivacyAi.UsageNotes" xml:space="preserve"><value>Gut zu wissen</value></data>
   <data name="PrivacyAi.UsageReset" xml:space="preserve"><value>Die Tagessumme beginnt um Mitternacht (Serverzeit) neu.</value></data>
   <data name="PrivacyAi.Progress" xml:space="preserve"><value>Fortschritt der Einrichtung</value></data>
@@ -377,44 +377,45 @@
   <data name="PrivacyAi.StepUnderstand" xml:space="preserve"><value>Verstehen</value></data>
   <data name="PrivacyAi.StepConfigure" xml:space="preserve"><value>Einrichten</value></data>
   <data name="PrivacyAi.StepReview" xml:space="preserve"><value>Bestätigen</value></data>
-  <data name="PrivacyAi.PickACard" xml:space="preserve"><value>Wähle eine Option, um zu sehen, wohin Daten gehen, was du bekommst und was es kostet.</value></data>
+  <data name="PrivacyAi.PickACard" xml:space="preserve"><value>Wähle eine Option aus, um mehr über die Funktionen, die Datenübertragung und mögliche Kosten zu erfahren.</value></data>
   <data name="PrivacyAi.ConfigureTitle" xml:space="preserve"><value>Verbindungsdaten</value></data>
-  <data name="PrivacyAi.ConfirmCheck" xml:space="preserve"><value>Ich habe gelesen, wohin meine Daten gehen, und möchte diese Auswahl übernehmen.</value></data>
+  <data name="PrivacyAi.ConfirmCheck" xml:space="preserve"><value>Ich habe verstanden, welche Dienste Daten erhalten können, und möchte diese Einstellungen für das gesamte Archiv übernehmen.</value></data>
   <data name="PrivacyAi.DetailTitle" xml:space="preserve"><value>Über diese Auswahl</value></data>
-  <data name="PrivacyAi.NothingChanges" xml:space="preserve"><value>Nichts ändert sich, bevor du bestätigst</value></data>
+  <data name="PrivacyAi.NothingChanges" xml:space="preserve"><value>Erst mit deiner Bestätigung werden die Einstellungen gespeichert</value></data>
+  <data name="PrivacyAi.OpenAiCompatible" xml:space="preserve"><value>OpenAI-kompatibler Dienst</value></data>
   <data name="PrivacyAi.WhereTitle" xml:space="preserve"><value>Wo Daten verarbeitet werden</value></data>
-  <data name="PrivacyAi.FeaturesTitle" xml:space="preserve"><value>Was du bekommst</value></data>
-  <data name="PrivacyAi.LimitsTitle" xml:space="preserve"><value>Grenzen und Verantwortung</value></data>
-  <data name="PrivacyAi.PrivacyTitle" xml:space="preserve"><value>Datenschutz und Aufbewahrung</value></data>
+  <data name="PrivacyAi.FeaturesTitle" xml:space="preserve"><value>Verfügbare Funktionen</value></data>
+  <data name="PrivacyAi.LimitsTitle" xml:space="preserve"><value>Was du beachten solltest</value></data>
+  <data name="PrivacyAi.PrivacyTitle" xml:space="preserve"><value>Datenschutz und Datenspeicherung</value></data>
   <data name="PrivacyAi.CostsTitle" xml:space="preserve"><value>Kosten</value></data>
   <data name="PrivacyAi.NeedsTitle" xml:space="preserve"><value>Was du brauchst</value></data>
   <data name="PrivacyAi.LocalName" xml:space="preserve"><value>Eigener KI-Server</value></data>
-  <data name="PrivacyAi.Tagline.None" xml:space="preserve"><value>Kenny arbeitet ohne KI. Du legst Dokumente selbst ab.</value></data>
-  <data name="PrivacyAi.Tagline.Local" xml:space="preserve"><value>KI auf einem Server, den du zu Hause betreibst, z. B. Ollama.</value></data>
-  <data name="PrivacyAi.Tagline.Mistral" xml:space="preserve"><value>Online-KI-Dienst von Mistral AI.</value></data>
-  <data name="PrivacyAi.Tagline.Lumo" xml:space="preserve"><value>Datenschutzorientierter Assistent von Proton.</value></data>
+  <data name="PrivacyAi.Tagline.None" xml:space="preserve"><value>Texte erkennen und Dokumente ohne KI durchsuchen. Die Dokumentangaben trägst du selbst ein.</value></data>
+  <data name="PrivacyAi.Tagline.Local" xml:space="preserve"><value>Nutze einen kompatiblen KI-Server, den du selbst betreibst, zum Beispiel mit Ollama.</value></data>
+  <data name="PrivacyAi.Tagline.Mistral" xml:space="preserve"><value>Nutze die KI-Unterstützung von Mistral AI. Für Anfragen können Kosten entstehen.</value></data>
+  <data name="PrivacyAi.Tagline.Lumo" xml:space="preserve"><value>KI-Assistent von Proton.</value></data>
   <data name="PrivacyAi.Path.None" xml:space="preserve"><value>Keine KI-Anfragen</value></data>
   <data name="PrivacyAi.Path.Local" xml:space="preserve"><value>Dein Server</value></data>
   <data name="PrivacyAi.Path.Mistral" xml:space="preserve"><value>Externer Dienst</value></data>
-  <data name="PrivacyAi.None.Where" xml:space="preserve"><value>Kein KI-Dienst erhält etwas. Die Texterkennung läuft auf diesem Server.</value></data>
-  <data name="PrivacyAi.None.Limits" xml:space="preserve"><value>Keine Vorschläge, keine semantische Suche und kein Frag Kenny. Angaben und Schlagwörter trägst du selbst ein.</value></data>
-  <data name="PrivacyAi.None.Privacy" xml:space="preserve"><value>Kein KI-Anbieter erhält Archivdaten. Bereits gesendete Anfragen können noch abgeschlossen werden.</value></data>
-  <data name="PrivacyAi.None.Costs" xml:space="preserve"><value>Keine KI-Kosten.</value></data>
-  <data name="PrivacyAi.None.Needs" xml:space="preserve"><value>Nichts einzurichten.</value></data>
-  <data name="PrivacyAi.Local.Where" xml:space="preserve"><value>Auf einem Server, den du betreibst, zum Beispiel Ollama in deinem Heimnetz. Kenny sendet Anfragen nur an die Adresse, die du einträgst.</value></data>
-  <data name="PrivacyAi.Local.Limits" xml:space="preserve"><value>Tempo und Qualität hängen von Modell und Hardware ab. Du hältst den Server am Laufen und aktuell.</value></data>
+  <data name="PrivacyAi.None.Where" xml:space="preserve"><value>Kenny verwendet vorhandenen PDF-Text oder erkennt den Text auf diesem Server. Es werden keine neuen Anfragen an KI-Dienste oder externe Texterkennungsdienste gesendet.</value></data>
+  <data name="PrivacyAi.None.Limits" xml:space="preserve"><value>Dokumentangaben und Tags trägst du selbst ein. Die Volltextsuche bleibt verfügbar. KI-Vorschläge, die Suche nach Bedeutung und „Frag Kenny“ sind ausgeschaltet.</value></data>
+  <data name="PrivacyAi.None.Privacy" xml:space="preserve"><value>Kenny sendet keine neuen KI-Anfragen mehr. Bereits gesendete Anfragen können noch abgeschlossen werden. Das Ausschalten der KI löscht keine bereits gespeicherten oder übermittelten Daten.</value></data>
+  <data name="PrivacyAi.None.Costs" xml:space="preserve"><value>Keine Kosten für neue KI-Anfragen von Kenny.</value></data>
+  <data name="PrivacyAi.None.Needs" xml:space="preserve"><value>Du brauchst weder ein KI-Konto noch einen API-Schlüssel oder einen KI-Server.</value></data>
+  <data name="PrivacyAi.Local.Where" xml:space="preserve"><value>Für Dokumentvorschläge und „Frag Kenny“ sendet Kenny Anfragen an deinen eigenen KI-Server. Die externe Texterkennung wird getrennt eingerichtet und kann weiterhin aktiv sein.</value></data>
+  <data name="PrivacyAi.Local.Limits" xml:space="preserve"><value>Geschwindigkeit und Ergebnisse hängen vom KI-Modell und deiner Hardware ab. Dein Server braucht genügend Arbeitsspeicher für das Modell. Du bist für Betrieb und Aktualisierung verantwortlich.</value></data>
   <data name="PrivacyAi.Local.Privacy" xml:space="preserve"><value>Daten gehen an deinen Server. Ob sie dort bleiben, hängt von deiner Einrichtung ab; Kenny kann das nicht prüfen.</value></data>
-  <data name="PrivacyAi.Local.Costs" xml:space="preserve"><value>Keine Gebühren pro Anfrage in Kenny. Du zahlst für Hardware und Strom.</value></data>
-  <data name="PrivacyAi.Local.Needs" xml:space="preserve"><value>Die Serveradresse mit dem Pfad /v1/ und die Modell-ID.</value></data>
-  <data name="PrivacyAi.Mistral.Where" xml:space="preserve"><value>Auf den Servern von Mistral AI, außerhalb deines Heimnetzes.</value></data>
-  <data name="PrivacyAi.Mistral.Limits" xml:space="preserve"><value>Braucht eine Internetverbindung. Kostenpflichtige Anfragen stoppen für den Tag, sobald das geschätzte Tageslimit erreicht ist.</value></data>
-  <data name="PrivacyAi.Mistral.Privacy" xml:space="preserve"><value>Dokumenttexte und Fragen gehen an Mistral. Aufbewahrung und Nutzung für Training hängen von deinem Mistral-Konto ab; Kenny kann das nicht prüfen.</value></data>
-  <data name="PrivacyAi.Mistral.Costs" xml:space="preserve"><value>Bezahlung pro Anfrage. Kenny schätzt die Kosten und hält dein Tageslimit ein.</value></data>
-  <data name="PrivacyAi.Mistral.Needs" xml:space="preserve"><value>Einen Mistral-API-Schlüssel.</value></data>
+  <data name="PrivacyAi.Local.Costs" xml:space="preserve"><value>Anfragen an deinen eigenen KI-Server zählen in Kenny nicht zum täglichen Ausgabenlimit. Die Betriebskosten des Servers trägst du selbst. Für externe Texterkennung können weiterhin Kosten entstehen.</value></data>
+  <data name="PrivacyAi.Local.Needs" xml:space="preserve"><value>Einen laufenden, kompatiblen KI-Server mit einem bereits installierten Modell. Du brauchst die Serveradresse mit der Endung /v1/ und die Modell-ID.</value></data>
+  <data name="PrivacyAi.Mistral.Where" xml:space="preserve"><value>Kenny sendet KI-Anfragen an den externen Dienst von Mistral AI.</value></data>
+  <data name="PrivacyAi.Mistral.Limits" xml:space="preserve"><value>Eine Internetverbindung ist erforderlich. Kenny sendet eine Anfrage nicht, wenn ihre geschätzten Kosten das verbleibende Tagesbudget überschreiten würden.</value></data>
+  <data name="PrivacyAi.Mistral.Privacy" xml:space="preserve"><value>Je nach genutzter Funktion kann Mistral Dokumenttexte, Dokumentangaben, Fragen und Teile deines Gesprächs erhalten. Prüfe bei Mistral die Bedingungen zur Datenspeicherung und zum KI-Training. Kenny kann nicht überprüfen, welche Bedingungen für dein Konto gelten.</value></data>
+  <data name="PrivacyAi.Mistral.Costs" xml:space="preserve"><value>Die Kosten hängen von der Nutzung ab. Kenny schätzt sie vor dem Senden und berücksichtigt dein tägliches Ausgabenlimit. Die tatsächlichen Kosten bei Mistral können abweichen.</value></data>
+  <data name="PrivacyAi.Mistral.Needs" xml:space="preserve"><value>Einen Mistral-API-Schlüssel, mit dem Kenny dein Mistral-Konto nutzen kann.</value></data>
   <data name="Comic.Title" xml:space="preserve"><value>Kenny und der Papierberg</value></data>
   <data name="Comic.Alt" xml:space="preserve"><value>Comic in sechs Bildern: Kenny, der Hund, trifft auf einen Papierberg, erklärt die drei KI-Optionen und überreicht dir den Schlüssel zu deinem Archiv.</value></data>
   <data name="Comic.Transcript" xml:space="preserve"><value>Comic als Text lesen</value></data>
-  <data name="Comic.Start" xml:space="preserve"><value>Kenny einrichten</value></data>
+  <data name="Comic.Start" xml:space="preserve"><value>KI-Einstellungen auswählen</value></data>
   <data name="Comic.Skip" xml:space="preserve"><value>Nicht jetzt</value></data>
   <data name="Comic.Paperwork.Speech" xml:space="preserve"><value>Na… ist das dein Papierkram?</value></data>
   <data name="Comic.Paperwork.Scene" xml:space="preserve"><value>Kenny schaut zu einem wackeligen Papierberg hinauf. Ein Blatt landet auf seiner Nase.</value></data>
@@ -422,20 +423,20 @@
   <data name="Comic.Mission.Scene" xml:space="preserve"><value>Entschlossen zieht Kenny einen kleinen Wagen mit einer Rechnung und Ordnern.</value></data>
   <data name="Comic.Question.Speech" xml:space="preserve"><value>Aber zuerst: Wie viel KI-Hilfe möchtest du?</value></data>
   <data name="Comic.Question.Scene" xml:space="preserve"><value>Kenny hält nachdenklich neben einem Dokumentenscanner inne.</value></data>
-  <data name="Comic.Options.Speech" xml:space="preserve"><value>Ohne KI, mit eigener KI oder mit einem Online-Dienst.</value></data>
+  <data name="Comic.Options.Speech" xml:space="preserve"><value>Ohne KI, mit eigenem KI-Server oder mit einem Online-KI-Dienst.</value></data>
   <data name="Comic.Options.Scene" xml:space="preserve"><value>Kenny präsentiert eine Papierablage, einen eigenen Server und einen Cloud-Dienst.</value></data>
-  <data name="Comic.Ownership.Speech" xml:space="preserve"><value>Deine Dokumente gehören dir. Du entscheidest, was du teilst.</value></data>
+  <data name="Comic.Ownership.Speech" xml:space="preserve"><value>Deine Dokumente gehören dir. Du entscheidest, wie Kenny KI nutzt.</value></data>
   <data name="Comic.Ownership.Scene" xml:space="preserve"><value>Kenny reicht dem Betrachter den Schlüssel zu einem verschlossenen Archivschrank.</value></data>
   <data name="Comic.Ready.Speech" xml:space="preserve"><value>Bereit? Dann schaffen wir Ordnung!</value></data>
   <data name="Comic.Ready.Scene" xml:space="preserve"><value>Ein glücklicher Kenny sitzt neben seinem aufgeräumten Archiv.</value></data>
-  <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Wähle Mistral, Lokales Modell oder Keine KI.</value></data>
-  <data name="SettingsProblem.AiKeyEndpoint" xml:space="preserve"><value>Um Mistral hier zu aktivieren, muss Kenny für einen offiziellen Mistral-HTTPS-Endpunkt konfiguriert sein.</value></data>
+  <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Wähle „Ohne KI“, „Eigener KI-Server“ oder „Mistral“.</value></data>
+  <data name="SettingsProblem.AiKeyEndpoint" xml:space="preserve"><value>Kenny kann einen gespeicherten Mistral-Schlüssel nur mit einer offiziellen Mistral-Serveradresse über HTTPS verwenden. Prüfe die Adresse in den Servereinstellungen.</value></data>
   <data name="SettingsProblem.AiKeyInvalid" xml:space="preserve"><value>Gib einen Schlüssel mit höchstens 512 Zeichen ohne Leerzeichen oder Zeilenumbrüche ein.</value></data>
-  <data name="SettingsProblem.AiKeyRequired" xml:space="preserve"><value>Kein verwendbarer Mistral-Schlüssel gefunden. Gib einen Schlüssel ein oder prüfe die konfigurierte Schlüsseldatei.</value></data>
-  <data name="SettingsProblem.AiKeyProtectionFailed" xml:space="preserve"><value>Kenny konnte den Schlüssel nicht schützen. Prüfe, ob der Schlüsselbund auf dem Server verfügbar und beschreibbar ist.</value></data>
-  <data name="SettingsProblem.AiLocalEndpoint" xml:space="preserve"><value>Gib eine lokale HTTP(S)-URL wie http://192.168.1.20:11434/v1/ ein. Verwende eine IP-Adresse ohne Zugangsdaten, Abfrageparameter oder Fragment.</value></data>
-  <data name="SettingsProblem.AiLocalModel" xml:space="preserve"><value>Gib eine Modell-ID mit höchstens 256 druckbaren ASCII-Zeichen ohne Leerzeichen ein.</value></data>
-  <data name="Settings.AiUsage" xml:space="preserve"><value>KI-Nutzung &amp; Limits</value></data>
+  <data name="SettingsProblem.AiKeyRequired" xml:space="preserve"><value>Kenny hat keinen verwendbaren Mistral-API-Schlüssel gefunden. Gib einen Schlüssel ein oder prüfe den auf dem Server hinterlegten Schlüssel.</value></data>
+  <data name="SettingsProblem.AiKeyProtectionFailed" xml:space="preserve"><value>Kenny konnte den API-Schlüssel nicht sicher speichern. Es wurde nichts gespeichert. Prüfe den Schlüsselspeicher und die Schreibrechte auf dem Server.</value></data>
+  <data name="SettingsProblem.AiLocalEndpoint" xml:space="preserve"><value>Gib eine private IP-Adresse oder eine Loopback-Adresse mit HTTP oder HTTPS ein, zum Beispiel http://192.168.1.20:11434/v1/. Verwende keine Zugangsdaten, Abfrageparameter oder Angaben nach einem #.</value></data>
+  <data name="SettingsProblem.AiLocalModel" xml:space="preserve"><value>Übernimm die Modell-ID von deinem KI-Server. Sie darf keine Leerzeichen enthalten und höchstens 256 druckbare ASCII-Zeichen lang sein.</value></data>
+  <data name="Settings.AiUsage" xml:space="preserve"><value>KI-Nutzung &amp; Kosten</value></data>
   <data name="Settings.About" xml:space="preserve"><value>Über Kenny</value></data>
   <data name="About.BuildDate" xml:space="preserve"><value>Erstellungsdatum</value></data>
   <data name="About.Commit" xml:space="preserve"><value>Quellcode-Commit</value></data>
@@ -759,15 +760,15 @@
   <data name="Accounts.Enabled" xml:space="preserve"><value>{0} kann sich wieder anmelden.</value></data>
   <data name="Accounts.DisabledResult" xml:space="preserve"><value>{0} ist deaktiviert und abgemeldet.</value></data>
   <data name="GeneralSettings.Intro" xml:space="preserve"><value>Änderungen gelten sofort für alle. Ein Standardwert folgt der Konfigurationsdatei.</value></data>
-  <data name="GeneralSettings.UsageEstimate" xml:space="preserve"><value>Geschätzte KI-Kosten heute: {0} vom täglichen Limit von {1}.</value></data>
-  <data name="GeneralSettings.BudgetUsed" xml:space="preserve"><value>Tägliches KI-Budget verbraucht</value></data>
+  <data name="GeneralSettings.UsageEstimate" xml:space="preserve"><value>Geschätzte KI-Kosten heute: {0} vom täglichen Ausgabenlimit von {1}.</value></data>
+  <data name="GeneralSettings.BudgetUsed" xml:space="preserve"><value>Tägliches KI-Ausgabenlimit verbraucht</value></data>
   <data name="GeneralSettings.LoadingUsage" xml:space="preserve"><value>Nutzung wird geladen…</value></data>
   <data name="GeneralSettings.DateFormat" xml:space="preserve"><value>Datumsformat</value></data>
   <data name="GeneralSettings.TimeFormat" xml:space="preserve"><value>Zeitformat</value></data>
   <data name="GeneralSettings.Today" xml:space="preserve"><value>Heute:</value></data>
   <data name="GeneralSettings.Now" xml:space="preserve"><value>Jetzt:</value></data>
-  <data name="GeneralSettings.MistralLimit" xml:space="preserve"><value>Tägliches KI-Limit</value></data>
-  <data name="GeneralSettings.MistralLimitHint" xml:space="preserve"><value>Geschätzte Kosten für entferntes OCR und KI-Anfragen. Eine Anfrage, die das Limit überschreiten würde, wird nicht gesendet.</value></data>
+  <data name="GeneralSettings.MistralLimit" xml:space="preserve"><value>Tägliches KI-Ausgabenlimit (USD)</value></data>
+  <data name="GeneralSettings.MistralLimitHint" xml:space="preserve"><value>Das Limit gilt für die geschätzten Kosten von KI und externer Texterkennung im gesamten Archiv. Kenny sendet keine Anfragen, die das Limit überschreiten würden. Mit 0 blockierst du Anfragen, für die Kenny Kosten erwartet.</value></data>
   <data name="GeneralSettings.Retention" xml:space="preserve"><value>Aufgegebene leere Aufträge behalten</value></data>
   <data name="GeneralSettings.RetentionHint" xml:space="preserve"><value>Erfasste Seiten und gespeicherte Entwürfe laufen nicht ab.</value></data>
   <data name="GeneralSettings.SessionLength" xml:space="preserve"><value>Angemeldet bleiben</value></data>
@@ -1364,7 +1365,7 @@
   <data name="ArchiveWarningKind.YouOwnNothing" xml:space="preserve"><value>Niemand in der Datei hat deinen Benutzernamen ({0}). Du siehst nur Dokumente, die für den Haushalt freigegeben sind.</value></data>
   <data name="ArchiveWarningKind.AccountsNeedPassword" xml:space="preserve"><value>Diese Konten werden ohne Passwort angelegt: {0}. Niemand kann sich damit anmelden, bis du eines festlegst.</value></data>
   <data name="ArchiveWarningKind.AdministratorsLoseRole" xml:space="preserve"><value>Diese Personen waren Administratoren und sind es danach nicht mehr: {0}. Du kannst ihnen die Rolle wieder geben.</value></data>
-  <data name="ArchiveWarningKind.EmbeddingsRebuilt" xml:space="preserve"><value>Für {1} Dokumente fehlen Suchvektoren für {0}. Kenny erstellt sie; das sendet deren Text an Mistral und kostet Geld, wenn ein Schlüssel eingerichtet ist.</value></data>
+  <data name="ArchiveWarningKind.EmbeddingsRebuilt" xml:space="preserve"><value>Für {1} Dokumente fehlen Suchdaten für {0}. Kenny bereitet sie auf; dabei wird Dokumenttext an Mistral gesendet und gegebenenfalls kostenpflichtig verarbeitet, wenn ein Schlüssel eingerichtet ist.</value></data>
   <data name="ArchiveWarningKind.SettingsNotAccepted" xml:space="preserve"><value>Die Einstellungen „{0}“ sind hier nicht gültig und bleiben, wie sie sind.</value></data>
   <data name="ArchiveWarningKind.InterruptedJobs" xml:space="preserve"><value>Noch laufende Scans oder Uploads: {1}. Sie kommen angehalten zurück und du kannst sie fortsetzen.</value></data>
   <data name="RestoreBlockerKind.NotEnoughSpace" xml:space="preserve"><value>Es fehlt freier Platz: {0}</value></data>
