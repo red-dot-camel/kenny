@@ -5,7 +5,7 @@
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | [ci.yml](../../.github/workflows/ci.yml) | Pull requests into `dev` or `main` | Chooses the validation for `dev` PRs and calls `build.yml`; `main` PRs use a merge gate. Both end in one gate check and publish nothing. |
-| [release.yml](../../.github/workflows/release.yml) | Manual dispatch on `dev` | The whole release in one run: chooses the version, merges `dev` into `main`, builds and tests that exact commit once, publishes the image, tags the release and promotes stable releases to production. |
+| [release.yml](../../.github/workflows/release.yml) | Manual dispatch on `main` after an owner merge | Builds and tests the exact `main` commit once, publishes the image, tags the release and promotes stable releases to production. |
 | [build.yml](../../.github/workflows/build.yml) | Called by `ci.yml` or `release.yml`; manual on `dev` | Builds once, formats without restore and tests without rebuilding. `full` includes workflow lint, Python tests and the [production image tests](../deployment.md#testing-the-image). |
 | [runner-smoke-test.yml](../../.github/workflows/runner-smoke-test.yml) | Manual on `dev` | Runner diagnosis: isolated cold restore, disposable Docker/PostgreSQL and synthetic OCR probes. Not an application gate. |
 
@@ -83,6 +83,14 @@ Release images are built without a layer cache, with current packages.
 
 ## Publishing a release
 
+First check that no [release blocker](../engineering/trust-contract.md#applying-the-contract) is open for what you are about to release.
+For releases under [decision 34](../architecture/decisions/owner-decisions.md), the owner creates and merges the
+`dev` to `main` PR and establishes the required recovery point before dispatching a release for `main`. Do not use
+or re-enable an automatic `dev` to `main` merge.
+
+The owner merge removes the release workflow's merge/prepare step. Until [#422](https://github.com/red-dot-camel/kenny/issues/422)
+updates [release.yml](../../.github/workflows/release.yml), the recorded runbook and workflow do not yet describe the same
+implementation; do not dispatch the legacy workflow for a production release.
 Preview the next version, derived from the commits since the latest stable tag, before dispatching:
 
 ```bash
@@ -95,19 +103,19 @@ working tree with `dev` pushed.
 
 [VERSION](../../VERSION) holds the version without `v`, such as `0.4.1` or `0.5.0-rc.1`; the release run sets it.
 The build bakes it into the image and the GitHub release tag matches it with a leading `v`.
-Publication cannot substitute an image from another commit or version. `dev` must accept pushes from the workflow token.
+Publication cannot substitute an image from another commit or version.
 **Release** calls *Build and test* once; `build.yml` has no push trigger of its own.
-Do not use a separate release orchestration workflow or a workflow dispatch to create the publishable image.
+Do not use a separate release orchestration workflow or a workflow dispatch to create a publishable image before
+this owner-merge release model is implemented.
 
-1. Start the **Release** workflow on `dev` (`gh workflow run release.yml --ref dev`). Leave `version` empty to
-   derive it from the commits since the last stable tag; a breaking release or a pre-release needs an explicit version.
-2. The **Prepare** job commits the version to `VERSION` on `dev` if needed and merges `dev` into `main`
-   with a merge commit. There is no release PR and no approval.
-3. The same run builds that exact merge commit once (tests, image, Docker Engine 24.0.2 image tests), copies the tested
+1. Confirm that `dev` is green and create a PR from `dev` to `main`.
+2. Establish the required backup or recovery point, and merge the PR personally on GitHub.
+3. Start the updated **Release** workflow on `main` at the merge commit. A breaking release or pre-release needs an
+   explicit version; do not dispatch a version that does not match `VERSION`.
+4. The run builds that exact commit once (tests, image, Docker Engine 24.0.2 image tests), copies the tested
    OCI artifact byte for byte to GHCR, checks the package is private, creates `v<version>` at the merge SHA and,
-   for stable releases, opens and squash-merges the infrastructure PR. A version suffix creates a pre-release and
-   excludes promotion, not publication.
-4. Doco-CD deploys when the infrastructure default branch changes. Kenny's workflow never connects to the NAS.
+   for stable releases, opens and squash-merges the infrastructure PR.
+5. Doco-CD deploys only after the owner approves the infrastructure change. Kenny's workflow never connects to the NAS.
 
 The image is tagged with the version (`0.1.0`) and commit (`sha-<full SHA>`); there is no `latest`.
 The publisher refuses to overwrite a version. Fix a bad release with a new version. Only the digest is immutable.
@@ -148,18 +156,10 @@ Keep it out of Git and GitHub Actions.
 
 ### Release merge deploy key
 
-The **Prepare** job pushes the version bump to `dev` and the merge to `main` with a repository deploy key, because the
-built-in `GITHUB_TOKEN` can never push changes to `.github/workflows/`. Create it once:
-
-```bash
-ssh-keygen -t ed25519 -N '' -f /tmp/kenny-deploy -C kenny-release
-gh secret set KENNY_RELEASE_DEPLOY_KEY -R red-dot-camel/kenny < /tmp/kenny-deploy
-shred -u /tmp/kenny-deploy   # keep only the public key for the next step
-```
-
-Add `/tmp/kenny-deploy.pub` under Kenny → **Settings → Deploy keys** with *Allow write access*, then delete it.
-The key grants write access to this repository only; rotate it by repeating these steps. Keep `dev` and `main`
-free of push protection that would block it.
+The current workflow still contains a legacy merge deploy key. Decision 34 removes automatic `dev` to `main` merges,
+so the replacement tracked in #422 must remove that mechanism. The legacy key is not a substitute for an owner merge.
+Keep the secret and key only until #422 is implemented and the workflow no longer references them. Then revoke and remove
+both sides of the deploy key.
 
 ### Production promotion setup
 

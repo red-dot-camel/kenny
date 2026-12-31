@@ -4,6 +4,8 @@ Apply the checks that fit the change. A link repair needs a working destination 
 not a scanner run. For a migration, check the upgrade path and preservation of existing data.
 
 - [ ] The change meets the request or issue criteria. The diff is focused and preserves unrelated work.
+- [ ] No [Trust Contract](trust-contract.md) guarantee is weakened. For a significant change, the affected guarantees and the
+      evidence are recorded in the issue or pull request, with anything that remains unproven.
 - [ ] For code, `dotnet build` finishes without warnings, `dotnet format --verify-no-changes` is clean,
       and the [affected tests](../testing/verification.md) pass. A bug fix has a regression test that
       fails without it. Report skipped checks and missing prerequisites explicitly.

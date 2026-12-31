@@ -174,6 +174,7 @@ reviews, with citations, recorded provider and model, and cost limits.
 | --- | --- |
 | Understand the application | [Architecture and data flow](docs/architecture/overview.md), [owner decisions](docs/architecture/decisions/owner-decisions.md), [behaviour and configuration](docs/design.md) |
 | Run and verify a change | [Workstation and dev container](docs/development.md), [tests and rehearsals](docs/testing/verification.md) |
+| Know what Kenny owes its users | [Trust Contract](docs/engineering/trust-contract.md) and the current [assessment](docs/engineering/trust-assessment.md) |
 | Contribute | [Agent instructions and coding conventions](AGENTS.md), [working agreements](docs/engineering/working-agreements.md), [definition of done](docs/engineering/definition-of-done.md) |
 | Explore AI-assisted engineering | [Incremental HVE adoption](docs/engineering/hve-adoption.md) |
 | Check access or data handling | [Accounts, archive visibility, provider requests and diagnostics](docs/security/access-and-data.md) |
