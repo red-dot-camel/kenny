@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kenny: fetch that paper. A private, friendly document archive</title>
-  <meta name="description" content="Kenny is a free, self-hosted document archive for your household. Scan or upload paper, let AI propose titles and tags, check them in seconds, and find anything again by typing a few words.">
+  <meta name="description" content="Kenny is a free, self-hosted document archive for your household. Scan or upload paper, review AI-assisted document suggestions, and find letters and bills again when you need them.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#111820">
   <link rel="icon" type="image/png" href="assets/img/favicon.png">
@@ -13,7 +13,7 @@
   <link rel="alternate" hreflang="de" href="https://red-dot-camel.github.io/kenny/de/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Kenny: fetch that paper">
-  <meta property="og:description" content="A private, self-hosted, AI-assisted document archive for your household. AI proposes, you decide.">
+  <meta property="og:description" content="A private, self-hosted document archive for your household. Use AI assistance when you want it, or keep everything manual.">
   <meta property="og:image" content="https://red-dot-camel.github.io/kenny/assets/img/social-card.png">
   <meta property="og:url" content="https://red-dot-camel.github.io/kenny/">
   <meta name="twitter:card" content="summary_large_image">
@@ -46,7 +46,7 @@
         <div>
           <p class="eyebrow">Self-hosted document archive</p>
           <h1>Kenny, <span class="warm">fetch that paper.</span></h1>
-          <p class="lead">Scan the post, drop in a PDF, check what Kenny understood and find it again years later by typing a few words. AI does the typing, you make the decisions, and your documents stay on your own server.</p>
+          <p class="lead">Scan the post or drop in a PDF, review the document details Kenny suggests and find it again years later. AI assistance is optional: you make the decisions, and the original documents stay on your own server.</p>
           <div class="actions">
             <a class="btn primary" href="#start">Get started</a>
             <a class="btn secondary" href="https://github.com/red-dot-camel/kenny">View on GitHub</a>
@@ -75,8 +75,8 @@
             <p>One path for every piece of paper: capture, read, review, file, find. Press scan, check, accept. Nothing is filed behind your back.</p>
           </div>
           <div class="card">
-            <h3>AI helps, people decide</h3>
-            <p>Kenny proposes titles, senders, dates and tags and shows where he found them. You correct only what is wrong. If the AI is unavailable, everything keeps working by hand.</p>
+            <h3>AI assistance, people decide</h3>
+            <p>Kenny proposes titles, senders, dates and tags and shows where it found them. You correct only what is wrong. Without AI, local text recognition, full-text search and manual filing still work.</p>
           </div>
           <div class="card">
             <h3>Yours, for good</h3>
@@ -100,7 +100,7 @@
           <li>
             <img class="art" src="assets/img/kenny-ai.webp" width="512" height="512" alt="Kenny wearing glasses and reading a letter carefully">
             <h3>Read</h3>
-            <p>Kenny reads the pages and proposes a title, sender, date, amount and tags.</p>
+            <p>Kenny recognizes text locally or uses configured text recognition, then proposes a title, sender, date, amount and tags for your review.</p>
           </li>
           <li>
             <img class="art" src="assets/img/kenny-review.webp" width="512" height="512" alt="Kenny tilting his head with a question mark">
@@ -197,7 +197,7 @@
           <div class="card feature-art"><img src="assets/img/kenny-household.webp" width="640" height="640" alt="" loading="lazy"><h3>Made for households</h3><p>Everyone gets an account. Documents are shared with the household by default or kept private to their owner. Deleting goes to a trash first.</p></div>
           <div class="card feature-art"><img src="assets/img/kenny-devices.webp" width="640" height="640" alt="" loading="lazy"><h3>Pick up anywhere</h3><p>Drafts are saved, so you can start a review on the sofa and finish it on your phone. Install Kenny as an app on your devices.</p></div>
           <div class="card feature-art"><img src="assets/img/kenny-scanner.webp" width="640" height="640" alt="" loading="lazy"><h3>Scanner friendly</h3><p>Works with network scanners over AirScan/eSCL or SANE, plus a watched folder for “scan to SMB”. Exact duplicates are flagged, never merged.</p></div>
-          <div class="card feature-art"><img src="assets/img/kenny-budget.webp" width="640" height="640" alt="" loading="lazy"><h3>Budget aware</h3><p>A daily cost cap keeps AI spending predictable. When it is reached, capture, review and search carry on.</p></div>
+          <div class="card feature-art"><img src="assets/img/kenny-budget.webp" width="640" height="640" alt="" loading="lazy"><h3>Budget aware</h3><p>A daily estimated spending limit keeps AI and external text recognition costs predictable. When it is reached, Kenny can continue capture, review and full-text search.</p></div>
           <div class="card feature-art"><img src="assets/img/kenny-server.webp" width="640" height="640" alt="" loading="lazy"><h3>Simple to run</h3><p>A small Docker Compose project: the app and PostgreSQL. It has been tested on a Synology NAS and runs on any Linux server.</p></div>
         </div>
       </div>
@@ -207,22 +207,22 @@
       <div class="wrap privacy">
         <div>
           <p class="eyebrow" style="color:#f4b740">Privacy</p>
-          <h2 id="privacy-h">Your paper stays in your house</h2>
-          <p class="lead">No cloud account is needed. Kenny, your database and your archive live on your own NAS or server.</p>
+          <h2 id="privacy-h">Your archive stays yours</h2>
+          <p class="lead">No cloud account is needed for Kenny itself. Kenny, your database and your archive can live on your own NAS or server.</p>
           <ul class="checks">
-            <li><strong>Only what an AI step needs</strong> leaves your network, and only if you switch AI on.</li>
-            <li><strong>Pick your AI:</strong> a hosted provider, a local model, or none at all.</li>
+            <li><strong>Only enabled features send data.</strong> Text recognition, AI suggestions, search by meaning and Ask Kenny can send different information to different services.</li>
+            <li><strong>Choose your setup:</strong> No AI, your own AI server or an external AI service.</li>
             <li><strong>Original files are never changed.</strong> The archive is yours, independent of any AI provider.</li>
             <li><strong>Plain logs.</strong> IDs, counts and timings, never document text or names.</li>
           </ul>
-          <p class="muted">If you use Mistral, please request Zero Data Retention first. <a href="https://github.com/red-dot-camel/kenny#set-up-kenny-on-a-nas-or-docker-server">The setup guide explains how.</a></p>
+          <p class="muted">Check the terms for your provider. Zero Data Retention may be separate for chat, text recognition and search, and Kenny cannot verify whether it applies to your account. <a href="https://github.com/red-dot-camel/kenny#set-up-kenny-on-a-nas-or-docker-server">The setup guide explains the configuration.</a></p>
         </div>
         <div class="privacy-visual">
           <img class="privacy-art" src="assets/img/kenny-privacy.webp" width="640" height="640" alt="" loading="lazy">
           <div class="diagram">
           <svg viewBox="0 0 560 360" role="img" aria-labelledby="dia-t dia-d">
             <title id="dia-t">Where your data goes</title>
-            <desc id="dia-d">Inside your home network, a scanner or PDF upload feeds Kenny, which stores documents in your own archive and database. An optional dashed connection leads out to an AI provider or a local model.</desc>
+            <desc id="dia-d">Inside your home network, a scanner or PDF upload feeds Kenny, which stores documents in your own archive and database. Optional dashed connections lead to an external AI or recognition service, or to an AI server you run yourself.</desc>
             <rect x="12" y="12" width="400" height="336" rx="18" fill="#eef8f7" stroke="#226d6c" stroke-width="3" stroke-dasharray="0"/>
             <text x="30" y="42" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#183b3c">Your home or NAS</text>
             <rect x="32" y="70" width="130" height="64" rx="12" fill="#fffcf8" stroke="#33404d" stroke-width="2"/>
@@ -238,8 +238,8 @@
             <path d="M382 182 L452 182" fill="none" stroke="#a3432c" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#b)"/>
             <rect x="452" y="140" width="96" height="84" rx="12" fill="#fff4d6" stroke="#a3432c" stroke-width="2"/>
             <text x="500" y="170" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#7a4b00">Optional AI</text>
-            <text x="500" y="190" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#7a4b00">hosted or</text>
-            <text x="500" y="206" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#7a4b00">local model</text>
+            <text x="500" y="190" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#7a4b00">external or</text>
+            <text x="500" y="206" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#7a4b00">your own server</text>
             <text x="418" y="170" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#a3432c">only if on</text>
             <defs>
               <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#33404d"/></marker>
@@ -278,7 +278,7 @@
               <li>About 2 GB of free memory</li>
               <li>An HTTPS reverse proxy</li>
               <li>A network scanner (optional, PDF upload works without)</li>
-              <li>An AI provider (optional)</li>
+              <li>AI assistance (optional): No AI, your own AI server or an external service</li>
             </ul>
             <div class="actions">
               <a class="btn primary" href="https://github.com/red-dot-camel/kenny#set-up-kenny-on-a-nas-or-docker-server">Read the setup guide</a>
