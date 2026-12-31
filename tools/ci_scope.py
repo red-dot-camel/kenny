@@ -49,7 +49,38 @@ def classify(paths):
     return scopes.pop() if scopes else "docs"
 
 
-def merge_scope():
+TEST_NAMESPACES = {
+    "Access", "Ai", "Archive", "Backup", "Escl", "Jobs", "Maintenance", "Paperless", "Research", "Rules", "Tags", "Transfer",
+}
+
+
+def namespaces(paths):
+    """Test namespaces covering a 'solution' change, or None when only the whole suite is safe.
+
+    The merge to dev runs the whole suite, so a pull request only needs the areas it touched.
+    """
+    found = set()
+    for path in paths:
+        match = re.fullmatch(r"src/Kenny\.Core/([^/]+)/[^/]+\.cs", path)
+        if match and match[1] in TEST_NAMESPACES:
+            found.add(match[1])
+        elif path.startswith("src/Kenny.Web/Components/"):
+            found.add("Web")
+        elif match := re.fullmatch(r"tests/Kenny\.Tests/([^/]+)/.+\.cs", path):
+            if match[1] in TEST_NAMESPACES | {"Web", "Data"}:
+                found.add(match[1])
+            else:
+                return None
+        elif (scope := file_scope(path)) == "solution":
+            return None  # a test helper or an area without its own test namespace
+        elif scope in {"display", "ui-copy"}:
+            found.add("Web")
+        elif scope == "help":
+            found.update({"Help", "Web"})
+    return sorted(found) or None
+
+
+def changed_paths():
     # Include both sides of renames, deletions and odd filenames without shell parsing.
     diff = subprocess.run(
         ["git", "diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD", "--"],
@@ -57,9 +88,18 @@ def merge_scope():
     )
     if diff.returncode:
         print("Cannot read the base-to-merge diff; requiring full validation.", file=sys.stderr)
-        return "full"
-    return classify(os.fsdecode(path) for path in diff.stdout.split(b"\0") if path)
+        return None
+    return [os.fsdecode(path) for path in diff.stdout.split(b"\0") if path]
+
+
+def merge_scope():
+    paths = changed_paths()
+    return "full" if paths is None else classify(paths)
 
 
 if __name__ == "__main__":
-    print(merge_scope())
+    if sys.argv[1:] == ["--namespaces"]:
+        paths = changed_paths()
+        print(" ".join(f"Kenny.Tests.{name}*" for name in (namespaces(paths) or [])) if paths else "")
+    else:
+        print(merge_scope())

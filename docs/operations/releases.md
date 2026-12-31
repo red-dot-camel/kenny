@@ -16,12 +16,13 @@ Both build jobs run on the self-hosted `omnombuild` runner, one at a time, and n
 
 | Trigger / change | Before #244 | Now |
 | --- | --- | --- |
-| Push to feature or `dev` | No push build | Unchanged. Updates to an open PR run PR CI once; newer runs cancel older ones for that PR. |
+| Push to feature branch | No push build | Unchanged. Updates to an open PR run PR CI once; newer runs cancel older ones for that PR. |
+| Push to `dev` (merged PR) | No push build | `Build and test` runs the full mandatory .NET suite, format and build on the merged commit; no image. |
 | `dev` PR, repository prose or agent instructions | Skip build for any `.md` | `docs`: no application/image job. Only known non-runtime documentation qualifies. |
 | `dev` PR, About page/date presentation | Whole solution suite | `display`: build, format, xUnit display and bUnit regressions. No Docker or OCR. |
 | `dev` PR, shipped help Markdown | Incorrectly skipped as prose | `help`: build, format, catalog and web/DB help regressions. No image or OCR. |
 | `dev` PR, localized catalogs or mixed display/help edits | Whole solution suite | `ui-copy`: localization, help and display tests together, including German/English resources and request culture. |
-| `dev` PR, known application logic or a presentation change mixed with it | Full .NET, Python and workflow lint | `solution`: full mandatory .NET suite (including PostgreSQL, migration, archive, provider and OCR checks), build and format; no unrelated tooling or image job. |
+| `dev` PR, known application logic or a presentation change mixed with it | Full .NET, Python and workflow lint | `solution`: build, format and only the test namespaces of the touched areas (`python3 tools/ci_scope.py --namespaces`); the whole mandatory suite when a change maps to no namespace (shared test helpers, `Documents`). The merge to `dev` then runs everything. |
 | `dev` PR, schema/shared build inputs, containers, workflow/tool edits or unknown impact | Image only for a matched path; otherwise solution only | `full`: solution plus Python, workflow lint and production image compatibility, migration and private-file checks. |
 | `main` PR / `main` push | Merge gate / one full release build plus retained image | The PR gate validates the full classified change without rebuilding. The exact merge commit is built, tested and retained once by the push to `main`. |
 | Manual `Build and test` on `dev` | Full | Full; `gh workflow run build.yml --ref dev`. Never release-eligible. |
