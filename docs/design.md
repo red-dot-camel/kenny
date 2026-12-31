@@ -781,6 +781,9 @@ Drawings of Kenny show what he is doing (owner decision, 2026-12-23). They are W
 The six-panel welcome comic *Kenny and the Paper Mountain* is kept as a
 [design asset](assets/first-run-comic/README.md) in German, English and without text. The app does not use it yet.
 
+Interactive German mockups of the AI provider choice are kept as a
+[design reference](assets/ai-setup-mockups/README.md). They run offline, and the app does not use their code or logos.
+
 The palette complements the cream and tan fur instead of copying it:
 
 | Name | Role | Main tone |
