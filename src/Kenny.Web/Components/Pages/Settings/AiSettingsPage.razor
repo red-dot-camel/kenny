@@ -143,7 +143,7 @@
     async Task<SignedInUser?> CallerAsync() =>
         Authentication is null ? null : KennyClaims.SignedIn((await Authentication).User);
 
-    protected override async Task OnInitializedAsync() => await LoadAsync(await CallerAsync());
+    protected override async Task LoadInitialAsync() => await LoadAsync(await CallerAsync());
 
     async Task LoadAsync(SignedInUser? caller)
     {

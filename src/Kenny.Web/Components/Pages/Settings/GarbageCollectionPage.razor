@@ -2,7 +2,7 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = KennyClaims.AdminRole)]
 @* Not OperationComponentBase: its click handler would hold the operation gate, so the collection could never begin. *@
-@inherits ComponentBase
+@inherits InitialLoadComponentBase
 @inject TrashCollector Collector
 @inject OperationGate Gate
 @inject ResetCircuit ResetCircuit
@@ -62,7 +62,7 @@
     bool _busy;
     string _confirmation = "";
 
-    protected override async Task OnInitializedAsync() => await RefreshAsync();
+    protected override async Task LoadInitialAsync() => await RefreshAsync();
 
     async Task<SignedInUser?> UserAsync()
     {

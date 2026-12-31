@@ -161,6 +161,8 @@ The `kenny archive backfill-done` command scans every `Done` row and asks `Docum
 
 D8 opens `/archive/{document-id}` independently of a source job. The preview reuses the review page viewer, and the correction form reuses the review metadata fields. The visible document's page previews, OCR texts and original/PDF links resolve only after the archive access predicate has passed. A value is linked to the source page when that exact entered value occurs in an available page text; imports or processors that have no useful mapping simply show no link. *File info* groups the source references, imported content and correction history.
 
+Interactive pages load their first view before the first interactive render (`InitialLoadComponentBase.LoadInitialAsync`), so the prerendered page stays until the same content can replace it; every interactive page that loads data on open follows this. It sends no copy of the data to the browser.
+
 When opening a cited page from Research, the prerendered details and selected page stay visible until the interactive view has checked access and loaded the document. The handoff does not persist an additional copy of the document in the browser.
 
 `DocumentEditor` is the only metadata mutation path. The browser submits the revision it opened, while the service rechecks the account and document under a serializable PostgreSQL transaction. A stale revision returns a conflict rather than overwriting another browser. Validation resolves existing vocabulary or adds a newly entered correspondent, type or tag, and writes custom fields in their definition's native type.

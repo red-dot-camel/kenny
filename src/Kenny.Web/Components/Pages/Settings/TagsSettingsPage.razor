@@ -312,7 +312,7 @@
         set => _form.Mode = value;
     }
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task LoadInitialAsync() => LoadAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

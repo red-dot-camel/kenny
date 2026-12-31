@@ -228,7 +228,7 @@ else
             or MaintenanceSessionItemState.Failed);
     DocumentEditorSnapshot? _selected => _previews?.FirstOrDefault(p => p.Document.Id == _selectedId);
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task LoadInitialAsync()
     {
         var caller = await CallerAsync();
         _isAdmin = caller?.IsAdmin == true;

@@ -241,7 +241,7 @@ public sealed class AiSettingsTests
         var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
             Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
         page.WaitForElement("#ai-provider", TimeSpan.FromSeconds(15)).Change(AiProvider.Local);
-        page.Find("#local-ai-endpoint").Change(endpoint.AbsoluteUri);
+        page.WaitForElement("#local-ai-endpoint", TimeSpan.FromSeconds(15)).Change(endpoint.AbsoluteUri);
         page.Find("#local-ai-model").Change("synthetic-local-model");
         await page.Find("form").SubmitAsync();
         page.WaitForAssertion(() => Assert.Contains("AI settings saved.", page.Markup, StringComparison.Ordinal));

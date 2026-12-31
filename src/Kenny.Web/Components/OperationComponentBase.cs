@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 namespace Kenny.Web.Components;
 
 /// <summary>Coordinates component work with an exclusive data reset.</summary>
-public abstract class OperationComponentBase : ComponentBase, IHandleEvent
+public abstract class OperationComponentBase : InitialLoadComponentBase, IHandleEvent
 {
     [Inject]
     protected OperationGate Gate { get; set; } = null!; // Blazor supplies injected properties before component initialization.
