@@ -908,9 +908,18 @@
   <data name="AskKenny.IndexingDeferred" xml:space="preserve"><value>{0} documents could not be indexed yet and will retry automatically. Classic archive search still works.</value></data>
   <data name="AskKenny.IndexingPaused" xml:space="preserve"><value>Search passage indexing is temporarily paused for maintenance. Classic archive search still works.</value></data>
   <data name="AskKenny.CitationChip" xml:space="preserve"><value>Document {0} · page {1}</value></data>
-  <data name="AskKenny.EvidenceFooter" xml:space="preserve"><value>Searched {0} pages · used {1}.</value></data>
+  <data name="AskKenny.EvidenceFooter" xml:space="preserve"><value>Checked {0} pages · used {1} to support the answer.</value></data>
   <data name="AskKenny.Planning" xml:space="preserve"><value>Planning the archive search…</value></data>
   <data name="AskKenny.Verifying" xml:space="preserve"><value>Verifying citations…</value></data>
+  <data name="ResearchAnswerProblem.ScopeUnavailable" xml:space="preserve"><value>Kenny could not open the selected documents. Sign in again and try your question.</value></data>
+  <data name="ResearchAnswerProblem.AiDisabled" xml:space="preserve"><value>Ask Kenny is currently turned off. You can still find your documents with the regular search.</value></data>
+  <data name="ResearchAnswerProblem.DailyLimit" xml:space="preserve"><value>Kenny has reached today's AI spending limit. You can still find your documents with the regular search.</value></data>
+  <data name="ResearchAnswerProblem.PlanningFailed" xml:space="preserve"><value>Kenny could not work out which documents to search for this question. Try a shorter question, or use the regular search.</value></data>
+  <data name="ResearchAnswerProblem.ScopeTooLarge" xml:space="preserve"><value>There are too many documents to check at once. Select fewer documents or narrow the filters, then try again.</value></data>
+  <data name="ResearchAnswerProblem.NoEvidence" xml:space="preserve"><value>Kenny could not find a page in the selected documents that matches this question. Try different words or widen the search.</value></data>
+  <data name="ResearchAnswerProblem.ProviderUnavailable" xml:space="preserve"><value>Kenny cannot use its AI helper right now. You can still find your documents with the regular search.</value></data>
+  <data name="ResearchAnswerProblem.InvalidEvidence" xml:space="preserve"><value>Kenny found possible matches, but could not confirm the answer in the documents. To avoid showing a guess, no answer is shown. Try a simpler question or use the regular search.</value></data>
+  <data name="ResearchAnswerProblem.InsufficientEvidence" xml:space="preserve"><value>The selected documents do not contain enough information for a reliable answer. Try a different question or widen the search.</value></data>
   <data name="Research.Opening" xml:space="preserve"><value>Opening the research workspace…</value></data>
   <data name="Research.Unavailable" xml:space="preserve"><value>This research workspace is not available to the signed-in account.</value></data>
   <data name="Research.SearchDocuments" xml:space="preserve"><value>Search documents</value></data>

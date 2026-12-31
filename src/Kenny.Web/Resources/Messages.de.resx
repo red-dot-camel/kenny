@@ -908,9 +908,18 @@
   <data name="AskKenny.IndexingDeferred" xml:space="preserve"><value>{0} Dokumente konnten noch nicht indiziert werden und werden automatisch erneut versucht. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
   <data name="AskKenny.IndexingPaused" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist wegen Wartungsarbeiten vorübergehend pausiert. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
   <data name="AskKenny.CitationChip" xml:space="preserve"><value>Dokument {0} · Seite {1}</value></data>
-  <data name="AskKenny.EvidenceFooter" xml:space="preserve"><value>{0} Seiten durchsucht · {1} verwendet.</value></data>
+  <data name="AskKenny.EvidenceFooter" xml:space="preserve"><value>{0} Seiten geprüft · {1} für die Antwort verwendet.</value></data>
   <data name="AskKenny.Planning" xml:space="preserve"><value>Archivsuche wird geplant…</value></data>
   <data name="AskKenny.Verifying" xml:space="preserve"><value>Zitate werden geprüft…</value></data>
+  <data name="ResearchAnswerProblem.ScopeUnavailable" xml:space="preserve"><value>Kenny konnte die ausgewählten Dokumente nicht öffnen. Melde dich erneut an und stelle deine Frage noch einmal.</value></data>
+  <data name="ResearchAnswerProblem.AiDisabled" xml:space="preserve"><value>„Frag Kenny“ ist derzeit ausgeschaltet. Du kannst deine Dokumente weiterhin mit der normalen Suche finden.</value></data>
+  <data name="ResearchAnswerProblem.DailyLimit" xml:space="preserve"><value>Kenny hat das heutige KI-Ausgabenlimit erreicht. Du kannst deine Dokumente weiterhin mit der normalen Suche finden.</value></data>
+  <data name="ResearchAnswerProblem.PlanningFailed" xml:space="preserve"><value>Kenny konnte nicht erkennen, in welchen Dokumenten es für diese Frage suchen soll. Versuche eine kürzere Frage oder nutze die normale Suche.</value></data>
+  <data name="ResearchAnswerProblem.ScopeTooLarge" xml:space="preserve"><value>Es sind zu viele Dokumente, um sie auf einmal zu prüfen. Wähle weniger Dokumente aus oder schränke die Filter ein und versuche es erneut.</value></data>
+  <data name="ResearchAnswerProblem.NoEvidence" xml:space="preserve"><value>Kenny hat in den ausgewählten Dokumenten keine Seite gefunden, die zu dieser Frage passt. Versuche andere Wörter oder erweitere die Suche.</value></data>
+  <data name="ResearchAnswerProblem.ProviderUnavailable" xml:space="preserve"><value>Kenny kann seine KI-Hilfe gerade nicht verwenden. Du kannst deine Dokumente weiterhin mit der normalen Suche finden.</value></data>
+  <data name="ResearchAnswerProblem.InvalidEvidence" xml:space="preserve"><value>Kenny hat mögliche Fundstellen gefunden, konnte die Antwort aber nicht in den Dokumenten bestätigen. Damit keine Vermutung angezeigt wird, bleibt die Antwort leer. Versuche eine einfachere Frage oder nutze die normale Suche.</value></data>
+  <data name="ResearchAnswerProblem.InsufficientEvidence" xml:space="preserve"><value>Die ausgewählten Dokumente enthalten nicht genug Informationen für eine verlässliche Antwort. Versuche eine andere Frage oder erweitere die Suche.</value></data>
   <data name="Research.Opening" xml:space="preserve"><value>Der Recherchearbeitsbereich wird geöffnet…</value></data>
   <data name="Research.Unavailable" xml:space="preserve"><value>Dieser Recherchearbeitsbereich ist für das angemeldete Konto nicht verfügbar.</value></data>
   <data name="Research.SearchDocuments" xml:space="preserve"><value>Dokumente durchsuchen</value></data>

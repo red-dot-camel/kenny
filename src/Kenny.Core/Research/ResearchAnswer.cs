@@ -7,4 +7,5 @@ public sealed record ResearchAnswer(
     ResearchArithmeticResult? Arithmetic,
     string? Explanation,
     int SearchedPages = 0,
-    int UsedPages = 0);
+    int UsedPages = 0,
+    ResearchAnswerProblem? Problem = null);

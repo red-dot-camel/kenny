@@ -86,6 +86,7 @@ public sealed class AskKennyEvaluationTests
             Ct);
 
         Assert.Equal(ResearchAnswerStatus.InsufficientEvidence, answer.Status);
+        Assert.Equal(ResearchAnswerProblem.InvalidEvidence, answer.Problem);
         Assert.Contains("could not be tied safely", answer.Explanation, StringComparison.Ordinal);
     }
 

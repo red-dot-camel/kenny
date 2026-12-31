@@ -86,7 +86,7 @@ else
                     else
                     {
                         <p class="alert mt-3 @(entry.Answer.Status == ResearchAnswerStatus.InsufficientEvidence ? "alert-info" : "alert-problem")">
-                            @entry.Answer.Explanation
+                            @Text.For(entry.Answer)
                         </p>
                     }
                     @if (entry.Answer.Status is ResearchAnswerStatus.Answered or ResearchAnswerStatus.InsufficientEvidence)
@@ -260,10 +260,10 @@ else
         }
     }
 
-    static string HistoryAnswer(ResearchAnswer answer)
+    string HistoryAnswer(ResearchAnswer answer)
     {
         if (answer.Status != ResearchAnswerStatus.Answered)
-            return answer.Explanation ?? "Insufficient evidence.";
+            return Text.For(answer);
         var claims = string.Join(' ', answer.Claims.Select(c => c.Text));
         return answer.Arithmetic is { } arithmetic
             ? claims + " Kenny calculated " + FormatAmountInvariant(arithmetic.Value, arithmetic.Currency) + "."
