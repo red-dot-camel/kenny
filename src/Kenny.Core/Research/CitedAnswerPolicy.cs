@@ -18,7 +18,8 @@ internal static partial class CitedAnswerPolicy
         out ResearchAnswer answer,
         out string problem)
     {
-        answer = Insufficient("Kenny could not verify an answer from the visible evidence.");
+        answer = Insufficient("Kenny could not verify an answer from the visible evidence.",
+            ResearchAnswerProblem.InvalidEvidence);
         problem = "The provider returned an invalid research answer.";
         ModelReply? reply;
         try
@@ -35,7 +36,7 @@ internal static partial class CitedAnswerPolicy
         {
             if (string.IsNullOrWhiteSpace(reply.InsufficientReason) || reply.InsufficientReason.Length > 1000)
                 return false;
-            answer = Insufficient(reply.InsufficientReason.Trim());
+            answer = Insufficient(reply.InsufficientReason.Trim(), ResearchAnswerProblem.InsufficientEvidence);
             problem = "InsufficientEvidence";
             return true;
         }
@@ -64,8 +65,10 @@ internal static partial class CitedAnswerPolicy
         return true;
     }
 
-    internal static ResearchAnswer Insufficient(string explanation) =>
-        new(ResearchAnswerStatus.InsufficientEvidence, [], null, explanation);
+    internal static ResearchAnswer Insufficient(
+        string explanation,
+        ResearchAnswerProblem problem = ResearchAnswerProblem.InsufficientEvidence) =>
+        new(ResearchAnswerStatus.InsufficientEvidence, [], null, explanation, Problem: problem);
 
     static bool TryCitations(
         IReadOnlyList<ModelCitation> input,

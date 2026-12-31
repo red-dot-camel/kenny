@@ -6,6 +6,7 @@ using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
+using Kenny.Core.Research;
 using Kenny.Core.Rules;
 using Kenny.Core.Settings;
 using Kenny.Core.Tags;
@@ -147,6 +148,14 @@ public sealed class Messages(IStringLocalizer<Messages> localizer)
     }
 
     public string For(AnalysisProblem problem) => Get(problem);
+
+    public string For(ResearchAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return answer.Problem is { } problem
+            ? this[$"{nameof(ResearchAnswerProblem)}.{problem}"]
+            : answer.Explanation ?? this["ResearchAnswerProblem.InsufficientEvidence"];
+    }
 
     public string For(ReviewStatus status) => Get(status);
 

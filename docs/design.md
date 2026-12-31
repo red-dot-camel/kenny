@@ -364,9 +364,11 @@ calculation proposal, each decimal is parsed locally from an exact cited literal
 or `average`; the provider cannot supply the final total. The UI shows the local result and links each citation to the
 archive page.
 
-Ambiguous, missing or inaccessible evidence produces an explicit insufficient-evidence answer, never a guessed claim.
-Unavailable chat or an exhausted daily budget reports that classic search still works. D7 records the logical task,
-prompt/check versions, provider/model, request usage and safe citation/calculation decisions, but never the question,
+Ambiguous, missing or inaccessible evidence produces an explicit, localized plain-language message, never a guessed
+claim. The message explains why no answer is shown and points to a simpler question, a narrower scope or regular
+search as appropriate. Unavailable chat or an exhausted daily budget reports that regular search still works.
+D7 records the logical task, prompt/check versions, provider/model, request usage and safe citation/calculation
+decisions, but never the question,
 follow-up, prompt, evidence, quotation or answer. Ordinary research tests use synthetic documents
 and substitute both the embedding generator and chat client. [Paid live checks](testing/verification.md#paid-live-checks)
 are opt-in.

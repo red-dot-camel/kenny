@@ -36,10 +36,13 @@ public sealed class AskKenny(
         foreach (var turn in request.History)
             turn.Validate();
         if (caller is null)
-            return CitedAnswerPolicy.Insufficient("The visible research scope is unavailable. Sign in and try again.");
+            return CitedAnswerPolicy.Insufficient(
+                "The visible research scope is unavailable. Sign in and try again.",
+                ResearchAnswerProblem.ScopeUnavailable);
         if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
             return new(ResearchAnswerStatus.Unavailable, [], null,
-                "AI is disabled. Classic archive search remains available.");
+                "AI is disabled. Classic archive search remains available.",
+                Problem: ResearchAnswerProblem.AiDisabled);
 
         var task = await tasks.StartAsync(new(
             TaskName,
@@ -56,24 +59,29 @@ public sealed class AskKenny(
             if (budgetExceeded)
                 return await CompleteAsync(task, AiTaskState.Skipped, "DailyLimit",
                     new(ResearchAnswerStatus.Unavailable, [], null,
-                        "The daily AI limit has been reached. Classic search is still available."),
+                        "The daily AI limit has been reached. Classic search is still available.",
+                        Problem: ResearchAnswerProblem.DailyLimit),
                     [], cancellationToken).ConfigureAwait(false);
             if (plan is null)
                 return await CompleteAsync(task, AiTaskState.Failed, "PlanningFailed",
                     new(ResearchAnswerStatus.Unavailable, [], null,
-                        "The AI provider could not plan a safe archive search. Classic search remains available."),
+                        "The AI provider could not plan a safe archive search. Classic search remains available.",
+                        Problem: ResearchAnswerProblem.PlanningFailed),
                     [], cancellationToken).ConfigureAwait(false);
 
             progress?.Report(ResearchAnswerStage.Searching);
             var found = await RetrieveAsync(plan, request.Workspace, caller, cancellationToken).ConfigureAwait(false);
             if (found.TooLarge)
                 return await CompleteAsync(task, AiTaskState.Skipped, "ScopeTooLarge",
-                    CitedAnswerPolicy.Insufficient("This scope is too large to inspect safely. Select fewer documents and try again."),
+                    CitedAnswerPolicy.Insufficient(
+                        "This scope is too large to inspect safely. Select fewer documents and try again.",
+                        ResearchAnswerProblem.ScopeTooLarge),
                     [], cancellationToken).ConfigureAwait(false);
             if (found.Pages.Count == 0)
                 return await CompleteAsync(task, AiTaskState.Skipped, "NoEvidence",
                     WithStats(CitedAnswerPolicy.Insufficient(
-                        "No visible page evidence matches this question and research scope."), found),
+                        "No visible page evidence matches this question and research scope.",
+                        ResearchAnswerProblem.NoEvidence), found),
                     [], cancellationToken).ConfigureAwait(false);
 
             progress?.Report(ResearchAnswerStage.Verifying);
@@ -93,18 +101,23 @@ public sealed class AskKenny(
             }, cancellationToken).ConfigureAwait(false);
             if (reply.BudgetExceeded)
                 return await CompleteAsync(task, AiTaskState.Skipped, "DailyLimit",
-                    new(ResearchAnswerStatus.Unavailable, [], null, "The daily AI limit has been reached. Classic search is still available."),
+                    new(ResearchAnswerStatus.Unavailable, [], null,
+                        "The daily AI limit has been reached. Classic search is still available.",
+                        Problem: ResearchAnswerProblem.DailyLimit),
                     [], cancellationToken).ConfigureAwait(false);
             var providerAnswer = reply.ProviderAnswer;
             var content = providerAnswer?.Content ?? reply.Response.Text;
             if (providerAnswer?.Failure is not null || string.IsNullOrWhiteSpace(content))
                 return await CompleteAsync(task, AiTaskState.Failed, "ProviderUnavailable",
-                    new(ResearchAnswerStatus.Unavailable, [], null, "The AI provider is unavailable. Classic search remains available."),
+                    new(ResearchAnswerStatus.Unavailable, [], null,
+                        "The AI provider is unavailable. Classic search remains available.",
+                        Problem: ResearchAnswerProblem.ProviderUnavailable),
                     [], cancellationToken).ConfigureAwait(false);
             if (!CitedAnswerPolicy.TryValidate(content, found, out var answer, out var problem))
                 return await CompleteAsync(task, AiTaskState.Failed, problem,
                     WithStats(CitedAnswerPolicy.Insufficient(
-                        "The AI response could not be tied safely to exact document and page evidence."), found),
+                        "The AI response could not be tied safely to exact document and page evidence.",
+                        ResearchAnswerProblem.InvalidEvidence), found),
                     [], cancellationToken).ConfigureAwait(false);
 
             var checks = new List<AiTaskCheck>
