@@ -5,7 +5,7 @@
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | [ci.yml](../../.github/workflows/ci.yml) | Pull requests into `dev` or `main` | Chooses the validation for `dev` PRs and calls `build.yml`; `main` PRs use a merge gate. Both end in one gate check and publish nothing. |
-| [release.yml](../../.github/workflows/release.yml) | Manual dispatch on `main` after an owner merge | Builds and tests the exact `main` commit once, publishes the image, tags the release and promotes stable releases to production. |
+| [release.yml](../../.github/workflows/release.yml) | Manual dispatch on `dev` (legacy; do not use for production until #422) | Currently merges `dev` into `main` automatically, then builds and publishes. #422 must change it to dispatch on `main` after an owner merge. |
 | [build.yml](../../.github/workflows/build.yml) | Called by `ci.yml` or `release.yml`; manual on `dev` | Builds once, formats without restore and tests without rebuilding. `full` includes workflow lint, Python tests and the [production image tests](../deployment.md#testing-the-image). |
 | [runner-smoke-test.yml](../../.github/workflows/runner-smoke-test.yml) | Manual on `dev` | Runner diagnosis: isolated cold restore, disposable Docker/PostgreSQL and synthetic OCR probes. Not an application gate. |
 

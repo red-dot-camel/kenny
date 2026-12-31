@@ -147,7 +147,8 @@ who can write to the watched folder.
 
 ## Stabilization backlog
 
-Proposed, not started. After approval each item becomes a GitHub issue; then track it there, not here. The order within a group is the priority.
+Approved; implementation has not started. Track work in the linked GitHub issues; this table summarizes the acceptance criteria.
+The order within a group is the priority.
 
 ### Release blockers
 
