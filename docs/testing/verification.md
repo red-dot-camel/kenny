@@ -7,6 +7,10 @@ uses xUnit v3 with Microsoft.Testing.Platform. Run commands from the repository 
 
 ## Choose a check
 
+Test the [guarantees](../engineering/trust-contract.md) a change could break, in proportion to the risk. Prefer one test that
+interrupts, damages, repeats or crosses accounts to several that repeat the happy path, and keep the regression test of every
+defect found. The [trust assessment](../engineering/trust-assessment.md) lists what is still unproven. More tests are not a goal.
+
 For a code change, build once after editing, then choose a namespace, class or xUnit trait.
 The VS Code default test task prompts for a namespace. Use MTP options directly:
 

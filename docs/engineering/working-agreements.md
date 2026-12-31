@@ -1,5 +1,6 @@
 # Working agreements
 
+The [Trust Contract](trust-contract.md) sets what every change must preserve.
 Keep a change to one deliverable. Check the [design](../design.md) and
 [owner decisions](../architecture/decisions/owner-decisions.md) against the implementation and tests.
 Plans describe intent, not approval to change behaviour. Raise a consequential conflict with the owner;
@@ -15,7 +16,8 @@ owner approval. A more restrictive session or agent instruction still applies, n
 For a feature, redesign, migration or non-trivial fix:
 
 1. **Issue.** Use `gh issue create` with a short imperative title, the problem, intended change and
-   checkable acceptance criteria. A typo or broken link may skip the issue, not the branch or PR.
+   checkable acceptance criteria. For a [significant change](trust-contract.md#applying-the-contract) add the affected
+   guarantees, failure modes and planned evidence. A typo or broken link may skip the issue, not the branch or PR.
    Behaviour, configuration and deployment changes always need an issue.
 2. **Linked branch.** Preserve uncommitted work. From an up-to-date `dev` (`git pull --ff-only origin dev`),
    run `gh issue develop <n> --base dev --name <type>/<n>-<slug> --checkout`.
@@ -23,12 +25,14 @@ For a feature, redesign, migration or non-trivial fix:
 3. **Small commits.** Use an imperative English subject of at most 72 characters, a blank line, then
    what changed and why. Check the [definition of done](definition-of-done.md) before committing.
 4. **Review.** Use `gh pr create --base dev --fill`. Explain what and why, list actual checks and gaps,
-   and end with `Closes #<n>` for the linked issue. Review the full diff against the criteria, including
-   failure paths, tests and private data. Address feedback on the same branch.
+   and end with `Closes #<n>` for the linked issue. Review the full diff against the criteria and in the
+   [contract's order](trust-contract.md#applying-the-contract), including failure paths, tests and private data. Address feedback on the same branch.
 5. **Integrate.** Use `gh pr merge <pr> --merge --delete-branch`, then
    `git switch dev && git pull --ff-only origin dev`. Verify the merge and issue closure.
 
 ## Releases
+
+A confirmed [Trust Contract](trust-contract.md#applying-the-contract) violation blocks the release of the affected functionality.
 
 `main` is for releases only. Opening the PR from `dev` and merging into `main` both require the owner.
 This is a working rule, not enforced branch protection. Never push directly to `main` on GitHub,
@@ -68,6 +72,8 @@ push reviews or bot follow-ups. Human review, CI, scanning and development tools
 
 Update the source of the changed fact and link to it elsewhere:
 
+- Guarantees to users: [Trust Contract](trust-contract.md), changed only by the owner. How far they are proven:
+  [trust assessment](trust-assessment.md).
 - Behaviour and app settings: [design](../design.md). Owner-approved changes to a decision:
   [decision record](../architecture/decisions/owner-decisions.md). Component boundaries: [overview](../architecture/overview.md).
 - Workstation setup: [development](../development.md). Test selection, fixtures and checks:

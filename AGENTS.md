@@ -4,6 +4,9 @@ Kenny is a private .NET 10 document archive. AirScan (eSCL) scans and PDF upload
 Mistral proposals and human review before filing. Paperless-ngx is a read-only migration source,
 not the archive or identity provider. Import has its own policy (decision 30).
 
+- The [Trust Contract](docs/engineering/trust-contract.md) is binding for people and agents. For a significant change,
+  name the affected guarantees, how it can fail and the evidence, and [review in its order](docs/engineering/trust-contract.md#applying-the-contract).
+  Report a suspected violation; never work around it or claim an unproven guarantee.
 - Before changing behaviour, read the relevant [design](docs/design.md) and
   [owner decisions](docs/architecture/decisions/owner-decisions.md). See the [architecture](docs/architecture/overview.md)
   and [project layout](README.md#project-layout) for boundaries.
