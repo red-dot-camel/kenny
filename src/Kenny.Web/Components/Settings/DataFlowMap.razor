@@ -1,0 +1,96 @@
+@* Where each AI-related operation sends data first, grouped by who runs the receiving system. *@
+<div class="@@container">
+<div class="grid gap-3 @@md:grid-cols-2 @@3xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1fr)]" data-flow-map>
+    <section class="flow-zone" aria-labelledby="@Id("archive")">
+        <h3 id="@Id("archive")" class="flex items-center gap-2 text-sm"><Icon Name="folder-lock" Class="size-4 shrink-0 text-lagoon-600" />@Text["PrivacyAi.ZoneArchive"]</h3>
+        <p class="muted mt-1 text-xs">@Text["PrivacyAi.ZoneArchiveHint"]</p>
+        <ul class="mt-3 space-y-1.5">
+            <li class="flow-stop"><Icon Name="search" Class="size-4 shrink-0 text-lagoon-600" />@Text["PrivacyAi.FlowArchive"]</li>
+            @foreach (var row in Rows.Where(row => row.Zone == Zone.Archive))
+            {
+                @Stop(row)
+            }
+        </ul>
+    </section>
+    <div class="hidden items-center text-ink-400 @@3xl:flex" aria-hidden="true"><Icon Name="chevron-right" Class="size-6" /></div>
+    @ZoneBox(Zone.SelfHosted, "flow-zone flow-zone-self", "server", "PrivacyAi.ZoneSelf", "PrivacyAi.ZoneSelfHint")
+    @if (Rows.Any(row => row.Zone == Zone.Unverified))
+    {
+        @ZoneBox(Zone.Unverified, "flow-zone flow-zone-unverified", "circle-alert", "PrivacyAi.ZoneUnverified", "PrivacyAi.ZoneUnverifiedHint")
+    }
+    else
+    {
+        @ZoneBox(Zone.External, "flow-zone flow-zone-external", "cloud", "PrivacyAi.ZoneExternal", "PrivacyAi.ZoneExternalHint")
+    }
+</div>
+</div>
+@if (Rows.Any(row => row.Zone == Zone.Unverified) && Rows.Any(row => row.Zone == Zone.External))
+{
+    <div class="mt-3">
+        @ZoneBox(Zone.External, "flow-zone flow-zone-external", "cloud", "PrivacyAi.ZoneExternal", "PrivacyAi.ZoneExternalHint")
+    </div>
+}
+@if (Rows.Where(row => row.Zone == Zone.Off).ToList() is { Count: > 0 } off)
+{
+    <p class="muted mt-3 flex items-start gap-2 text-sm"><Icon Name="ban" Class="mt-0.5 size-4 shrink-0" />
+        @Text.Format("PrivacyAi.FlowOff", string.Join(", ", off.Select(row => Text[row.Title])))</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public required AiCapabilities State { get; set; }
+
+    /// <summary>Keeps heading IDs unique when a page shows more than one map.</summary>
+    [Parameter] public string IdPrefix { get; set; } = "flow";
+
+    enum Zone { Archive, SelfHosted, External, Unverified, Off }
+
+    sealed record Row(string Title, string Icon, Zone Zone);
+
+    string Id(string zone) => $"{IdPrefix}-{zone}";
+
+    IEnumerable<Row> Rows
+    {
+        get
+        {
+            var chat = AiProvider.Enabled(State.Provider) ? ZoneOf(State.ChatOperator) : Zone.Off;
+            yield return new("PrivacyAi.Recognition", "scan-text", State.UsesRemoteOcr ? ZoneOf(State.OcrOperator) : Zone.Archive);
+            yield return new("PrivacyAi.Enrichment", "sparkles", chat);
+            yield return new("PrivacyAi.Embeddings", "brain-circuit", State.EmbeddingsEnabled ? ZoneOf(State.EmbeddingOperator) : Zone.Off);
+            yield return new("PrivacyAi.Ask", "message-circle", chat);
+        }
+    }
+
+    static Zone ZoneOf(AiOperator recipient) => recipient switch
+    {
+        AiOperator.SelfHosted => Zone.SelfHosted,
+        AiOperator.Mistral => Zone.External,
+        _ => Zone.Unverified,
+    };
+
+    RenderFragment Stop(Row row) => __builder =>
+    {
+        <li class="flow-stop"><Icon Name="@row.Icon" Class="size-4 shrink-0 text-lagoon-600" />@Text[row.Title]</li>
+    };
+
+    RenderFragment ZoneBox(Zone zone, string css, string icon, string title, string hint) => __builder =>
+    {
+        var rows = Rows.Where(row => row.Zone == zone).ToList();
+        <section class="@css" aria-labelledby="@Id(zone.ToString())">
+            <h3 id="@Id(zone.ToString())" class="flex items-center gap-2 text-sm"><Icon Name="@icon" Class="size-4 shrink-0" />@Text[title]</h3>
+            <p class="muted mt-1 text-xs">@Text[hint]</p>
+            @if (rows.Count == 0)
+            {
+                <p class="muted mt-3 text-sm">@Text["PrivacyAi.ZoneEmpty"]</p>
+            }
+            else
+            {
+                <ul class="mt-3 space-y-1.5">
+                    @foreach (var row in rows)
+                    {
+                        @Stop(row)
+                    }
+                </ul>
+            }
+        </section>
+    };
+}

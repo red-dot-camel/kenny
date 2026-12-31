@@ -1,0 +1,52 @@
+@* Provider decision cards. Render inside an InputRadioGroup named "ai-provider"; picking a card saves nothing. *@
+<div class="grid gap-3 @(Columns == 2 ? "sm:grid-cols-2" : "")">
+    @foreach (var provider in Selectable)
+    {
+        var selected = Selected == provider;
+        <label class="decision-card @(selected ? "decision-card-selected" : "")" data-provider="@provider">
+            <span class="flex items-start justify-between gap-3">
+                <ProviderMark Provider="@provider" />
+                <InputRadio Value="@provider" class="mt-1 size-4 shrink-0 accent-lagoon-600" />
+            </span>
+            <span class="text-sm text-ink-700">@Text[$"PrivacyAi.Tagline.{provider}"]</span>
+            <span class="mt-auto flex flex-wrap gap-1.5 pt-1">
+                <span class="chip @Chip(provider)"><Icon Name="@ChipIcon(provider)" Class="size-3.5 shrink-0" />@Text[$"PrivacyAi.Path.{provider}"]</span>
+                @if (provider == Active)
+                {
+                    <span class="chip chip-neutral"><Icon Name="check" Class="size-3.5 shrink-0" />@Text["PrivacyAi.InUse"]</span>
+                }
+            </span>
+        </label>
+    }
+    <div class="decision-card decision-card-disabled" data-provider="@ProviderMark.Lumo" data-planned="true">
+        <ProviderMark Provider="@ProviderMark.Lumo" />
+        <span class="text-sm text-ink-700">@Text["PrivacyAi.Tagline.Lumo"]</span>
+        <span class="mt-auto pt-1"><span class="chip chip-neutral">@Text["PrivacyAi.Planned"]</span></span>
+    </div>
+</div>
+
+@code {
+    /// <summary>The providers an administrator can choose, in catalog order.</summary>
+    public static readonly string[] Selectable = [AiProvider.None, AiProvider.Local, AiProvider.Mistral];
+
+    [Parameter] public string? Selected { get; set; }
+
+    /// <summary>The provider in effect, marked so it stays recognizable while another card is selected.</summary>
+    [Parameter] public string? Active { get; set; }
+
+    [Parameter] public int Columns { get; set; } = 1;
+
+    static string Chip(string provider) => provider switch
+    {
+        AiProvider.Mistral => "chip-warn",
+        AiProvider.None => "chip-neutral",
+        _ => "",
+    };
+
+    static string ChipIcon(string provider) => provider switch
+    {
+        AiProvider.Mistral => "cloud",
+        AiProvider.Local => "server",
+        _ => "lock-keyhole",
+    };
+}

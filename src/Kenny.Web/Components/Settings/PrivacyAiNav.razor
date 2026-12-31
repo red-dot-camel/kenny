@@ -1,16 +1,18 @@
-<nav aria-label="@Text["PrivacyAi.Title"]" class="my-5 flex flex-wrap gap-2">
-    @Link("privacy-ai", "PrivacyAi.Overview")
-    @Link("privacy-ai/recognition", "PrivacyAi.Recognition")
-    @Link("privacy-ai/usage", "Settings.AiUsage")
+<nav aria-label="@Text["PrivacyAi.Sections"]" class="privacy-tabs">
+    @Link("privacy-ai", "PrivacyAi.Overview", "shield-check")
+    @Link("privacy-ai/recognition", "PrivacyAi.Recognition", "scan-text")
+    @Link("privacy-ai/usage", "Settings.AiUsage", "coins")
     <AuthorizeView Roles="@KennyClaims.AdminRole">
-        @Link("privacy-ai/providers", "AiSettings.Provider")
-        @Link("privacy-ai/setup", "PrivacyAi.Setup")
+        @Link("privacy-ai/providers", "AiSettings.Provider", "sparkles")
+        @Link("privacy-ai/setup", "PrivacyAi.Setup", "paw-print")
     </AuthorizeView>
 </nav>
 
 @code {
-    RenderFragment Link(string href, string label) => __builder =>
+    RenderFragment Link(string href, string label, string icon) => __builder =>
     {
-        <NavLink href="@href" Match="NavLinkMatch.All" class="btn" ActiveClass="font-bold ring-2 ring-lagoon-500">@Text[label]</NavLink>
+        <NavLink href="@href" Match="NavLinkMatch.All" class="privacy-tab" ActiveClass="privacy-tab-active">
+            <Icon Name="@icon" Class="size-4 shrink-0" /><span class="privacy-tab-label">@Text[label]</span>
+        </NavLink>
     };
 }

@@ -779,12 +779,17 @@ Drawings of Kenny show what he is doing (owner decision, 2026-12-23). They are W
 | `kenny-sleep` | Nothing to do | Inbox all caught up; a job waiting for another to finish processing |
 | `kenny-ai` | Reading with the AI | A job's Mistral OCR and analysis steps; *Ask Kenny* while it searches |
 | `kenny-review` | Puzzled, or needs a person | *Decision needed* in the review; Research without matches; page not found |
+| `kenny-privacy` | Looking after your data | The header of the *Privacy & AI Center* |
 
 The six-panel welcome comic *Kenny and the Paper Mountain* is kept as a
-[design asset](assets/first-run-comic/README.md) in German, English and without text. The app does not use it yet.
+[design asset](assets/first-run-comic/README.md) in German, English and without text. Its German and English
+WebP exports (`wwwroot/img/first-run`) are step 1 of the guided AI setup. Below 768 pixels the strip is shown
+as six panels; a text transcript is always available.
 
 Interactive German mockups of the AI provider choice are kept as a
-[design reference](assets/ai-setup-mockups/README.md). They run offline, and the app does not use their code or logos.
+[design reference](assets/ai-setup-mockups/README.md) for the *Privacy & AI Center*. The app does not use
+their code. Provider logos (`wwwroot/img/providers`) are served by Kenny, sit beside the provider's name and
+are decorative. Icons are inline [Lucide](https://lucide.dev) outlines (ISC licence).
 
 The palette complements the cream and tan fur instead of copying it:
 
@@ -896,8 +901,14 @@ Decision 22. The settings pages (*Settings* in the header) change settings while
 
 The settings navigation lists General, Archive setup, Administration and About. The account menu's
 **Privacy & AI Center** is the shared overview for effective AI, text recognition, data destinations and
-estimated usage. The usage page owns the daily-limit edit; General changes preserve it. Provider
-configuration and connection checks require a current administrator.
+estimated usage. Its sections are Overview, Text recognition and AI usage & limits, plus Provider and Guided setup for administrators. A data-flow
+map separates Kenny's archive, self-hosted services, external services and destinations Kenny cannot
+classify, and lists inactive paths. The usage page owns the daily-limit edit; General changes preserve it.
+Provider configuration and connection checks require a current administrator. Picking a provider card
+only shows its details and map; nothing changes until the administrator applies the reviewed choice.
+Until an AI choice has been saved, administrators see a prompt for the guided setup (`/privacy-ai/setup`):
+welcome comic, choose, understand, configure, then review with an explicit confirmation. Opening the setup
+makes no request and changes nothing; there is no forced redirect.
 
 - **Storage.** The table `settings` in Kenny's PostgreSQL database: one row per section (`general`, `scanners`, `archive-context` and `ai`), the value as `jsonb`, with who changed it last and when. New general settings go into the JSON of that section.
 - **Precedence.** A value saved on a settings page overrides `appsettings*.json` and environment variables. A general value equal to the file's default is stored as unset, so a later change to the files still applies; each general field shows whether it is at its default and offers *Use the default*. Scanners start with the configured list; the first settings change stores the complete list, including any configured scanners. Thereafter the stored list, even when empty, overrides the configured list.

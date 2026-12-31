@@ -1,0 +1,36 @@
+@* The three text-recognition modes as explained cards. The deployment chooses the mode; this only shows it. *@
+<div class="grid gap-3 md:grid-cols-3" role="list">
+    @Card(OcrEngine.Tesseract, "folder-lock", "PrivacyAi.OcrLocalTitle", "PrivacyAi.OcrLocalWhere", "PrivacyAi.OcrLocalEffect")
+    @Card(OcrEngine.Mistral, "cloud", "PrivacyAi.OcrRemoteTitle", "PrivacyAi.OcrRemoteWhere", "PrivacyAi.OcrRemoteEffect")
+    @Card(OcrEngine.Compare, "scan-text", "PrivacyAi.OcrCompareTitle", "PrivacyAi.OcrCompareWhere", "PrivacyAi.OcrCompareEffect")
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required AiCapabilities State { get; set; }
+
+    string Effective => State.UsesRemoteOcr ? State.ConfiguredOcr : OcrEngine.Tesseract;
+
+    RenderFragment Card(string engine, string icon, string title, string where, string effect) => __builder =>
+    {
+        var active = Effective == engine;
+        var paused = !active && State.ConfiguredOcr == engine;
+        <div role="listitem" class="decision-card cursor-default @(active ? "decision-card-selected" : "")" data-ocr="@engine">
+            <div class="flex items-center gap-3">
+                <span class="status-icon @(engine == OcrEngine.Tesseract ? "" : "status-icon-warn")"><Icon Name="@icon" /></span>
+                <h3 class="min-w-0 flex-1">@Text[title]</h3>
+            </div>
+            <p class="text-sm text-ink-700">@Text[where]</p>
+            <p class="muted text-sm">@Text[effect]</p>
+            <div class="mt-auto pt-1">
+                @if (active)
+                {
+                    <span class="chip"><Icon Name="check" Class="size-3.5 shrink-0" />@Text["PrivacyAi.InUse"]</span>
+                }
+                else if (paused)
+                {
+                    <span class="chip chip-warn"><Icon Name="ban" Class="size-3.5 shrink-0" />@Text["PrivacyAi.OcrPaused"]</span>
+                }
+            </div>
+        </div>
+    };
+}

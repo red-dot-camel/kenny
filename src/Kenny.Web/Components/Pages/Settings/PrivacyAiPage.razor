@@ -7,55 +7,118 @@
 @inject NavigationManager Navigation
 @inject Spending Spending
 @inject AiProbeHistory ProbeHistory
+@inject AiSettings AiSetup
 
 <PageTitle>@Text["PrivacyAi.Title"] – Kenny</PageTitle>
-<div class="privacy-ai-surface rounded-2xl p-4 md:p-6">
-<h1>@Text["PrivacyAi.Title"]</h1>
-<PrivacyAiNav />
+<PrivacyAiShell>
 @if (_capabilities is { } state)
 {
-    <div class="grid gap-4 md:grid-cols-2">
-        @if (!Recognition)
-        {
-            <section class="card p-5" aria-labelledby="provider-title">
-                <h2 id="provider-title">@Text["AiSettings.Provider"]</h2>
-                <p class="mt-2 font-semibold">@ProviderLabel(state.Provider)</p>
-                @if (state.ChatModel is { } model)
-                {
-                    <p class="break-words">@model</p>
-                }
-                <p class="mt-2">@Text[state.EmbeddingsEnabled ? "PrivacyAi.IndexOn" : "PrivacyAi.IndexOff"]</p>
-                <p id="privacy-ai-last-check" class="mt-2 font-semibold" role="status">@ProbeStatus(state.Provider)</p>
-                <p class="muted">@Text["PrivacyAi.ProbeScope"]</p>
+    @if (Recognition)
+    {
+        <section aria-labelledby="recognition-title">
+            <h2 id="recognition-title">@Text["PrivacyAi.Recognition"]</h2>
+            <p class="muted mt-1 max-w-3xl">@Text["PrivacyAi.OcrLead"]</p>
+            <div class="mt-4"><OcrOptions State="state" /></div>
+            @if (!AiProvider.Enabled(state.Provider))
+            {
+                <p class="alert alert-info mt-4 flex items-start gap-2"><Icon Name="info" Class="mt-0.5 size-5 shrink-0" />@Text["PrivacyAi.NoAiNote"]</p>
+            }
+            <div class="card mt-4 p-5">
+                <h3 class="flex items-center gap-2"><Icon Name="scan-text" Class="size-5 shrink-0 text-lagoon-600" />@Text["PrivacyAi.OcrDetails"]</h3>
+                <div class="max-w-4xl"><PrivacyAiRecognition State="state" /></div>
+                <p class="muted mt-3 text-sm">@Text["PrivacyAi.OcrDeployment"]</p>
+            </div>
+        </section>
+    }
+    else
+    {
+        <AuthorizeView Roles="@KennyClaims.AdminRole">
+            @if (!AiSetup.HasSavedChoice)
+            {
+                <div id="privacy-ai-not-set-up" class="card mb-4 flex flex-wrap items-center gap-4 border-honey-400/60 bg-honey-100/50 p-4">
+                    <span class="status-icon status-icon-warn"><Icon Name="paw-print" /></span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="text-base">@Text["PrivacyAi.NotSetUp"]</h2>
+                        <p class="muted text-sm">@Text["PrivacyAi.NotSetUpHint"]</p>
+                    </div>
+                    <a class="btn btn-small no-underline hover:no-underline" href="privacy-ai/setup">@Text["PrivacyAi.StartSetup"]</a>
+                </div>
+            }
+        </AuthorizeView>
+        <h2 class="sr-only">@Text["PrivacyAi.AtAGlance"]</h2>
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <section class="status-tile" aria-labelledby="provider-title">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 id="provider-title" class="muted text-sm font-semibold">@Text["AiSettings.Provider"]</h3>
+                    <span class="chip @(AiProvider.Enabled(state.Provider) ? "" : "chip-neutral")">@Text[AiProvider.Enabled(state.Provider) ? "PrivacyAi.On" : "PrivacyAi.Off"]</span>
+                </div>
+                <ProviderMark Provider="@state.Provider" />
+                <p class="muted break-words text-sm">@(state.ChatModel ?? Text["PrivacyAi.NoModel"])</p>
                 <AuthorizeView Roles="@KennyClaims.AdminRole">
-                    <a class="btn mt-3" href="privacy-ai/providers">@Text["AiSettings.Title"]</a>
+                    <a class="tile-link" href="privacy-ai/providers">@Text["PrivacyAi.ChangeProvider"]<Icon Name="chevron-right" Class="size-4 shrink-0" /></a>
                 </AuthorizeView>
             </section>
-        }
-        <section class="card p-5" aria-labelledby="recognition-title">
-            <h2 id="recognition-title">@Text["PrivacyAi.Recognition"]</h2>
-            <PrivacyAiRecognition State="state" />
-        </section>
-        @if (!Recognition && _spending is { } spending)
-        {
-            <section class="card p-5" aria-labelledby="usage-title">
-                <h2 id="usage-title">@Text["Settings.AiUsage"]</h2>
-                <p class="mt-2">@Text.Format("GeneralSettings.UsageEstimate", Text.Usd(spending.TodayUsd), Text.Usd(spending.DailyLimitUsd))</p>
-                @if (spending.DailyLimitUsd <= spending.TodayUsd)
-                {
-                    <p class="alert alert-warn mt-2" role="status">@Text["PrivacyAi.BudgetReached"]</p>
-                }
-                <a class="btn mt-3" href="privacy-ai/usage">@Text["Settings.AiUsage"]</a>
+            <section class="status-tile" aria-labelledby="ocr-title">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 id="ocr-title" class="muted text-sm font-semibold">@Text["PrivacyAi.Recognition"]</h3>
+                    <span class="chip @(state.UsesRemoteOcr ? "chip-warn" : "")">@Text[state.UsesRemoteOcr ? "PrivacyAi.OcrExternalShort" : "PrivacyAi.OcrLocalShort"]</span>
+                </div>
+                <p class="flex items-center gap-2 font-display text-lg font-bold"><Icon Name="scan-text" Class="size-5 shrink-0 text-lagoon-600" />@Text[OcrTitle(state)]</p>
+                <p class="muted text-sm">@Text[state.UsesRemoteOcr ? "PrivacyAi.OcrExternalTile" : "PrivacyAi.OcrLocalTile"]</p>
+                <a class="tile-link" href="privacy-ai/recognition">@Text["PrivacyAi.MoreAboutOcr"]<Icon Name="chevron-right" Class="size-4 shrink-0" /></a>
             </section>
-        }
-        <section class="card p-5" aria-labelledby="privacy-title">
+            <section class="status-tile" aria-labelledby="destinations-title">
+                <h3 id="destinations-title" class="muted text-sm font-semibold">@Text["PrivacyAi.Destinations"]</h3>
+                @{ var external = ExternalDestinations(state); }
+                <p class="flex items-center gap-2 font-display text-lg font-bold">
+                    <Icon Name="@(external.Count == 0 ? "lock-keyhole" : "cloud")" Class="@(external.Count == 0 ? "size-5 shrink-0 text-lagoon-600" : "size-5 shrink-0 text-coral-600")" />
+                    @(external.Count == 0 ? Text["PrivacyAi.StaysHome"] : Text.Format(external.Count == 1 ? "PrivacyAi.LeavesHomeOne" : "PrivacyAi.LeavesHome", external.Count))
+                </p>
+                <p class="muted text-sm">@(external.Count == 0 ? Text["PrivacyAi.StaysHomeHint"] : string.Join(", ", external.Select(Text.For)))</p>
+                <a class="tile-link" href="privacy-ai#data-flow">@Text["PrivacyAi.ShowFlow"]<Icon Name="chevron-right" Class="size-4 shrink-0" /></a>
+            </section>
+            <section class="status-tile" aria-labelledby="connection-title">
+                <h3 id="connection-title" class="muted text-sm font-semibold">@Text["PrivacyAi.Connection"]</h3>
+                <p id="privacy-ai-last-check" class="flex items-center gap-2 font-display text-lg font-bold" role="status">
+                    <Icon Name="refresh-cw" Class="size-5 shrink-0 text-lagoon-600" />@ProbeStatus(state.Provider)</p>
+                <p class="muted text-sm">@Text["PrivacyAi.ProbeScope"]</p>
+            </section>
+            <section class="status-tile" aria-labelledby="index-title">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 id="index-title" class="muted text-sm font-semibold">@Text["PrivacyAi.Embeddings"]</h3>
+                    <span class="chip @(state.EmbeddingsEnabled ? "" : "chip-neutral")">@Text[state.EmbeddingsEnabled ? "PrivacyAi.On" : "PrivacyAi.Off"]</span>
+                </div>
+                <p class="flex items-center gap-2 font-display text-lg font-bold"><Icon Name="brain-circuit" Class="size-5 shrink-0 text-lagoon-600" />@Text[state.EmbeddingsEnabled ? "PrivacyAi.IndexOnShort" : "PrivacyAi.IndexOffShort"]</p>
+                <p class="muted text-sm">@Text[state.EmbeddingsEnabled ? "PrivacyAi.IndexOn" : "PrivacyAi.IndexOff"]</p>
+            </section>
+            @if (_spending is { } spending)
+            {
+                <section class="status-tile" aria-labelledby="usage-title">
+                    <h3 id="usage-title" class="muted text-sm font-semibold">@Text["Settings.AiUsage"]</h3>
+                    <p class="flex items-baseline gap-2 font-display text-lg font-bold"><Icon Name="coins" Class="size-5 shrink-0 self-center text-lagoon-600" />@Text.Usd(spending.TodayUsd)
+                        <span class="muted text-sm font-normal">@Text.Format("PrivacyAi.OfLimit", Text.Usd(spending.DailyLimitUsd))</span></p>
+                    <div class="meter" aria-hidden="true"><div class="meter-fill @(Ratio(spending) >= 0.8m ? "meter-fill-full" : "") @(spending.TodayUsd > 0 ? "meter-fill-used" : "")" style="width: @Percent(spending)%"></div></div>
+                    @if (spending.DailyLimitUsd <= spending.TodayUsd)
+                    {
+                        <p class="alert alert-warn text-sm" role="status">@Text["PrivacyAi.BudgetReached"]</p>
+                    }
+                    else
+                    {
+                        <p class="muted text-sm">@Text["PrivacyAi.EstimateShort"]</p>
+                    }
+                    <a class="tile-link" href="privacy-ai/usage">@Text["PrivacyAi.ManageLimit"]<Icon Name="chevron-right" Class="size-4 shrink-0" /></a>
+                </section>
+            }
+        </div>
+        <section id="data-flow" class="card mt-6 scroll-mt-20 p-5" aria-labelledby="privacy-title">
             <h2 id="privacy-title">@Text["PrivacyAi.DataFlows"]</h2>
-            <p class="mt-2">@Text["PrivacyAi.LocalWork"]</p>
+            <p class="muted mt-1 max-w-3xl">@Text["PrivacyAi.LocalWork"]</p>
+            <div class="mt-4"><DataFlowMap State="state" /></div>
             <PrivacyAiDisclosure State="state" />
         </section>
-    </div>
+    }
 }
-</div>
+</PrivacyAiShell>
 
 @code {
     AiCapabilities? _capabilities;
@@ -122,12 +185,24 @@
         _optionsSubscription?.Dispose();
     }
 
-    string ProviderLabel(string provider) => provider switch
+    static string OcrTitle(AiCapabilities state) => !state.UsesRemoteOcr ? "PrivacyAi.OcrLocalTitle"
+        : state.ConfiguredOcr == OcrEngine.Compare ? "PrivacyAi.OcrCompareTitle" : "PrivacyAi.OcrRemoteTitle";
+
+    static List<AiOperator> ExternalDestinations(AiCapabilities state)
     {
-        AiProvider.None => Text["AiSettings.None"],
-        AiProvider.Local => Text["AiSettings.Local"],
-        AiProvider.Mistral => "Mistral",
-        AiProvider.OpenAiCompatible => Text["AiSettings.DeploymentProvider"],
-        _ => Text["PrivacyAi.Unknown"],
-    };
+        var chat = AiProvider.Enabled(state.Provider);
+        IEnumerable<AiOperator> recipients =
+        [
+            .. state.UsesRemoteOcr ? [state.OcrOperator] : Array.Empty<AiOperator>(),
+            .. chat ? [state.ChatOperator] : Array.Empty<AiOperator>(),
+            .. state.EmbeddingsEnabled ? [state.EmbeddingOperator] : Array.Empty<AiOperator>(),
+        ];
+        return [.. recipients.Where(recipient => recipient != AiOperator.SelfHosted).Distinct()];
+    }
+
+    static decimal Ratio(SpendingSummary spending) =>
+        spending.DailyLimitUsd <= 0 ? 1 : spending.TodayUsd / spending.DailyLimitUsd;
+
+    static string Percent(SpendingSummary spending) =>
+        Math.Clamp(Ratio(spending) * 100, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 }

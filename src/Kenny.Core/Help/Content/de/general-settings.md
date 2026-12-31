@@ -31,6 +31,8 @@ Serveradressen, Dateiorte und die Richtlinie für Online-Texterkennung legt fest
 
 Öffne **Datenschutz & KI** im Kontomenü. **KI-Nutzung & Limits** zeigt die geschätzten Kosten für heute. Dort kannst du auch das Tageslimit ändern. Eine budgetierte Anfrage, die das Limit überschreiten würde, wird nicht gesendet.
 
+Die **Übersicht** zeigt, welche KI und Texterkennung aktiv sind und wohin deine Daten gehen können. **Anbieter** vergleicht die Möglichkeiten; eine Karte auszuwählen erklärt sie nur. Administratoren können die **geführte Einrichtung** jederzeit starten; Kenny schlägt sie vor, solange keine KI-Wahl gespeichert ist: ein kurzer Comic, dann auswählen, verstehen, einrichten, prüfen und bestätigen. Das Öffnen ändert nichts.
+
 Administratoren können **Mistral**, **Lokales Modell** oder **Keine KI** wählen und die Änderung vor der Bestätigung prüfen. Ohne KI bleiben lokale Texterkennung und Volltextsuche verfügbar; die Dokumentangaben gibst du selbst ein. Bereits gesendete Anfragen können noch abgeschlossen werden. Für Mistral kannst du einen API-Schlüssel hinterlegen oder ersetzen. Lass das Feld leer, um den gespeicherten Schlüssel oder die konfigurierte Schlüsseldatei zu nutzen. Kenny zeigt den gespeicherten Schlüssel nie an.
 
 Für **Lokales Modell** gibst du die URL und Modell-ID des OpenAI-kompatiblen Servers ein. Nutze eine private oder Loopback-IP-Adresse und den Pfad `/v1/`. Kenny verbindet sich von seinem eigenen Server oder Container aus, nicht von deinem Browser. Cloud-Embeddings sind aus. Wenn der lokale Server ausfällt, wechselt Kenny nicht zu einem Cloud-Modell. Separat aktivierte Online-Texterkennung bleibt eingeschaltet.

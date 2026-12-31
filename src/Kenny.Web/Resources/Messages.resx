@@ -309,7 +309,125 @@
   <data name="PrivacyAi.RetentionUnconfirmed" xml:space="preserve"><value>The deployment does not mark retention as confirmed.</value></data>
   <data name="PrivacyAi.TestOnly" xml:space="preserve"><value>Use test documents only.</value></data>
   <data name="PrivacyAi.LocalWork" xml:space="preserve"><value>Conventional search, local OCR and manual filing remain available without AI. Opening this center or drafting a change does not contact a provider.</value></data>
-  <data name="PrivacyAi.Unknown" xml:space="preserve"><value>Unknown provider</value></data>
+  <data name="PrivacyAi.Kicker" xml:space="preserve"><value>Your archive, your rules</value></data>
+  <data name="PrivacyAi.Lead" xml:space="preserve"><value>See at a glance what Kenny does with your documents, where AI helps and which data leaves your home.</value></data>
+  <data name="PrivacyAi.StartSetup" xml:space="preserve"><value>Guided setup</value></data>
+  <data name="PrivacyAi.Sections" xml:space="preserve"><value>Privacy &amp; AI sections</value></data>
+  <data name="PrivacyAi.AtAGlance" xml:space="preserve"><value>At a glance</value></data>
+  <data name="PrivacyAi.NotSetUp" xml:space="preserve"><value>AI assistance is not set up yet</value></data>
+  <data name="PrivacyAi.NotSetUpHint" xml:space="preserve"><value>Kenny uses the installation's default. Take two minutes to choose how much AI help you want.</value></data>
+  <data name="PrivacyAi.On" xml:space="preserve"><value>On</value></data>
+  <data name="PrivacyAi.Off" xml:space="preserve"><value>Off</value></data>
+  <data name="PrivacyAi.NoModel" xml:space="preserve"><value>No model in use</value></data>
+  <data name="PrivacyAi.ChangeProvider" xml:space="preserve"><value>Change AI assistance</value></data>
+  <data name="PrivacyAi.OcrLocalShort" xml:space="preserve"><value>Local</value></data>
+  <data name="PrivacyAi.OcrExternalShort" xml:space="preserve"><value>External</value></data>
+  <data name="PrivacyAi.OcrLocalTile" xml:space="preserve"><value>Scans are read on this server.</value></data>
+  <data name="PrivacyAi.OcrExternalTile" xml:space="preserve"><value>Suitable PDFs can go to the configured OCR endpoint.</value></data>
+  <data name="PrivacyAi.MoreAboutOcr" xml:space="preserve"><value>About text recognition</value></data>
+  <data name="PrivacyAi.Destinations" xml:space="preserve"><value>Data destinations</value></data>
+  <data name="PrivacyAi.StaysHome" xml:space="preserve"><value>Stays with you</value></data>
+  <data name="PrivacyAi.StaysHomeHint" xml:space="preserve"><value>No external service receives archive data.</value></data>
+  <data name="PrivacyAi.LeavesHome" xml:space="preserve"><value>{0} external services</value></data>
+  <data name="PrivacyAi.LeavesHomeOne" xml:space="preserve"><value>{0} external service</value></data>
+  <data name="PrivacyAi.Bubble" xml:space="preserve"><value>Safe with me!</value></data>
+  <data name="PrivacyAi.Connection" xml:space="preserve"><value>Connection</value></data>
+  <data name="PrivacyAi.DisclosureSummary" xml:space="preserve"><value>What each service can receive</value></data>
+  <data name="PrivacyAi.ShowFlow" xml:space="preserve"><value>Show data flow</value></data>
+  <data name="PrivacyAi.IndexOnShort" xml:space="preserve"><value>Semantic search on</value></data>
+  <data name="PrivacyAi.IndexOffShort" xml:space="preserve"><value>Semantic search off</value></data>
+  <data name="PrivacyAi.OfLimit" xml:space="preserve"><value>of {0} today</value></data>
+  <data name="PrivacyAi.EstimateShort" xml:space="preserve"><value>Estimated costs, not an invoice.</value></data>
+  <data name="PrivacyAi.ManageLimit" xml:space="preserve"><value>Usage and limit</value></data>
+  <data name="PrivacyAi.ZoneArchive" xml:space="preserve"><value>Kenny archive</value></data>
+  <data name="PrivacyAi.ZoneArchiveHint" xml:space="preserve"><value>On this server</value></data>
+  <data name="PrivacyAi.FlowArchive" xml:space="preserve"><value>Classic search and filing</value></data>
+  <data name="PrivacyAi.ZoneSelf" xml:space="preserve"><value>Your own server</value></data>
+  <data name="PrivacyAi.ZoneSelfHint" xml:space="preserve"><value>A server you run, e.g. Ollama</value></data>
+  <data name="PrivacyAi.ZoneExternal" xml:space="preserve"><value>External service: Mistral</value></data>
+  <data name="PrivacyAi.ZoneExternalHint" xml:space="preserve"><value>Leaves your home network</value></data>
+  <data name="PrivacyAi.ZoneUnverified" xml:space="preserve"><value>Configured endpoint (not verified)</value></data>
+  <data name="PrivacyAi.ZoneUnverifiedHint" xml:space="preserve"><value>Kenny cannot tell who runs it. Treat it as external.</value></data>
+  <data name="PrivacyAi.ZoneEmpty" xml:space="preserve"><value>Nothing is sent here.</value></data>
+  <data name="PrivacyAi.FlowOff" xml:space="preserve"><value>Off in this mode: {0}.</value></data>
+  <data name="PrivacyAi.OcrLead" xml:space="preserve"><value>Text recognition (OCR) turns scans into searchable text. It is set separately from AI assistance.</value></data>
+  <data name="PrivacyAi.OcrLocalTitle" xml:space="preserve"><value>Local recognition</value></data>
+  <data name="PrivacyAi.OcrLocalWhere" xml:space="preserve"><value>Tesseract reads scans on this server.</value></data>
+  <data name="PrivacyAi.OcrLocalEffect" xml:space="preserve"><value>Nothing leaves the server. Hard-to-read pages may need more corrections.</value></data>
+  <data name="PrivacyAi.OcrRemoteTitle" xml:space="preserve"><value>External OCR</value></data>
+  <data name="PrivacyAi.OcrRemoteWhere" xml:space="preserve"><value>Suitable PDFs are sent to the configured OCR endpoint.</value></data>
+  <data name="PrivacyAi.OcrRemoteEffect" xml:space="preserve"><value>Often more accurate. Documents leave your home and count towards the daily limit.</value></data>
+  <data name="PrivacyAi.OcrCompareTitle" xml:space="preserve"><value>Comparison</value></data>
+  <data name="PrivacyAi.OcrCompareWhere" xml:space="preserve"><value>Both run: locally and at the configured OCR endpoint.</value></data>
+  <data name="PrivacyAi.OcrCompareEffect" xml:space="preserve"><value>Both results are kept to compare. Documents leave your home as with external OCR.</value></data>
+  <data name="PrivacyAi.InUse" xml:space="preserve"><value>In use</value></data>
+  <data name="PrivacyAi.OcrPaused" xml:space="preserve"><value>Configured, paused by No AI</value></data>
+  <data name="PrivacyAi.NoAiNote" xml:space="preserve"><value>No AI is selected, so Kenny uses local text recognition even if external OCR is configured. Suggestions, semantic search and Ask Kenny are off.</value></data>
+  <data name="PrivacyAi.OcrDetails" xml:space="preserve"><value>Details</value></data>
+  <data name="PrivacyAi.OcrDeployment" xml:space="preserve"><value>The recognition mode is part of the installation's configuration and cannot be changed on this page.</value></data>
+  <data name="PrivacyAi.UsedToday" xml:space="preserve"><value>Used today</value></data>
+  <data name="PrivacyAi.DailyLimit" xml:space="preserve"><value>Daily limit</value></data>
+  <data name="PrivacyAi.Remaining" xml:space="preserve"><value>Remaining</value></data>
+  <data name="PrivacyAi.UsageNotes" xml:space="preserve"><value>Good to know</value></data>
+  <data name="PrivacyAi.UsageReset" xml:space="preserve"><value>The daily total starts again at midnight, server time.</value></data>
+  <data name="PrivacyAi.Progress" xml:space="preserve"><value>Setup progress</value></data>
+  <data name="PrivacyAi.StepOf" xml:space="preserve"><value>Step {0} of {1}: {2}</value></data>
+  <data name="PrivacyAi.StepWelcome" xml:space="preserve"><value>Welcome</value></data>
+  <data name="PrivacyAi.StepChoose" xml:space="preserve"><value>Choose</value></data>
+  <data name="PrivacyAi.StepUnderstand" xml:space="preserve"><value>Understand</value></data>
+  <data name="PrivacyAi.StepConfigure" xml:space="preserve"><value>Configure</value></data>
+  <data name="PrivacyAi.StepReview" xml:space="preserve"><value>Confirm</value></data>
+  <data name="PrivacyAi.PickACard" xml:space="preserve"><value>Pick an option to see where data goes, what you get and what it costs.</value></data>
+  <data name="PrivacyAi.ConfigureTitle" xml:space="preserve"><value>Connection settings</value></data>
+  <data name="PrivacyAi.ConfirmCheck" xml:space="preserve"><value>I have read where my data goes and want to apply this choice.</value></data>
+  <data name="PrivacyAi.DetailTitle" xml:space="preserve"><value>About this choice</value></data>
+  <data name="PrivacyAi.NothingChanges" xml:space="preserve"><value>Nothing changes until you confirm</value></data>
+  <data name="PrivacyAi.WhereTitle" xml:space="preserve"><value>Where data is processed</value></data>
+  <data name="PrivacyAi.FeaturesTitle" xml:space="preserve"><value>What you get</value></data>
+  <data name="PrivacyAi.LimitsTitle" xml:space="preserve"><value>Limits and responsibilities</value></data>
+  <data name="PrivacyAi.PrivacyTitle" xml:space="preserve"><value>Privacy and retention</value></data>
+  <data name="PrivacyAi.CostsTitle" xml:space="preserve"><value>Costs</value></data>
+  <data name="PrivacyAi.NeedsTitle" xml:space="preserve"><value>What you need</value></data>
+  <data name="PrivacyAi.LocalName" xml:space="preserve"><value>Own AI server</value></data>
+  <data name="PrivacyAi.Tagline.None" xml:space="preserve"><value>Kenny works without AI. You file documents yourself.</value></data>
+  <data name="PrivacyAi.Tagline.Local" xml:space="preserve"><value>AI on a server you run at home, e.g. Ollama.</value></data>
+  <data name="PrivacyAi.Tagline.Mistral" xml:space="preserve"><value>Online AI service by Mistral AI.</value></data>
+  <data name="PrivacyAi.Tagline.Lumo" xml:space="preserve"><value>Privacy-focused assistant by Proton.</value></data>
+  <data name="PrivacyAi.Path.None" xml:space="preserve"><value>No AI requests</value></data>
+  <data name="PrivacyAi.Path.Local" xml:space="preserve"><value>Your server</value></data>
+  <data name="PrivacyAi.Path.Mistral" xml:space="preserve"><value>External service</value></data>
+  <data name="PrivacyAi.None.Where" xml:space="preserve"><value>No AI service receives anything. Text recognition runs on this server.</value></data>
+  <data name="PrivacyAi.None.Limits" xml:space="preserve"><value>No suggestions, semantic search or Ask Kenny. You enter details and tags yourself.</value></data>
+  <data name="PrivacyAi.None.Privacy" xml:space="preserve"><value>No AI provider receives archive data. Requests already sent can still finish.</value></data>
+  <data name="PrivacyAi.None.Costs" xml:space="preserve"><value>No AI costs.</value></data>
+  <data name="PrivacyAi.None.Needs" xml:space="preserve"><value>Nothing to set up.</value></data>
+  <data name="PrivacyAi.Local.Where" xml:space="preserve"><value>On a server you run, for example Ollama in your home network. Kenny sends requests only to the address you enter.</value></data>
+  <data name="PrivacyAi.Local.Limits" xml:space="preserve"><value>Speed and quality depend on the model and your hardware. You keep the server running and up to date.</value></data>
+  <data name="PrivacyAi.Local.Privacy" xml:space="preserve"><value>Data goes to your server. Whether it stays there depends on how you set it up; Kenny cannot check that.</value></data>
+  <data name="PrivacyAi.Local.Costs" xml:space="preserve"><value>No per-request fees in Kenny. You pay for hardware and power.</value></data>
+  <data name="PrivacyAi.Local.Needs" xml:space="preserve"><value>The server address with the /v1/ path and the model ID.</value></data>
+  <data name="PrivacyAi.Mistral.Where" xml:space="preserve"><value>On Mistral AI's servers, outside your home network.</value></data>
+  <data name="PrivacyAi.Mistral.Limits" xml:space="preserve"><value>Needs an internet connection. Paid requests stop for the day when the estimated daily limit is reached.</value></data>
+  <data name="PrivacyAi.Mistral.Privacy" xml:space="preserve"><value>Document text and questions go to Mistral. Retention and training use depend on your Mistral account, which Kenny cannot check.</value></data>
+  <data name="PrivacyAi.Mistral.Costs" xml:space="preserve"><value>Paid per request. Kenny estimates the costs and enforces your daily limit.</value></data>
+  <data name="PrivacyAi.Mistral.Needs" xml:space="preserve"><value>A Mistral API key.</value></data>
+  <data name="Comic.Title" xml:space="preserve"><value>Kenny and the Paper Mountain</value></data>
+  <data name="Comic.Alt" xml:space="preserve"><value>Six-panel comic: Kenny the dog meets a mountain of paperwork, explains the three AI options and hands you the key to your archive.</value></data>
+  <data name="Comic.Transcript" xml:space="preserve"><value>Read the comic as text</value></data>
+  <data name="Comic.Start" xml:space="preserve"><value>Let's set up Kenny</value></data>
+  <data name="Comic.Skip" xml:space="preserve"><value>Not now</value></data>
+  <data name="Comic.Paperwork.Speech" xml:space="preserve"><value>So… this is your paperwork?</value></data>
+  <data name="Comic.Paperwork.Scene" xml:space="preserve"><value>Kenny looks up at a teetering tower of paperwork while a sheet lands on his nose.</value></data>
+  <data name="Comic.Mission.Speech" xml:space="preserve"><value>Don't worry. I've got this!</value></data>
+  <data name="Comic.Mission.Scene" xml:space="preserve"><value>A determined Kenny pulls a little cart containing an invoice and folders.</value></data>
+  <data name="Comic.Question.Speech" xml:space="preserve"><value>But first… how much help would you like from AI?</value></data>
+  <data name="Comic.Question.Scene" xml:space="preserve"><value>Kenny thoughtfully pauses beside a document scanner.</value></data>
+  <data name="Comic.Options.Speech" xml:space="preserve"><value>No AI, your own AI, or an online provider.</value></data>
+  <data name="Comic.Options.Scene" xml:space="preserve"><value>Kenny presents a paper archive, a home server and a cloud service.</value></data>
+  <data name="Comic.Ownership.Speech" xml:space="preserve"><value>Your documents belong to you. You decide what you share.</value></data>
+  <data name="Comic.Ownership.Scene" xml:space="preserve"><value>Kenny offers the key to a locked filing cabinet to the reader.</value></data>
+  <data name="Comic.Ready.Speech" xml:space="preserve"><value>Ready? Let's get organized!</value></data>
+  <data name="Comic.Ready.Scene" xml:space="preserve"><value>A happy Kenny sits next to his neatly organized archive.</value></data>
   <data name="SettingsProblem.AiProvider" xml:space="preserve"><value>Choose Mistral, Local model, or No AI.</value></data>
   <data name="SettingsProblem.AiKeyEndpoint" xml:space="preserve"><value>To enable Mistral here, Kenny must be configured to use an official Mistral HTTPS endpoint.</value></data>
   <data name="SettingsProblem.AiKeyInvalid" xml:space="preserve"><value>Enter a key of up to 512 characters with no spaces or line breaks.</value></data>

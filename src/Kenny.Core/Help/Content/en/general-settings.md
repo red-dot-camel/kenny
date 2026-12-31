@@ -35,6 +35,8 @@ Server addresses, file locations and the remote OCR policy are set by whoever ru
 
 Open **Privacy & AI Center** in the account menu. **AI usage & limits** shows today's estimated spend and lets you change the daily limit. A budgeted request that would exceed this limit is not sent.
 
+The **Overview** shows which AI and text recognition are in use and where your data can go. **Provider** compares the choices; picking a card only explains it. Administrators can start the **guided setup** at any time, and Kenny suggests it until an AI choice is saved: a short comic, then choose, understand, configure, review and confirm. Opening it changes nothing.
+
 Administrators can choose **Mistral**, **Local model**, or **No AI** and review the change before applying it. With No AI, Kenny keeps local text recognition and full-text search; enter the document details yourself. Requests already sent can finish. For Mistral, enter an API key to set or replace it. Leave the key field blank to keep the saved key or use the configured key file. Kenny never displays the saved key.
 
 For **Local model**, enter the OpenAI-compatible server's URL and model ID. Use a private or loopback IP address and the `/v1/` path. Kenny connects from its own server or container, not from your browser. Cloud embeddings are off, and Kenny does not switch to a hosted model when the local server fails. Any remote text recognition configured separately stays on.
