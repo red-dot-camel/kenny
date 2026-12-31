@@ -1,10 +1,13 @@
 # Builds and tests Kenny and its production image on the self-hosted omnombuild runner. Publishes nothing to GHCR.
 # - workflow_call from release.yml on push to main: the release-eligible build, whose tested image artifact release.yml publishes.
+# - push to dev: the full test suite on every merged change, never release-eligible.
 # - workflow_dispatch from dev: a manual validation, never release-eligible.
 # - workflow_call from ci.yml: validates a same-repository pull request, never release-eligible.
 name: Build and test
 
 on:
+  push:
+    branches: [dev]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -45,7 +48,7 @@ jobs:
     # Pull requests from forks never reach this runner, whatever ci.yml decided.
     if: >-
       inputs.release ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev') ||
+      (contains(fromJSON('["push","workflow_dispatch"]'), github.event_name) && github.ref == 'refs/heads/dev') ||
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, omnombuild]
     timeout-minutes: 20
@@ -79,6 +82,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 2 # the tested merge and its base parent, for the targeted test selection
           persist-credentials: false
       # No cache: the runner keeps its packages, and saving them would upload them to GitHub on every run.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -115,7 +119,16 @@ jobs:
           case "$SCOPE" in
             display|help) filter=(--filter-trait "Area=$SCOPE") ;;
             ui-copy) filter=(--filter-trait Area=ui-copy Area=display Area=help) ;;
-            solution|full) filter=(--filter-not-trait Run=Manual) ;;
+            solution)
+              # Pull requests run the areas they touch; the merge to dev runs everything.
+              read -ra areas <<< "$(python3 tools/ci_scope.py --namespaces)"
+              if ((${#areas[@]})); then
+                echo "Targeted namespaces: ${areas[*]}"
+                filter=(--filter-namespace "${areas[@]}" --filter-not-trait Run=Manual)
+              else
+                filter=(--filter-not-trait Run=Manual)
+              fi ;;
+            full) filter=(--filter-not-trait Run=Manual) ;;
             *) echo "::error::Unknown validation scope"; exit 1 ;;
           esac
           dotnet test --no-build --minimum-expected-tests 1 --fail-skips on "${filter[@]}"

@@ -37,6 +37,19 @@ class ScopeTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual("full", ci_scope.classify(["README.md", path]))
 
+    def test_solution_changes_run_only_the_touched_test_namespaces(self):
+        self.assertEqual(["Tags", "Web"], ci_scope.namespaces(
+            ["src/Kenny.Core/Tags/TagCatalog.cs", "src/Kenny.Web/Components/Pages/Tags.razor", "README.md"]))
+        self.assertEqual(["Jobs"], ci_scope.namespaces(["tests/Kenny.Tests/Jobs/JobTests.cs"]))
+        self.assertEqual(["Help", "Web"], ci_scope.namespaces(["src/Kenny.Core/Help/Content/en/inbox.md"]))
+        self.assertEqual(["Rules", "Web"], ci_scope.namespaces(
+            ["src/Kenny.Core/Rules/Rule.cs", "src/Kenny.Web/DateDisplay.cs"]))
+
+    def test_unmapped_solution_changes_fall_back_to_the_whole_suite(self):
+        for path in ["tests/Kenny.Tests/Tools.cs", "src/Kenny.Core/Documents/Document.cs"]:
+            with self.subTest(path=path):
+                self.assertIsNone(ci_scope.namespaces(["src/Kenny.Core/Tags/TagCatalog.cs", path]))
+
     def test_gate_distinguishes_intentional_skips_from_missing_evidence(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
         gate, = workflow["jobs"]["gate"]["steps"]
