@@ -72,3 +72,13 @@ class ScopeTests(unittest.TestCase):
                 result = subprocess.run(["bash", "-eu", "-c", gate["run"]], env=os.environ | baseline | overrides,
                                         capture_output=True, text=True, check=False)
                 self.assertEqual(expected, result.returncode == 0, result.stdout + result.stderr)
+
+    def test_ui_copy_scope_selects_ai_settings_and_usage_regressions(self):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())
+        steps = workflow["jobs"]["test"]["steps"]
+        runner, = (step for step in steps if step.get("name") == "Run the solution tests")
+        self.assertIn("ui-copy) filter=(--filter-trait Area=ui-copy Area=display Area=help)", runner["run"])
+        settings = (ROOT / "tests/Kenny.Tests/Web/AiSettingsTests.cs").read_text()
+        usage = (ROOT / "tests/Kenny.Tests/Web/SettingsTests.cs").read_text()
+        self.assertIn('[Trait("Area", "ui-copy")]\npublic sealed class AiSettingsTests', settings)
+        self.assertIn('[Fact, Trait("Area", "ui-copy")]\n    public async Task Settings_usage_shows_the_current_daily_limit', usage)
