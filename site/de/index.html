@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kenny: Hol das Papier! Ein privates, freundliches Dokumentenarchiv</title>
-  <meta name="description" content="Kenny ist ein kostenloses, selbst gehostetes Dokumentenarchiv für deinen Haushalt. Papier scannen oder hochladen, Titel und Tags von der KI vorschlagen lassen, in Sekunden prüfen und alles per paar Suchwörtern wiederfinden.">
+  <meta name="description" content="Kenny ist ein kostenloses, selbst gehostetes Dokumentenarchiv für deinen Haushalt. Papier scannen oder hochladen, KI-Vorschläge prüfen und Briefe oder Rechnungen wiederfinden, wenn du sie brauchst.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#111820">
   <link rel="icon" type="image/png" href="../assets/img/favicon.png">
@@ -13,7 +13,7 @@
   <link rel="alternate" hreflang="de" href="https://red-dot-camel.github.io/kenny/de/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Kenny: Hol das Papier">
-  <meta property="og:description" content="Ein privates, selbst gehostetes, KI-gestütztes Dokumentenarchiv für deinen Haushalt. Die KI schlägt vor, du entscheidest.">
+  <meta property="og:description" content="Ein privates, selbst gehostetes Dokumentenarchiv für deinen Haushalt. Nutze KI-Unterstützung, wenn du möchtest, oder arbeite weiterhin von Hand.">
   <meta property="og:image" content="https://red-dot-camel.github.io/kenny/assets/img/social-card.png">
   <meta property="og:url" content="https://red-dot-camel.github.io/kenny/de/">
   <meta property="og:locale" content="de_DE">
@@ -47,7 +47,7 @@
         <div>
           <p class="eyebrow">Selbst gehostetes Dokumentenarchiv</p>
           <h1>Kenny, <span class="warm">hol das Papier!</span></h1>
-          <p class="lead">Post scannen, PDF hineinziehen, prüfen, was Kenny verstanden hat, und Jahre später mit ein paar Wörtern wiederfinden. Die KI übernimmt das Tippen, du triffst die Entscheidungen, und deine Dokumente bleiben auf deinem eigenen Server.</p>
+          <p class="lead">Post scannen oder PDF hineinziehen, die von Kenny vorgeschlagenen Dokumentangaben prüfen und Jahre später wiederfinden. KI-Unterstützung ist optional: Du triffst die Entscheidungen, die Originaldokumente bleiben auf deinem eigenen Server.</p>
           <div class="actions">
             <a class="btn primary" href="#start">Loslegen</a>
             <a class="btn secondary" href="https://github.com/red-dot-camel/kenny">Auf GitHub ansehen</a>
@@ -76,8 +76,8 @@
             <p>Ein Weg für jedes Blatt Papier: erfassen, lesen, prüfen, ablegen, finden. Scannen, prüfen, annehmen. Nichts wird hinter deinem Rücken abgelegt.</p>
           </div>
           <div class="card">
-            <h3>Die KI hilft, Menschen entscheiden</h3>
-            <p>Kenny schlägt Titel, Absender, Datum und Tags vor und zeigt, wo er sie gefunden hat. Du korrigierst nur, was nicht stimmt. Ist die KI nicht erreichbar, funktioniert alles weiter von Hand.</p>
+            <h3>KI-Unterstützung, Menschen entscheiden</h3>
+            <p>Kenny schlägt Titel, Absender, Datum und Tags vor und zeigt, wo er sie gefunden hat. Du korrigierst nur, was nicht stimmt. Ohne KI funktionieren lokale Texterkennung, Volltextsuche und manuelle Ablage weiter.</p>
           </div>
           <div class="card">
             <h3>Für immer deins</h3>
@@ -101,7 +101,7 @@
           <li>
             <img class="art" src="../assets/img/kenny-ai.webp" width="512" height="512" alt="Kenny liest mit Brille aufmerksam einen Brief">
             <h3>Lesen</h3>
-            <p>Kenny liest die Seiten und schlägt Titel, Absender, Datum, Betrag und Tags vor.</p>
+            <p>Kenny erkennt den Text lokal oder nutzt eine eingerichtete Texterkennung und schlägt dann Titel, Absender, Datum, Betrag und Tags zur Prüfung vor.</p>
           </li>
           <li>
             <img class="art" src="../assets/img/kenny-review.webp" width="512" height="512" alt="Kenny legt den Kopf schief, über ihm ein Fragezeichen">
@@ -198,7 +198,7 @@
           <div class="card feature-art"><img src="../assets/img/kenny-household.webp" width="640" height="640" alt="" loading="lazy"><h3>Für Haushalte gemacht</h3><p>Jeder bekommt ein Konto. Dokumente werden standardmäßig mit dem Haushalt geteilt oder bleiben privat. Gelöschtes landet zuerst im Papierkorb.</p></div>
           <div class="card feature-art"><img src="../assets/img/kenny-devices.webp" width="640" height="640" alt="" loading="lazy"><h3>Überall weitermachen</h3><p>Entwürfe werden gespeichert: Fang auf dem Sofa an und mach auf dem Handy weiter. Installiere Kenny als App auf deinen Geräten.</p></div>
           <div class="card feature-art"><img src="../assets/img/kenny-scanner.webp" width="640" height="640" alt="" loading="lazy"><h3>Scannerfreundlich</h3><p>Funktioniert mit Netzwerkscannern über AirScan/eSCL oder SANE, dazu ein überwachter Ordner für „Scan to SMB“. Exakte Duplikate werden markiert, nie zusammengeführt.</p></div>
-          <div class="card feature-art"><img src="../assets/img/kenny-budget.webp" width="640" height="640" alt="" loading="lazy"><h3>Kosten im Blick</h3><p>Eine Tagesgrenze hält die KI-Kosten planbar. Ist sie erreicht, laufen Erfassen, Prüfen und Suchen weiter.</p></div>
+          <div class="card feature-art"><img src="../assets/img/kenny-budget.webp" width="640" height="640" alt="" loading="lazy"><h3>Kosten im Blick</h3><p>Ein geschätztes tägliches Ausgabenlimit macht Kosten für KI und externe Texterkennung planbarer. Ist es erreicht, kann Kenny weiterhin erfassen, prüfen und die Volltextsuche verwenden.</p></div>
           <div class="card feature-art"><img src="../assets/img/kenny-server.webp" width="640" height="640" alt="" loading="lazy"><h3>Einfach zu betreiben</h3><p>Ein kleines Docker-Compose-Projekt: die App und PostgreSQL. Getestet auf einem Synology-NAS, läuft auf jedem Linux-Server.</p></div>
         </div>
       </div>
@@ -207,23 +207,23 @@
     <section class="band" id="privacy" aria-labelledby="privacy-h">
       <div class="wrap privacy">
         <div>
-          <p class="eyebrow" style="color:#f4b740">Privacy</p>
-          <h2 id="privacy-h">Dein Papier bleibt in deinem Haus</h2>
-          <p class="lead">Du brauchst kein Cloud-Konto. Kenny, deine Datenbank und dein Archiv liegen auf deinem eigenen NAS oder Server.</p>
+          <p class="eyebrow" style="color:#f4b740">Datenschutz</p>
+          <h2 id="privacy-h">Dein Archiv bleibt deins</h2>
+          <p class="lead">Für Kenny selbst brauchst du kein Cloud-Konto. Kenny, deine Datenbank und dein Archiv können auf deinem eigenen NAS oder Server liegen.</p>
           <ul class="checks">
-            <li><strong>Nur, was ein KI-Schritt braucht,</strong> verlässt dein Netzwerk, und nur, wenn du die KI einschaltest.</li>
-            <li><strong>Wähle deine KI:</strong> ein gehosteter Anbieter, ein lokales Modell oder gar keine.</li>
+            <li><strong>Nur aktivierte Funktionen senden Daten.</strong> Texterkennung, KI-Vorschläge, die Suche nach Bedeutung und „Frag Kenny“ können unterschiedliche Informationen an unterschiedliche Dienste senden.</li>
+            <li><strong>Wähle deine Einrichtung:</strong> Ohne KI, mit deinem eigenen KI-Server oder mit einem externen KI-Dienst.</li>
             <li><strong>Originaldateien werden nie verändert.</strong> Das Archiv gehört dir, unabhängig von jedem KI-Anbieter.</li>
             <li><strong>Schlichte Protokolle.</strong> IDs, Anzahlen und Laufzeiten, nie Dokumenttext oder Namen.</li>
           </ul>
-          <p class="muted">Wenn du Mistral nutzt, beantrage bitte zuerst Zero Data Retention. <a href="https://github.com/red-dot-camel/kenny#set-up-kenny-on-a-nas-or-docker-server">Die Einrichtungsanleitung (auf Englisch) erklärt, wie.</a></p>
+          <p class="muted">Prüfe die Bedingungen deines Anbieters. Zero Data Retention kann für Chat, Texterkennung und Suche getrennt gelten; Kenny kann nicht überprüfen, ob es für dein Konto gilt. <a href="https://github.com/red-dot-camel/kenny#set-up-kenny-on-a-nas-or-docker-server">Die Einrichtungsanleitung erklärt die Einrichtung.</a></p>
         </div>
         <div class="privacy-visual">
           <img class="privacy-art" src="../assets/img/kenny-privacy.webp" width="640" height="640" alt="" loading="lazy">
           <div class="diagram">
           <svg viewBox="0 0 560 360" role="img" aria-labelledby="dia-t dia-d">
             <title id="dia-t">Wohin deine Daten gehen</title>
-            <desc id="dia-d">In deinem Heimnetz speist ein Scanner oder PDF-Upload Kenny, der Dokumente in deinem eigenen Archiv und deiner Datenbank speichert. Eine optionale gestrichelte Verbindung führt zu einem KI-Anbieter oder einem lokalen Modell.</desc>
+            <desc id="dia-d">In deinem Heimnetz speist ein Scanner oder PDF-Upload Kenny, der Dokumente in deinem eigenen Archiv und deiner Datenbank speichert. Optionale gestrichelte Verbindungen führen zu einem externen KI- oder Texterkennungsdienst oder zu einem KI-Server, den du selbst betreibst.</desc>
             <rect x="12" y="12" width="400" height="336" rx="18" fill="#eef8f7" stroke="#226d6c" stroke-width="3" stroke-dasharray="0"/>
             <text x="30" y="42" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#183b3c">Dein Zuhause oder NAS</text>
             <rect x="32" y="70" width="130" height="64" rx="12" fill="#fffcf8" stroke="#33404d" stroke-width="2"/>
@@ -239,8 +239,8 @@
             <path d="M382 182 L452 182" fill="none" stroke="#a3432c" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#b)"/>
             <rect x="452" y="140" width="96" height="84" rx="12" fill="#fff4d6" stroke="#a3432c" stroke-width="2"/>
             <text x="500" y="170" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#7a4b00">Optionale KI</text>
-            <text x="500" y="190" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#7a4b00">gehostet oder</text>
-            <text x="500" y="206" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#7a4b00">lokales Modell</text>
+            <text x="500" y="190" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#7a4b00">extern oder</text>
+            <text x="500" y="206" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#7a4b00">eigener Server</text>
             <text x="418" y="170" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#a3432c">nur wenn an</text>
             <defs>
               <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#33404d"/></marker>
@@ -279,7 +279,7 @@
               <li>Etwa 2 GB freien Arbeitsspeicher</li>
               <li>Einen HTTPS-Reverse-Proxy</li>
               <li>Einen Netzwerkscanner (optional, PDF-Upload geht auch ohne)</li>
-              <li>Einen KI-Anbieter (optional)</li>
+              <li>KI-Unterstützung (optional): Ohne KI, eigener KI-Server oder externer Dienst</li>
             </ul>
             <div class="actions">
               <a class="btn primary" href="https://github.com/red-dot-camel/kenny#set-up-kenny-on-a-nas-or-docker-server">Einrichtungsanleitung lesen</a>
