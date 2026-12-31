@@ -14,10 +14,10 @@ Einige Funktionen nutzen Online-Dienste, je nachdem, wie dein Kenny eingerichtet
 - **Scanner.** Kenny spricht mit deinem Scanner in deinem Netzwerk.
 - **Texterkennung.** Normalerweise auf deinem Server. Ist dein Kenny auf Mistral OCR eingestellt, wird das verbesserte PDF an Mistral gesendet.
 - **Vorschläge und Tags.** Der KI-Dienst erhält den Dokumenttext und relevante Regeln, um Angaben und Tags vorzuschlagen. *Regel testen* sendet Beispieldokumente.
-- **Frag Kenny.** Deine Frage, das Gespräch für Nachfragen und der Text der relevanten Seiten werden an den KI-Dienst gesendet. Das Gespräch bleibt nur im aktuellen Browsertab und wird nicht in Kennys Archiv gespeichert.
+- **Frag Kenny.** Der KI-Dienst erhält deine Frage, das Gespräch für Nachfragen und Text aus relevanten Seiten oder Abschnitten. Dazu kommen Dokumenttitel und -daten, Dokument- und Seiten-IDs sowie Seitenzahlen. Das Gespräch bleibt nur im aktuellen Browsertab und wird nicht in Kennys Archiv gespeichert.
 - **Suchindex.** Kenny kann Titel, Zusammenfassungen und Seitentext im Hintergrund an den KI-Dienst senden, um die Suche zu verbessern, und beim Suchen deinen Suchtext.
 
-Wo die Texterkennung stattfindet, ändert nichts an den anderen Anfragen. Frag den, der deinen Kenny betreibt, welche Dienste eingeschaltet sind. Kosten werden geschätzt und durch das Tageslimit begrenzt; siehe [Allgemeine Einstellungen](help:general-settings).
+Unter **Datenschutz & KI** im Kontomenü siehst du die aktiven Einstellungen und welche Daten die konfigurierten Dienste erhalten können. Beim Öffnen wird kein Anbieter kontaktiert. Kenny kann Einstellungen zur Aufbewahrung oder Trainingsnutzung nicht überprüfen. Ein selbst betriebener Endpunkt kann Anfragen weiterleiten, auch wenn Kenny selbst nicht auf einen anderen Anbieter ausweicht. Die Kosten sind geschätzt; budgetierte Anfragen nutzen das Tageslimit, siehe [Allgemeine Einstellungen](help:general-settings).
 
 ## Wer was sehen kann
 

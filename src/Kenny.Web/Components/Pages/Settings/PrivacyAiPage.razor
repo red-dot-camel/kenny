@@ -1,0 +1,114 @@
+@page "/privacy-ai"
+@page "/privacy-ai/recognition"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@inject IOptionsMonitor<KennyOptions> Options
+@inject NavigationManager Navigation
+@inject Spending Spending
+@inject AiProbeHistory ProbeHistory
+
+<PageTitle>@Text["PrivacyAi.Title"] – Kenny</PageTitle>
+<div class="privacy-ai-surface rounded-2xl p-4 md:p-6">
+<h1>@Text["PrivacyAi.Title"]</h1>
+<PrivacyAiNav />
+@if (_capabilities is { } state)
+{
+    <div class="grid gap-4 md:grid-cols-2">
+        @if (!Recognition)
+        {
+            <section class="card p-5" aria-labelledby="provider-title">
+                <h2 id="provider-title">@Text["AiSettings.Provider"]</h2>
+                <p class="mt-2 font-semibold">@ProviderLabel(state.Provider)</p>
+                @if (state.ChatModel is { } model)
+                {
+                    <p class="break-words">@model</p>
+                }
+                <p class="mt-2">@Text[state.EmbeddingsEnabled ? "PrivacyAi.IndexOn" : "PrivacyAi.IndexOff"]</p>
+                <p id="privacy-ai-last-check" class="mt-2 font-semibold" role="status">@ProbeStatus(state.Provider)</p>
+                <p class="muted">@Text["PrivacyAi.ProbeScope"]</p>
+                <AuthorizeView Roles="@KennyClaims.AdminRole">
+                    <a class="btn mt-3" href="privacy-ai/providers">@Text["AiSettings.Title"]</a>
+                </AuthorizeView>
+            </section>
+        }
+        <section class="card p-5" aria-labelledby="recognition-title">
+            <h2 id="recognition-title">@Text["PrivacyAi.Recognition"]</h2>
+            <PrivacyAiRecognition State="state" />
+        </section>
+        @if (!Recognition && _spending is { } spending)
+        {
+            <section class="card p-5" aria-labelledby="usage-title">
+                <h2 id="usage-title">@Text["Settings.AiUsage"]</h2>
+                <p class="mt-2">@Text.Format("GeneralSettings.UsageEstimate", Text.Usd(spending.TodayUsd), Text.Usd(spending.DailyLimitUsd))</p>
+                @if (spending.DailyLimitUsd <= spending.TodayUsd)
+                {
+                    <p class="alert alert-warn mt-2" role="status">@Text["PrivacyAi.BudgetReached"]</p>
+                }
+                <a class="btn mt-3" href="privacy-ai/usage">@Text["Settings.AiUsage"]</a>
+            </section>
+        }
+        <section class="card p-5" aria-labelledby="privacy-title">
+            <h2 id="privacy-title">@Text["PrivacyAi.DataFlows"]</h2>
+            <p class="mt-2">@Text["PrivacyAi.LocalWork"]</p>
+            <PrivacyAiDisclosure State="state" />
+        </section>
+    </div>
+}
+</div>
+
+@code {
+    AiCapabilities? _capabilities;
+    SpendingSummary? _spending;
+    AiConnectionStatus? _lastCheck;
+    KennyOptions? _probeOptions;
+    IDisposable? _optionsSubscription;
+    bool _disposed;
+    bool Recognition => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0] == "privacy-ai/recognition";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _capabilities = AiCapabilities.From(Options.CurrentValue);
+        _spending = Recognition ? null : await Spending.SummaryAsync(CancellationToken.None);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Recognition || _probeOptions is not null)
+            return;
+        _optionsSubscription = Options.OnChange(OnOptionsChanged);
+        _probeOptions = Options.CurrentValue;
+        _lastCheck = await ProbeHistory.ReadAsync(_probeOptions);
+        if (!_disposed)
+            StateHasChanged();
+    }
+
+    void OnOptionsChanged(KennyOptions settings, string? name) => _ = InvokeAsync(() =>
+    {
+        if (_disposed)
+            return;
+        _capabilities = AiCapabilities.From(Options.CurrentValue);
+        StateHasChanged();
+    });
+
+    string ProbeStatus(string provider) => _lastCheck is not null &&
+        (_lastCheck == AiConnectionStatus.SettingsChanged || !ReferenceEquals(_probeOptions, Options.CurrentValue))
+        ? Text["PrivacyAi.StaleTest"]
+        : !AiProvider.Enabled(provider) ? Text.For(AiConnectionStatus.Disabled)
+        : _lastCheck is { } check ? Text.For(check) : Text["AiSettings.ConnectionNotChecked"];
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _optionsSubscription?.Dispose();
+    }
+
+    string ProviderLabel(string provider) => provider switch
+    {
+        AiProvider.None => Text["AiSettings.None"],
+        AiProvider.Local => Text["AiSettings.Local"],
+        AiProvider.Mistral => "Mistral",
+        AiProvider.OpenAiCompatible => Text["AiSettings.DeploymentProvider"],
+        _ => Text["PrivacyAi.Unknown"],
+    };
+}

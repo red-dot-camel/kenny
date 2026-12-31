@@ -11,8 +11,10 @@ using Kenny.Core.Ocr;
 using Kenny.Core.Settings;
 using Kenny.Core.Transfer;
 using Kenny.Tests.Ocr;
+using Kenny.Web;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages.Settings;
+using Kenny.Web.Components.Settings;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -54,19 +56,35 @@ public sealed class AiSettingsTests
         var messages = new[] { new ChatMessage(ChatRole.User, "Synthetic question") };
         Assert.Equal(AiProvider.None, chat.GetService<ChatClientMetadata>()?.ProviderName);
 
+        using var browser = host.CreateClient();
+        var overview = await browser.GetStringAsync(new Uri("/privacy-ai", UriKind.Relative), Ct);
+        Assert.Contains("Privacy &amp; AI Center", overview, StringComparison.Ordinal);
+        Assert.DoesNotContain("mistral-key", overview, StringComparison.Ordinal);
+        Assert.Empty(requests);
+
         using var context = new BunitContext();
         context.AddAuthorization().SetAuthorized(admin.Username);
         context.Services.AddKennyLocalization();
+        context.Services.AddScoped<AiProbeHistory>();
         context.Services.AddSingleton(editor);
         context.Services.AddSingleton(services.GetRequiredService<AiConnectionCheck>());
         context.Services.AddSingleton(monitor);
         var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
             Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
 
-        page.WaitForElement("#ai-provider", TimeSpan.FromSeconds(15)).Change(AiProvider.Mistral);
+        Choose(page, AiProvider.Mistral);
         Assert.Equal("password", page.Find("#mistral-key").GetAttribute("type"));
         page.Find("#mistral-key").Change(Key);
         await page.Find("form").SubmitAsync();
+        Assert.Empty(requests);
+        Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
+        Assert.DoesNotContain(Key, page.Markup, StringComparison.Ordinal);
+        page.Find("#ai-cancel").Click();
+        Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
+        Choose(page, AiProvider.Mistral);
+        page.Find("#mistral-key").Change(Key);
+        await page.Find("form").SubmitAsync();
+        await page.Find("#ai-apply").ClickAsync();
         page.WaitForAssertion(() => Assert.Contains("AI settings saved.", page.Markup, StringComparison.Ordinal));
         Assert.DoesNotContain(Key, page.Markup, StringComparison.Ordinal);
         Assert.Equal(AiProvider.Mistral, monitor.CurrentValue.Ai.Provider);
@@ -77,8 +95,8 @@ public sealed class AiSettingsTests
         await ocr.ReadAsync([1], Ct);
         Assert.Equal([("/v1/chat/completions", Key), ("/v1/embeddings", Key), ("/v1/ocr", Key)], requests);
 
-        page.Find("#ai-provider").Change(AiProvider.None);
-        await page.Find("form").SubmitAsync();
+        Choose(page, AiProvider.None);
+        await page.Find("#ai-apply").ClickAsync();
         Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
         Assert.Equal("No AI connection: Disabled", page.Find("#ai-connection-status").TextContent.Trim());
         Assert.Empty(page.FindAll("#ai-check-connection"));
@@ -145,8 +163,18 @@ public sealed class AiSettingsTests
         using var context = new BunitContext();
         context.AddAuthorization().SetAuthorized(admin.Username);
         context.Services.AddKennyLocalization();
+        context.Services.AddScoped<AiProbeHistory>();
         context.Services.AddSingleton(editor);
         context.Services.AddSingleton(services.GetRequiredService<AiConnectionCheck>());
+        var monitor = services.GetRequiredService<IOptionsMonitor<KennyOptions>>();
+        context.Services.AddSingleton(monitor);
+        context.Services.AddSingleton(services.GetRequiredService<Spending>());
+        var write = context.JSInterop.SetupVoid("sessionStorage.setItem", _ => true);
+        write.SetVoidResult();
+        var read = context.JSInterop.Setup<string?>("sessionStorage.getItem", _ => true);
+        read.SetResult(null);
+        var initialOverview = context.Render<PrivacyAiPage>();
+        initialOverview.WaitForAssertion(() => Assert.Equal("Not checked", initialOverview.Find("#privacy-ai-last-check").TextContent.Trim()));
         var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
             Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
 
@@ -156,13 +184,50 @@ public sealed class AiSettingsTests
         await page.Find("#ai-check-connection").ClickAsync();
 
         Assert.Equal($"Mistral connection: {status}", page.Find("#ai-connection-status").TextContent.Trim());
+        var stored = Assert.IsType<string>(Assert.Single(write.Invocations).Arguments[1]);
+        Assert.DoesNotContain(Key, stored, StringComparison.Ordinal);
+        read.SetResult(stored);
+        var testedOverview = context.Render<PrivacyAiPage>();
+        testedOverview.WaitForAssertion(() => Assert.Equal(status, testedOverview.Find("#privacy-ai-last-check").TextContent.Trim()));
+        testedOverview.WaitForElement("#usage-title");
+        Assert.Equal(atLimit, testedOverview.Markup.Contains("no remaining estimated budget", StringComparison.Ordinal));
+        Assert.DoesNotContain(Key, page.Markup, StringComparison.Ordinal);
+        await page.Find($"input[name='ai-provider'][value='{AiProvider.Local}']").ChangeAsync(AiProvider.Local);
+        page.WaitForAssertion(() => Assert.True(page.Find("#ai-check-connection").HasAttribute("disabled")));
+        await services.GetRequiredService<SettingsStore>().ReloadAfterResetAsync(Ct);
+        testedOverview.WaitForAssertion(() => Assert.Contains("no longer applies", testedOverview.Find("#privacy-ai-last-check").TextContent, StringComparison.Ordinal));
+        Assert.Equal(2, read.Invocations.Count);
+        var staleOverview = context.Render<PrivacyAiPage>();
+        staleOverview.WaitForAssertion(() => Assert.Contains("no longer applies", staleOverview.Find("#privacy-ai-last-check").TextContent, StringComparison.Ordinal));
         if (atLimit)
             Assert.Empty(requests);
         else
             Assert.Equal(("/v1/chat/completions", Key), Assert.Single(requests));
-        Assert.DoesNotContain(Key, page.Markup, StringComparison.Ordinal);
-        page.Find("#mistral-key").Change("unsaved-test-key");
-        Assert.True(page.Find("#ai-check-connection").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Data_flow_disclosure_distinguishes_first_hops_and_hidden_inactive_destinations()
+    {
+        const string customHost = "synthetic-operator.invalid";
+        var options = new KennyOptions();
+        options.Ai.Provider = AiProvider.Mistral;
+        options.Ocr.Provider = OcrEngine.Compare;
+        options.Ocr.Url = $"https://{customHost}/";
+        using var context = new BunitContext();
+        context.Services.AddKennyLocalization();
+
+        var remote = context.Render<PrivacyAiDisclosure>(p => p.Add(c => c.State, AiCapabilities.From(options)));
+
+        Assert.Contains("not verified", remote.Markup, StringComparison.Ordinal);
+        Assert.Contains("Mistral", remote.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(customHost, remote.Markup, StringComparison.Ordinal);
+
+        options.Ai.Provider = AiProvider.None;
+        var disabled = context.Render<PrivacyAiDisclosure>(p => p.Add(c => c.State, AiCapabilities.From(options)));
+
+        Assert.Contains("blocks the configured remote OCR path", disabled.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("not verified", disabled.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Mistral", disabled.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -235,15 +300,17 @@ public sealed class AiSettingsTests
         using var context = new BunitContext();
         context.AddAuthorization().SetAuthorized(admin.Username);
         context.Services.AddKennyLocalization();
+        context.Services.AddScoped<AiProbeHistory>();
         context.Services.AddSingleton(editor);
         context.Services.AddSingleton(services.GetRequiredService<AiConnectionCheck>());
         context.Services.AddSingleton(services.GetRequiredService<IOptionsMonitor<KennyOptions>>());
         var page = context.Render<AiSettingsPage>(parameters => parameters.AddCascadingValue(
             Task.FromResult(new AuthenticationState(KennyClaims.Principal(admin)))));
-        page.WaitForElement("#ai-provider", TimeSpan.FromSeconds(15)).Change(AiProvider.Local);
+        Choose(page, AiProvider.Local);
         page.Find("#local-ai-endpoint").Change(endpoint.AbsoluteUri);
         page.Find("#local-ai-model").Change("synthetic-local-model");
         await page.Find("form").SubmitAsync();
+        await page.Find("#ai-apply").ClickAsync();
         page.WaitForAssertion(() => Assert.Contains("AI settings saved.", page.Markup, StringComparison.Ordinal));
         await services.GetRequiredService<SettingsStore>().ReloadAfterResetAsync(Ct);
         Assert.Equal("synthetic-local-model", (await editor.ReadAsync(admin, Ct))?.Local.Model);
@@ -322,6 +389,38 @@ public sealed class AiSettingsTests
         Assert.Equal(0.00175m, reply.CostUsd);
         Assert.Equal(0.00175m, (await services.GetRequiredService<Spending>().SummaryAsync(Ct)).TodayUsd);
         Assert.Equal(("/v1/chat/completions", Key), Assert.Single(requests));
+    }
+
+    [Fact]
+    public async Task Confirmation_rejects_stale_options_and_deployment_reset_that_would_resume_remote_ocr()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>
+        {
+            ["Kenny:Ai:Provider"] = AiProvider.Mistral,
+            ["Kenny:Ocr:Provider"] = OcrEngine.Compare,
+            ["Kenny:Ocr:TestDocumentsOnly"] = "true",
+        });
+        var services = app.Services;
+        var editor = services.GetRequiredService<AiSettings>();
+        var admin = await AccountAsync(services, true);
+        var options = services.GetRequiredService<IOptionsMonitor<KennyOptions>>();
+        var original = options.CurrentValue;
+
+        Assert.True((await editor.ConfirmAsync(admin, AiProvider.None, null, null, original, Ct)).Saved);
+        Assert.Equal([SettingsProblem.AiSettingsChanged],
+            (await editor.ConfirmAsync(admin, null, null, null, original, Ct)).Problems);
+        Assert.Equal([SettingsProblem.AiWouldEnableRemoteOcr],
+            (await editor.ConfirmAsync(admin, null, null, null, options.CurrentValue, Ct)).Problems);
+        Assert.Equal([SettingsProblem.AiWouldEnableRemoteOcr],
+            (await editor.ConfirmAsync(admin, AiProvider.Mistral, Key, null, options.CurrentValue, Ct)).Problems);
+        Assert.Equal(AiProvider.None, options.CurrentValue.Ai.Provider);
+    }
+
+    static void Choose(IRenderedComponent<AiSettingsPage> page, string provider)
+    {
+        page.WaitForElement($"input[name='ai-provider'][value='{provider}']", TimeSpan.FromSeconds(15)).Change(provider);
+        page.Find("#ai-understand").Click();
+        page.Find("#ai-configure").Click();
     }
 
     static async Task<SignedInUser> AccountAsync(IServiceProvider services, bool admin)

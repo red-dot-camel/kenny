@@ -1,0 +1,16 @@
+<nav aria-label="@Text["PrivacyAi.Title"]" class="my-5 flex flex-wrap gap-2">
+    @Link("privacy-ai", "PrivacyAi.Overview")
+    @Link("privacy-ai/recognition", "PrivacyAi.Recognition")
+    @Link("privacy-ai/usage", "Settings.AiUsage")
+    <AuthorizeView Roles="@KennyClaims.AdminRole">
+        @Link("privacy-ai/providers", "AiSettings.Provider")
+        @Link("privacy-ai/setup", "PrivacyAi.Setup")
+    </AuthorizeView>
+</nav>
+
+@code {
+    RenderFragment Link(string href, string label) => __builder =>
+    {
+        <NavLink href="@href" Match="NavLinkMatch.All" class="btn" ActiveClass="font-bold ring-2 ring-lagoon-500">@Text[label]</NavLink>
+    };
+}

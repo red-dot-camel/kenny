@@ -1,0 +1,5 @@
+# Use only when provisioning a new archive, and keep it in that instance's Compose file list.
+services:
+  kenny:
+    environment:
+      Kenny__Ai__Provider: ${KENNY_AI_PROVIDER:-None}

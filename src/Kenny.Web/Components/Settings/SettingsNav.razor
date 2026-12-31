@@ -1,5 +1,3 @@
-@inject IOptionsMonitor<KennyOptions> Options
-
 <nav aria-label="@Text["Settings.NavLabel"]" class="lg:sticky lg:top-4">
     <ul class="flex flex-wrap items-start gap-2 lg:flex-col lg:items-stretch">
         @Item("settings", Text["Settings.General"])
@@ -12,15 +10,10 @@
                 @Item("settings/archive-context", Text["Settings.ArchiveContext"])
             </ul>
         </li>
-        @if (AiProvider.Enabled(Options.CurrentValue.Ai.Provider))
-        {
-            <li><a href="settings#usage" class="block rounded-xl px-4 py-2 font-semibold text-ink-700 no-underline hover:bg-cream-200">@Text["Settings.AiUsage"]</a></li>
-        }
         <AuthorizeView Roles="@KennyClaims.AdminRole">
             <li>
                 <p id="administration" class="px-4 text-sm font-bold text-ink-500">@Text["Settings.Administration"]</p>
                 <ul aria-labelledby="administration" class="flex flex-wrap lg:flex-col">
-                    @Item("settings/ai", Text["AiSettings.Title"])
                     @Item("settings/accounts", Text["Settings.Accounts"])
                     @Item("settings/export-import", Text["Transfer.Title"])
                     @Item("settings/garbage-collection", Text["GarbageCollection.Title"])

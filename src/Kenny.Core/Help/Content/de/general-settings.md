@@ -10,7 +10,6 @@ Die *Einstellungen* (im Kontomenü) bündeln alles, was du ändern kannst, währ
 ## Allgemein
 
 - **Datums- und Zeitformat** bestimmen, wie Datumsangaben erscheinen. Ein Live-Beispiel zeigt das Ergebnis.
-- Bei aktivierter KI zeigt **KI-Nutzung & Limits** die geschätzten Kosten für heute neben dem Tageslimit. Eine Anfrage, die das Limit überschreiten würde, wird nicht gesendet.
 - **Aufgegebene leere Aufträge behalten** legt fest, wie lange unberührte, leere Aufträge im Posteingang bleiben. Gescannte Seiten und gespeicherte Entwürfe verfallen nie.
 - **Angemeldet bleiben** legt fest, für wie viele Tage nach deinem letzten Besuch du angemeldet bleibst.
 
@@ -30,10 +29,12 @@ Serveradressen, Dateiorte und die Richtlinie für Online-Texterkennung legt fest
 
 ## KI-Einstellungen
 
-Administratoren können unter *Einstellungen → KI-Einstellungen* **Mistral**, **Lokales Modell** oder **Keine KI** wählen. Ohne KI bleiben lokale Texterkennung und Volltextsuche verfügbar; die Dokumentangaben gibst du selbst ein. Bereits gesendete Anfragen können noch abgeschlossen werden. Für Mistral kannst du einen API-Schlüssel hinterlegen oder ersetzen. Lass das Feld leer, um den gespeicherten Schlüssel oder die konfigurierte Schlüsseldatei zu nutzen. Kenny zeigt den gespeicherten Schlüssel nie an.
+Öffne **Datenschutz & KI** im Kontomenü. **KI-Nutzung & Limits** zeigt die geschätzten Kosten für heute. Dort kannst du auch das Tageslimit ändern. Eine budgetierte Anfrage, die das Limit überschreiten würde, wird nicht gesendet.
+
+Administratoren können **Mistral**, **Lokales Modell** oder **Keine KI** wählen und die Änderung vor der Bestätigung prüfen. Ohne KI bleiben lokale Texterkennung und Volltextsuche verfügbar; die Dokumentangaben gibst du selbst ein. Bereits gesendete Anfragen können noch abgeschlossen werden. Für Mistral kannst du einen API-Schlüssel hinterlegen oder ersetzen. Lass das Feld leer, um den gespeicherten Schlüssel oder die konfigurierte Schlüsseldatei zu nutzen. Kenny zeigt den gespeicherten Schlüssel nie an.
 
 Für **Lokales Modell** gibst du die URL und Modell-ID des OpenAI-kompatiblen Servers ein. Nutze eine private oder Loopback-IP-Adresse und den Pfad `/v1/`. Kenny verbindet sich von seinem eigenen Server oder Container aus, nicht von deinem Browser. Cloud-Embeddings sind aus. Wenn der lokale Server ausfällt, wechselt Kenny nicht zu einem Cloud-Modell. Separat aktivierte Online-Texterkennung bleibt eingeschaltet.
 
-*Servermodus verwenden* übernimmt den Modus des Servers, ohne den Schlüssel oder die Einstellungen für das lokale Modell zu entfernen. Portable Exporte enthalten weder diese Verbindungsdaten noch den KI-Modus.
+*Servermodus verwenden* übernimmt den Modus des Servers, ohne den Schlüssel oder die Einstellungen für das lokale Modell zu entfernen. Kenny blockiert eine Änderung, die externe Texterkennung nebenbei aktivieren würde. Portable Exporte enthalten weder diese Verbindungsdaten noch den KI-Modus.
 
-Wähle nach dem Speichern *Verbindung prüfen*, um den Chat mit dem aktiven Modell und Schlüssel zu testen. Der Status zeigt, ob das Modell geantwortet hat oder warum die Prüfung fehlgeschlagen ist. Kenny sendet eine kurze Testnachricht, keinen Dokumenttext. Beim Online-Anbieter können im Rahmen des Tageslimits Kosten entstehen.
+Wähle nach dem Speichern *Verbindung prüfen*, um den Chat mit dem aktiven Modell und Schlüssel zu testen. Die Übersicht im selben Tab zeigt das Ergebnis und ob sich die Einstellungen seitdem geändert haben. Kenny sendet eine kurze Testnachricht, keinen Dokumenttext. Beim Online-Anbieter können im Rahmen des Tageslimits Kosten entstehen.

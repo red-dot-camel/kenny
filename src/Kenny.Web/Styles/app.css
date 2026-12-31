@@ -84,6 +84,26 @@
 }
 
 @layer components {
+    @media (prefers-color-scheme: dark) {
+        .privacy-ai-surface {
+            color-scheme: dark;
+            --color-white: #21303c;
+            --color-cream-50: #17242e;
+            --color-cream-200: #405261;
+            --color-cream-300: #536978;
+            --color-ink-500: #c3ced7;
+            --color-ink-700: #dde6ed;
+            --color-ink-900: #f0f5f8;
+            --color-lagoon-50: #254342;
+            --color-lagoon-800: #d3f3ee;
+            @apply bg-ink-950 text-ink-900;
+        }
+
+        .privacy-ai-surface .btn-primary {
+            color: #fff;
+        }
+    }
+
     .pdf-drop-active {
         @apply ring-2 ring-lagoon-400;
     }

@@ -1,4 +1,5 @@
 using AngleSharp.Html.Parser;
+using Kenny.Core.Access;
 using Kenny.Core.Configuration;
 using Kenny.Core.Settings;
 using Kenny.Tests.Data;
@@ -96,17 +97,17 @@ public sealed class SettingsTests
 
         Assert.Contains("value=\"dd.MM.yyyy\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Sign-in group", html, StringComparison.Ordinal);
-        Assert.Contains("AI limit per day", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("AI limit per day", html, StringComparison.Ordinal);
         Assert.Contains("href=\"settings/about\"", html, StringComparison.Ordinal);
         Assert.Contains("href=\"maintenance/correspondents\"", html, StringComparison.Ordinal);
         Assert.Contains("Clean up correspondents", html, StringComparison.Ordinal);
         var page = await new HtmlParser().ParseDocumentAsync(html, Ct);
         Assert.Equal(["settings/scanners", "settings/watched-folder", "settings/tags", "settings/archive-context"],
             page.QuerySelectorAll("ul[aria-labelledby='archive-setup'] a").Select(link => link.GetAttribute("href")));
-        Assert.Equal(["settings/ai", "settings/accounts", "settings/export-import", "settings/garbage-collection", "maintenance/correspondents", "settings/dev-support"],
+        Assert.Equal(["settings/accounts", "settings/export-import", "settings/garbage-collection", "maintenance/correspondents", "settings/dev-support"],
             page.QuerySelectorAll("ul[aria-labelledby='administration'] a").Select(link => link.GetAttribute("href")));
-        Assert.Single(page.QuerySelectorAll("nav a[href='settings#usage']"));
-        Assert.Single(page.QuerySelectorAll("#usage #daily-limit"));
+        Assert.Single(page.QuerySelectorAll("#usage a[href='privacy-ai/usage']"));
+        Assert.Empty(page.QuerySelectorAll("#daily-limit"));
     }
 
     [Fact]
@@ -131,10 +132,33 @@ public sealed class SettingsTests
         Assert.True(saved.Saved);
         using var client = app.CreateClient();
 
-        var html = await client.GetStringAsync(new Uri("/settings", UriKind.Relative), Ct);
+        var html = await client.GetStringAsync(new Uri("/privacy-ai/usage", UriKind.Relative), Ct);
 
-        Assert.Contains("id=\"usage\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"daily-limit\"", html, StringComparison.Ordinal);
         Assert.Contains("daily limit of $3.50", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Usage_and_general_saves_preserve_each_others_changes()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var editor = app.Services.GetRequiredService<SettingsEditor>();
+        var accounts = app.Services.GetRequiredService<AccountService>();
+        var created = await accounts.CreateAsync("usage-member", null, "synthetic-password-1", false, null, Ct);
+        var member = Assert.IsType<SignedInUser>(created.Account);
+        var draft = editor.General with { DateFormat = "yyyy-MM-dd", DailyLimitUsd = null };
+
+        Assert.Equal([SettingsProblem.SignInRequired],
+            (await editor.SaveDailyLimitAsync(member with { SecurityStamp = "stale" }, 8m, Ct)).Problems);
+        var results = await Task.WhenAll(editor.SaveDailyLimitAsync(member, 3.5m, Ct),
+            editor.SaveGeneralAsync(draft, member.Username, Ct));
+
+        Assert.All(results, result => Assert.True(result.Saved));
+        Assert.Equal(3.5m, editor.General.DailyLimitUsd);
+        Assert.Equal("yyyy-MM-dd", editor.General.DateFormat);
+        Assert.True((await editor.SaveDailyLimitAsync(member, editor.GeneralDefaults.DailyLimitUsd, Ct)).Saved);
+        Assert.Null(app.Services.GetRequiredService<SettingsStore>().General.DailyLimitUsd);
+        Assert.Equal("yyyy-MM-dd", editor.General.DateFormat);
     }
 
     [Fact]
