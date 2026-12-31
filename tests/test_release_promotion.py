@@ -157,7 +157,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
 
         build_text = (ROOT / ".github/workflows/build.yml").read_text()
         release_text = (ROOT / ".github/workflows/release.yml").read_text()
-        self.assertNotIn("  push:\n", build_text)
+        self.assertIn("  push:\n    branches: [dev]\n", build_text)
         self.assertEqual({"contents": "read"}, release["jobs"]["build"]["permissions"])
         self.assertNotIn("  push:\n", release_text)
         self.assertIn("  workflow_dispatch:\n", release_text)
