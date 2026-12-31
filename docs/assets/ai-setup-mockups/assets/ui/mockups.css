@@ -1,0 +1,135 @@
+
+#kenny-ai-design .kenny-ui {
+  color-scheme:light dark; --paper:light-dark(#faf5ec,#1d262b); --panel:light-dark(#fffefa,#283339); --ink:light-dark(#192730,#edf3f1); --mut:light-dark(#53616a,#bac7c9); --line:light-dark(#e4e0d7,#44545a); --teal:light-dark(#206b6c,#88d5cf); --soft:light-dark(#e4f2ee,#284c4d); --warm:light-dark(#fbefdc,#493929); --warn:light-dark(#805016,#f2ca89); --purple:light-dark(#6f45b3,#c7a6ff);
+  background:var(--paper);color:var(--ink);font:14px/1.48 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;border:1px solid var(--line);border-radius:11px;overflow:hidden;min-height:1180px;
+}
+#kenny-ai-design .kenny-ui *{box-sizing:border-box}
+#kenny-ai-design .kenny-ui h1,#kenny-ai-design .kenny-ui h2,#kenny-ai-design .kenny-ui h3,#kenny-ai-design .kenny-ui p{margin:0;color:inherit}
+#kenny-ai-design .kenny-ui h1{font-size:30px;font-weight:720;letter-spacing:-.9px;line-height:1.15}
+#kenny-ai-design .kenny-ui h2{font-size:18px;font-weight:680;letter-spacing:-.25px}
+#kenny-ai-design .kenny-ui h3{font-size:15px;font-weight:690}
+#kenny-ai-design .kenny-ui button,#kenny-ai-design .kenny-ui input,#kenny-ai-design .kenny-ui select{font:inherit}
+#kenny-ai-design .kenny-ui button{cursor:inherit}
+#kenny-ai-design .kenny-ui button:disabled{cursor:default}
+#kenny-ai-design .kenny-ui button:focus-visible,#kenny-ai-design .kenny-ui input:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+#kenny-ai-design .topbar{background:#121d24;color:#f8f2e7;padding:15px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+#kenny-ai-design .brand{font-size:22px;font-weight:750;display:flex;align-items:center;gap:10px;letter-spacing:-.4px}
+#kenny-ai-design .brand-emblem{display:grid;place-items:center;background:#d9ece7;color:#235e60;border:2px solid #78b9b1;width:36px;height:36px;border-radius:50%}
+#kenny-ai-design .brand-emblem svg{width:20px;height:20px}
+#kenny-ai-design .navlinks{display:flex;align-items:center;gap:16px;font-weight:600;font-size:12px;flex:1}
+#kenny-ai-design .navlinks .ask{background:#e8e4f7;color:#241e32;padding:8px 11px;border-radius:7px;white-space:nowrap}
+#kenny-ai-design .top-end{display:flex;align-items:center;gap:10px;margin-left:auto}
+#kenny-ai-design .top-end span{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#ffe5d9;color:#8f4936;font-weight:700}
+#kenny-ai-design .shell{display:grid;grid-template-columns:174px minmax(0,1fr);gap:22px;padding:24px 23px 30px}
+#kenny-ai-design .sidebar{border-right:1px solid var(--line);padding-right:12px}
+#kenny-ai-design .sidebar .group{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:18px 0 7px;font-weight:650}
+#kenny-ai-design .sidebar .group:first-child{margin-top:5px}
+#kenny-ai-design .side-link{padding:8px 9px;border-radius:8px;font-size:12px;color:var(--mut);font-weight:550;margin-bottom:2px}
+#kenny-ai-design .side-link.active{background:var(--soft);color:var(--teal);font-weight:750}
+#kenny-ai-design .main{min-width:0}
+#kenny-ai-design .intro{margin-bottom:20px;display:flex;gap:15px;align-items:flex-start;justify-content:space-between}
+#kenny-ai-design .intro p{margin-top:8px;color:var(--mut);max-width:570px}
+#kenny-ai-design .kicker{color:var(--teal);font-size:12px;font-weight:700;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+#kenny-ai-design .kicker svg,.tag svg,.mini svg{width:15px;height:15px}
+#kenny-ai-design .tag{font-size:11px;font-weight:650;display:inline-flex;align-items:center;gap:5px;border-radius:5px;padding:4px 7px;background:var(--soft);color:var(--teal);white-space:nowrap}
+#kenny-ai-design .tag.neutral{background:var(--paper);color:var(--mut);border:1px solid var(--line)}
+#kenny-ai-design .tag.warn{background:var(--warm);color:var(--warn)}
+#kenny-ai-design .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+#kenny-ai-design .tile{position:relative;text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;min-height:148px;display:flex;flex-direction:column;gap:8px;width:100%}
+#kenny-ai-design .tile:not(:disabled):hover{border-color:var(--teal)}
+#kenny-ai-design .tile.selected{border:2px solid var(--teal);padding:13px;background:var(--soft)}
+#kenny-ai-design .tile:disabled{opacity:.68}
+#kenny-ai-design .tile .radio{width:17px;height:17px;border-radius:50%;border:1px solid var(--mut);flex:none;margin-left:auto;display:grid;place-items:center}
+#kenny-ai-design .tile.selected .radio{border:5px solid var(--teal);background:var(--panel)}
+#kenny-ai-design .tile-head{display:flex;align-items:center;gap:8px;min-height:32px}
+#kenny-ai-design .provider-logo{display:flex;align-items:center;gap:7px;font-size:17px;font-weight:750;letter-spacing:-.35px;min-height:30px;flex:1;min-width:0}
+#kenny-ai-design .provider-logo img{max-width:104px;max-height:30px;object-fit:contain}
+#kenny-ai-design .provider-logo .logo-mistral{background:#fff;padding:3px 4px;border-radius:4px;width:108px;max-width:100%}
+#kenny-ai-design .provider-logo .logo-ollama{width:22px;height:30px}
+#kenny-ai-design .provider-logo .provider-symbol{width:30px;height:30px;border-radius:8px;background:var(--soft);color:var(--teal);display:grid;place-items:center;flex:none}
+#kenny-ai-design .provider-logo .provider-symbol svg{width:19px;height:19px}
+#kenny-ai-design .provider-logo .lumo{color:var(--purple)}
+#kenny-ai-design .tile .desc{font-size:12px;line-height:1.4;color:var(--mut)}
+#kenny-ai-design .tile .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto}
+#kenny-ai-design .panel{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:17px;margin-top:12px}
+#kenny-ai-design .panel-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:13px}
+#kenny-ai-design .panel-head p{font-size:12px;color:var(--mut);margin-top:2px}
+#kenny-ai-design .flowline{display:flex;gap:9px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
+#kenny-ai-design .flowstep{min-width:0;flex:1;display:flex;align-items:center;gap:8px}
+#kenny-ai-design .flowstep svg{color:var(--teal);width:23px;height:23px;flex:none}
+#kenny-ai-design .flowstep b{display:block;font-size:12px}
+#kenny-ai-design .flowstep small{display:block;color:var(--mut);font-size:11px}
+#kenny-ai-design .flowarrow{color:var(--mut);font-size:20px;flex:none}
+#kenny-ai-design .boundary{border-left:2px dashed var(--warn);padding-left:12px}
+#kenny-ai-design .snapshot{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#kenny-ai-design .snapshot h3{font-size:13px;margin:1px 0 6px}
+#kenny-ai-design .fact{display:flex;align-items:start;gap:7px;margin:6px 0;font-size:12px;color:var(--mut)}
+#kenny-ai-design .fact svg{color:var(--teal);width:15px;height:15px;flex:none;margin-top:1px}
+#kenny-ai-design .fact.warn svg{color:var(--warn)}
+#kenny-ai-design .notice{border-radius:8px;background:var(--warm);color:var(--warn);padding:11px 12px;display:flex;align-items:start;gap:8px;font-size:12px;margin-top:12px}
+#kenny-ai-design .notice svg{flex:none;width:17px;height:17px;margin-top:1px}
+#kenny-ai-design .field{display:block;margin:11px 0;color:var(--ink);font-size:12px;font-weight:650}
+#kenny-ai-design .field input,#kenny-ai-design .field select{display:block;width:100%;margin-top:6px;color:var(--ink);padding:10px 11px;border:1px solid var(--line);background:var(--paper);border-radius:7px;min-height:40px}
+#kenny-ai-design .field small{display:block;color:var(--mut);font-weight:400;margin-top:5px}
+#kenny-ai-design .mini{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px}
+#kenny-ai-design .actions{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px;margin-top:15px}
+#kenny-ai-design .action{padding:10px 14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;font-weight:650;min-height:40px}
+#kenny-ai-design .action.primary{background:var(--teal);color:light-dark(#fff,#112626);border-color:var(--teal)}
+#kenny-ai-design .action:disabled{opacity:.45}
+#kenny-ai-design .action.text{border:none;background:none;padding:8px 0;color:var(--teal)}
+#kenny-ai-design .checkline{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5;margin:12px 0}
+#kenny-ai-design .checkline input{accent-color:var(--teal);height:17px;width:17px;margin:1px 0 0;flex:none}
+#kenny-ai-design .subtle-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font-size:12px;color:var(--mut)}
+#kenny-ai-design .wizard{max-width:750px;margin:auto;padding:28px 30px}
+#kenny-ai-design .stepbar{display:flex;gap:10px;margin-bottom:27px}
+#kenny-ai-design .step{flex:1;font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:6px}
+#kenny-ai-design .step .bar{height:4px;border-radius:3px;background:var(--line)}
+#kenny-ai-design .step.active{color:var(--teal);font-weight:750}
+#kenny-ai-design .step.active .bar,#kenny-ai-design .step.done .bar{background:var(--teal)}
+#kenny-ai-design .wizard .intro{text-align:center;display:block;margin:0 auto 24px;max-width:590px}
+#kenny-ai-design .wizard .intro .kicker{justify-content:center}
+#kenny-ai-design .wizard .intro p{margin-left:auto;margin-right:auto}
+#kenny-ai-design .wizard .tiles{gap:14px}
+#kenny-ai-design .wizard .tile{min-height:185px;padding:17px}
+#kenny-ai-design .wizard .tile.selected{padding:16px}
+#kenny-ai-design .wizard .tile h3{font-size:17px}
+#kenny-ai-design .wizard .tile .desc{font-size:13px}
+#kenny-ai-design .wizard-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0;flex-wrap:wrap}
+#kenny-ai-design .matrix{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:13px}
+#kenny-ai-design .provider-list{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+#kenny-ai-design .list-group{font-weight:650;color:var(--mut);font-size:11px;letter-spacing:.055em;text-transform:uppercase;padding:9px 5px 5px}
+#kenny-ai-design .provider-item{display:flex;align-items:center;gap:8px;width:100%;color:var(--ink);text-align:left;background:var(--panel);border:1px solid transparent;border-radius:8px;padding:10px 8px;min-height:62px}
+#kenny-ai-design .provider-item.selected{background:var(--soft);border-color:var(--teal)}
+#kenny-ai-design .provider-item:disabled{opacity:.6}
+#kenny-ai-design .provider-item .provider-logo{font-size:14px;min-height:21px}
+#kenny-ai-design .provider-item .provider-logo img{max-width:83px;max-height:22px}
+#kenny-ai-design .provider-item .provider-logo .provider-symbol{width:25px;height:25px}
+#kenny-ai-design .provider-item .provider-logo .provider-symbol svg{width:16px;height:16px}
+#kenny-ai-design .provider-item .summary{font-size:11px;color:var(--mut);margin-top:3px}
+#kenny-ai-design .provider-item svg{flex:none;width:14px;height:14px}
+#kenny-ai-design .cockpit .panel{margin-top:0}
+#kenny-ai-design .cockpit .panel + .panel{margin-top:12px}
+#kenny-ai-design .statusgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px}
+#kenny-ai-design .statusbox{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px;display:flex;gap:9px;align-items:start}
+#kenny-ai-design .statusbox svg{width:22px;height:22px;flex:none;color:var(--teal)}
+#kenny-ai-design .statusbox small{display:block;font-size:11px;color:var(--mut)}
+#kenny-ai-design .statusbox strong{display:block;font-size:13px}
+#kenny-ai-design .cockpit .detailgrid{display:grid;grid-template-columns:1fr;gap:4px;margin:8px 0}
+#kenny-ai-design .cockpit .detailrow{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px solid var(--line);padding:9px 0;color:var(--mut)}
+#kenny-ai-design .cockpit .detailrow strong{text-align:right;color:var(--ink)}
+#kenny-ai-design .saved{padding:13px;border-radius:9px;background:var(--soft);color:var(--teal);font-size:13px;margin:12px 0}
+#kenny-ai-design .hide{display:none!important}
+@media(max-width:820px){#kenny-ai-design .shell{grid-template-columns:135px minmax(0,1fr);gap:15px;padding:18px 16px} #kenny-ai-design .navlinks{gap:10px} #kenny-ai-design .matrix{grid-template-columns:1fr} #kenny-ai-design .provider-list{display:grid;grid-template-columns:1fr 1fr;gap:4px} #kenny-ai-design .list-group{grid-column:1/-1} #kenny-ai-design .kenny-ui{min-height:1260px}}
+@media(max-width:610px){#kenny-ai-design .shell{display:block;padding:18px 13px} #kenny-ai-design .sidebar,#kenny-ai-design .navlinks{display:none} #kenny-ai-design .topbar{padding:10px 13px} #kenny-ai-design .kenny-ui h1{font-size:26px} #kenny-ai-design .wizard{padding:20px 14px} #kenny-ai-design .matrix{display:block} #kenny-ai-design .matrix .panel{margin-top:12px} #kenny-ai-design .tile{min-height:162px} #kenny-ai-design .intro{display:block} #kenny-ai-design .intro>.tag{margin-top:10px} #kenny-ai-design .kenny-ui{min-height:1340px}}
+@media(max-width:420px){#kenny-ai-design .tiles,#kenny-ai-design .snapshot,#kenny-ai-design .statusgrid{grid-template-columns:1fr} #kenny-ai-design .tile,#kenny-ai-design .wizard .tile{min-height:0} #kenny-ai-design .provider-list{display:block} #kenny-ai-design .flowline{flex-wrap:wrap} #kenny-ai-design .flowstep{min-width:110px} #kenny-ai-design .flowstep.boundary{border-left:none;border-top:2px dashed var(--warn);padding:10px 0 0;flex-basis:100%} #kenny-ai-design .kenny-ui{min-height:1680px}}
+
+body {margin:0 auto; padding:24px; max-width:1100px; color-scheme:light dark; background:light-dark(#f3efe9,#141c20); color:light-dark(#192730,#edf3f1); font:14px/1.5 system-ui,sans-serif}
+.preview-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.preview-nav strong{margin-right:12px}
+.preview-nav button,.preview-nav a{background:light-dark(#fffefa,#283339);border:1px solid light-dark(#d5d9d4,#4d5b61);color:inherit;border-radius:8px;padding:9px 13px;font:inherit;text-decoration:none;cursor:pointer}
+.preview-nav button[aria-pressed=true]{background:light-dark(#206b6c,#88d5cf);color:light-dark(#fff,#112626)}
+#kenny-ai-design .provider-logo img.logo-lumo,#kenny-ai-design .provider-logo img.logo-ollama{background:white;border-radius:5px;padding:3px;box-sizing:content-box}
+#kenny-ai-design .provider-logo img.logo-lumo{width:93px;max-width:100%;height:auto}
+#kenny-ai-design .kenny-ui { min-height:0 }
+#kenny-ai-design section[hidden]{display:none}
+@media (max-width:550px){body{padding:10px}.preview-nav{gap:6px}}
