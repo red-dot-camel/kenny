@@ -147,6 +147,21 @@ public sealed class JobStore(IDbContextFactory<KennyDb> databases, JobEvents eve
 
     internal void NotifyChanged(string jobId) => events.Raise(jobId);
 
+    /// <summary>
+    /// Records an uploaded original of a discarded job for removal. The garbage collection checks again that nothing
+    /// refers to it before deleting the file, so a recorded original that another job or document uses stays.
+    /// </summary>
+    internal async Task RecordOriginalRemovalAsync(string sha256, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO pending_removals (kind, "key", recorded)
+            VALUES ('Original', {sha256}, {now})
+            ON CONFLICT DO NOTHING
+            """, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Jobs matching <paramref name="filter"/>, for start-up recovery and retention.</summary>
     public async Task<IReadOnlyList<Job>> FindAsync(System.Linq.Expressions.Expression<Func<Job, bool>> filter, CancellationToken cancellationToken)
     {

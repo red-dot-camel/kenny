@@ -707,6 +707,7 @@
   <data name="Job.TagsNone" xml:space="preserve"><value>No tag rule applies.</value></data>
   <data name="Job.SuggestTags" xml:space="preserve"><value>Suggest tags again</value></data>
   <data name="Job.DiscardScanConfirm" xml:space="preserve"><value>Discard this job and its scan?</value></data>
+  <data name="Job.DiscardUploadConfirm" xml:space="preserve"><value>Discard this job and permanently delete the uploaded PDF and its pages? A copy stays only while a filed document or another job uses the same file.</value></data>
   <data name="Job.DoneHeading" xml:space="preserve"><value>Fetched and filed. Good boy!</value></data>
   <data name="Job.Accepted" xml:space="preserve"><value>Accepted.</value></data>
   <data name="Job.AcceptedBy" xml:space="preserve"><value>Accepted by {0}.</value></data>

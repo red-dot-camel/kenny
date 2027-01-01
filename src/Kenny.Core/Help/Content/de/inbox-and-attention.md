@@ -19,7 +19,7 @@ Der *Posteingang* listet unerledigte Arbeit auf. Aufträge ohne abgelegtes Dokum
 Ein Auftrag braucht Aufmerksamkeit, wenn die Verarbeitung fehlgeschlagen ist, etwa weil eine Datei nicht gelesen werden konnte, oder wenn er unterbrochen wurde. Öffne ihn und wähle:
 
 - *Erneut verarbeiten*, um es noch einmal zu versuchen, oder
-- *Auftrag verwerfen*, um ihn zu entfernen. Das lässt sich nicht rückgängig machen.
+- *Auftrag verwerfen*, um ihn zu entfernen. Das lässt sich nicht rückgängig machen. Eine hochgeladene PDF-Datei wird mitgelöscht, außer ein abgelegtes Dokument oder ein anderer Auftrag verwendet dieselbe Datei.
 
 Ist ein Scan früher abgebrochen, bleiben die bisher gescannten Seiten erhalten. Du kannst die fehlenden Blätter ergänzen oder den Auftrag verwerfen.
 
