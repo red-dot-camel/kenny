@@ -37,7 +37,8 @@ A confirmed [Trust Contract](trust-contract.md#applying-the-contract) violation 
 `main` is for releases only. Opening the PR from `dev` and merging into `main` both require the owner.
 This is a working rule, not enforced branch protection. Never push directly to `main` on GitHub,
 force-push it or delete it. Set the [release version](../operations/releases.md#publishing-a-release)
-on `dev`, dispatch the **Release** workflow to open or update the release PR, and verify the combined release locally.
+on `dev`, open the `dev` to `main` PR and verify the combined release locally. The owner establishes the recovery point,
+merges, then dispatches **Release** on `main` with the recovery point. The workflow never merges.
 The owner uses `gh pr merge <pr> --merge` **without**
 `--delete-branch`. Squashing or rebasing loses the shared history and caused conflicts in later releases.
 
