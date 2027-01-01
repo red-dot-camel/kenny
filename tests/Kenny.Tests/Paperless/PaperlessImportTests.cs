@@ -356,6 +356,40 @@ public sealed class PaperlessImportTests
     }
 
     [Fact]
+    public async Task Disk_full_while_filing_fails_the_checkpoint_and_retry_after_freeing_space_completes()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var source = SourceWithDocuments();
+        var full = new ArchiveBlobStore(folder.Path)
+        {
+            FlushDirectory = _ => throw new IOException("Synthetic disk full.", 28),
+        };
+        var importer = new PaperlessImporter(
+            database, new DocumentWriter(database, full, TimeProvider.System), TimeProvider.System, null);
+        var prepared = await importer.StartAsync(owner, SourceNamespace, source, Ct);
+
+        var failure = await Assert.ThrowsAsync<IOException>(() => importer.RunAsync(prepared.JobId, source, Ct));
+
+        Assert.True(Kenny.Core.Transfer.TransferFolder.IsDiskFull(failure));
+        var failed = await importer.GetAsync(prepared.JobId, Ct);
+        Assert.Equal(PaperlessImportJobState.Failed, failed.State);
+        Assert.Equal(0, failed.FiledDocuments);
+        Assert.Equal(1, failed.FailedDocuments);
+        Assert.Contains(failed.Checkpoints, checkpoint => checkpoint.Problem == "filing-invalid");
+        await using (var db = database.CreateDbContext())
+            Assert.Equal(0, await db.Documents.CountAsync(Ct));
+
+        // Recovery action: free disk space, then retry the same job; nothing is imported twice.
+        var completed = await Importer(database, folder.Path).RetryAsync(prepared.JobId, source, Ct);
+        Assert.Equal(PaperlessImportJobState.Completed, completed.State);
+        Assert.True(completed.IsReconciled);
+        await using var verify = database.CreateDbContext();
+        Assert.Equal(2, await verify.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
     public async Task Filing_retains_source_text_notes_and_unmapped_fields_without_page_attribution()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();

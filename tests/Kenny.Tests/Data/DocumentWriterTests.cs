@@ -225,6 +225,97 @@ public sealed class DocumentWriterTests
         Assert.Equal(1, await verify.Documents.CountAsync(Ct));
     }
 
+    [Fact]
+    public async Task Disk_full_while_storing_files_no_document_and_retry_after_freeing_space_succeeds()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var full = new ArchiveBlobStore(folder.Path) { FlushDirectory = _ => throw new IOException("Synthetic disk full.", 28) };
+        using var input = new MemoryStream(Original.ToArray());
+
+        var failure = await Assert.ThrowsAsync<IOException>(
+            () => new DocumentWriter(database, full, TimeProvider.System).FileAsync(Filing(owner.Id, input), Ct));
+
+        Assert.True(Kenny.Core.Transfer.TransferFolder.IsDiskFull(failure));
+        await using var verify = database.CreateDbContext();
+        Assert.Equal(0, await verify.Documents.CountAsync(Ct));
+        Assert.Equal(0, await verify.Set<DocumentAsset>().CountAsync(Ct));
+
+        // Recovery action: free disk space and file the same review again.
+        using var retry = new MemoryStream(Original.ToArray());
+        var id = await new DocumentWriter(database, new ArchiveBlobStore(folder.Path), TimeProvider.System)
+            .FileAsync(Filing(owner.Id, retry), Ct);
+        Assert.NotNull(await new DocumentReader(database).GetAsync(id, owner, Ct));
+        Assert.Equal(1, await verify.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Database_loss_before_commit_leaves_no_document_and_retry_succeeds()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var lost = new LostConnection { BeforeSave = true };
+        var writer = new DocumentWriter(new InterceptedFactory(database.Connection, lost), new ArchiveBlobStore(folder.Path), TimeProvider.System);
+        using var input = new MemoryStream(Original.ToArray());
+
+        await Assert.ThrowsAsync<Npgsql.NpgsqlException>(() => writer.FileAsync(Filing(owner.Id, input), Ct));
+
+        await using var verify = database.CreateDbContext();
+        Assert.Equal(0, await verify.Documents.CountAsync(Ct));
+        Assert.Equal(0, await verify.Set<DocumentAsset>().CountAsync(Ct));
+
+        using var retry = new MemoryStream(Original.ToArray());
+        await writer.FileAsync(Filing(owner.Id, retry), Ct);
+        Assert.Equal(1, await verify.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Lost_commit_confirmation_repeats_filing_without_a_second_document()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var lost = new LostConnection { AfterCommit = true };
+        var writer = new DocumentWriter(new InterceptedFactory(database.Connection, lost), new ArchiveBlobStore(folder.Path), TimeProvider.System);
+        using var input = new MemoryStream(Original.ToArray());
+
+        await Assert.ThrowsAsync<Npgsql.NpgsqlException>(() => writer.FileAsync(Filing(owner.Id, input), Ct));
+        await using var verify = database.CreateDbContext();
+        Assert.Equal(1, await verify.Documents.CountAsync(Ct));
+
+        using var retry = new MemoryStream(Original.ToArray());
+        var id = await writer.FileAsync(Filing(owner.Id, retry), Ct);
+        Assert.Equal(await verify.Documents.Select(d => d.Id).SingleAsync(Ct), id);
+        Assert.Equal(1, await verify.Documents.CountAsync(Ct));
+        Assert.Equal(1, await verify.Set<DocumentAsset>().CountAsync(Ct));
+    }
+
+    sealed class LostConnection : SaveChangesInterceptor, IDbTransactionInterceptor
+    {
+        public bool BeforeSave { get; set; }
+        public bool AfterCommit { get; set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!BeforeSave)
+                return ValueTask.FromResult(result);
+            BeforeSave = false;
+            throw new Npgsql.NpgsqlException("The connection broke.");
+        }
+
+        Task IDbTransactionInterceptor.TransactionCommittedAsync(System.Data.Common.DbTransaction transaction,
+            TransactionEndEventData eventData, CancellationToken cancellationToken)
+        {
+            if (!AfterCommit)
+                return Task.CompletedTask;
+            AfterCommit = false;
+            throw new Npgsql.NpgsqlException("The connection broke.");
+        }
+    }
+
     static DocumentFiling Filing(int owner, Stream original) =>
         new(new("synthetic-scan", "item-1", 1), owner, "Synthetic filing",
             [new(1, 3, []), new(2, 4, [new(PageTextEngine.Tesseract, "Synthetic text")])],
@@ -249,7 +340,7 @@ public sealed class DocumentWriterTests
         }
     }
 
-    sealed class InterceptedFactory(DatabaseConnection connection, SaveChangesInterceptor interceptor) : IDbContextFactory<KennyDb>
+    sealed class InterceptedFactory(DatabaseConnection connection, IInterceptor interceptor) : IDbContextFactory<KennyDb>
     {
         public KennyDb CreateDbContext()
         {

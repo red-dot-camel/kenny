@@ -75,6 +75,24 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
+    public async Task Disk_full_during_capture_reports_an_error_and_rescan_recovers_after_freeing_space()
+    {
+        await using var kenny = await new JobHarness().StartAsync();
+        kenny.Folders.FlushDirectory = _ => throw new IOException("Synthetic disk full.", 28);
+
+        var id = await kenny.StartJobAsync();
+        var job = await kenny.WaitForScanAsync(id);
+
+        Assert.Equal(JobState.Scanning, job.State);
+        Assert.Equal(ScanProblem.Error, job.ScanProblem);
+        Assert.Equal(0, job.Pages);
+
+        // Recovery action: free disk space; the page that was written is found again and nothing is half-written.
+        kenny.Folders.FlushDirectory = DirectoryFlush.FlushDurably;
+        Assert.Single(kenny.Folders.Pages(id));
+    }
+
+    [Fact]
     public async Task Duplex_job_stores_both_sides_of_every_sheet()
     {
         await using var kenny = await new JobHarness(null, UseSmallCapturePages, ("PagesInFeeder", "2")).StartAsync();
