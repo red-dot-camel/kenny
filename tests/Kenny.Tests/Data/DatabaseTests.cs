@@ -1,6 +1,8 @@
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
+using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
 using Kenny.Core.Settings;
 using Kenny.Web.Access;
@@ -10,6 +12,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 
 namespace Kenny.Tests.Data;
 
@@ -64,6 +67,128 @@ public sealed class DatabaseTests
         Assert.Equal("Fake", job.Scanner);
         using var settings = System.Text.Json.JsonDocument.Parse((await db.Settings.SingleAsync(s => s.Key == "general", Ct)).Json);
         Assert.Equal(2, settings.RootElement.GetProperty("dailyLimitUsd").GetInt32());
+    }
+
+    [Fact]
+    public async Task Upgrade_from_v0_10_2_preserves_synthetic_archive_data()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase(empty: true);
+        await using var db = database.CreateDbContext();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261227173735_AddCorrespondentConsolidation", Ct);
+
+        var accountSeed = new Account
+        {
+            Username = "upgrade-owner",
+            NormalizedUsername = "UPGRADE-OWNER",
+            DisplayName = "Upgrade Owner",
+            Language = "en",
+            PasswordHash = "synthetic",
+            IsAdmin = true,
+            SecurityStamp = "synthetic-stamp",
+            Created = Noon,
+            Changed = Noon,
+            LastScanner = "Fake",
+            LastPreset = "page-by-page",
+        };
+        db.Accounts.Add(accountSeed);
+        await db.SaveChangesAsync(Ct);
+
+        db.Settings.Add(new SettingRow
+        {
+            Key = "general",
+            Json = """{"dailyLimitUsd":2,"spendingCapUsd":25}""",
+            ChangedBy = "upgrade-owner",
+            Changed = Noon,
+        });
+        var document = new Document
+        {
+            OwnerId = accountSeed.Id,
+            Source = "synthetic",
+            SourceItemId = "upgrade-fixture",
+            SourcePart = 1,
+            FiledAt = Noon,
+            ReviewedBy = "upgrade-owner",
+            ReviewedAt = Noon,
+            HouseholdVisible = true,
+            Title = "Upgrade title",
+            Summary = "Synthetic upgrade summary",
+            DocumentDate = new DateOnly(2026, 12, 20),
+        };
+        document.Assets.Add(new DocumentAsset
+        {
+            DocumentId = document.Id,
+            Kind = DocumentAssetKind.Original,
+            Sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            MediaType = "application/pdf",
+        });
+        db.Documents.Add(document);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO jobs (
+                id, user_name, scanner, preset, source, mode, state, scanning, pages, blank_pages,
+                tesseract_characters, tesseract_ms, ocr_characters, ocr_pages, ocr_ms,
+                chat_prompt_tokens, chat_completion_tokens, chat_ms, cost_micro_usd,
+                exact_duplicate, document_id, reviewed_by, reviewed, created, updated)
+            VALUES (
+                '0123456789abcdef0123456789abcdef', 'upgrade-owner', 'Fake', 'page-by-page', 'Pdf', 'PageByPage', 'Done',
+                false, 2, 0, 20, 300, 40, 2, 400, 10, 8, 500, 25, false,
+                {document.Id}, 'upgrade-owner', '2026-12-20 12:34:56+00',
+                '2026-12-20 12:34:56+00', '2026-12-20 12:35:00+00')
+            """, Ct);
+
+        await migrator.MigrateAsync(cancellationToken: Ct);
+
+        var account = await db.Accounts.SingleAsync(a => a.Username == "upgrade-owner", Ct);
+        Assert.True(account.IsAdmin);
+        Assert.Equal("Upgrade Owner", account.DisplayName);
+        Assert.Equal("page-by-page", account.LastPreset);
+
+        var migratedDocument = await db.Documents.Include(d => d.Assets).SingleAsync(d => d.Id == document.Id, Ct);
+        Assert.Equal("Upgrade title", migratedDocument.Title);
+        Assert.Equal("Synthetic upgrade summary", migratedDocument.Summary);
+        Assert.Equal("synthetic", migratedDocument.Source);
+        Assert.True(migratedDocument.HouseholdVisible);
+        var asset = Assert.Single(migratedDocument.Assets);
+        Assert.Equal(DocumentAssetKind.Original, asset.Kind);
+        Assert.Equal("application/pdf", asset.MediaType);
+
+        var job = await db.Jobs.SingleAsync(j => j.Id == "0123456789abcdef0123456789abcdef", Ct);
+        Assert.Equal(JobState.Done, job.State);
+        Assert.Equal(document.Id, job.DocumentId);
+        Assert.Equal(2, job.Pages);
+        Assert.False(job.HasDeletedDocument);
+
+        using var settingDocument = System.Text.Json.JsonDocument.Parse(
+            (await db.Settings.SingleAsync(s => s.Key == "general", Ct)).Json);
+        Assert.Equal(25, settingDocument.RootElement.GetProperty("spendingCapUsd").GetInt32());
+
+        await migrator.MigrateAsync("20261227173735_AddCorrespondentConsolidation", Ct);
+
+        await using var connection = new NpgsqlConnection(database.Connection.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var countCommand = connection.CreateCommand();
+        countCommand.CommandText = """
+            SELECT
+                (SELECT count(*) FROM accounts WHERE username = 'upgrade-owner'),
+                (SELECT count(*) FROM documents WHERE source_item_id = 'upgrade-fixture'),
+                (SELECT count(*) FROM document_assets),
+                (SELECT count(*) FROM jobs WHERE id = '0123456789abcdef0123456789abcdef'),
+                (SELECT count(*) FROM settings WHERE key = 'general')
+            """;
+        await using var reader = await countCommand.ExecuteReaderAsync(Ct);
+        Assert.True(await reader.ReadAsync(Ct));
+        Assert.Equal(1, reader.GetInt32(0));
+        Assert.Equal(1, reader.GetInt32(1));
+        Assert.Equal(1, reader.GetInt32(2));
+        Assert.Equal(1, reader.GetInt32(3));
+        Assert.Equal(1, reader.GetInt32(4));
+
+        await migrator.MigrateAsync(cancellationToken: Ct);
+        Assert.Equal(1, await db.Accounts.CountAsync(a => a.Username == "upgrade-owner", Ct));
+        Assert.Equal(1, await db.Documents.CountAsync(d => d.SourceItemId == "upgrade-fixture", Ct));
     }
 
     [Fact]

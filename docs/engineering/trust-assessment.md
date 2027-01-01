@@ -14,6 +14,10 @@ metadata, tags and summaries. The findings below are left as assessed.
 **Update (#422).** R4 is addressed: `release.yml` runs only on `main` after the owner's merge, requires a stated recovery
 point and never merges or pushes. Its rows below keep the assessed result.
 
+**Update (#424).** H1 is partially verified: the database suite rehearses the `v0.10.2` migration boundary with synthetic
+accounts, settings, documents, assets and jobs, including a rollback and re-upgrade. It does not verify the previous release
+image on the NAS or a real restored installation.
+
 ## Result
 
 Kenny's core is in good shape: immutable originals, retry-safe filing, a portable export with careful failure handling, and
