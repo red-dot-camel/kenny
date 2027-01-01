@@ -317,6 +317,7 @@ public sealed class HouseholdSearchTests
     }
 
     [Fact]
+    [Extended("files a very large synthetic text; the Essential search tests cover ordinary documents")]
     public async Task A_huge_text_is_filed_and_searchable_to_its_last_word()
     {
         await using var archive = await Archive.CreateAsync();
@@ -400,6 +401,7 @@ public sealed class HouseholdSearchTests
     }
 
     [Fact]
+    [Extended("migration rollback rehearsal; the database suite covers the current schema in Essential")]
     public async Task The_migration_can_be_undone_and_applied_again_without_changing_a_document()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();

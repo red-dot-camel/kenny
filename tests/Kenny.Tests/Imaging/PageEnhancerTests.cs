@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Imaging;
 
+[Extended("ImageMagick deskew and blank detection on large synthetic pages; the Essential pipeline test exercises the enhancer once")]
 public sealed class PageEnhancerTests : IDisposable
 {
     readonly TempFolder _temp = new();

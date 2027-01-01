@@ -10,6 +10,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Kenny.Tests.Paperless;
 
+[Extended("development-to-production Paperless import scenarios")]
 public sealed class DevPaperlessImportTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;

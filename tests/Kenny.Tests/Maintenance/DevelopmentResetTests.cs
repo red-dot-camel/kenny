@@ -21,6 +21,7 @@ using Microsoft.Extensions.Options;
 
 namespace Kenny.Tests.Maintenance;
 
+[Extended("destructive development reset scenarios; changes to Maintenance run them through the extended selection")]
 public sealed class DevelopmentResetTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;

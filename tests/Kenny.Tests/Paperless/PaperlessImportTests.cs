@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kenny.Tests.Paperless;
 
+[Extended("Paperless import scenarios; the migration source is read-only and PaperlessReadTests keeps the read contract in Essential")]
 public sealed class PaperlessImportTests
 {
     const string SourceNamespace = "paperless:synthetic-p3";

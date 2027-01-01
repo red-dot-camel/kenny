@@ -19,6 +19,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Kenny.Tests.Web;
 
 /// <summary>Export and import over HTTP and on their page. The archive itself is covered by Kenny.Tests.Transfer.</summary>
+[Extended("portable archive export and import through the web host; Transfer tests keep the archive round trip in Essential")]
 public sealed partial class ExportImportTests
 {
     const string Password = "synthetic-password-1";
