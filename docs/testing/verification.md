@@ -1,6 +1,7 @@
 # Testing Kenny
 
-Run the checks affected by the change, not the whole suite per commit. Use synthetic data,
+Run targeted tests while you work, the Essential profile before you finish a task and the Full profile before a release
+(see [Test profiles](#test-profiles)). Use synthetic data,
 temporary folders and fakes. The [test project](../../tests/Kenny.Tests/Kenny.Tests.csproj)
 uses xUnit v3 with Microsoft.Testing.Platform. Run commands from the repository root after
 [workstation setup](../development.md#prerequisites).
@@ -10,6 +11,43 @@ one synthetic account, setting, document, original asset and job are seeded at t
 then upgraded and checked, rolled back to the previous migration and checked by SQL counts, and upgraded again.
 The rehearsal does not use the owner archive or real assets. PostgreSQL, schema-newer behavior and image tests
 remain separate checks.
+
+## Test profiles
+
+Two commands run the whole test project. Both build first (add `--no-build` after a build), need Linux, Docker and the OCR/PDF
+tools, and exit non-zero on any failure, skip or missing prerequisite. They print the profile and its outcome; report that line.
+
+```bash
+tools/test.sh essential                  # every test not marked Extended: the suite to run before finishing a task
+tools/test.sh essential --also Transfer  # Essential plus the Extended tests of Kenny.Tests.Transfer* (more areas: --also Transfer Jobs)
+tools/test.sh full                       # everything except manual tests: the release gate
+```
+
+| Profile | Contains | Runs |
+| --- | --- | --- |
+| Essential | Every test without `[Extended]`: unit and business logic, security and data integrity, one representative integration test per guarantee, and the document lifecycle of ingestion, processing, storage, retrieval and search | Before finishing a task, on every pull request and on every merge to `dev` |
+| Essential + extended | Essential plus all Extended tests of the areas named with `--also` | When you change that subsystem, and on pull requests that touch it |
+| Full | Essential plus all Extended tests: archive export, restore and concurrency scenarios, Paperless import, real-OCR job matrices, image enhancement, development reset, recovery rehearsal and other expensive edge cases | Before release promotion, and on a manual `build.yml` dispatch |
+
+A new test is Essential by default, so it cannot fall outside both profiles. Only `[Extended("why")]`
+(`tests/Kenny.Tests/ExtendedAttribute.cs`, on a class or a method) moves a test to Full, and the reason must name what still covers the
+guarantee in Essential. Keep a cheap representative Essential; extend only tests that are slow and add breadth. Never extend a test to
+make a change pass. `TestProfileTests` pins the only tests that are in neither profile (`Run=Manual` live-provider exercises and
+benchmarks, and the explicit reference-archive writer), so adding one needs a deliberate edit there.
+
+- Essential is not comprehensive validation. Never report an Essential run as a Full one, and state which profile ran and its outcome.
+- Do not run Full after every iteration. Run it for a release candidate or when asked.
+- Extended tests live next to the subsystem they cover. Run `--also <Namespace>` when you change `Transfer`, `Jobs`, `Paperless`,
+  `Maintenance`, `Recovery`, `Imaging` or the web export/import; pull requests do this automatically (see the
+  [PR and release gates](../operations/releases.md#pull-request-gates)).
+- Test classes run in parallel on the machine's cores and the tests of one class run one after another, with one shared PostgreSQL
+  container and a migrated template database per test. Do not raise `--max-threads`: oversubscribing the four cores made tests flaky.
+  A slow class starts first (`LongestFirstOrderer`), and a long class is best split into several.
+- `Run=Manual` tests (live providers, benchmarks) are in neither profile by design; see below.
+- For the release-equivalent build **and image** on `omnombuild`, run `gh workflow run build.yml --ref dev` (Full profile;
+  add `-f profile=essential` for Essential). Failing tests stop the image build and every promotion.
+- `Run=Manual` marks only live-provider exercises and the reference-archive **writer**, not the archive compatibility tests.
+  Skips, including missing prerequisites, are failures in both profiles.
 
 ## Choose a check
 
@@ -35,17 +73,8 @@ Other namespaces also use PostgreSQL, including the job and web harnesses. Exclu
 a Docker-free check. For help content use `Area=help` (catalog and HTTP checks, including PostgreSQL).
 For changes spanning components, run their integration and regression tests together. Broaden for schema,
 backup/restore and transfer, document processing, access, privacy, AI providers, shared infrastructure,
-dependencies or containers. When the impact is unclear, use the complete mandatory suite:
-
-```bash
-dotnet test --no-build --filter-not-trait Run=Manual --fail-skips on
-```
-
-Run that command on Linux as a non-root user with Docker and OCR/PDF tools available.
-`Run=Manual` marks only live-provider exercises and the reference-archive **writer**, not the
-archive compatibility tests. CI treats other skips (including missing prerequisites) as failures.
-For the release-equivalent build **and image** on `omnombuild`, run `gh workflow run build.yml --ref dev`.
-See the [PR and release gates](../operations/releases.md#pull-request-gates). Other checks:
+dependencies or containers: run the Essential profile plus the extended tests of the area, as below.
+Other checks:
 
 ```bash
 tools/check-workflows.sh                                   # actionlint in a pinned container

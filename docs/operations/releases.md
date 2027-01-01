@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [ci.yml](../../.github/workflows/ci.yml) | Pull requests into `dev` or `main` | Chooses the validation for `dev` PRs and calls `build.yml`; `main` PRs use a merge gate. Both end in one gate check and publish nothing. |
 | [release.yml](../../.github/workflows/release.yml) | Manual dispatch on `main` after the owner merge | Verifies the exact `main` commit, a stated recovery point and `VERSION`, then builds, publishes and promotes. It never merges or pushes. |
-| [build.yml](../../.github/workflows/build.yml) | Called by `ci.yml` or `release.yml`; manual on `dev` | Builds once, formats without restore and tests without rebuilding. `full` includes workflow lint, Python tests and the [production image tests](../deployment.md#testing-the-image). |
+| [build.yml](../../.github/workflows/build.yml) | Called by `ci.yml` or `release.yml`; manual on `dev` | Builds once, formats without restore and tests without rebuilding through `tools/test.sh` ([test profiles](../testing/verification.md#test-profiles)). `full` includes workflow lint, Python tests and the [production image tests](../deployment.md#testing-the-image). |
 | [runner-smoke-test.yml](../../.github/workflows/runner-smoke-test.yml) | Manual on `dev` | Runner diagnosis: isolated cold restore, disposable Docker/PostgreSQL and synthetic OCR probes. Not an application gate. |
 
 ### Pull request gates
@@ -17,15 +17,15 @@ Both build jobs run on the self-hosted `omnombuild` runner, one at a time, and n
 | Trigger / change | Before #244 | Now |
 | --- | --- | --- |
 | Push to feature branch | No push build | Unchanged. Updates to an open PR run PR CI once; newer runs cancel older ones for that PR. |
-| Push to `dev` (merged PR) | No push build | `Build and test` runs the full mandatory .NET suite, format and build on the merged commit; no image. |
+| Push to `dev` (merged PR) | No push build | `Build and test` runs the **Essential** profile, format and build on the merged commit; no image. The PR already ran what its change needed, so the same commit is not run through Full again. |
 | `dev` PR, repository prose or agent instructions | Skip build for any `.md` | `docs`: no application/image job. Only known non-runtime documentation qualifies. |
 | `dev` PR, About page/date presentation | Whole solution suite | `display`: build, format, xUnit display and bUnit regressions. No Docker or OCR. |
 | `dev` PR, shipped help Markdown | Incorrectly skipped as prose | `help`: build, format, catalog and web/DB help regressions. No image or OCR. |
 | `dev` PR, localized catalogs or mixed display/help edits | Whole solution suite | `ui-copy`: localization, help, display and AI settings/usage tests together, including German/English resources and request culture. |
-| `dev` PR, known application logic or a presentation change mixed with it | Full .NET, Python and workflow lint | `solution`: build, format and only the test namespaces of the touched areas (`python3 tools/ci_scope.py --namespaces`); the whole mandatory suite when a change maps to no namespace (shared test helpers, `Documents`). The merge to `dev` then runs everything. |
-| `dev` PR, schema/shared build inputs, containers, workflow/tool edits or unknown impact | Image only for a matched path; otherwise solution only | `full`: solution plus Python, workflow lint and production image compatibility, migration and private-file checks. |
-| `main` PR / `main` push | Merge gate / one full release build plus retained image | The PR gate validates the full classified change without rebuilding. The exact merge commit is built, tested and retained once by the push to `main`. |
-| Manual `Build and test` on `dev` | Full | Full; `gh workflow run build.yml --ref dev`. Never release-eligible. |
+| `dev` PR, known application logic or a presentation change mixed with it | Full .NET, Python and workflow lint | `solution`: build, format, the **Essential** profile and the extended tests of the touched areas (`tools/test.sh essential --also <areas>`, areas from `python3 tools/ci_scope.py --namespaces`); the **Full** profile when a change maps to no namespace (shared test helpers, `Documents`). |
+| `dev` PR, schema/shared build inputs, containers, workflow/tool edits or unknown impact | Image only for a matched path; otherwise solution only | `full`: the **Full** profile plus Python, workflow lint and production image compatibility, migration and private-file checks. Shared infrastructure gets the broadest validation here. |
+| `main` PR / `main` push | Merge gate / one full release build plus retained image | The PR gate validates the full classified change without rebuilding. The exact merge commit is built, tested with the **Full** profile and retained once by the release run from `main`. A failing test stops the image, publication and promotion; no Essential run can stand in for it. |
+| Manual `Build and test` on `dev` | Full | **Full** by default (`gh workflow run build.yml --ref dev`), or Essential with `-f profile=essential`. Never release-eligible. |
 | Stable or pre-release publication | Publish the tested main artifact | The push-to-main release run creates the release and promotes stable releases. Manual retries reuse the exact artifact and never rebuild or retest. |
 | Manual runner smoke / schedule | Manual only / none | Unchanged. No automatic retry or nightly repetition. |
 

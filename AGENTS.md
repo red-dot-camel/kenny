@@ -48,14 +48,23 @@ Build the Docker image locally only on request.
 
 ## Tests
 
-Start with the [affected tests](docs/testing/verification.md), not a full run after every edit. Broaden
-for shared infrastructure, security/privacy, ingestion, persistence, transfer, provider or delivery changes.
-The mandatory release gates are not a substitute for a local regression test. After `dotnet build`, e.g.:
+Two [test profiles](docs/testing/verification.md#test-profiles) cover the project. Working agreement:
 
-```bash
-dotnet test --no-build --project tests/Kenny.Tests/Kenny.Tests.csproj --filter-namespace "Kenny.Tests.Jobs*"
-dotnet format --verify-no-changes --no-restore
-```
+1. While implementing, run the [affected tests](docs/testing/verification.md) only. After `dotnet build`, e.g.:
+
+   ```bash
+   dotnet test --no-build --project tests/Kenny.Tests/Kenny.Tests.csproj --filter-namespace "Kenny.Tests.Jobs*"
+   ```
+
+2. Before finishing a task, run `tools/test.sh essential` and `dotnet format --verify-no-changes --no-restore`.
+3. When you change a subsystem that has extended tests (`Transfer`, `Jobs`, `Paperless`, `Maintenance`, `Recovery`, `Imaging`,
+   web export/import) or shared infrastructure, security, privacy, persistence or provider code, also run
+   `tools/test.sh essential --also <Namespace>`.
+4. Do not run `tools/test.sh full` after every iteration. It is the release gate: run it for a release candidate or on request.
+5. Always report the profile that ran and its outcome, and never present a passing Essential run as comprehensive validation.
+6. A new test is Essential unless you classify it with `[Extended("why")]`; never extend a test to make a change pass.
+
+The mandatory release gates are not a substitute for a local regression test.
 
 - Before database-backed tests on rootless Docker, [set both socket variables](docs/testing/verification.md#rootless-docker)
   (`DOCKER_HOST`, `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE`); keep Ryuk enabled.

@@ -49,13 +49,16 @@ git switch main && git pull --ff-only origin main && git push local-backup main
 ```
 
 `local-backup` is a mirror, not a PR target. Release PRs run a lightweight merge gate without rebuilding.
-The push to `main` runs the single full build, tests the production image once and retains that tested artifact
+The push to `main` runs the single full build, runs the Full test profile on that exact commit, tests the production image once and retains that tested artifact
 for publication and stable promotion. The owner separately controls [release publication and production promotion](../operations/releases.md#publishing-a-release).
 
 ## Agent collaboration
 
-Select local tests by [scope and risk](../testing/verification.md#choose-a-check); full validation
-is mandatory at the release boundary, not after every implementation iteration. Review the diff
+Select local tests by [scope and risk](../testing/verification.md#choose-a-check) and run them by the
+[test profiles](../testing/verification.md#test-profiles): targeted tests during implementation, the Essential profile
+(`tools/test.sh essential`) before completing a task, and the extended tests (`--also <Namespace>`) of the subsystems you
+changed. The Full profile (`tools/test.sh full`) is mandatory at the release boundary, not after every implementation iteration.
+Always report which profile ran and its outcome; an Essential pass is never comprehensive validation. Review the diff
 against the acceptance criteria. Developers may explicitly initiate AI assistance in their own
 environment. To control costs, do not assign AI reviewers on GitHub or enable automatic review,
 push reviews or bot follow-ups. Human review, CI, scanning and development tools are unaffected.

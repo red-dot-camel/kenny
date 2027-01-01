@@ -34,10 +34,20 @@
       "problemMatcher": []
     },
     {
-      "label": "test",
+      // Before finishing a task (docs/testing/verification.md#test-profiles).
+      "label": "test (essential)",
       "type": "process",
-      "command": "dotnet",
-      "args": ["test", "--solution", "${workspaceFolder}/kenny.slnx"],
+      "command": "bash",
+      "args": ["${workspaceFolder}/tools/test.sh", "essential"],
+      "problemMatcher": "$msCompile",
+      "group": "test"
+    },
+    {
+      // The release gate; not after every iteration.
+      "label": "test (full)",
+      "type": "process",
+      "command": "bash",
+      "args": ["${workspaceFolder}/tools/test.sh", "full"],
       "problemMatcher": "$msCompile",
       "group": "test"
     },

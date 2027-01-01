@@ -7,8 +7,10 @@ not a scanner run. For a migration, check the upgrade path and preservation of e
 - [ ] No [Trust Contract](trust-contract.md) guarantee is weakened. For a significant change, the affected guarantees and the
       evidence are recorded in the issue or pull request, with anything that remains unproven.
 - [ ] For code, `dotnet build` finishes without warnings, `dotnet format --verify-no-changes` is clean,
-      and the [affected tests](../testing/verification.md) pass. A bug fix has a regression test that
-      fails without it. Report skipped checks and missing prerequisites explicitly.
+      the [affected tests](../testing/verification.md) and the Essential [test profile](../testing/verification.md#test-profiles)
+      (`tools/test.sh essential`, plus `--also <Namespace>` for a subsystem with extended tests) pass. A bug fix has a regression
+      test that fails without it. Report the profile that ran with its outcome, and skipped checks and missing prerequisites explicitly.
+      Essential is not comprehensive validation; the Full profile gates a release.
 - [ ] An interactive page keeps what prerendering showed when the circuit starts: load the first view in
       `LoadInitialAsync` (before the first render) or hand the state over, and never swap in a spinner or empty form.
       Check new or changed pages with `tools/stability-probe`.
