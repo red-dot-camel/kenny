@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kenny.Tests.Paperless;
 
+[Extended("real OCR during a migration import; Paperless is a read-only migration source")]
 public sealed class PaperlessImportEnricherTests : IDisposable
 {
     const string Ocr = "Musterfirma GmbH, Beispielstraße 1\nRechnung Nr. 2024-118 vom 01.03.2024\nGesamtbetrag: 123,45 EUR";

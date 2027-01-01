@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 namespace Kenny.Tests.Transfer;
 
 /// <summary>Whatever interrupts a restore, the instance is either complete or as fresh as before, and can try again.</summary>
+[Extended("interrupted, killed and concurrent restores; ArchiveRoundTripTests and ArchiveCheckTests keep restore integrity in Essential")]
 public sealed class ArchiveRestoreTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;

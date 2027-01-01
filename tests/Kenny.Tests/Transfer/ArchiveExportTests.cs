@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kenny.Tests.Transfer;
 
+[Extended("export failure, concurrency and limit scenarios; ArchiveRoundTripTests keeps export and restore integrity in Essential")]
 public sealed class ArchiveExportTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;

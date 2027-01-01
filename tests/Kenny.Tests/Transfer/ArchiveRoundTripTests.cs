@@ -68,6 +68,7 @@ public sealed class ArchiveRoundTripTests
 
     /// <summary>Kenny adds the tags of the archive context once. The new instance has done so too, just by showing them.</summary>
     [Fact]
+    [Extended("repeats the restore of the synthetic archive; the fresh-instance round trip stays Essential")]
     public async Task Tags_of_the_context_come_back_as_they_were_and_a_removed_one_stays_removed()
     {
         await using var a = await TransferInstance.CreateAsync();
@@ -103,6 +104,7 @@ public sealed class ArchiveRoundTripTests
     }
 
     [Fact]
+    [Extended("repeats the restore of the synthetic archive; the fresh-instance round trip stays Essential")]
     public async Task Exporting_the_restored_instance_gives_the_same_contents()
     {
         await using var a = await TransferInstance.CreateAsync();
@@ -200,6 +202,7 @@ public sealed class ArchiveRoundTripTests
     }
 
     [Fact]
+    [Extended("repeats the restore of the synthetic archive; the fresh-instance round trip stays Essential")]
     public async Task People_are_matched_by_name_and_get_neither_a_password_nor_a_role()
     {
         await using var a = await TransferInstance.CreateAsync();
@@ -229,6 +232,7 @@ public sealed class ArchiveRoundTripTests
     }
 
     [Fact]
+    [Extended("edge case of the restore; the fresh-instance round trip stays Essential")]
     public async Task An_empty_instance_exports_and_restores()
     {
         await using var a = await TransferInstance.CreateAsync();
@@ -249,6 +253,7 @@ public sealed class ArchiveRoundTripTests
     }
 
     [Fact]
+    [Extended("repeats the restore of the synthetic archive; the fresh-instance round trip stays Essential")]
     public async Task New_rows_after_a_restore_continue_after_the_restored_numbers()
     {
         await using var a = await TransferInstance.CreateAsync();

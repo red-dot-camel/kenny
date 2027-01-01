@@ -2,6 +2,7 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 
 import yaml
@@ -77,8 +78,52 @@ class ScopeTests(unittest.TestCase):
         workflow = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())
         steps = workflow["jobs"]["test"]["steps"]
         runner, = (step for step in steps if step.get("name") == "Run the solution tests")
-        self.assertIn("ui-copy) filter=(--filter-trait Area=ui-copy Area=display Area=help)", runner["run"])
+        self.assertIn("ui-copy) legacy=(--filter-trait Area=ui-copy Area=display Area=help)", runner["run"])
         settings = (ROOT / "tests/Kenny.Tests/Web/AiSettingsTests.cs").read_text()
         usage = (ROOT / "tests/Kenny.Tests/Web/SettingsTests.cs").read_text()
         self.assertIn('[Trait("Area", "ui-copy")]\npublic sealed class AiSettingsTests', settings)
         self.assertIn('[Fact, Trait("Area", "ui-copy")]\n    public async Task Settings_usage_shows_the_current_daily_limit', usage)
+
+
+class TestProfileSelectionTests(unittest.TestCase):
+    """The profile each trigger runs, with stand-ins for dotnet, tools/test.sh and tools/ci_scope.py."""
+
+    def run_step(self, areas="", **env):
+        workflow = yaml.safe_load((ROOT / ".github/workflows/build.yml").read_text())
+        step, = (s for s in workflow["jobs"]["test"]["steps"] if s.get("name") == "Run the solution tests")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "tools").mkdir()
+            (root / "tools/test.sh").write_text('echo "test.sh $*"\n')
+            (root / "tools/ci_scope.py").write_text(f'print("{areas}")\n')
+            (root / "bin").mkdir()
+            (root / "bin/dotnet").write_text('echo "dotnet $*"\n')
+            (root / "bin/dotnet").chmod(0o755)
+            (root / "tools/test.sh").chmod(0o755)
+            github_env = root / "env"
+            result = subprocess.run(
+                ["bash", "-eu", "-c", step["run"]], cwd=root, capture_output=True, text=True, check=False,
+                env={"PATH": f"{root / 'bin'}:{os.environ['PATH']}", "KENNY_TEST_TMP": temp, "GITHUB_ENV": str(github_env),
+                     "RELEASE": "", "DISPATCH_PROFILE": "", "SCOPE": "full", "GITHUB_EVENT_NAME": "push"} | env)
+            self.assertEqual(0, result.returncode, result.stderr)
+            return result.stdout, github_env.read_text()
+
+    def test_release_and_manual_runs_are_full_and_a_dev_merge_is_essential(self):
+        self.assertIn("test.sh full --no-build", self.run_step(RELEASE="true", GITHUB_EVENT_NAME="workflow_dispatch")[0])
+        self.assertIn("test.sh full --no-build", self.run_step(GITHUB_EVENT_NAME="workflow_dispatch", DISPATCH_PROFILE="full")[0])
+        self.assertIn("test.sh essential --no-build", self.run_step(GITHUB_EVENT_NAME="workflow_dispatch", DISPATCH_PROFILE="essential")[0])
+        self.assertIn("test.sh essential --no-build", self.run_step()[0])
+
+    def test_a_release_ignores_a_requested_essential_profile(self):
+        self.assertIn("test.sh full --no-build", self.run_step(RELEASE="true", DISPATCH_PROFILE="essential")[0])
+
+    def test_pull_requests_run_the_profile_their_change_needs(self):
+        pull = {"GITHUB_EVENT_NAME": "pull_request"}
+        self.assertIn("test.sh full --no-build", self.run_step(**pull)[0])  # shared infrastructure
+        self.assertIn("test.sh full --no-build", self.run_step(SCOPE="solution", **pull)[0])  # unmapped shared code
+        stdout, env = self.run_step(areas="Transfer Web", SCOPE="solution", **pull)
+        self.assertIn("test.sh essential --no-build --also Transfer Web", stdout)
+        self.assertIn("TEST_PROFILE=essential plus extended Transfer Web", env)
+        stdout, _ = self.run_step(SCOPE="display", **pull)
+        self.assertIn("dotnet test --no-build --minimum-expected-tests 1 --fail-skips on --filter-trait Area=display", stdout)
+

@@ -1090,6 +1090,7 @@ public sealed partial class JobFlowTests
     }
 
     [Fact]
+    [Extended("duplex page-by-page UI flow with several rendered pages; the other job-flow tests stay Essential")]
     public async Task Duplex_shows_saved_pages_and_a_repeat_action_and_remembers_the_selection()
     {
         await using var scanner = new FakeScannerFactory(new Dictionary<string, string?> { ["PageDelayMs"] = "60000", ["PagesInFeeder"] = "1" });

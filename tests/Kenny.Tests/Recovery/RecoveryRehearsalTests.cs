@@ -3,6 +3,7 @@ using Kenny.Tests.Data;
 
 namespace Kenny.Tests.Recovery;
 
+[Extended("runs the recovery rehearsal tool end to end")]
 public sealed class RecoveryRehearsalTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;

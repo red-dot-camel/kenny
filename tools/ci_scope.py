@@ -57,7 +57,7 @@ TEST_NAMESPACES = {
 def namespaces(paths):
     """Test namespaces covering a 'solution' change, or None when only the whole suite is safe.
 
-    The merge to dev runs the whole suite, so a pull request only needs the areas it touched.
+    A pull request runs the Essential profile plus the extended tests of the areas it touched (tools/test.sh --also).
     """
     found = set()
     for path in paths:
@@ -100,6 +100,6 @@ def merge_scope():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--namespaces"]:
         paths = changed_paths()
-        print(" ".join(f"Kenny.Tests.{name}*" for name in (namespaces(paths) or [])) if paths else "")
+        print(" ".join(namespaces(paths) or []) if paths else "")
     else:
         print(merge_scope())
