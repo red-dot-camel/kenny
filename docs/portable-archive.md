@@ -41,6 +41,23 @@ into existing data and never replaces documents. To reuse an installation whose 
 the upload, which Kenny deletes when the restore is complete, and once for the restored files, plus room in the database.
 Kenny checks this first and always leaves 1 GiB free.
 
+## Check the live storage
+
+Administrators can run *Check archive integrity* from *Research → Review archive suggestions → Archive maintenance*.
+The read-only check compares document asset references with the SHA-256-addressed files, checks each job's recorded
+page count against its committed page files, and reports original blobs or job folders with no current record. Findings
+identify the affected document or job by ID; unreferenced originals are identified by their digest. The check never
+adopts, repairs or deletes files.
+
+Pending garbage-collection removals are not reported as orphans. Tombstones have no file reference, and thumbnail caches
+are regenerable, so neither is treated as a missing original. A pending page publication is reported as not checked
+rather than as a missing page. The check pauses Kenny's other work while it runs; if Kenny cannot safely become idle,
+it reports that it was not run.
+
+This checks the live database and its configured folders, not the contents of a backup. A clean result does not prove
+that a NAS backup is complete or restorable. The portable ZIP is a logical export; a full installation backup still
+needs a separate restore rehearsal.
+
 ## What is included
 
 | Data | In the archive |

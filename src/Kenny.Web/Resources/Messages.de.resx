@@ -986,6 +986,24 @@
   <data name="Maintenance.Heading" xml:space="preserve"><value>Archivwartung</value></data>
   <data name="Maintenance.CorrespondentCleanupHint" xml:space="preserve"><value>Doppelte Namen zusammenführen und Aliase sowie Rückgängig-Verlauf erhalten.</value></data>
   <data name="Maintenance.CorrespondentCleanupOpen" xml:space="preserve"><value>Korrespondenten prüfen</value></data>
+  <data name="ArchiveIntegrity.Title" xml:space="preserve"><value>Archivintegrität prüfen</value></data>
+  <data name="ArchiveIntegrity.Hint" xml:space="preserve"><value>Diese schreibgeschützte Prüfung vergleicht gespeicherte Dateien mit Archiveinträgen und erfassten Auftragsseiten. Sie kann dauern und pausiert Kennys übrige Arbeit. Sie ersetzt keine vollständige Serversicherung.</value></data>
+  <data name="ArchiveIntegrity.Run" xml:space="preserve"><value>Prüfung starten</value></data>
+  <data name="ArchiveIntegrity.Checking" xml:space="preserve"><value>Wird geprüft…</value></data>
+  <data name="ArchiveIntegrity.Busy" xml:space="preserve"><value>Kenny ist beschäftigt. Es wurde nichts geprüft; versuche es erneut, wenn die aktuelle Arbeit beendet ist.</value></data>
+  <data name="ArchiveIntegrity.Failed" xml:space="preserve"><value>Kenny konnte die Prüfung nicht abschließen; daher gibt es kein Integritätsergebnis. Es wurden keine Dateien geändert.</value></data>
+  <data name="ArchiveIntegrity.Clean" xml:space="preserve"><value>Die Archivintegritätsprüfung hat keine Auffälligkeiten gefunden.</value></data>
+  <data name="ArchiveIntegrity.Findings" xml:space="preserve"><value>{0} referenzierte Dateien und {1} Aufträge geprüft; {2} Punkte müssen geprüft werden.</value></data>
+  <data name="ArchiveIntegrity.MissingJobPage" xml:space="preserve"><value>Auftrag {0}: {1} erfasste Seite(n) fehlen.</value></data>
+  <data name="ArchiveIntegrity.PendingPagePublication" xml:space="preserve"><value>Auftrag {0} hat einen ausstehenden Seitenschreibvorgang; die Seitenprüfung wurde übersprungen.</value></data>
+  <data name="ArchiveIntegrity.MissingOriginal" xml:space="preserve"><value>Die von Datensatz {0} referenzierte Originaldatei fehlt.</value></data>
+  <data name="ArchiveIntegrity.MissingDerivative" xml:space="preserve"><value>Eine von Dokument {0} referenzierte abgeleitete Datei fehlt.</value></data>
+  <data name="ArchiveIntegrity.DigestMismatchOriginal" xml:space="preserve"><value>Die von Datensatz {0} referenzierte Originaldatei stimmt nicht mit ihrer SHA-256-Prüfsumme überein.</value></data>
+  <data name="ArchiveIntegrity.DigestMismatchDerivative" xml:space="preserve"><value>Eine von Dokument {0} referenzierte abgeleitete Datei stimmt nicht mit ihrer SHA-256-Prüfsumme überein.</value></data>
+  <data name="ArchiveIntegrity.InvalidDigest" xml:space="preserve"><value>Datensatz {0} hat eine ungültige SHA-256-Prüfsumme.</value></data>
+  <data name="ArchiveIntegrity.InvalidPageCount" xml:space="preserve"><value>Auftrag {0} hat eine ungültige Seitenzahl ({1}).</value></data>
+  <data name="ArchiveIntegrity.UnreferencedOriginal" xml:space="preserve"><value>Originaldatei {0} hat keinen Dokument- oder Auftragsverweis.</value></data>
+  <data name="ArchiveIntegrity.UnreferencedJobFolder" xml:space="preserve"><value>Der Auftragsordner {0} hat keinen Auftragseintrag.</value></data>
   <data name="Maintenance.Intro" xml:space="preserve"><value>Eine gewichtete Momentaufnahme prüfen, Vorschläge einzeln entscheiden und später fortfahren, ohne Entscheidungen zu wiederholen.</value></data>
   <data name="Maintenance.StopSession" xml:space="preserve"><value>Sitzung stoppen</value></data>
   <data name="Maintenance.Loading" xml:space="preserve"><value>Deine Sitzung wird geladen…</value></data>

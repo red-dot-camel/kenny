@@ -51,6 +51,35 @@ public sealed class ArchiveBlobStore(string root)
 
     internal bool Exists(DocumentAssetKind kind, string sha256) => File.Exists(PathOf(kind, sha256));
 
+    /// <summary>Returns published original digests without opening or changing any file.</summary>
+    internal IReadOnlyList<string> OriginalDigests()
+    {
+        StoragePathSafety.CheckAncestors(_root);
+        var folder = Path.Combine(_root, Originals);
+        try
+        {
+            CheckDirectory(_root, create: false);
+            CheckDirectory(folder, create: false);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return [];
+        }
+
+        var digests = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(folder))
+        {
+            var name = Path.GetFileName(file);
+            if (name.StartsWith(".tmp-", StringComparison.Ordinal)
+                || name.StartsWith(RestoreFragmentPrefix, StringComparison.Ordinal))
+                continue;
+            CheckBlob(File.GetAttributes(file));
+            if (IsSha256(name))
+                digests.Add(name);
+        }
+        return digests;
+    }
+
     /// <summary>
     /// Stores bytes that must have a known digest; bytes with another digest are never published. The file is not forced
     /// to the disk yet: before a row refers to it, the caller flushes <see cref="PathOf"/>. For thousands of files that is
@@ -91,6 +120,9 @@ public sealed class ArchiveBlobStore(string root)
 
     static string Digest(string sha256) => sha256.Length == SHA256.HashSizeInBytes * 2 && sha256.All(char.IsAsciiHexDigitLower)
         ? sha256 : throw new ArgumentException("Expected a lowercase SHA-256.", nameof(sha256));
+
+    static bool IsSha256(string value) =>
+        value.Length == SHA256.HashSizeInBytes * 2 && value.All(char.IsAsciiHexDigitLower);
 
     internal string ThumbnailFolder() => UseFolder(Thumbnails, create: true);
 

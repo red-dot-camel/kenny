@@ -986,6 +986,24 @@
   <data name="Maintenance.Heading" xml:space="preserve"><value>Archive maintenance</value></data>
   <data name="Maintenance.CorrespondentCleanupHint" xml:space="preserve"><value>Consolidate duplicate names while retaining aliases and undo history.</value></data>
   <data name="Maintenance.CorrespondentCleanupOpen" xml:space="preserve"><value>Review correspondents</value></data>
+  <data name="ArchiveIntegrity.Title" xml:space="preserve"><value>Check archive integrity</value></data>
+  <data name="ArchiveIntegrity.Hint" xml:space="preserve"><value>This read-only check compares stored files with archive records and captured job pages. It can take time and pauses Kenny's other work. It does not replace a full server backup.</value></data>
+  <data name="ArchiveIntegrity.Run" xml:space="preserve"><value>Run check</value></data>
+  <data name="ArchiveIntegrity.Checking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="ArchiveIntegrity.Busy" xml:space="preserve"><value>Kenny is busy. No check was run; try again when current work has finished.</value></data>
+  <data name="ArchiveIntegrity.Failed" xml:space="preserve"><value>Kenny could not complete the check, so there is no integrity result. No files were changed.</value></data>
+  <data name="ArchiveIntegrity.Clean" xml:space="preserve"><value>The archive integrity check found no issues.</value></data>
+  <data name="ArchiveIntegrity.Findings" xml:space="preserve"><value>Checked {0} referenced files and {1} jobs; found {2} items to review.</value></data>
+  <data name="ArchiveIntegrity.MissingJobPage" xml:space="preserve"><value>Job {0} is missing {1} captured page(s).</value></data>
+  <data name="ArchiveIntegrity.PendingPagePublication" xml:space="preserve"><value>Job {0} has a pending page write; page verification was skipped.</value></data>
+  <data name="ArchiveIntegrity.MissingOriginal" xml:space="preserve"><value>The original file referenced by record {0} is missing.</value></data>
+  <data name="ArchiveIntegrity.MissingDerivative" xml:space="preserve"><value>A derived file referenced by document {0} is missing.</value></data>
+  <data name="ArchiveIntegrity.DigestMismatchOriginal" xml:space="preserve"><value>The original file referenced by record {0} does not match its SHA-256.</value></data>
+  <data name="ArchiveIntegrity.DigestMismatchDerivative" xml:space="preserve"><value>A derived file referenced by document {0} does not match its SHA-256.</value></data>
+  <data name="ArchiveIntegrity.InvalidDigest" xml:space="preserve"><value>Record {0} has an invalid SHA-256 digest.</value></data>
+  <data name="ArchiveIntegrity.InvalidPageCount" xml:space="preserve"><value>Job {0} has an invalid page count ({1}).</value></data>
+  <data name="ArchiveIntegrity.UnreferencedOriginal" xml:space="preserve"><value>Original file {0} has no document or job reference.</value></data>
+  <data name="ArchiveIntegrity.UnreferencedJobFolder" xml:space="preserve"><value>Job folder {0} has no job record.</value></data>
   <data name="Maintenance.Intro" xml:space="preserve"><value>Preview a ranked snapshot, decide one suggestion at a time, and return later without repeating decisions.</value></data>
   <data name="Maintenance.StopSession" xml:space="preserve"><value>Stop session</value></data>
   <data name="Maintenance.Loading" xml:space="preserve"><value>Loading your session…</value></data>

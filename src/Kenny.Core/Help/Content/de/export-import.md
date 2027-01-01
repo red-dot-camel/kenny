@@ -28,3 +28,5 @@ Ein Import funktioniert nur, solange Kenny noch **leer** ist. Kenny führt einen
 ## Keine Serversicherung
 
 Ein Export ist keine Sicherung des Servers selbst mit seinen Schlüsseln und Passwörtern. Wer deinen Server betreibt, sollte ihn getrennt sichern. Bewahre beides auf.
+
+Die schreibgeschützte [Archivintegritätsprüfung für Administratoren](help:maintenance) vergleicht die aktuellen Datensätze mit Dateien in Kennys Datenordnern. Sie prüft keine Sicherung und beweist nicht, dass sie wiederhergestellt werden kann. Eine Wiederherstellung muss separat geprobt werden.

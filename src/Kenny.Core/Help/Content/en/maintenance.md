@@ -35,6 +35,12 @@ Choose the identities to include, choose the canonical identity and edit its dis
 
 In the manual section, search by a current name or alias, select any identities, rename a single correspondent, or consolidate several. Resetting a keep-separate decision makes that pair eligible for suggestions again.
 
+## Check archive integrity
+
+Administrators can run *Check archive integrity* from this page. Kenny compares document asset references with stored files and their SHA-256 digests, checks recorded job page counts, and reports original files or job folders without a current record. The check is read-only: it does not repair, adopt or delete anything. A pending page write is shown as unchecked, not as damage.
+
+The check pauses other Kenny work while it runs. A *Busy* result means no check was run. It does not check a NAS backup; see [Export, import and backup](help:export-import).
+
 ## Good to know
 
 - Only documents in the previewed scope can be changed. If a document changed after the preview, Kenny asks you to reload it before continuing.
