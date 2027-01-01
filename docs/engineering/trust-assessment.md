@@ -9,7 +9,10 @@ This is a dated record: replace it with the next assessment instead of editing s
 
 **Update 2027-01-01 (decision 35, #436).** Ask Kenny was removed, so R2 (#420) no longer applies and is closed, and
 the T6 row *Incomplete evidence is stated* has nothing left to check. The hostile-document check H4 (#426) narrows to
-metadata and tags. The findings below are left as assessed.
+metadata, tags and summaries. The findings below are left as assessed.
+
+**Update (#422).** R4 is addressed: `release.yml` runs only on `main` after the owner's merge, requires a stated recovery
+point and never merges or pushes. Its rows below keep the assessed result.
 
 ## Result
 

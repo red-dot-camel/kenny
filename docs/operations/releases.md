@@ -5,7 +5,7 @@
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | [ci.yml](../../.github/workflows/ci.yml) | Pull requests into `dev` or `main` | Chooses the validation for `dev` PRs and calls `build.yml`; `main` PRs use a merge gate. Both end in one gate check and publish nothing. |
-| [release.yml](../../.github/workflows/release.yml) | Manual dispatch on `dev` (legacy; do not use for production until #422) | Currently merges `dev` into `main` automatically, then builds and publishes. #422 must change it to dispatch on `main` after an owner merge. |
+| [release.yml](../../.github/workflows/release.yml) | Manual dispatch on `main` after the owner merge | Verifies the exact `main` commit, a stated recovery point and `VERSION`, then builds, publishes and promotes. It never merges or pushes. |
 | [build.yml](../../.github/workflows/build.yml) | Called by `ci.yml` or `release.yml`; manual on `dev` | Builds once, formats without restore and tests without rebuilding. `full` includes workflow lint, Python tests and the [production image tests](../deployment.md#testing-the-image). |
 | [runner-smoke-test.yml](../../.github/workflows/runner-smoke-test.yml) | Manual on `dev` | Runner diagnosis: isolated cold restore, disposable Docker/PostgreSQL and synthetic OCR probes. Not an application gate. |
 
@@ -88,10 +88,10 @@ For releases under [decision 34](../architecture/decisions/owner-decisions.md), 
 `dev` to `main` PR and establishes the required recovery point before dispatching a release for `main`. Do not use
 or re-enable an automatic `dev` to `main` merge.
 
-The owner merge removes the release workflow's merge/prepare step. Until [#422](https://github.com/red-dot-camel/kenny/issues/422)
-updates [release.yml](../../.github/workflows/release.yml), the recorded runbook and workflow do not yet describe the same
-implementation; do not dispatch the legacy workflow for a production release.
-Preview the next version, derived from the commits since the latest stable tag, before dispatching:
+[release.yml](../../.github/workflows/release.yml) only runs on `main`. It refuses a dispatch from any other branch,
+without a stated recovery point, when `main` has moved since the dispatch, when `VERSION` is not a semantic version
+or when `v<version>` already exists. Preview the next version, derived from the commits since the latest stable tag,
+and set it in `VERSION` on `dev` before opening the release PR:
 
 ```bash
 git fetch origin --tags && python3 tools/release-version.py --revision origin/dev
@@ -101,17 +101,17 @@ A `BREAKING CHANGE` or `type!:` commit proposes a major bump, `feat:` a minor bu
 without commits there is no bump. Confirm a breaking or pre-release version with the owner. Start from a clean
 working tree with `dev` pushed.
 
-[VERSION](../../VERSION) holds the version without `v`, such as `0.4.1` or `0.5.0-rc.1`; the release run sets it.
+[VERSION](../../VERSION) holds the version without `v`, such as `0.4.1` or `0.5.0-rc.1`; a `dev` change sets it before the release PR.
 The build bakes it into the image and the GitHub release tag matches it with a leading `v`.
 Publication cannot substitute an image from another commit or version.
 **Release** calls *Build and test* once; `build.yml` has no push trigger of its own.
-Do not use a separate release orchestration workflow or a workflow dispatch to create a publishable image before
-this owner-merge release model is implemented.
+Do not use a separate release orchestration workflow or a workflow dispatch to create a publishable image.
 
-1. Confirm that `dev` is green and create a PR from `dev` to `main`.
+1. Set `VERSION` on `dev` through a PR, confirm `dev` is green and create a PR from `dev` to `main`.
 2. Establish the required backup or recovery point, and merge the PR personally on GitHub.
-3. Start the updated **Release** workflow on `main` at the merge commit. A breaking release or pre-release needs an
-   explicit version; do not dispatch a version that does not match `VERSION`.
+3. Dispatch **Release** on `main` (`gh workflow run release.yml --ref main -f recovery_point='<backup name and time>'`)
+   while `main` is still at the merge commit. The recovery point is required and recorded in the run summary. The
+   optional `version` input must equal `VERSION`; it only double-checks a breaking release or pre-release.
 4. The run builds that exact commit once (tests, image, Docker Engine 24.0.2 image tests), copies the tested
    OCI artifact byte for byte to GHCR, checks the package is private, creates `v<version>` at the merge SHA and,
    for stable releases, opens and squash-merges the infrastructure PR.
@@ -154,12 +154,10 @@ gh api user/packages/container/kenny --jq .visibility    # private
 Doco-CD needs its own classic personal access token with only `read:packages` on the NAS.
 Keep it out of Git and GitHub Actions.
 
-### Release merge deploy key
+### Retired release merge deploy key
 
-The current workflow still contains a legacy merge deploy key. Decision 34 removes automatic `dev` to `main` merges,
-so the replacement tracked in #422 must remove that mechanism. The legacy key is not a substitute for an owner merge.
-Keep the secret and key only until #422 is implemented and the workflow no longer references them. Then revoke and remove
-both sides of the deploy key.
+The workflow no longer merges or pushes, so the `KENNY_RELEASE_DEPLOY_KEY` secret is unused. Revoke the deploy key
+in the repository settings and delete the secret.
 
 ### Production promotion setup
 

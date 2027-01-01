@@ -1,12 +1,16 @@
-# One manual dispatch on dev takes a release from merge to production: choose the version, merge dev into
-# main, build and test that exact commit once, publish the tested image, tag it and promote it.
+# One manual dispatch on main takes an owner-merged release to production: verify the exact main commit, build and
+# test it once, publish the tested image, tag it and promote it. The workflow never merges or pushes.
 name: Release
 
 on:
   workflow_dispatch:
     inputs:
+      recovery_point:
+        description: "The backup or recovery point taken before this release's migrations, for example the backup name and time"
+        required: true
+        type: string
       version:
-        description: "Semantic version without v; leave empty to derive it from the commits since the last stable tag"
+        description: "Optional; must equal VERSION on main. Needed only as a check for a breaking release or pre-release"
         required: false
         type: string
 
@@ -18,69 +22,57 @@ concurrency:
 
 jobs:
   prepare:
-    name: Choose version and merge dev into main
-    if: github.ref == 'refs/heads/dev'
+    name: Verify the owner-merged release commit
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
     outputs:
-      version: ${{ steps.merge.outputs.version }}
-      sha: ${{ steps.merge.outputs.sha }}
+      version: ${{ steps.verify.outputs.version }}
+      sha: ${{ steps.verify.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: dev
+          ref: ${{ github.sha }}
           fetch-depth: 0
-          # The built-in token can never push workflow-file changes; a write-enabled deploy key can.
-          ssh-key: ${{ secrets.KENNY_RELEASE_DEPLOY_KEY }}
-      - name: Choose the version
+          persist-credentials: false
+      - name: Verify the release commit
+        id: verify
         env:
+          RECOVERY_POINT: ${{ inputs.recovery_point }}
           REQUESTED: ${{ inputs.version }}
         run: |
+          if [[ -z "${RECOVERY_POINT//[[:space:]]/}" ]]; then
+            echo "::error::State the backup or recovery point taken before this release"
+            exit 1
+          fi
+          git fetch --quiet --tags origin main
+          if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+            echo "::error::main has moved since this run was dispatched; dispatch again on the current main commit"
+            exit 1
+          fi
           number='(0|[1-9][0-9]*)'
-          if [[ -n "$REQUESTED" ]]; then
-            if [[ ! "$REQUESTED" =~ ^$number\.$number\.$number(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-              echo "::error::Version must be semantic without v, for example 0.7.1 or 0.7.1-rc.1"
-              exit 1
-            fi
-            version="$REQUESTED"
-          else
-            git fetch --quiet --tags origin
-            proposal=$(python3 tools/release-version.py --revision HEAD)
-            echo "$proposal"
-            bump=$(sed -n 's/^bump=//p' <<< "$proposal")
-            version=$(sed -n 's/^next=//p' <<< "$proposal")
-            [[ "$bump" != none ]] || { echo "::error::No commits since the last stable release"; exit 1; }
-            [[ "$bump" != major ]] || { echo "::error::A breaking release needs an explicit version input"; exit 1; }
+          version=$(tr -d '[:space:]' < VERSION)
+          if [[ ! "$version" =~ ^$number\.$number\.$number(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error::VERSION must be semantic without v, for example 0.7.1 or 0.7.1-rc.1"
+            exit 1
+          fi
+          if [[ -n "$REQUESTED" && "$REQUESTED" != "$version" ]]; then
+            echo "::error::Requested version $REQUESTED differs from VERSION $version on main"
+            exit 1
           fi
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
             echo "::error::v$version already exists; versions are never reused"
             exit 1
           fi
-          # A version bump alone, such as promoting a pre-release to stable, is a change worth releasing.
-          ahead=$(git rev-list --count origin/main..origin/dev)
-          if [[ "$ahead" -eq 0 && "$(cat VERSION)" == "$version" ]]; then
-            echo "::error::dev has nothing to release: no commits ahead of main and VERSION is already $version"
-            exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-      - name: Bump VERSION and merge dev into main
-        id: merge
-        run: |
-          git config user.name "kenny-release[bot]"
-          git config user.email "kenny-release[bot]@users.noreply.github.com"
-          if [[ "$(cat VERSION)" != "$VERSION" ]]; then
-            echo "$VERSION" > VERSION
-            git commit --quiet -am "Release $VERSION"
-            git push --quiet origin HEAD:dev
-          fi
-          git fetch --quiet origin main
-          git checkout --quiet -B main origin/main
-          git merge --quiet --no-ff dev -m "Release $VERSION"
-          git push --quiet origin main
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release $version"
+            echo "- Commit: $(git rev-parse HEAD)"
+            echo "- Recovery point: $RECOVERY_POINT"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Build release commit once

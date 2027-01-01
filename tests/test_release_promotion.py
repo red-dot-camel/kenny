@@ -164,13 +164,71 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual("./.github/workflows/build.yml", release["jobs"]["build"]["uses"])
         self.assertEqual("full", release["jobs"]["build"]["with"]["scope"])
         prepare = release["jobs"]["prepare"]
-        self.assertIn("KENNY_RELEASE_DEPLOY_KEY", prepare["steps"][0]["with"]["ssh-key"])
+        self.assertEqual("github.ref == 'refs/heads/main'", prepare["if"])
+        self.assertEqual({"contents": "read"}, prepare["permissions"])
+        self.assertEqual("${{ github.sha }}", prepare["steps"][0]["with"]["ref"])
+        self.assertTrue(release[True]["workflow_dispatch"]["inputs"]["recovery_point"]["required"])
+        for forbidden in ("git merge", "git push", "DEPLOY_KEY", "ssh-key", "contents: write\n  prepare"):
+            self.assertNotIn(forbidden, release_text)
         self.assertTrue(release["jobs"]["build"]["with"]["release"])
         self.assertEqual("${{ needs.prepare.outputs.sha }}", release["jobs"]["build"]["with"]["ref"])
 
         self.assertIn("github.base_ref != 'main'", ci["jobs"]["build"]["if"])
         gate_text = ci["jobs"]["gate"]["steps"][0]["run"]
         self.assertIn("do not rebuild", gate_text)
+
+
+class ReleaseVerificationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        self.env = {
+            **os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+            "GITHUB_OUTPUT": str(root / "out"), "GITHUB_STEP_SUMMARY": str(root / "summary"),
+            "RECOVERY_POINT": "synthetic backup", "REQUESTED": "",
+        }
+        self.remote = root / "remote.git"
+        self.work = root / "work"
+        self.git(root, "init", "--bare", "--quiet", "-b", "main", str(self.remote))
+        self.git(root, "clone", "--quiet", str(self.remote), str(self.work))
+        self.git(self.work, "checkout", "--quiet", "-b", "main")
+        (self.work / "VERSION").write_text("1.2.3\n")
+        self.git(self.work, "add", "VERSION")
+        self.git(self.work, "commit", "--quiet", "-m", "release")
+        self.git(self.work, "push", "--quiet", "origin", "main")
+        release = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
+        self.script = next(step["run"] for step in release["jobs"]["prepare"]["steps"]
+                           if step.get("id") == "verify")
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", *args], cwd=cwd, env=self.env, text=True,
+                              capture_output=True, check=True).stdout.strip()
+
+    def verify(self, **overrides):
+        return subprocess.run(["bash", "-e", "-c", self.script], cwd=self.work,
+                              env={**self.env, **overrides}, text=True, capture_output=True, check=False)
+
+    def test_exact_main_commit_is_accepted_without_changing_main(self):
+        head = self.git(self.work, "rev-parse", "HEAD")
+        result = self.verify()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn(f"sha={head}", Path(self.env["GITHUB_OUTPUT"]).read_text())
+        self.assertEqual(head, self.git(self.work, "--git-dir", str(self.remote), "rev-parse", "main"))
+
+    def test_missing_recovery_point_moved_main_wrong_version_and_reused_tag_are_refused(self):
+        self.assertNotEqual(0, self.verify(RECOVERY_POINT="  ").returncode)
+        self.assertNotEqual(0, self.verify(REQUESTED="9.9.9").returncode)
+        self.git(self.work, "tag", "v1.2.3")
+        self.git(self.work, "push", "--quiet", "origin", "v1.2.3")
+        self.assertNotEqual(0, self.verify().returncode)
+        self.git(self.work, "push", "--quiet", "origin", ":refs/tags/v1.2.3")
+        self.git(self.work, "commit", "--quiet", "--allow-empty", "-m", "later")
+        self.git(self.work, "push", "--quiet", "origin", "main")
+        self.git(self.work, "reset", "--quiet", "--hard", "HEAD~1")
+        self.assertNotEqual(0, self.verify().returncode)
 
 
 class PromotionTests(unittest.TestCase):
