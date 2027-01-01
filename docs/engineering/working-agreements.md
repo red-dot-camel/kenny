@@ -6,6 +6,37 @@ Keep a change to one deliverable. Check the [design](../design.md) and
 Plans describe intent, not approval to change behaviour. Raise a consequential conflict with the owner;
 do not turn a guess into a decision. The [coding and data rules](../../AGENTS.md) apply to people and agents.
 
+## Planning with Kennyban
+
+Use [Kennyban](https://github.com/users/red-dot-camel/projects/1) to coordinate GitHub issues. Create an
+`epic`-labelled parent issue when an outcome needs multiple deliverables; give it a finite outcome, completion
+criteria and linked sub-issues. Permanent commitments, such as the Trust Contract, belong in their owning documents,
+not in an always-open epic. A work issue has one deliverable and may be linked to an epic without requiring one.
+Use `trust:T1` through `trust:T10` labels for affected guarantees across epics; labels do not replace the required
+failure modes or evidence. The [issue templates](../../.github/ISSUE_TEMPLATE/) prompt for these details; the same
+rules apply when creating issues through `gh`.
+
+Close an epic when its outcome and acceptance criteria are met, or remaining work has an authorized, recorded
+deferral with its risk and follow-up. Link evidence and state its limits. A closed issue is not proof that its
+original goal was achieved: it may have been deferred or become inapplicable. Keep dated assessments as records,
+not live dashboards.
+
+- **Backlog:** unselected work or work awaiting a prerequisite. **Ready:** scoped work with checkable criteria and
+  no known blocker. **In progress:** actively owned work. **In review:** work awaiting review. **Done:** closed work;
+  check the issue for the closure outcome.
+- Use the **Blocked** field for an owner decision, dependency or other impediment; record details in the issue and
+  clear the field when resolved. It does not replace the work stage.
+- Use P0 for a confirmed Trust Contract violation, P1 for selected hardening and P2 for other work. Priorities do
+  not grant release approval. Order work within a priority as appropriate.
+- Aim for one active work issue per worker. Epics do not count against this limit: an epic may remain In progress
+  after delivery has started even if no child is currently active. Review epic progress, blockers and the Ready
+  queue weekly.
+
+Kennyban auto-added a synthetic repository issue to Backlog in the [automation check](https://github.com/red-dot-camel/kenny/issues/445).
+In that check, moving it to Done closed it, and closing it moved the card to Done. Do not move an issue to Done
+before its work is complete or an authorized deferral is recorded. Confirm new issues appear on the board and add
+them if needed; the check did not establish the auto-add filter or test pull-request and sub-issue automation.
+
 ## Git
 
 Use `gh` with GitHub (`origin`, `red-dot-camel/kenny`). `dev` is the integration branch.
