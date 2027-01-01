@@ -5,6 +5,12 @@ temporary folders and fakes. The [test project](../../tests/Kenny.Tests/Kenny.Te
 uses xUnit v3 with Microsoft.Testing.Platform. Run commands from the repository root after
 [workstation setup](../development.md#prerequisites).
 
+The database suite also rehearses the upgrade boundary between `v0.10.2` and the current schema:
+one synthetic account, setting, document, original asset and job are seeded at the previous migration,
+then upgraded and checked, rolled back to the previous migration and checked by SQL counts, and upgraded again.
+The rehearsal does not use the owner archive or real assets. PostgreSQL, schema-newer behavior and image tests
+remain separate checks.
+
 ## Choose a check
 
 Test the [guarantees](../engineering/trust-contract.md) a change could break, in proportion to the risk. Prefer one test that
