@@ -16,7 +16,7 @@ namespace Kenny.Tests.Web;
 public sealed class MaintenancePageTests
 {
     [Fact]
-    public async Task A_saved_suggestion_for_a_trashed_document_shows_only_a_generic_skip()
+    public async Task An_admin_can_skip_unavailable_suggestions_and_check_archive_integrity()
     {
         var ct = Xunit.TestContext.Current.CancellationToken;
         using var database = PostgresFixture.Instance.CreateDatabase();
@@ -69,6 +69,7 @@ public sealed class MaintenancePageTests
         context.Services.AddKennyLocalization();
         var sessions = app.Services.GetRequiredService<MaintenanceSessionService>();
         context.Services.AddSingleton(sessions);
+        context.Services.AddSingleton(app.Services.GetRequiredService<ArchiveIntegrityCheck>());
         context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentResolutionService>());
         context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentConsolidationService>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
@@ -94,5 +95,12 @@ public sealed class MaintenancePageTests
         await using var savedDb = await factory.CreateDbContextAsync(ct);
         var savedItem = await savedDb.Set<MaintenanceSessionItem>().SingleAsync(item => item.SessionId == session.Id, ct);
         Assert.Equal(MaintenanceSessionDecision.Skip, savedItem.Decision);
+
+        var integrity = page.Find("[data-archive-integrity]");
+        var runCheck = integrity.QuerySelector("button");
+        Assert.NotNull(runCheck);
+        await runCheck.ClickAsync();
+        page.WaitForAssertion(() =>
+            Assert.Contains("The archive integrity check found no issues.", integrity.TextContent));
     }
 }

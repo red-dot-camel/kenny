@@ -31,6 +31,12 @@ Identitäten auswählen, die kanonische Identität bestimmen und den Anzeigename
 
 Im manuellen Bereich nach Namen oder Alias suchen, beliebige Identitäten auswählen, einen einzelnen Korrespondenten umbenennen oder mehrere zusammenführen. Eine Getrennt-Entscheidung kann zurückgesetzt werden, damit das Paar wieder vorgeschlagen wird.
 
+## Archivintegrität prüfen
+
+Administratoren können auf dieser Seite *Archivintegrität prüfen* starten. Kenny vergleicht Dokumentverweise mit gespeicherten Dateien und deren SHA-256-Prüfsummen, prüft die gespeicherte Seitenzahl von Aufträgen und meldet Originaldateien oder Auftragsordner ohne aktuellen Eintrag. Die Prüfung ist schreibgeschützt: Sie repariert, übernimmt oder löscht nichts. Ein ausstehender Seitenschreibvorgang wird als ungeprüft angezeigt, nicht als Schaden.
+
+Während der Prüfung pausiert Kennys übrige Arbeit. Das Ergebnis *Beschäftigt* bedeutet, dass keine Prüfung ausgeführt wurde. Eine NAS-Sicherung wird nicht geprüft; siehe [Export, Import und Sicherung](help:export-import).
+
 ## Gut zu wissen
 
 - Nur Dokumente im angesehenen Umfang können geändert werden. Hat sich ein Dokument nach der Vorschau geändert, bittet Kenny dich, es neu zu laden, bevor du weitermachst.

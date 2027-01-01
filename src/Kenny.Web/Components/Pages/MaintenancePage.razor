@@ -1,6 +1,7 @@
 @page "/maintenance"
 @rendermode InteractiveServer
 @inject MaintenanceSessionService Sessions
+@inject ArchiveIntegrityCheck IntegrityCheck
 
 <PageTitle>@Text["Maintenance.Title"] – Kenny</PageTitle>
 
@@ -26,6 +27,48 @@
         <button class="btn" disabled="@_busy" @onclick="StopAsync">@Text["Maintenance.StopSession"]</button>
     }
 </div>
+
+@if (_isAdmin)
+{
+    <section class="card mt-6" data-archive-integrity>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h2>@Text["ArchiveIntegrity.Title"]</h2>
+                <p class="muted mt-1 text-sm">@Text["ArchiveIntegrity.Hint"]</p>
+            </div>
+            <button class="btn btn-primary" disabled="@_integrityBusy" @onclick="CheckIntegrityAsync">
+                @(_integrityBusy ? Text["ArchiveIntegrity.Checking"] : Text["ArchiveIntegrity.Run"])
+            </button>
+        </div>
+        @if (_integrityResult is { } integrity)
+        {
+            @if (integrity.Status == ArchiveIntegrityCheck.Status.Busy)
+            {
+                <p class="alert alert-info mt-4" role="status">@Text["ArchiveIntegrity.Busy"]</p>
+            }
+            else if (integrity.Status == ArchiveIntegrityCheck.Status.Failed)
+            {
+                <p class="alert alert-problem mt-4" role="alert">@Text["ArchiveIntegrity.Failed"]</p>
+            }
+            else if (integrity.Findings.Count == 0)
+            {
+                <p class="alert alert-info mt-4" role="status">@Text["ArchiveIntegrity.Clean"]</p>
+            }
+            else
+            {
+                <div class="mt-4" role="status">
+                    <p>@Text.Format("ArchiveIntegrity.Findings", integrity.CheckedBlobs, integrity.CheckedJobs, integrity.Findings.Count)</p>
+                    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
+                        @foreach (var finding in integrity.Findings)
+                        {
+                            <li>@IntegrityFindingText(finding)</li>
+                        }
+                    </ul>
+                </div>
+            }
+        }
+    </section>
+}
 
 @if (!_loaded)
 {
@@ -254,7 +297,9 @@ else
     bool _previewUnavailable;
     bool _stopAfter;
     bool _problem;
+    bool _integrityBusy;
     string? _message;
+    ArchiveIntegrityCheck.Result? _integrityResult;
 
     MaintenanceSessionItemSnapshot? Current => _session?.Items.FirstOrDefault(i =>
         i.State is MaintenanceSessionItemState.Pending or MaintenanceSessionItemState.Applying
@@ -314,6 +359,21 @@ else
         finally
         {
             _busy = false;
+        }
+    }
+
+    async Task CheckIntegrityAsync()
+    {
+        _integrityBusy = true;
+        try
+        {
+            _integrityResult = await IntegrityCheck.CheckAsync(await CallerAsync(), CancellationToken.None);
+            if (_integrityResult is null)
+                _isAdmin = false;
+        }
+        finally
+        {
+            _integrityBusy = false;
         }
     }
 
@@ -423,6 +483,28 @@ else
 
     static string? FieldHint(DocumentEditorSnapshot snapshot, string name) =>
         snapshot.Fields.FirstOrDefault(f => f.Name == name) is { } field ? DocumentEditor.FieldHint(field) : null;
+
+    string IntegrityFindingText(ArchiveIntegrityCheck.Finding finding)
+    {
+        var key = finding.Kind switch
+        {
+            ArchiveIntegrityCheck.FindingKind.MissingJobPage => "ArchiveIntegrity.MissingJobPage",
+            ArchiveIntegrityCheck.FindingKind.PendingPagePublication => "ArchiveIntegrity.PendingPagePublication",
+            ArchiveIntegrityCheck.FindingKind.MissingOriginal => "ArchiveIntegrity.MissingOriginal",
+            ArchiveIntegrityCheck.FindingKind.MissingDerivative => "ArchiveIntegrity.MissingDerivative",
+            ArchiveIntegrityCheck.FindingKind.DigestMismatch when finding.AssetKind == DocumentAssetKind.Original
+                => "ArchiveIntegrity.DigestMismatchOriginal",
+            ArchiveIntegrityCheck.FindingKind.DigestMismatch => "ArchiveIntegrity.DigestMismatchDerivative",
+            ArchiveIntegrityCheck.FindingKind.InvalidDigest => "ArchiveIntegrity.InvalidDigest",
+            ArchiveIntegrityCheck.FindingKind.InvalidPageCount => "ArchiveIntegrity.InvalidPageCount",
+            ArchiveIntegrityCheck.FindingKind.UnreferencedOriginal => "ArchiveIntegrity.UnreferencedOriginal",
+            ArchiveIntegrityCheck.FindingKind.UnreferencedJobFolder => "ArchiveIntegrity.UnreferencedJobFolder",
+            _ => throw new ArgumentOutOfRangeException(nameof(finding)),
+        };
+        return finding.Count is { } count
+            ? Text.Format(key, finding.ReferenceId, count)
+            : Text.Format(key, finding.ReferenceId);
+    }
 
     RenderFragment ChangeReport() => builder =>
     {

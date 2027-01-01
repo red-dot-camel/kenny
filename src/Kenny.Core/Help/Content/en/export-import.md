@@ -32,3 +32,5 @@ An import works only while Kenny is still **empty**. Kenny never merges an expor
 ## Not a server backup
 
 An export is not a backup of the server itself, with its keys and passwords. Whoever runs your server should back that up separately. Keep both.
+
+The administrator's [read-only archive integrity check](help:maintenance) compares the live records with files in Kenny's data folders. It does not inspect a backup or prove that one can be restored. Rehearse a restore separately.

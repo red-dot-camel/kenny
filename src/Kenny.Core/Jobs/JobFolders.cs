@@ -285,6 +285,61 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
         }
     }
 
+    /// <summary>Inspects committed source pages without recovering or changing a pending page publication.</summary>
+    internal (IReadOnlyList<int> PageNumbers, bool PendingPublication) InspectPages(string jobId)
+    {
+        var folder = PathOf(jobId);
+        StoragePathSafety.CheckAncestors(folder);
+        lock (s_pageWrites)
+        {
+            FileAttributes attributes;
+            try
+            {
+                attributes = System.IO.File.GetAttributes(folder);
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return ([], false);
+            }
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+                throw new IOException("Job storage requires a directory, not a symbolic link.");
+            StoragePathSafety.CheckDirectoryTree(folder);
+            if (System.IO.File.Exists(Path.Combine(folder, PendingPage)))
+                return ([], true);
+            return (PageFiles(folder).Select(PageNumber).Distinct().Order().ToArray(), false);
+        }
+    }
+
+    /// <summary>Lists hash-shaped job folders without recovering pages or following links.</summary>
+    internal IReadOnlyList<string> StoredJobIds()
+    {
+        var root = Root;
+        StoragePathSafety.CheckAncestors(root);
+        FileAttributes rootAttributes;
+        try
+        {
+            rootAttributes = System.IO.File.GetAttributes(root);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return [];
+        }
+        if ((rootAttributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+            throw new IOException("Job storage requires a directory, not a symbolic link.");
+
+        var ids = new List<string>();
+        foreach (var folder in Directory.EnumerateDirectories(root))
+        {
+            var id = Path.GetFileName(folder);
+            if (!IsValidId(id))
+                continue;
+            if ((System.IO.File.GetAttributes(folder) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+                throw new IOException("Job storage requires directories, not symbolic links.");
+            ids.Add(id);
+        }
+        return ids;
+    }
+
     internal void FlushIntakeFiles(string jobId, CancellationToken cancellationToken)
     {
         var directories = new HashSet<string>(StringComparer.Ordinal);
