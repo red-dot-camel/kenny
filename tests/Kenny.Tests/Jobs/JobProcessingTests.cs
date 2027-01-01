@@ -19,11 +19,20 @@ namespace Kenny.Tests.Jobs;
 
 public sealed class JobProcessingTests
 {
+    const int OcrFixtureResolution = 200;
+
     static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    internal static void UseSmallerOcrPages(KennyOptions options)
+    {
+        foreach (var preset in options.Presets)
+            preset.Resolution = OcrFixtureResolution;
+    }
 
     internal static JobHarness Compare(MistralMock mistral, decimal dailyLimit = 5m, params (string, string)[] scanner) =>
         new(null, o =>
         {
+            UseSmallerOcrPages(o);
             o.Ocr.Engine = OcrEngine.Compare;
             o.Ocr.TestDocumentsOnly = true;
             o.Mistral.Url = mistral.Url;
@@ -57,6 +66,7 @@ public sealed class JobProcessingTests
         using var mistral = new MistralMock().Ocr(200, MistralMock.Answer("Synthetic text"));
         await using var kenny = await new JobHarness(null, options =>
         {
+            UseSmallerOcrPages(options);
             options.Ai.Provider = AiProvider.None;
             options.Ai.KeyFile = "";
             options.Ocr.Provider = OcrEngine.Compare;
@@ -103,27 +113,7 @@ public sealed class JobProcessingTests
                 return response;
             }));
         await using var kenny = Compare(mistral);
-        await kenny.PrepareAsync();
-        var id = JobFolders.NewId();
-        kenny.Folders.Create(id);
-        // Resume after local OCR so only the remote stages are under test.
-        await kenny.Folders.WritePageAsync(id, 1, FakePages.Jpeg(1, 150, "RGB24"), "image/jpeg", Ct);
-        await kenny.Folders.WriteAsync(id, JobFolders.PagesJson,
-            JsonSerializer.SerializeToUtf8Bytes(new[] { new EnhancedPage(1, 0, false, 0.02, false) }), Ct);
-        await kenny.Folders.WriteAsync(id, JobFolders.DocumentPdf, JobHarness.SyntheticPdf("remote-ocr"), Ct);
-        await kenny.Folders.WriteTextAsync(id, JobFolders.TesseractText, "Local synthetic text", Ct);
-        await kenny.Folders.WriteAsync(id, JobFolders.TesseractPagesJson, "[]"u8.ToArray(), Ct);
-        await kenny.Store.AddAsync(new Job
-        {
-            Id = id,
-            User = "tester",
-            Scanner = JobHarness.ScannerName,
-            Preset = JobHarness.PageByPage,
-            State = JobState.Processing,
-            Pages = 1,
-            Created = DateTimeOffset.UtcNow,
-            Updated = DateTimeOffset.UtcNow,
-        }, Ct);
+        var id = await SeedLocalOcrCheckpointAsync(kenny);
         var processing = kenny.Processor.ProcessAsync(id, Ct);
         try
         {
@@ -173,26 +163,7 @@ public sealed class JobProcessingTests
                 return response;
             }));
         await using var kenny = Compare(mistral);
-        await kenny.PrepareAsync();
-        var id = JobFolders.NewId();
-        kenny.Folders.Create(id);
-        await kenny.Folders.WritePageAsync(id, 1, FakePages.Jpeg(1, 150, "RGB24"), "image/jpeg", Ct);
-        await kenny.Folders.WriteAsync(id, JobFolders.PagesJson,
-            JsonSerializer.SerializeToUtf8Bytes(new[] { new EnhancedPage(1, 0, false, 0.02, false) }), Ct);
-        await kenny.Folders.WriteAsync(id, JobFolders.DocumentPdf, JobHarness.SyntheticPdf("remote-ocr"), Ct);
-        await kenny.Folders.WriteTextAsync(id, JobFolders.TesseractText, "Local synthetic text", Ct);
-        await kenny.Folders.WriteAsync(id, JobFolders.TesseractPagesJson, "[]"u8.ToArray(), Ct);
-        await kenny.Store.AddAsync(new Job
-        {
-            Id = id,
-            User = "tester",
-            Scanner = JobHarness.ScannerName,
-            Preset = JobHarness.PageByPage,
-            State = JobState.Processing,
-            Pages = 1,
-            Created = DateTimeOffset.UtcNow,
-            Updated = DateTimeOffset.UtcNow,
-        }, Ct);
+        var id = await SeedLocalOcrCheckpointAsync(kenny);
         await kenny.StartAsync();
         var releaseDraft = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         try
@@ -208,16 +179,9 @@ public sealed class JobProcessingTests
             await held.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
             var caller = await kenny.TestUserAsync();
             var cancel = kenny.Runner.CancelForAsync(id, caller, kenny.GetRequired<JobAccess>(), Ct);
-            var deadline = DateTime.UtcNow.AddSeconds(15);
-            Job? stopped;
-            do
-            {
-                stopped = await kenny.Store.GetAsync(id, Ct);
-                if (stopped?.State == JobState.Processing)
-                    await Task.Delay(20, Ct);
-            } while (stopped?.State == JobState.Processing && DateTime.UtcNow < deadline);
-            Assert.Equal(JobState.Failed, stopped?.State);
-            Assert.Equal(ProcessingProblem.Interrupted, stopped?.ProcessingProblem);
+            var stopped = await kenny.WaitForJobAsync(id, job => job.State != JobState.Processing, TimeSpan.FromSeconds(15));
+            Assert.Equal(JobState.Failed, stopped.State);
+            Assert.Equal(ProcessingProblem.Interrupted, stopped.ProcessingProblem);
             await using (var db = kenny.Database())
                 await db.Accounts.Where(account => account.Id == caller.Id)
                     .ExecuteUpdateAsync(set => set.SetProperty(account => account.SecurityStamp, "revoked"), Ct);
@@ -251,18 +215,49 @@ public sealed class JobProcessingTests
     }
 
     [Fact]
-    [Extended("one more real-OCR run; the cost guard itself is covered by SpendingTests")]
+    [Extended("remote OCR admission after completed local OCR; SpendingTests covers the cost guard independently")]
     public async Task Daily_limit_skips_mistral_without_a_request()
     {
-        Tools.SkipUnlessOcrToolsAreInstalled();
         using var mistral = new MistralMock().Ocr(200, MistralMock.Answer("Text"));
-        await using var kenny = await Compare(mistral, dailyLimit: 0.003m).StartAsync();
+        await using var kenny = Compare(mistral, dailyLimit: 0.003m);
+        var id = await SeedLocalOcrCheckpointAsync(kenny);
 
-        var job = await kenny.ScanAndProcessAsync();
+        await kenny.Processor.ProcessAsync(id, Ct);
 
+        var job = Assert.IsType<Job>(await kenny.Store.GetAsync(id, Ct));
+        Assert.Equal(JobState.Review, job.State);
         Assert.Equal(MistralOcrProblem.DailyLimit, job.MistralProblem);
         Assert.Equal(PageTextEngine.Tesseract, job.TextSource);
         Assert.Equal(0, mistral.OcrRequests);
+    }
+
+    static async Task<string> SeedLocalOcrCheckpointAsync(JobHarness kenny)
+    {
+        await kenny.PrepareAsync();
+        var id = JobFolders.NewId();
+        kenny.Folders.Create(id);
+        const string text = "Local synthetic text";
+        await kenny.Folders.WritePageAsync(id, 1, FakePages.Jpeg(1, 150, "RGB24"), "image/jpeg", Ct);
+        await kenny.Folders.WriteAsync(id, JobFolders.PagesJson,
+            JsonSerializer.SerializeToUtf8Bytes(new[] { new EnhancedPage(1, 0, false, 0.02, false) }), Ct);
+        await kenny.Folders.WriteAsync(id, JobFolders.DocumentPdf, JobHarness.SyntheticPdf("remote-ocr"), Ct);
+        await kenny.Folders.WriteTextAsync(id, JobFolders.TesseractText, text, Ct);
+        await kenny.Folders.WriteAsync(id, JobFolders.TesseractPagesJson,
+            JsonSerializer.SerializeToUtf8Bytes(new[] { new OcrPage(1, 1, text) }), Ct);
+        await kenny.Store.AddAsync(new Job
+        {
+            Id = id,
+            User = "tester",
+            Scanner = JobHarness.ScannerName,
+            Preset = JobHarness.PageByPage,
+            State = JobState.Processing,
+            Pages = 1,
+            TextSource = PageTextEngine.Tesseract,
+            TesseractCharacters = text.Length,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+        return id;
     }
 
     [Fact]
@@ -284,11 +279,18 @@ public sealed class JobProcessingTests
             Updated = DateTimeOffset.UtcNow,
         };
         kenny.Folders.Create(job.Id);
-        await kenny.Folders.WritePageAsync(job.Id, 1, Kenny.FakeScanner.FakePages.Jpeg(1, 300, "RGB24"), "image/jpeg", Ct);
+        var page = FakePages.Jpeg(1, OcrFixtureResolution, "RGB24");
+        await kenny.Folders.WritePageAsync(job.Id, 1, page, "image/jpeg", Ct);
+        await kenny.Folders.WriteAsync(job.Id, JobFolders.EnhancedPage(1), page, Ct);
+        await kenny.Folders.WriteAsync(job.Id, JobFolders.PagesJson,
+            JsonSerializer.SerializeToUtf8Bytes(new[] { new EnhancedPage(1, 0, false, 0.02, false) }), Ct);
         await kenny.Store.AddAsync(job, Ct);
 
         await kenny.StartAsync();
 
         Assert.Equal(JobState.Review, (await kenny.WaitForProcessingAsync(job.Id)).State);
+        Assert.Equal(page, await File.ReadAllBytesAsync(kenny.Folders.File(job.Id, JobFolders.EnhancedPage(1)), Ct));
+        Assert.Contains("Testdokument", await File.ReadAllTextAsync(kenny.Folders.File(job.Id, JobFolders.TesseractText), Ct),
+            StringComparison.Ordinal);
     }
 }

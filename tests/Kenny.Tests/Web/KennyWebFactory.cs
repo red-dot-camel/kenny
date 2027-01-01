@@ -24,7 +24,8 @@ public sealed class KennyWebFactory(
     FakeScannerFactory? scanner = null,
     bool signedIn = true,
     string environment = "Testing",
-    FakePaperless? paperless = null) : WebApplicationFactory<App>
+    FakePaperless? paperless = null,
+    ScanTimings? scanTimings = null) : WebApplicationFactory<App>
 {
     readonly TempFolder _data = new();
     readonly TestDatabase _database = PostgresFixture.Instance.CreateDatabase();
@@ -55,8 +56,10 @@ public sealed class KennyWebFactory(
         {
             builder.ConfigureTestServices(services => services
                 .AddHttpClient(EsclClientFactory.HttpClientName)
-                .ConfigurePrimaryHttpMessageHandler(() => scanner.Server.CreateHandler()));
+                .ConfigurePrimaryHttpMessageHandler(scanner.CreateHandler));
         }
+        if (scanTimings is not null)
+            builder.ConfigureTestServices(services => services.AddSingleton(scanTimings));
         if (paperless is not null)
         {
             builder.ConfigureTestServices(services => services

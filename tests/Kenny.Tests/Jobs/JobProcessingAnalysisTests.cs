@@ -98,6 +98,7 @@ public sealed class JobProcessingAnalysisTests
         using var cloud = new MistralMock();
         await using var kenny = await new JobHarness(null, options =>
         {
+            JobProcessingTests.UseSmallerOcrPages(options);
             options.Context.File = JobHarness.ParityContext;
             options.Ai.Url = cloud.Url;
             options.Ai.Provider = AiProvider.Local;
