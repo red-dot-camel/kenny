@@ -19,12 +19,20 @@ public sealed class ReviewDocumentFiler(
     CorrespondentResolutionService correspondents)
 {
     /// <summary>Files the current draft, or recovers the first committed filing for the job's source key.</summary>
-    public async Task<FiledReview> FileAsync(
+    public Task<FiledReview> FileAsync(
         Job job,
         ReviewDraft draft,
         string reviewer,
         DateTimeOffset reviewedAt,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        FileCoreAsync(job, draft, reviewer, reviewedAt, jobLocked: false, cancellationToken);
+
+    internal Task<FiledReview> FileWhileJobLockedAsync(
+        Job job, ReviewDraft draft, string reviewer, DateTimeOffset reviewedAt, CancellationToken cancellationToken) =>
+        FileCoreAsync(job, draft, reviewer, reviewedAt, jobLocked: true, cancellationToken);
+
+    async Task<FiledReview> FileCoreAsync(
+        Job job, ReviewDraft draft, string reviewer, DateTimeOffset reviewedAt, bool jobLocked, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(draft);
@@ -119,7 +127,9 @@ public sealed class ReviewDocumentFiler(
                 ReviewedAt = reviewedAt,
                 ReviewChecks = evidence,
             };
-            var id = await writer.FileAsync(filing, cancellationToken).ConfigureAwait(false);
+            var id = jobLocked
+                ? await writer.FileWhileJobLockedAsync(filing, job.Id, cancellationToken).ConfigureAwait(false)
+                : await writer.FileAsync(filing, cancellationToken).ConfigureAwait(false);
             if (vocabulary.Correspondent is { } resolution)
                 await correspondents.RememberPendingAsync(
                     resolution, "review", job.Id, id, draft.CorrespondentKeepSeparate, cancellationToken)

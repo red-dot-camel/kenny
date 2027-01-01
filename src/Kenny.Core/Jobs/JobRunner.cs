@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Documents;
@@ -103,10 +104,21 @@ public sealed partial class JobRunner(
     }
 
     /// <summary>Starts a scan of a job in the background. The job's row shows its progress and outcome.</summary>
-    public async Task<JobCommandResult> ScanAsync(string jobId, ScanAction action, CancellationToken cancellationToken)
+    public Task<JobCommandResult> ScanAsync(string jobId, ScanAction action, CancellationToken cancellationToken) =>
+        ScanCoreAsync(jobId, action, null, null, cancellationToken);
+
+    /// <summary>Starts a scan only while the caller can access the job.</summary>
+    public Task<JobCommandResult> ScanForAsync(
+        string jobId, ScanAction action, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken) =>
+        ScanCoreAsync(jobId, action, caller, access ?? throw new ArgumentNullException(nameof(access)), cancellationToken);
+
+    async Task<JobCommandResult> ScanCoreAsync(
+        string jobId, ScanAction action, SignedInUser? caller, JobAccess? access, CancellationToken cancellationToken)
     {
         LogScanRequested(action, jobId);
-        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var job = access is null
+            ? await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false)
+            : await access.GetAsync(jobId, caller, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
         if (job.State != JobState.Scanning)
@@ -132,14 +144,20 @@ public sealed partial class JobRunner(
         }
         try
         {
-            var started = await store.UpdateIfAsync(jobId, j =>
+            var (authorized, started) = await UpdateIfForAsync(jobId, j =>
             {
-                if (j.State != JobState.Scanning || j.Scanning)
+                if (j.State != JobState.Scanning || j.Scanning || run.Cancellation.IsCancellationRequested)
                     return false;
                 j.Scanning = true;
                 j.ScanProblem = null;
                 return true;
-            }, cancellationToken).ConfigureAwait(false);
+            }, caller, access, cancellationToken).ConfigureAwait(false);
+            if (!authorized)
+            {
+                _running.TryRemove(jobId, out _);
+                run.Dispose();
+                return JobCommandResult.NotFound;
+            }
             if (started is null)
             {
                 _running.TryRemove(jobId, out _);
@@ -153,15 +171,26 @@ public sealed partial class JobRunner(
             run.Dispose();
             throw;
         }
-        run.Task = Task.Run(() => RunScanAsync(job, scanner, preset, action, run.Cancellation.Token), CancellationToken.None);
+        run.Start(Task.Run(() => RunScanAsync(job, scanner, preset, action, run.Cancellation.Token), CancellationToken.None));
         return JobCommandResult.Accepted;
     }
 
     /// <summary>Ends scanning; the job moves on to processing.</summary>
-    public async Task<JobCommandResult> FinishScanningAsync(string jobId, CancellationToken cancellationToken)
+    public Task<JobCommandResult> FinishScanningAsync(string jobId, CancellationToken cancellationToken) =>
+        FinishScanningCoreAsync(jobId, null, null, cancellationToken);
+
+    /// <summary>Finishes scanning only while the caller can access the job.</summary>
+    public Task<JobCommandResult> FinishScanningForAsync(
+        string jobId, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken) =>
+        FinishScanningCoreAsync(jobId, caller, access ?? throw new ArgumentNullException(nameof(access)), cancellationToken);
+
+    async Task<JobCommandResult> FinishScanningCoreAsync(
+        string jobId, SignedInUser? caller, JobAccess? access, CancellationToken cancellationToken)
     {
         LogFinishScanning(jobId);
-        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var job = access is null
+            ? await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false)
+            : await access.GetAsync(jobId, caller, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
         if (job.State != JobState.Scanning)
@@ -171,13 +200,15 @@ public sealed partial class JobRunner(
         var pages = folders.Pages(jobId).Count;
         if (pages == 0)
             return JobCommandResult.NoPages;
-        var updated = await store.UpdateIfAsync(jobId, j =>
+        var (authorized, updated) = await UpdateIfForAsync(jobId, j =>
         {
             if (j.State != JobState.Scanning || j.Scanning || _running.ContainsKey(jobId))
                 return false;
             QueueCapturedJob(j, pages);
             return true;
-        }, cancellationToken).ConfigureAwait(false);
+        }, caller, access, cancellationToken).ConfigureAwait(false);
+        if (!authorized)
+            return JobCommandResult.NotFound;
         if (updated is null)
             return JobCommandResult.WrongState;
         LogFinished(jobId, pages);
@@ -186,15 +217,26 @@ public sealed partial class JobRunner(
     }
 
     /// <summary>Runs processing again for a failed job, from the scanned pages.</summary>
-    public async Task<JobCommandResult> ProcessAgainAsync(string jobId, CancellationToken cancellationToken)
+    public Task<JobCommandResult> ProcessAgainAsync(string jobId, CancellationToken cancellationToken) =>
+        ProcessAgainCoreAsync(jobId, null, null, cancellationToken);
+
+    /// <summary>Restarts failed processing only while the caller can access the job.</summary>
+    public Task<JobCommandResult> ProcessAgainForAsync(
+        string jobId, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken) =>
+        ProcessAgainCoreAsync(jobId, caller, access ?? throw new ArgumentNullException(nameof(access)), cancellationToken);
+
+    async Task<JobCommandResult> ProcessAgainCoreAsync(
+        string jobId, SignedInUser? caller, JobAccess? access, CancellationToken cancellationToken)
     {
         LogProcessAgain(jobId);
-        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var job = access is null
+            ? await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false)
+            : await access.GetAsync(jobId, caller, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
         if (job.State != JobState.Failed || _running.ContainsKey(jobId))
             return JobCommandResult.WrongState;
-        var updated = await store.UpdateIfAsync(jobId, j =>
+        var (authorized, updated) = await UpdateIfForAsync(jobId, j =>
         {
             if (j.State != JobState.Failed || _running.ContainsKey(jobId))
                 return false;
@@ -207,7 +249,9 @@ public sealed partial class JobRunner(
             j.AnalysisProblem = null;
             j.PromptVersion = null;
             return true;
-        }, cancellationToken).ConfigureAwait(false);
+        }, caller, access, cancellationToken).ConfigureAwait(false);
+        if (!authorized)
+            return JobCommandResult.NotFound;
         if (updated is null)
             return JobCommandResult.WrongState;
         StartProcessing(jobId);
@@ -236,7 +280,15 @@ public sealed partial class JobRunner(
         string jobId,
         string reviewer,
         int expectedRevision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        await AcceptCoreAsync(jobId, reviewer, expectedRevision, null, null, cancellationToken).ConfigureAwait(false);
+
+    internal Task<JobCommandResult> AcceptForAsync(
+        string jobId, string reviewer, int expectedRevision, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken) =>
+        AcceptCoreAsync(jobId, reviewer, expectedRevision, caller, access, cancellationToken);
+
+    async Task<JobCommandResult> AcceptCoreAsync(
+        string jobId, string reviewer, int expectedRevision, SignedInUser? caller, JobAccess? access, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reviewer);
         LogAcceptanceRequested(jobId, expectedRevision);
@@ -250,6 +302,32 @@ public sealed partial class JobRunner(
             var now = time.GetUtcNow();
             try
             {
+                if (access is not null)
+                {
+                    var locked = await access.WithLockedAccessAsync(jobId, caller, async (db, current) =>
+                    {
+                        if (current.State != JobState.Review || _running.ContainsKey(jobId))
+                            return new LockedAcceptance(JobCommandResult.WrongState, 0);
+                        var filed = await filer.FileWhileJobLockedAsync(current, draft, reviewer, now, cancellationToken)
+                            .ConfigureAwait(false);
+                        current.State = JobState.Done;
+                        current.ReviewedBy = filed.ReviewedBy;
+                        current.Reviewed = filed.ReviewedAt;
+                        current.DocumentId = filed.DocumentId;
+                        current.Updated = time.GetUtcNow();
+                        db.Jobs.Update(current);
+                        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                        return new LockedAcceptance(JobCommandResult.Accepted, current.Pages);
+                    }, cancellationToken).ConfigureAwait(false);
+                    if (locked is null)
+                        return JobCommandResult.NotFound;
+                    if (locked.Result == JobCommandResult.Accepted)
+                    {
+                        store.NotifyChanged(jobId);
+                        LogAccepted(jobId, locked.Pages);
+                    }
+                    return locked.Result;
+                }
                 var filing = await filer.FileAsync(job, draft, reviewer, now, cancellationToken).ConfigureAwait(false);
                 var accepted = await store.UpdateIfAsync(jobId, j =>
                 {
@@ -274,17 +352,30 @@ public sealed partial class JobRunner(
         }, cancellationToken).ConfigureAwait(false);
     }
 
+    sealed record LockedAcceptance(JobCommandResult Result, int Pages);
+
     /// <summary>Runs the AI step again on a job in review (paid); the OCR results are kept, the draft starts over.</summary>
-    public async Task<JobCommandResult> AnalyseAgainAsync(string jobId, CancellationToken cancellationToken)
+    public Task<JobCommandResult> AnalyseAgainAsync(string jobId, CancellationToken cancellationToken) =>
+        AnalyseAgainCoreAsync(jobId, null, null, cancellationToken);
+
+    /// <summary>Restarts analysis only while the caller can access the review.</summary>
+    public Task<JobCommandResult> AnalyseAgainForAsync(
+        string jobId, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken) =>
+        AnalyseAgainCoreAsync(jobId, caller, access ?? throw new ArgumentNullException(nameof(access)), cancellationToken);
+
+    async Task<JobCommandResult> AnalyseAgainCoreAsync(
+        string jobId, SignedInUser? caller, JobAccess? access, CancellationToken cancellationToken)
     {
-        var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var job = access is null
+            ? await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false)
+            : await access.GetAsync(jobId, caller, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
         if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider))
             return JobCommandResult.WrongState;
         if (job.State != JobState.Review || _running.ContainsKey(jobId) || IsTagging(jobId))
             return JobCommandResult.WrongState;
-        var updated = await drafts.WithDraftGateAsync(jobId, () => store.UpdateIfAsync(jobId, j =>
+        var (authorized, updated) = await drafts.WithDraftGateAsync(jobId, () => UpdateIfForAsync(jobId, j =>
         {
             if (j.State != JobState.Review || _running.ContainsKey(jobId))
                 return false;
@@ -297,12 +388,20 @@ public sealed partial class JobRunner(
             j.AnalysisProblem = null;
             j.PromptVersion = null;
             return true;
-        }, cancellationToken), cancellationToken).ConfigureAwait(false);
+        }, caller, access, cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (!authorized)
+            return JobCommandResult.NotFound;
         if (updated is null)
             return JobCommandResult.WrongState;
         StartProcessing(jobId);
         return JobCommandResult.Accepted;
     }
+
+    async Task<(bool Authorized, Job? Job)> UpdateIfForAsync(
+        string jobId, Func<Job, bool> change, SignedInUser? caller, JobAccess? access, CancellationToken cancellationToken) =>
+        access is null
+            ? (true, await store.UpdateIfAsync(jobId, change, cancellationToken).ConfigureAwait(false))
+            : await store.UpdateIfForAsync(jobId, change, caller, access, cancellationToken).ConfigureAwait(false);
 
     /// <summary>True while <see cref="SuggestTagsAgainAsync"/> is at work on the job.</summary>
     public bool IsTagging(string jobId) => _tagging.ContainsKey(jobId);
@@ -316,6 +415,24 @@ public sealed partial class JobRunner(
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is null)
             return JobCommandResult.NotFound;
+        return StartTagging(job);
+    }
+
+    /// <summary>Starts tagging only while the caller can access the review.</summary>
+    public async Task<JobCommandResult> SuggestTagsAgainForAsync(
+        string jobId, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        var result = await access.WithLockedAccessAsync(jobId, caller,
+            (_, job) => Task.FromResult(new GuardedCommand(StartTagging(job))), cancellationToken).ConfigureAwait(false);
+        return result?.Result ?? JobCommandResult.NotFound;
+    }
+
+    sealed record GuardedCommand(JobCommandResult Result);
+
+    JobCommandResult StartTagging(Job job)
+    {
+        var jobId = job.Id;
         if (!AiProvider.Enabled(options.CurrentValue.Ai.Provider)
             || job.State != JobState.Review || _running.ContainsKey(jobId) || !folders.Exists(jobId, JobFolders.AiReply)
             || operationGate.TryEnter() is not { } operation)
@@ -326,7 +443,7 @@ public sealed partial class JobRunner(
             run.Dispose();
             return JobCommandResult.WrongState;
         }
-        run.Task = Task.Run(() => RunTaggingAsync(jobId, run.Cancellation.Token), CancellationToken.None);
+        run.Start(Task.Run(() => RunTaggingAsync(jobId, run.Cancellation.Token), CancellationToken.None));
         return JobCommandResult.Accepted;
     }
 
@@ -375,8 +492,8 @@ public sealed partial class JobRunner(
             run.Dispose();
             return;
         }
-        run.Task = Task.Run(() => RunProcessingAsync(jobId, run.Cancellation.Token, operation is null),
-            CancellationToken.None);
+        run.Start(Task.Run(() => RunProcessingAsync(jobId, run.Cancellation.Token, operation is null),
+            CancellationToken.None));
     }
 
     async Task RunProcessingAsync(string jobId, CancellationToken cancellationToken, bool waitForGate = false)
@@ -386,6 +503,8 @@ public sealed partial class JobRunner(
         {
             if (waitForGate)
                 deferredOperation = await operationGate.EnterAsync(cancellationToken).ConfigureAwait(false);
+            if (!await store.IsProcessingUnderLockAsync(jobId, cancellationToken).ConfigureAwait(false))
+                return;
             await _processing.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -398,7 +517,15 @@ public sealed partial class JobRunner(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Cancelled by the user or by a stop of kenny; a stop resumes the job at the next start.
+            if (!_stopping.IsCancellationRequested)
+                await store.UpdateIfAsync(jobId, job =>
+                {
+                    if (job.State != JobState.Processing)
+                        return false;
+                    job.State = JobState.Failed;
+                    job.ProcessingProblem = ProcessingProblem.Interrupted;
+                    return true;
+                }, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -423,12 +550,12 @@ public sealed partial class JobRunner(
             return JobCommandResult.WrongState;
         if (_running.TryGetValue(jobId, out var run))
         {
-            await run.Cancellation.CancelAsync().ConfigureAwait(false);
+            await run.CancelAsync().ConfigureAwait(false);
             await run.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         if (_tagging.TryGetValue(jobId, out var tagging))
         {
-            await tagging.Cancellation.CancelAsync().ConfigureAwait(false);
+            await tagging.CancelAsync().ConfigureAwait(false);
             await tagging.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         return await drafts.WithDraftGateAsync(jobId, async () =>
@@ -448,6 +575,70 @@ public sealed partial class JobRunner(
             return JobCommandResult.Accepted;
         }, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Discards a job only while the caller can access it.</summary>
+    public async Task<JobCommandResult> CancelForAsync(
+        string jobId, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        LogCancellationRequested(jobId);
+        while (true)
+        {
+            var cancellation = await access.WithLockedAccessAsync(jobId, caller, (_, job) =>
+            {
+                if (job.State is JobState.Done or JobState.Cancelled)
+                    return Task.FromResult(new GuardedCancellation(JobCommandResult.WrongState, [], []));
+                var work = new List<RunningWork>();
+                var signals = new List<Task>();
+                if (_running.TryGetValue(jobId, out var running))
+                {
+                    work.Add(running);
+                    signals.Add(running.CancelAsync());
+                }
+                if (_tagging.TryGetValue(jobId, out var tagging))
+                {
+                    work.Add(tagging);
+                    signals.Add(tagging.CancelAsync());
+                }
+                return Task.FromResult(new GuardedCancellation(null, work, signals));
+            }, cancellationToken).ConfigureAwait(false);
+            if (cancellation is null)
+                return JobCommandResult.NotFound;
+            if (cancellation.Refusal is { } refusal)
+                return refusal;
+            await Task.WhenAll(cancellation.Signals).WaitAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var work in cancellation.Work)
+                await work.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var retry = false;
+            var result = await drafts.WithDraftGateAsync(jobId, async () =>
+            {
+                var (authorized, cancelled) = await store.UpdateIfForAsync(jobId, job =>
+                {
+                    if (job.State is JobState.Done or JobState.Cancelled)
+                        return false;
+                    if (_running.ContainsKey(jobId) || _tagging.ContainsKey(jobId))
+                    {
+                        retry = true;
+                        return false;
+                    }
+                    job.State = JobState.Cancelled;
+                    job.Scanning = false;
+                    return true;
+                }, caller, access, cancellationToken).ConfigureAwait(false);
+                if (!authorized)
+                    return JobCommandResult.NotFound;
+                if (cancelled is null)
+                    return JobCommandResult.WrongState;
+                folders.Delete(jobId);
+                LogCancelled(jobId, cancelled.Pages);
+                return JobCommandResult.Accepted;
+            }, cancellationToken).ConfigureAwait(false);
+            if (!retry)
+                return result;
+        }
+    }
+
+    sealed record GuardedCancellation(JobCommandResult? Refusal, List<RunningWork> Work, List<Task> Signals);
 
     async Task RunScanAsync(Job job, ScannerOptions scanner, PresetOptions preset, ScanAction action, CancellationToken cancellationToken)
     {
@@ -669,12 +860,29 @@ public sealed partial class JobRunner(
 
     sealed class RunningWork(CancellationTokenSource cancellation, IDisposable? operation) : IDisposable
     {
+        readonly TaskCompletionSource<Task> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        readonly Lock _sync = new();
+        bool _disposed;
         public CancellationTokenSource Cancellation { get; } = cancellation;
-        public Task Task { get; set; } = Task.CompletedTask;
+        public Task Task => _started.Task.Unwrap();
+        public void Start(Task task) => _started.TrySetResult(task);
+        public Task CancelAsync()
+        {
+            lock (_sync)
+                return _disposed ? System.Threading.Tasks.Task.CompletedTask : Cancellation.CancelAsync();
+        }
+
         public void Dispose()
         {
-            Cancellation.Dispose();
-            operation?.Dispose();
+            lock (_sync)
+            {
+                if (_disposed)
+                    return;
+                _disposed = true;
+                _started.TrySetResult(System.Threading.Tasks.Task.CompletedTask);
+                Cancellation.Dispose();
+                operation?.Dispose();
+            }
         }
     }
 

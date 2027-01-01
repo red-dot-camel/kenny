@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Kenny.Core.Data;
+using Kenny.Core.Jobs;
 using Kenny.Core.Tags;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +20,12 @@ namespace Kenny.Core.Access;
 public sealed partial class AccountService(
     IDbContextFactory<KennyDb> database,
     TimeProvider time,
-    ILogger<AccountService> logger)
+    ILogger<AccountService> logger,
+    JobEvents jobEvents)
 {
+    public AccountService(IDbContextFactory<KennyDb> database, TimeProvider time, ILogger<AccountService> logger)
+        : this(database, time, logger, new JobEvents()) { }
+
     /// <summary>NIST SP 800-63B: at least 8, more for a password that is the only factor; no composition rules.</summary>
     public const int MinPasswordLength = 12;
 
@@ -171,6 +176,7 @@ public sealed partial class AccountService(
             return AccountResult.Fail(weak);
         SetPassword(account, newPassword);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        jobEvents.RaiseAll();
         LogPasswordChanged(account.Id, account.Id);
         return AccountResult.Ok(ToUser(account));
     }
@@ -189,6 +195,7 @@ public sealed partial class AccountService(
             return AccountResult.Fail(weak);
         SetPassword(account, password);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        jobEvents.RaiseAll();
         LogPasswordChanged(account.Id, actorId);
         return AccountResult.Ok(ToUser(account));
     }
@@ -251,6 +258,7 @@ public sealed partial class AccountService(
         account.SecurityStamp = NewStamp();
         account.Changed = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        jobEvents.RaiseAll();
         LogFlagChanged(account.Id, what, actorId);
         return AccountResult.Ok(ToUser(account));
     }

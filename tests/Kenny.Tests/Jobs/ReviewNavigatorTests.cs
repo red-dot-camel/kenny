@@ -1,4 +1,10 @@
+using System.Data.Common;
+using Kenny.Core.Access;
+using Kenny.Core.Data;
+using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Kenny.Tests.Jobs;
 
@@ -82,6 +88,226 @@ public sealed class ReviewNavigatorTests
             Assert.Null(job?.Reviewed);
         }
         Assert.Equal(first, await kenny.Navigator.NextAfterAsync(third, Ct));
+    }
+
+    [Fact]
+    public async Task Authorized_acceptance_files_and_advances_without_deadlocking_the_job_link()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var first = await kenny.SeedReviewAsync(Valid("Synthetic first"));
+        var second = await kenny.SeedReviewAsync(Valid("Synthetic second"));
+        var draft = Assert.IsType<ReviewDraft>(await kenny.Drafts.GetAsync(first, Ct));
+
+        var result = await kenny.Navigator.AcceptAndNextForAsync(
+            first, draft, await kenny.TestUserAsync(), kenny.GetRequired<JobAccess>(), Ct)
+            .WaitAsync(TimeSpan.FromSeconds(15), Ct);
+
+        Assert.Equal(new ReviewQueueStep(ReviewQueueOutcome.Advanced, second), result);
+        Assert.Equal(JobState.Done, (await kenny.Store.GetAsync(first, Ct))?.State);
+        await using var db = kenny.Database();
+        Assert.Single(await db.Set<DocumentJob>().Where(link => link.JobId == first).ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Acceptance_rechecks_visibility_before_creating_vocabulary_or_filing()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var jobId = await kenny.SeedReviewAsync(Valid("Synthetic title"));
+        var caller = await kenny.TestUserAsync();
+        var documentId = Guid.NewGuid();
+        await using (var setup = kenny.Database())
+        {
+            var other = new Account
+            {
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            };
+            setup.Accounts.Add(other);
+            await setup.SaveChangesAsync(Ct);
+            setup.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = other.Id,
+                Source = "scan",
+                SourceItemId = jobId,
+                HouseholdVisible = true,
+                Title = "Synthetic document",
+                ReviewedBy = "other",
+                ReviewedAt = DateTimeOffset.UtcNow,
+            });
+            await setup.SaveChangesAsync(Ct);
+        }
+        var draft = Assert.IsType<ReviewDraft>(await kenny.Drafts.GetAsync(jobId, Ct));
+        draft.Tags.Add("Synthetic new tag");
+        var pause = new PauseSecondLock("FOR NO KEY UPDATE");
+        var access = new JobAccess(new InterceptedFactory(kenny.GetRequired<DatabaseConnection>(), pause));
+        var acceptance = kenny.Navigator.AcceptAndNextForAsync(jobId, draft, caller, access, Ct);
+        try
+        {
+            await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            await using var db = kenny.Database();
+            await db.Documents.Where(document => document.Id == documentId)
+                .ExecuteUpdateAsync(set => set.SetProperty(document => document.HouseholdVisible, false), Ct);
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+        }
+
+        var result = await acceptance.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.Equal(ReviewQueueOutcome.Refused, result.Outcome);
+        Assert.Equal(JobCommandResult.NotFound, result.Command);
+        Assert.Equal(JobState.Review, (await kenny.Store.GetAsync(jobId, Ct))?.State);
+        await using var verify = kenny.Database();
+        Assert.False(await verify.Set<DocumentTag>().AnyAsync(tag => tag.Name == "Synthetic new tag", Ct));
+        Assert.Equal(1, await verify.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Acceptance_rechecks_the_account_before_filing()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var jobId = await kenny.SeedReviewAsync(Valid("Synthetic title"));
+        var draft = Assert.IsType<ReviewDraft>(await kenny.Drafts.GetAsync(jobId, Ct));
+        draft.Tags.Add("Synthetic new tag");
+        var caller = await kenny.TestUserAsync();
+        var pause = new PauseSecondLock("FROM accounts WHERE id");
+        var access = new JobAccess(new InterceptedFactory(kenny.GetRequired<DatabaseConnection>(), pause));
+        var acceptance = kenny.Navigator.AcceptAndNextForAsync(jobId, draft, caller, access, Ct);
+        try
+        {
+            await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            await using var db = kenny.Database();
+            await db.Accounts.Where(account => account.Id == caller.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(account => account.SecurityStamp, "revoked"), Ct);
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+        }
+
+        var result = await acceptance.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.Equal(ReviewQueueOutcome.Refused, result.Outcome);
+        Assert.Equal(JobCommandResult.NotFound, result.Command);
+        Assert.Equal(JobState.Review, (await kenny.Store.GetAsync(jobId, Ct))?.State);
+        await using var verify = kenny.Database();
+        Assert.False(await verify.Set<DocumentTag>().AnyAsync(tag => tag.Name == "Synthetic new tag", Ct));
+        Assert.Empty(await verify.Documents.ToListAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Authorized_acceptance_replays_a_committed_filing_without_creating_another_document()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var jobId = await kenny.SeedReviewAsync(Valid("Synthetic title"));
+        var draft = Assert.IsType<ReviewDraft>(await kenny.Drafts.GetAsync(jobId, Ct));
+        var job = Assert.IsType<Job>(await kenny.Store.GetAsync(jobId, Ct));
+        var filed = await kenny.GetRequired<ReviewDocumentFiler>().FileAsync(job, draft, "tester", DateTimeOffset.UtcNow, Ct);
+
+        var result = await kenny.Navigator.AcceptAndNextForAsync(
+            jobId, draft, await kenny.TestUserAsync(), kenny.GetRequired<JobAccess>(), Ct)
+            .WaitAsync(TimeSpan.FromSeconds(15), Ct);
+
+        Assert.Equal(ReviewQueueOutcome.Finished, result.Outcome);
+        Assert.Equal(filed.DocumentId, (await kenny.Store.GetAsync(jobId, Ct))?.DocumentId);
+        await using var db = kenny.Database();
+        Assert.Equal(1, await db.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Authorized_acceptance_failure_keeps_review_retryable()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var jobId = await kenny.SeedReviewAsync(Valid("Synthetic title"));
+        var draft = Assert.IsType<ReviewDraft>(await kenny.Drafts.GetAsync(jobId, Ct));
+        var caller = await kenny.TestUserAsync();
+        var access = kenny.GetRequired<JobAccess>();
+        kenny.Folders.Remove(jobId, JobFolders.EnhancedPage(1));
+
+        var failed = await kenny.Navigator.AcceptAndNextForAsync(jobId, draft, caller, access, Ct)
+            .WaitAsync(TimeSpan.FromSeconds(15), Ct);
+
+        Assert.Equal(ReviewQueueOutcome.Refused, failed.Outcome);
+        Assert.Equal(JobCommandResult.FilingFailed, failed.Command);
+        Assert.Equal(JobState.Review, (await kenny.Store.GetAsync(jobId, Ct))?.State);
+        await kenny.Folders.WriteAsync(jobId, JobFolders.EnhancedPage(1), [4, 5, 6], Ct);
+        var retried = await kenny.Navigator.AcceptAndNextForAsync(jobId, draft, caller, access, Ct)
+            .WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.Equal(ReviewQueueOutcome.Finished, retried.Outcome);
+        await using var db = kenny.Database();
+        Assert.Equal(1, await db.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Cancelling_acceptance_while_waiting_for_access_releases_locks_for_retry()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var jobId = await kenny.SeedReviewAsync(Valid("Synthetic title"));
+        var draft = Assert.IsType<ReviewDraft>(await kenny.Drafts.GetAsync(jobId, Ct));
+        var caller = await kenny.TestUserAsync();
+        var pause = new PauseSecondLock("FOR NO KEY UPDATE");
+        var access = new JobAccess(new InterceptedFactory(kenny.GetRequired<DatabaseConnection>(), pause));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var acceptance = kenny.Navigator.AcceptAndNextForAsync(jobId, draft, caller, access, cancellation.Token);
+        try
+        {
+            await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => acceptance);
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+        }
+
+        Assert.Equal(JobState.Review, (await kenny.Store.GetAsync(jobId, Ct))?.State);
+        var retried = await kenny.Navigator.AcceptAndNextForAsync(jobId, draft, caller, kenny.GetRequired<JobAccess>(), Ct)
+            .WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.Equal(ReviewQueueOutcome.Finished, retried.Outcome);
+        await using var db = kenny.Database();
+        Assert.Equal(1, await db.Documents.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Cancelling_after_document_commit_keeps_review_retryable_without_duplicate_filing()
+    {
+        await using var kenny = new JobHarness();
+        await kenny.PrepareAsync();
+        var jobId = await kenny.SeedReviewAsync(Valid("Synthetic title"));
+        var draft = Assert.IsType<ReviewDraft>(await kenny.Drafts.GetAsync(jobId, Ct));
+        var caller = await kenny.TestUserAsync();
+        var pause = new PauseJobSave();
+        var access = new JobAccess(new InterceptedFactory(kenny.GetRequired<DatabaseConnection>(), pause));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var acceptance = kenny.Navigator.AcceptAndNextForAsync(jobId, draft, caller, access, cancellation.Token);
+        Guid documentId;
+        try
+        {
+            await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            await using var db = kenny.Database();
+            documentId = await db.Documents.Select(document => document.Id).SingleAsync(Ct);
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => acceptance);
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+        }
+        Assert.Equal(JobState.Review, (await kenny.Store.GetAsync(jobId, Ct))?.State);
+        var retried = await kenny.Navigator.AcceptAndNextForAsync(jobId, draft, caller, kenny.GetRequired<JobAccess>(), Ct)
+            .WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.Equal(ReviewQueueOutcome.Finished, retried.Outcome);
+        Assert.Equal(documentId, (await kenny.Store.GetAsync(jobId, Ct))?.DocumentId);
+        await using var verify = kenny.Database();
+        Assert.Equal(1, await verify.Documents.CountAsync(Ct));
     }
 
     [Fact]
@@ -208,6 +434,54 @@ public sealed class ReviewNavigatorTests
         var only = await kenny.SeedReviewAsync(Valid("Einzige"));
 
         Assert.Null(await kenny.Navigator.PreloadNextAsync(only, Ct));
+    }
+
+    sealed class PauseSecondLock(string sqlFragment) : DbCommandInterceptor
+    {
+        int _locks;
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains(sqlFragment, StringComparison.Ordinal)
+                && Interlocked.Increment(ref _locks) == 2)
+            {
+                Entered.TrySetResult();
+                await Resume.Task.WaitAsync(cancellationToken);
+            }
+            return result;
+        }
+    }
+
+    sealed class PauseJobSave : SaveChangesInterceptor
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context?.ChangeTracker.Entries<Job>().Any(entry => entry.State == EntityState.Modified) == true)
+            {
+                Entered.TrySetResult();
+                await Resume.Task.WaitAsync(cancellationToken);
+            }
+            return result;
+        }
+    }
+
+    sealed class InterceptedFactory(DatabaseConnection connection, IInterceptor interceptor) : IDbContextFactory<KennyDb>
+    {
+        public KennyDb CreateDbContext()
+        {
+            var builder = new DbContextOptionsBuilder<KennyDb>();
+            KennyDb.Configure(builder, connection.ConnectionString);
+            builder.AddInterceptors(interceptor);
+            return new KennyDb(builder.Options);
+        }
     }
 
     static Task<Job> AddFailedAsync(JobHarness kenny) =>

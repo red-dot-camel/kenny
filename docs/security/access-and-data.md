@@ -24,7 +24,8 @@ Authentication protects the shared inbox. Filed documents have a separate, narro
 - **Revalidation.** [Cookie validation](../../src/Kenny.Web/Access/KennyClaims.cs) checks the current
   enabled account and stamp on requests. Password changes, resets, role changes and disabling invalidate
   earlier cookies. This does not immediately disconnect an open Blazor circuit. Changing one's own password
-  requires the current password and renews this device's cookie. Display name and language changes do not
+  requires the current password and renews this device's cookie. Open job and inbox views recheck access when
+  account security changes. Display name and language changes do not
   end sessions.
 - **Routes.** [The host](../../src/Kenny.Web/Program.cs) requires authentication by default. Sign-in,
   error pages, static assets, the PWA manifest/worker/offline shell and `/healthz` and `/readyz` are public.
@@ -71,7 +72,23 @@ The name *Development* does not restrict that reset to a development environment
 
 ## Archive access
 
-The inbox and job files require sign-in but are shared. For filed content,
+The inbox and job files require a current enabled account. Jobs without a known filed association are shared.
+For associated documents, job listings and file routes check the known document links, the job's document ID and
+the scan source key against the same visibility rule. A permanently deleted scan source or a job marked during
+collection as linked to a deleted document is inaccessible. Links to other source kinds that were already deleted
+before this marker existed cannot be reconstructed; this and in-flight access changes are
+tracked in [#419](https://github.com/red-dot-camel/kenny/issues/419) and are not proven safe.
+Interactive review reads and draft saves, including Skip, take the draft gate and lock the current account, job and
+associated documents before rechecking access. Acceptance holds those locks through filing and the final job update;
+if filing commits but the update fails, retry recovers that filing. Scan, restart and discard commands recheck access
+when they change the job; discard also rechecks after stopping ongoing work and stops work started in the meantime.
+Processing checks the locked job state before starting, so a concurrently discarded job is not processed.
+Tagging is authorized before it starts.
+Work already started can finish after access changes. New filings lock their associated jobs before committing.
+Job file requests hold shared account, job and associated-document locks until the file is opened or thumbnail created,
+then release them before sending the response. A response already opened while authorized can finish after access is
+revoked; a new request is checked again. Slow clients do not hold these database locks during delivery.
+For filed content,
 [DocumentReader](../../src/Kenny.Core/Documents/DocumentReader.cs) checks the current enabled
 account, security stamp and owner or household visibility. Newly filed scans, uploads and Paperless imports default
 to household visibility; the reviewer can explicitly file an individual new document as private. Portable restore

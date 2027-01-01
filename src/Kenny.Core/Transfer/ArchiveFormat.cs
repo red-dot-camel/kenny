@@ -24,6 +24,7 @@ internal static partial class ArchiveFormat
     public const int MaxRecordBytes = 64 * 1024 * 1024;
     public const int MaxManifestBytes = 4 * 1024 * 1024;
     public const string OcrEngineKeysCapability = "ocr-engine-keys";
+    public const string DeletedJobLinksCapability = "deleted-job-links";
 
     /// <summary>
     /// Refuses missing, null, repeated and unknown members. A reader that meets an unknown member falls back to

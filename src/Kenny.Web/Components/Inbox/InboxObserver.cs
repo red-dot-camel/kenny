@@ -1,5 +1,7 @@
 using Kenny.Core.Jobs;
+using Kenny.Web.Access;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace Kenny.Web.Components.Inbox;
 
@@ -8,18 +10,35 @@ public abstract class InboxObserver : OperationComponentBase, IDisposable
 {
     // Blazor supplies injected properties before component initialization.
     [Inject] JobInbox Inbox { get; set; } = null!;
+    [Inject] JobAccess Access { get; set; } = null!;
     [Inject] JobEvents Events { get; set; } = null!;
+    [CascadingParameter] Task<AuthenticationState>? Authentication { get; set; }
 
     protected JobInboxSnapshot? Snapshot { get; private set; }
     bool _disposed;
+    bool _initialLoaded;
+    bool _refreshAfterInitial;
     int _version;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task LoadInitialAsync()
     {
         Events.Changed += OnChanged;
-        Snapshot = TakePrerendered();
-        await RefreshAsync();
+        if (TakePrerendered() is { } prerendered)
+        {
+            var version = ++_version;
+            var caller = Authentication is null ? null : KennyClaims.SignedIn((await Authentication).User);
+            var snapshot = await Access.FilterAsync(prerendered, caller, CancellationToken.None);
+            if (!_disposed && version == _version && !ResetCircuit.IsStale)
+                Snapshot = snapshot;
+            _refreshAfterInitial = true;
+        }
+        else
+            await RefreshCoreAsync();
+        _initialLoaded = true;
     }
+
+    protected override Task OnInitializedAsync() =>
+        _refreshAfterInitial ? RefreshAsync() : Task.CompletedTask;
 
     /// <summary>
     /// Returns what prerendering handed over, so the interactive view starts with the prerendered content instead of
@@ -32,21 +51,36 @@ public abstract class InboxObserver : OperationComponentBase, IDisposable
     {
     }
 
-    void OnChanged(object? sender, string jobId) => _ = InvokeAsync(RefreshAsync);
+    void OnChanged(object? sender, string jobId) => _ = InvokeAsync(async () =>
+    {
+        if (!_initialLoaded)
+        {
+            _refreshAfterInitial = true;
+            return;
+        }
+        await RefreshAsync();
+    });
 
     async Task RefreshAsync()
     {
         using var operation = await Gate.EnterAsync(CancellationToken.None);
+        await RefreshCoreAsync();
+        if (!_disposed && !ResetCircuit.IsStale)
+            StateHasChanged();
+    }
+
+    async Task RefreshCoreAsync()
+    {
         if (_disposed || ResetCircuit.IsStale)
             return;
         var version = ++_version;
-        var snapshot = await Inbox.GetAsync(CancellationToken.None);
+        var caller = Authentication is null ? null : KennyClaims.SignedIn((await Authentication).User);
+        var snapshot = await Access.FilterAsync(await Inbox.GetAsync(CancellationToken.None), caller, CancellationToken.None);
         if (_disposed || version != _version)
             return;
         Snapshot = snapshot;
         if (!RendererInfo.IsInteractive)
             HandOver(snapshot);
-        StateHasChanged();
     }
 
     public void Dispose()

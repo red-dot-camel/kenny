@@ -9,7 +9,7 @@ related: review-documents, processing-and-ocr, troubleshooting
 pages: /inbox, /inbox/*
 ---
 
-The *Inbox* lists everything that is not filed yet. It is shared by everyone who uses this Kenny. The number next to *Inbox* in the menu counts documents that are ready for review plus jobs that need attention; documents still being processed are not counted.
+The *Inbox* lists unfinished work. Jobs without a filed document are shared by everyone who uses this Kenny. The number next to *Inbox* in the menu counts documents that are ready for review plus jobs that need attention; documents still being processed are not counted.
 
 ## Views
 
@@ -29,7 +29,7 @@ If a scan stopped early, the pages scanned so far are kept. You can add the miss
 
 ## History
 
-Open *Filing history* from the Inbox or use the clock icon after *Research*. It lists documents you and others already accepted, newest first, with a link to each archived document.
+Open *Filing history* from the Inbox or use the clock icon after *Research*. Kenny filters accepted jobs by document visibility and lists them newest first.
 
 ## Unfinished jobs expire
 

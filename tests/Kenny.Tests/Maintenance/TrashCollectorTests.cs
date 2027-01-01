@@ -140,6 +140,9 @@ public sealed class TrashCollectorTests
         Assert.Equal(2, result.Documents);
         Assert.Equal(1, result.Jobs);
         Assert.Equal(0, result.Leftovers);
+        var access = new JobAccess(fixture.Database);
+        Assert.Null(await access.GetAsync(sharedJob, admin, Ct));
+        Assert.NotNull(await access.GetAsync(processingJob, admin, Ct));
         await using (var db = fixture.Database.CreateDbContext())
         {
             Assert.Equal([kept], await db.Documents.Select(d => d.Id).ToListAsync(Ct));

@@ -1,9 +1,14 @@
+using System.Data.Common;
 using Kenny.Core.Configuration;
+using Kenny.Core.Data;
 using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
+using Kenny.Core.Maintenance;
 using Kenny.FakeScanner;
+using Kenny.Tests.Ocr;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Hosting;
 
 namespace Kenny.Tests.Jobs;
@@ -266,6 +271,186 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
+    public async Task Authorized_cancel_stops_a_running_scan_and_deletes_the_job_folder()
+    {
+        await using var kenny = await new JobHarness(null, null, ("PageDelayMs", "60000")).StartAsync();
+        var id = await kenny.StartJobAsync();
+
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.CancelForAsync(
+            id, await kenny.TestUserAsync(), kenny.GetRequired<JobAccess>(), Ct).WaitAsync(TimeSpan.FromSeconds(15), Ct));
+
+        Assert.Equal(JobState.Cancelled, (await kenny.Store.GetAsync(id, Ct))?.State);
+        Assert.False(Directory.Exists(Path.Combine(kenny.Folders.Root, id)));
+        Assert.Equal(ScannerState.Idle, (await kenny.Client.GetStatusAsync(Ct)).State);
+    }
+
+    [Fact]
+    public async Task Cancel_rechecks_access_after_stopping_a_running_scan()
+    {
+        await using var kenny = await new JobHarness(null, null, ("PageDelayMs", "60000")).StartAsync();
+        var id = await kenny.StartJobAsync();
+        var caller = await kenny.TestUserAsync();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = kenny.Drafts.WithDraftGateAsync(id, async () =>
+        {
+            held.TrySetResult();
+            await release.Task.WaitAsync(Ct);
+            return true;
+        }, Ct);
+        await held.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        var cancel = kenny.Runner.CancelForAsync(id, caller, kenny.GetRequired<JobAccess>(), Ct);
+        try
+        {
+            await kenny.WaitForScanAsync(id);
+            await using var db = kenny.Database();
+            await db.Accounts.Where(account => account.Id == caller.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(account => account.SecurityStamp, "revoked"), Ct);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        await gate;
+        Assert.Equal(JobCommandResult.NotFound, await cancel.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+        Assert.Equal(JobState.Scanning, (await kenny.Store.GetAsync(id, Ct))?.State);
+        Assert.True(Directory.Exists(Path.Combine(kenny.Folders.Root, id)));
+    }
+
+    [Fact]
+    public async Task Cancel_waits_for_a_scan_that_is_still_being_started()
+    {
+        await using var kenny = await new JobHarness().StartAsync();
+        var id = JobFolders.NewId();
+        kenny.Folders.Create(id);
+        await kenny.Store.AddAsync(new Job
+        {
+            Id = id,
+            User = "tester",
+            Scanner = JobHarness.ScannerName,
+            Preset = JobHarness.PageByPage,
+            State = JobState.Scanning,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+        var caller = await kenny.TestUserAsync();
+        var connection = kenny.GetRequired<DatabaseConnection>();
+        var pause = new PauseJobLock();
+        var scanAccess = new JobAccess(new InterceptedFactory(connection, pause));
+        var committed = new SignalCommit();
+        var cancelAccess = new JobAccess(new InterceptedFactory(connection, committed));
+        var scan = kenny.Runner.ScanForAsync(id, ScanAction.Next, caller, scanAccess, Ct);
+        try
+        {
+            await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            var cancel = kenny.Runner.CancelForAsync(id, caller, cancelAccess, Ct);
+            await committed.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            Assert.False(cancel.IsCompleted);
+            pause.Resume.TrySetResult();
+            Assert.Equal(JobCommandResult.WrongState, await scan.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+            Assert.Equal(JobCommandResult.Accepted, await cancel.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+            Assert.Equal(JobState.Cancelled, (await kenny.Store.GetAsync(id, Ct))?.State);
+            Assert.False(Directory.Exists(Path.Combine(kenny.Folders.Root, id)));
+        }
+        finally
+        {
+            pause.Resume.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task Cancel_stops_a_scan_started_after_its_initial_access_check()
+    {
+        await using var kenny = await new JobHarness(null, null, ("PageDelayMs", "60000")).StartAsync();
+        var id = JobFolders.NewId();
+        kenny.Folders.Create(id);
+        await kenny.Store.AddAsync(new Job
+        {
+            Id = id,
+            User = "tester",
+            Scanner = JobHarness.ScannerName,
+            Preset = JobHarness.Duplex,
+            Mode = ScanMode.Duplex,
+            State = JobState.Scanning,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+        var caller = await kenny.TestUserAsync();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = kenny.Drafts.WithDraftGateAsync(id, async () =>
+        {
+            held.TrySetResult();
+            await release.Task.WaitAsync(Ct);
+            return true;
+        }, Ct);
+        await held.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        var committed = new SignalCommit();
+        var access = new JobAccess(new InterceptedFactory(kenny.GetRequired<DatabaseConnection>(), committed));
+        var cancel = kenny.Runner.CancelForAsync(id, caller, access, Ct);
+        try
+        {
+            await committed.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.ScanForAsync(
+                id, ScanAction.Next, caller, kenny.GetRequired<JobAccess>(), Ct));
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while ((await kenny.Client.GetStatusAsync(Ct)).State != ScannerState.Processing && DateTime.UtcNow < deadline)
+                await Task.Delay(20, Ct);
+            var live = await kenny.Store.GetAsync(id, Ct);
+            Assert.True((await kenny.Client.GetStatusAsync(Ct)).State == ScannerState.Processing,
+                $"Scan state: {live?.State}, scanning: {live?.Scanning}, problem: {live?.ScanProblem}");
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        await gate;
+        Assert.Equal(JobCommandResult.Accepted, await cancel.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+        Assert.Equal(JobState.Cancelled, (await kenny.Store.GetAsync(id, Ct))?.State);
+        Assert.False(Directory.Exists(Path.Combine(kenny.Folders.Root, id)));
+        Assert.Equal(ScannerState.Idle, (await kenny.Client.GetStatusAsync(Ct)).State);
+    }
+
+    [Fact]
+    public async Task Starting_processing_waits_for_a_concurrent_discard_to_commit()
+    {
+        await using var kenny = await new JobHarness().StartAsync();
+        var id = JobFolders.NewId();
+        await kenny.Store.AddAsync(new Job
+        {
+            Id = id,
+            User = "tester",
+            Scanner = JobHarness.ScannerName,
+            Preset = JobHarness.PageByPage,
+            State = JobState.Processing,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+        await using var db = kenny.Database();
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        var job = await db.Jobs.FromSql($"SELECT * FROM jobs WHERE id = {id} FOR UPDATE").SingleAsync(Ct);
+        job.State = JobState.Cancelled;
+        await db.SaveChangesAsync(Ct);
+        var pending = kenny.Store.IsProcessingUnderLockAsync(id, Ct);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        await using var observer = kenny.Database();
+        while (!await observer.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    AND query LIKE '%FROM jobs%' AND query LIKE '%FOR UPDATE%'
+            ) AS "Value"
+            """).SingleAsync(Ct))
+        {
+            Assert.False(pending.IsCompleted);
+            Assert.True(DateTime.UtcNow < deadline);
+            await Task.Delay(20, Ct);
+        }
+        await transaction.CommitAsync(Ct);
+        Assert.False(await pending.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+    }
+
+    [Fact]
     public async Task Finishing_ends_scanning_once()
     {
         await using var kenny = await new JobHarness().StartAsync();
@@ -276,6 +461,51 @@ public sealed class JobRunnerTests
         Assert.NotEqual(JobState.Scanning, (await kenny.Store.GetAsync(id, Ct))?.State);
         Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.FinishScanningAsync(id, Ct));
         Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.ScanAsync(id, ScanAction.Next, Ct));
+    }
+
+    [Fact]
+    public async Task Authorized_scan_and_finish_use_the_guarded_job_update()
+    {
+        await using var kenny = await new JobHarness(null, options => options.Ai.Provider = AiProvider.None).StartAsync();
+        var id = await kenny.StartJobAsync();
+        await kenny.WaitForScanAsync(id);
+        var caller = await kenny.TestUserAsync();
+        var access = kenny.GetRequired<JobAccess>();
+
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.ScanForAsync(id, ScanAction.Next, caller, access, Ct));
+        Assert.Equal(2, (await kenny.WaitForScanAsync(id)).Pages);
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.FinishScanningForAsync(id, caller, access, Ct));
+        Assert.NotEqual(JobState.Scanning, (await kenny.Store.GetAsync(id, Ct))?.State);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Authorized_restart_changes_the_job_and_can_be_cancelled(bool analysis)
+    {
+        using var mistral = new MistralMock();
+        await using var kenny = await new JobHarness(null, options =>
+        {
+            options.Ai.Url = mistral.Url;
+            options.Ocr.Url = mistral.Url;
+        }).StartAsync();
+        var id = await kenny.SeedReviewAsync(new ReviewDraft { Title = "Synthetic title" });
+        if (!analysis)
+            await kenny.Store.UpdateAsync(id, job => job.State = JobState.Failed, Ct);
+        using var maintenance = kenny.GetRequired<OperationGate>().TryBeginMaintenance();
+        Assert.NotNull(maintenance);
+        var caller = await kenny.TestUserAsync();
+        var access = kenny.GetRequired<JobAccess>();
+
+        var result = analysis
+            ? await kenny.Runner.AnalyseAgainForAsync(id, caller, access, Ct)
+            : await kenny.Runner.ProcessAgainForAsync(id, caller, access, Ct);
+
+        Assert.Equal(JobCommandResult.Accepted, result);
+        Assert.Equal(JobState.Processing, (await kenny.Store.GetAsync(id, Ct))?.State);
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.CancelForAsync(id, caller, access, Ct)
+            .WaitAsync(TimeSpan.FromSeconds(15), Ct));
+        Assert.Equal(JobState.Cancelled, (await kenny.Store.GetAsync(id, Ct))?.State);
     }
 
     [Theory]
@@ -598,6 +828,47 @@ public sealed class JobRunnerTests
         Assert.Equal(JobState.Done, (await kenny.Store.GetAsync(job.Id, Ct))?.State);
         Assert.True(Directory.Exists(Path.Combine(kenny.Folders.Root, job.Id)));
         Assert.Equal(JobCommandResult.WrongState, await kenny.Runner.CancelAsync(job.Id, Ct));
+    }
+
+    sealed class PauseJobLock : DbCommandInterceptor
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FOR NO KEY UPDATE", StringComparison.Ordinal))
+            {
+                Entered.TrySetResult();
+                await Resume.Task.WaitAsync(cancellationToken);
+            }
+            return result;
+        }
+    }
+
+    sealed class SignalCommit : DbTransactionInterceptor
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override Task TransactionCommittedAsync(
+            DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+        {
+            Entered.TrySetResult();
+            return Task.CompletedTask;
+        }
+    }
+
+    sealed class InterceptedFactory(DatabaseConnection connection, IInterceptor interceptor) : IDbContextFactory<KennyDb>
+    {
+        public KennyDb CreateDbContext()
+        {
+            var builder = new DbContextOptionsBuilder<KennyDb>();
+            KennyDb.Configure(builder, connection.ConnectionString);
+            builder.AddInterceptors(interceptor);
+            return new KennyDb(builder.Options);
+        }
     }
 
     static async Task<Job> Seed(JobHarness kenny, bool scanning, DateTimeOffset updated, int pages = 0, JobState state = JobState.Scanning,

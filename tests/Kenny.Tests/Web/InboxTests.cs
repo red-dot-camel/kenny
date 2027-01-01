@@ -2,13 +2,16 @@ using System.Net;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Bunit;
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Data;
 using Kenny.Core.Jobs;
 using Kenny.Tests.Data;
 using Kenny.Web;
+using Kenny.Web.Access;
 using Kenny.Web.Components;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -97,6 +100,18 @@ public sealed class InboxTests
         var processing = await AddAsync(app, JobState.Processing);
         var scanning = await AddAsync(app, JobState.Scanning);
         var done = await AddAsync(app, JobState.Done);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Documents.Add(new Kenny.Core.Documents.Document
+            {
+                OwnerId = 42,
+                Source = "scan",
+                SourceItemId = done.Id,
+                Title = "Synthetic document",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
         using var client = app.CreateClient();
 
         var all = await client.GetStringAsync(new Uri("/inbox", UriKind.Relative), Ct);
@@ -170,10 +185,11 @@ public sealed class InboxTests
         using var context = new BunitContext();
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(app.Services.GetRequiredService<JobInbox>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobAccess>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
         context.SetRendererInfo(new RendererInfo("Server", true));
-        var activity = context.Render<HomeActivity>();
-        var badge = context.Render<InboxBadge>();
+        var activity = context.Render<HomeActivity>(p => p.AddCascadingValue(TestAuthentication()));
+        var badge = context.Render<InboxBadge>(p => p.AddCascadingValue(TestAuthentication()));
         activity.WaitForAssertion(() => Assert.DoesNotContain("Inbox activity", activity.Markup, StringComparison.Ordinal));
         badge.WaitForAssertion(() => Assert.DoesNotContain("<span", badge.Markup, StringComparison.Ordinal));
 
@@ -215,8 +231,8 @@ public sealed class InboxTests
 
         using (var prerendering = InboxContext(app, interactive: false))
         {
-            var badge = prerendering.Render<InboxBadge>();
-            var activity = prerendering.Render<HomeActivity>();
+            var badge = prerendering.Render<InboxBadge>(p => p.AddCascadingValue(TestAuthentication()));
+            var activity = prerendering.Render<HomeActivity>(p => p.AddCascadingValue(TestAuthentication()));
             badge.WaitForAssertion(() => Assert.Contains(">2</span>", badge.Markup, StringComparison.Ordinal));
             activity.WaitForAssertion(() => Assert.Contains("1 ready for review", activity.Markup, StringComparison.Ordinal));
             await prerendering.Services.GetRequiredService<ComponentStatePersistenceManager>()
@@ -225,8 +241,8 @@ public sealed class InboxTests
 
         // The inbox changes before the circuit starts; the interactive views catch up after showing the handed-over state.
         var jobs = app.Services.GetRequiredService<JobStore>();
-        await jobs.UpdateAsync(review.Id, j => j.State = JobState.Done, Ct);
-        await jobs.UpdateAsync(failed.Id, j => j.State = JobState.Done, Ct);
+        await jobs.UpdateAsync(review.Id, j => j.State = JobState.Cancelled, Ct);
+        await jobs.UpdateAsync(failed.Id, j => j.State = JobState.Cancelled, Ct);
         var allowRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
         var events = app.Services.GetRequiredService<JobEvents>();
@@ -235,13 +251,16 @@ public sealed class InboxTests
         await interactive.Services.GetRequiredService<ComponentStatePersistenceManager>()
             .RestoreStateAsync(store, RestoreContext.InitialValue);
 
-        var restoredBadge = interactive.Render<InboxBadge>();
-        var restoredActivity = interactive.Render<HomeActivity>();
+        var restoredBadge = interactive.Render<InboxBadge>(p => p.AddCascadingValue(TestAuthentication()));
+        var restoredActivity = interactive.Render<HomeActivity>(p => p.AddCascadingValue(TestAuthentication()));
         try
         {
-            Assert.Contains(">2</span>", restoredBadge.Markup, StringComparison.Ordinal);
-            Assert.Contains("1 ready for review", restoredActivity.Markup, StringComparison.Ordinal);
-            Assert.Contains("1 needs attention", restoredActivity.Markup, StringComparison.Ordinal);
+            restoredBadge.WaitForAssertion(() => Assert.Contains(">2</span>", restoredBadge.Markup, StringComparison.Ordinal));
+            restoredActivity.WaitForAssertion(() =>
+            {
+                Assert.Contains("1 ready for review", restoredActivity.Markup, StringComparison.Ordinal);
+                Assert.Contains("1 needs attention", restoredActivity.Markup, StringComparison.Ordinal);
+            });
         }
         finally
         {
@@ -252,11 +271,103 @@ public sealed class InboxTests
         restoredActivity.WaitForAssertion(() => Assert.DoesNotContain("Inbox activity", restoredActivity.Markup, StringComparison.Ordinal));
     }
 
-    static BunitContext InboxContext(KennyWebFactory app, bool interactive, JobInbox? inbox = null)
+    [Fact]
+    public async Task Interactive_inbox_rechecks_prerendered_visibility_before_showing_it()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var restricted = await AddAsync(app, JobState.Review);
+        await AddAsync(app, JobState.Review);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var documentId = Guid.NewGuid();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            db.Documents.Add(new Kenny.Core.Documents.Document
+            {
+                Id = documentId,
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = restricted.Id,
+                HouseholdVisible = true,
+                Title = "Synthetic document",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        var store = new MemoryStateStore();
+        using (var prerendering = InboxContext(app, interactive: false))
+        {
+            var badge = prerendering.Render<InboxBadge>(p => p.AddCascadingValue(TestAuthentication()));
+            badge.WaitForAssertion(() => Assert.Contains(">2</span>", badge.Markup, StringComparison.Ordinal));
+            await prerendering.Services.GetRequiredService<ComponentStatePersistenceManager>()
+                .PersistStateAsync(store, prerendering.Renderer);
+        }
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+            await db.Documents.Where(d => d.Id == documentId)
+                .ExecuteUpdateAsync(set => set.SetProperty(d => d.HouseholdVisible, false), Ct);
+
+        var allowRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var events = app.Services.GetRequiredService<JobEvents>();
+        var gatedInbox = new JobInbox(new JobStore(new GatedDatabaseFactory(databases, allowRefresh.Task), events, TimeProvider.System));
+        using var interactive = InboxContext(app, interactive: true, gatedInbox);
+        await interactive.Services.GetRequiredService<ComponentStatePersistenceManager>()
+            .RestoreStateAsync(store, RestoreContext.InitialValue);
+        var badgeAfterChange = interactive.Render<InboxBadge>(p => p.AddCascadingValue(TestAuthentication()));
+        try
+        {
+            badgeAfterChange.WaitForAssertion(() => Assert.Contains(">1</span>", badgeAfterChange.Markup, StringComparison.Ordinal));
+            Assert.DoesNotContain(">2</span>", badgeAfterChange.Markup, StringComparison.Ordinal);
+        }
+        finally
+        {
+            allowRefresh.SetResult();
+        }
+    }
+
+    [Fact]
+    public async Task Interactive_badge_does_not_render_empty_while_rechecking_the_handoff()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        await AddAsync(app, JobState.Review);
+        var store = new MemoryStateStore();
+        using (var prerendering = InboxContext(app, interactive: false))
+        {
+            var badge = prerendering.Render<InboxBadge>(p => p.AddCascadingValue(TestAuthentication()));
+            badge.WaitForAssertion(() => Assert.Contains(">1</span>", badge.Markup, StringComparison.Ordinal));
+            await prerendering.Services.GetRequiredService<ComponentStatePersistenceManager>()
+                .PersistStateAsync(store, prerendering.Renderer);
+        }
+
+        var allowAccess = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var gatedAccess = new JobAccess(new GatedDatabaseFactory(databases, allowAccess.Task));
+        using var interactive = InboxContext(app, interactive: true, access: gatedAccess);
+        await interactive.Services.GetRequiredService<ComponentStatePersistenceManager>()
+            .RestoreStateAsync(store, RestoreContext.InitialValue);
+        var restored = interactive.Render<InboxBadge>(p => p.AddCascadingValue(TestAuthentication()));
+        try
+        {
+            Assert.Equal(0, restored.RenderCount);
+        }
+        finally
+        {
+            allowAccess.TrySetResult();
+        }
+        restored.WaitForAssertion(() => Assert.Contains(">1</span>", restored.Markup, StringComparison.Ordinal));
+    }
+
+    static BunitContext InboxContext(KennyWebFactory app, bool interactive, JobInbox? inbox = null, JobAccess? access = null)
     {
         var context = new BunitContext();
         context.Services.AddKennyLocalization();
         context.Services.AddSingleton(inbox ?? app.Services.GetRequiredService<JobInbox>());
+        context.Services.AddSingleton(access ?? app.Services.GetRequiredService<JobAccess>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
         context.Services.AddSingleton<PersistentComponentStateSerializer<JobInboxSnapshot>, InboxSnapshotSerializer>();
         context.Services.AddSingleton<ComponentStatePersistenceManager>();
@@ -265,6 +376,9 @@ public sealed class InboxTests
         context.SetRendererInfo(new RendererInfo(interactive ? "Server" : "Static", interactive));
         return context;
     }
+
+    static Task<AuthenticationState> TestAuthentication() => Task.FromResult(new AuthenticationState(
+        KennyClaims.Principal(new SignedInUser(42, TestUser.Username, "Test User", true, "test"))));
 
     sealed class MemoryStateStore : IPersistentComponentStateStore
     {
@@ -279,10 +393,11 @@ public sealed class InboxTests
         }
     }
 
-    static Task<Job> AddAsync(KennyWebFactory app, JobState state, DateTimeOffset? created = null)
+    static async Task<Job> AddAsync(KennyWebFactory app, JobState state, DateTimeOffset? created = null)
     {
+        await TestUser.EnsureAccountAsync(app, Ct);
         var time = created ?? DateTimeOffset.UtcNow;
-        return app.Services.GetRequiredService<JobStore>().AddAsync(new Job
+        return await app.Services.GetRequiredService<JobStore>().AddAsync(new Job
         {
             Id = JobFolders.NewId(),
             User = "tester",

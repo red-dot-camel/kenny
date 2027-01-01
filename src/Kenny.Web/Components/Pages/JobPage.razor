@@ -1,13 +1,13 @@
 @page "/jobs/{Id}"
 @rendermode InteractiveServer
 @implements IDisposable
-@inject JobStore Store
+@inject JobAccess Access
+@inject JobInbox Inbox
 @inject JobRunner Runner
 @inject JobProcessor Processor
 @inject JobFolders Folders
 @inject JobEvents Events
 @inject JobAiProgressStore AiProgress
-@inject DocumentReader Documents
 @inject ReviewDrafts Drafts
 @inject ReviewNavigator Queue
 @inject IOptionsMonitor<KennyOptions> Options
@@ -335,7 +335,7 @@ else
             <h2 class="text-2xl">@Text["Job.DoneHeading"]</h2>
             <p class="max-w-xl text-ink-700">
                 @AcceptedDescription()
-                @Text[_archiveMissing ? "Job.ArchiveUnavailable" : "Job.ArchiveStored"]
+                @Text["Job.ArchiveStored"]
             </p>
             <div class="mt-2 flex flex-wrap justify-center gap-3">
                 @if (_queue?.NextId is { } nextReview)
@@ -344,7 +344,7 @@ else
                 }
                 <a href="home" class="btn @(_queue?.NextId is null ? "btn-primary" : "") no-underline hover:no-underline">@Text["Job.FetchNext"]</a>
             </div>
-            @if (!_archiveMissing && _job.DocumentId is { } documentId)
+            @if (_job.DocumentId is { } documentId)
             {
                 <p class="text-sm text-ink-700">@Text["Job.ArchiveDocument"] <code>@documentId</code></p>
             }
@@ -401,8 +401,6 @@ else
     Job? _job;
     bool _loaded;
     IReadOnlyList<string> _correspondents = [];
-    // The job names a document that is in the trash, removed, or not visible to this account.
-    bool _archiveMissing;
     bool _confirmCancel;
     bool _captureCommand;
     IReadOnlyList<CapturedPage> _capturedPages = [];
@@ -551,9 +549,6 @@ else
         {
             _shownId = Id;
             Reset();
-            // A preloaded next review is shown at once; ReloadAsync then only checks that it is still current.
-            if (_adopt is { } adopted && adopted.Job.Id == Id)
-                Apply(adopted);
         }
         await ReloadAsync();
         _correspondents = [.. (await CorrespondentResolver.ListAsync(await CallerAsync(), CancellationToken.None))
@@ -598,10 +593,18 @@ else
         await _reload.WaitAsync();
         try
         {
+            var caller = await CallerAsync();
+            var job = JobFolders.IsValidId(Id) ? await Access.GetAsync(Id, caller, CancellationToken.None) : null;
+            if (job is null)
+            {
+                Reset();
+                _loaded = true;
+                return;
+            }
             if (_adopt is { } adopted && adopted.Job.Id == Id)
             {
                 _adopt = null;
-                if (await Queue.RefreshAsync(adopted, CancellationToken.None) is { } fresh)
+                if (await Queue.RefreshForAsync(adopted, caller, Access, CancellationToken.None) is { } fresh)
                 {
                     if (ReferenceEquals(fresh.Draft, _draft))
                         _job = fresh.Job;
@@ -612,21 +615,20 @@ else
                 }
                 _draft = null;
             }
-            _job = JobFolders.IsValidId(Id) ? await Store.GetAsync(Id, CancellationToken.None) : null;
-            _archiveMissing = false;
-            if (_job?.DocumentId is { } documentId)
-            {
-                var state = Authentication is null ? null : await Authentication;
-                var caller = state is null ? null : KennyClaims.SignedIn(state.User);
-                _archiveMissing = await Documents.GetAsync(documentId, caller, CancellationToken.None) is null;
-            }
+            _job = job;
             _capturedPages = _job is { Pages: > 0, State: JobState.Scanning or JobState.Processing or JobState.Failed }
                 ? [.. Folders.CapturedPages(Id).Take(_job.Pages)] : [];
             _loaded = true;
             if (_job is { State: JobState.Review } && _draft is null)
             {
-                if (await Queue.OpenAsync(Id, CancellationToken.None) is { } snapshot)
+                if (await Queue.OpenForAsync(Id, caller, Access, CancellationToken.None) is { } snapshot)
                     Apply(snapshot);
+                else if (await Access.GetAsync(Id, caller, CancellationToken.None) is null)
+                {
+                    Reset();
+                    _loaded = true;
+                    return;
+                }
             }
             else if (_job is not { State: JobState.Review })
             {
@@ -678,7 +680,13 @@ else
 
     async Task LoadQueueAsync()
     {
-        _queue = _job is null ? null : await Queue.PositionAsync(Id, CancellationToken.None);
+        if (_job is null)
+        {
+            _queue = null;
+            return;
+        }
+        var snapshot = await Access.FilterAsync(await Inbox.GetAsync(CancellationToken.None), await CallerAsync(), CancellationToken.None);
+        _queue = ReviewNavigator.Position(_job, snapshot);
         StartPreload();
     }
 
@@ -687,8 +695,11 @@ else
     {
         if (_preload is null && _job is { State: JobState.Review } && _saveState == DraftSaveState.Saved &&
             _draftProblems.Count == 0 && _queue?.NextId is not null)
-            _preload = Queue.PreloadNextAsync(Id, CancellationToken.None);
+            _preload = LoadNextReviewAsync(_queue.NextId);
     }
+
+    async Task<ReviewSnapshot?> LoadNextReviewAsync(string id) =>
+        await Queue.OpenForAsync(id, await CallerAsync(), Access, CancellationToken.None);
 
     void Check() =>
         _draftProblems = _draft is null ? [] : ReviewDrafts.Validate(_draft, _context);
@@ -720,7 +731,16 @@ else
             return false;
         _saveState = DraftSaveState.Saving;
         StateHasChanged();
-        var result = await Drafts.SaveAsync(Id, _draft, CancellationToken.None);
+        if (!await EnsureJobAccessAsync() || _draft is null)
+            return false;
+        var result = await Drafts.SaveForAsync(Id, _draft, await CallerAsync(), Access, CancellationToken.None);
+        if (result is null)
+        {
+            Reset();
+            _loaded = true;
+            StateHasChanged();
+            return false;
+        }
         _saveState = result.Status switch
         {
             DraftSaveStatus.Saved => DraftSaveState.Saved,
@@ -734,10 +754,18 @@ else
 
     async Task ReloadLatestAsync()
     {
-        var opened = await Drafts.OpenAsync(Id, CancellationToken.None);
+        if (!await EnsureJobAccessAsync())
+            return;
+        var opened = await Queue.OpenForAsync(Id, await CallerAsync(), Access, CancellationToken.None);
+        if (opened is null)
+        {
+            Reset();
+            _loaded = true;
+            return;
+        }
         _draft = opened.Draft;
         IncludeHeldBackFields();
-        _saveState = opened.Save.Status == DraftSaveStatus.Saved ? DraftSaveState.Saved : DraftSaveState.Failed;
+        _saveState = opened.DraftStatus == DraftSaveStatus.Saved ? DraftSaveState.Saved : DraftSaveState.Failed;
         _queueNotice = null;
         Check();
         StartPreload();
@@ -809,28 +837,39 @@ else
         return state is null ? null : KennyClaims.SignedIn(state.User);
     }
 
+    async Task<bool> EnsureJobAccessAsync()
+    {
+        if (await Access.GetAsync(Id, await CallerAsync(), CancellationToken.None) is not null)
+            return true;
+        Reset();
+        _loaded = true;
+        StateHasChanged();
+        return false;
+    }
+
     // Accept & next: one action, never on its own. The navigator commits and accepts only the draft on screen.
     async Task AcceptAndNextAsync()
     {
-        // The page needs a signed-in user (fallback policy), so a name is always there.
-        var user = Authentication is null ? null : (await Authentication).User.Identity?.Name;
-        if (string.IsNullOrEmpty(user))
+        var caller = await CallerAsync();
+        if (caller is null)
             return;
-        await AdvanceAsync(draft => Queue.AcceptAndNextAsync(Id, draft, user, CancellationToken.None));
+        await AdvanceAsync(draft => Queue.AcceptAndNextForAsync(Id, draft, caller, Access, CancellationToken.None));
     }
 
     // Skip in review; elsewhere (done, failed, scanning) resume the next review.
     async Task NextAsync()
     {
+        if (!await EnsureJobAccessAsync())
+            return;
         if (_job is { State: JobState.Review } && _draft is not null)
-            await AdvanceAsync(draft => Queue.SkipAsync(Id, draft, CancellationToken.None));
+            await AdvanceAsync(async draft => await Queue.SkipForAsync(Id, draft, await CallerAsync(), Access, CancellationToken.None));
         else if (_queue?.NextId is { } next)
             Navigation.NavigateTo($"jobs/{next}");
     }
 
     async Task AdvanceAsync(Func<ReviewDraft, Task<ReviewQueueStep>> step)
     {
-        if (_draft is not { } draft || _advancing)
+        if (_draft is null || _advancing || !await EnsureJobAccessAsync() || _draft is not { } draft)
             return;
         _advancing = true;
         _queueNotice = null;
@@ -841,6 +880,8 @@ else
                 await _metadataFields.CommitPendingTagAsync();
             if (_pendingSave is { IsCompleted: false } pending)
                 await pending;
+            if (!await EnsureJobAccessAsync())
+                return;
             _saveState = DraftSaveState.Saving;
             StateHasChanged();
             var result = await step(draft);
@@ -851,8 +892,14 @@ else
                 _ => DraftSaveState.Saved,
             };
             Check();
-            if (result.NextId is { } next)
-                await OpenNextAsync(next);
+            if (result.Outcome is ReviewQueueOutcome.Advanced or ReviewQueueOutcome.Finished)
+            {
+                await LoadQueueAsync();
+                if (_queue?.NextId is { } next)
+                    await OpenNextAsync(next);
+                else
+                    _queueNotice = new ReviewQueueStep(ReviewQueueOutcome.Finished);
+            }
             else
                 _queueNotice = result;
         }
@@ -864,20 +911,35 @@ else
 
     async Task OpenNextAsync(string next)
     {
+        if (await Access.GetAsync(next, await CallerAsync(), CancellationToken.None) is null)
+        {
+            await LoadQueueAsync();
+            return;
+        }
         if (_preload is { } preload && await preload is { } snapshot && snapshot.Job.Id == next)
             _adopt = snapshot;
         _focusTitle = true;
         Navigation.NavigateTo($"jobs/{next}");
     }
 
-    async Task SuggestTagsAsync() => Show(await Runner.SuggestTagsAgainAsync(Id, CancellationToken.None));
+    async Task SuggestTagsAsync()
+    {
+        if (await EnsureJobAccessAsync())
+            Show(await Runner.SuggestTagsAgainForAsync(Id, await CallerAsync(), Access, CancellationToken.None));
+    }
 
     // A tagging run can end while the review is open: what it proposes joins the draft as it stands on screen.
     async Task RefreshProposalAsync()
     {
         if (_draft is null || _job is not { State: JobState.Review })
             return;
-        _proposal = await Processor.ProposalAsync(Id, CancellationToken.None);
+        if (!await Access.ReadWhileVisibleAsync(Id, await CallerAsync(), async () =>
+            _proposal = await Processor.ProposalAsync(Id, CancellationToken.None), CancellationToken.None))
+        {
+            Reset();
+            _loaded = true;
+            return;
+        }
         await TakeInTagsAsync();
     }
 
@@ -892,13 +954,14 @@ else
     async Task AnalyseAgainAsync()
     {
         _confirmAnalyse = false;
-        Show(await Runner.AnalyseAgainAsync(Id, CancellationToken.None));
+        if (await EnsureJobAccessAsync())
+            Show(await Runner.AnalyseAgainForAsync(Id, await CallerAsync(), Access, CancellationToken.None));
     }
 
     // Raised on the job runner's thread; the component re-renders on its own dispatcher.
     void OnJobChanged(object? sender, string jobId)
     {
-        if (jobId != Id)
+        if (jobId != Id && jobId != "*")
             return;
         _ = InvokeAsync(async () =>
         {
@@ -906,7 +969,7 @@ else
             if (ResetCircuit.IsStale)
                 return;
             // The page may have moved on to the next review meanwhile.
-            if (jobId != Id)
+            if (jobId != Id && jobId != "*")
                 return;
             await ReloadAsync();
             await RefreshProposalAsync();
@@ -914,13 +977,15 @@ else
         });
     }
 
-    Task ScanAsync(ScanAction action) => CaptureCommandAsync(() => Runner.ScanAsync(Id, action, CancellationToken.None));
+    Task ScanAsync(ScanAction action) =>
+        CaptureCommandAsync(async () => await Runner.ScanForAsync(Id, action, await CallerAsync(), Access, CancellationToken.None));
 
-    Task FinishAsync() => CaptureCommandAsync(() => Runner.FinishScanningAsync(Id, CancellationToken.None));
+    Task FinishAsync() =>
+        CaptureCommandAsync(async () => await Runner.FinishScanningForAsync(Id, await CallerAsync(), Access, CancellationToken.None));
 
     async Task CaptureCommandAsync(Func<Task<JobCommandResult>> command)
     {
-        if (ScanControlsDisabled)
+        if (ScanControlsDisabled || !await EnsureJobAccessAsync())
             return;
         _captureCommand = true;
         try
@@ -934,12 +999,17 @@ else
         }
     }
 
-    async Task ProcessAgainAsync() => Show(await Runner.ProcessAgainAsync(Id, CancellationToken.None));
+    async Task ProcessAgainAsync()
+    {
+        if (await EnsureJobAccessAsync())
+            Show(await Runner.ProcessAgainForAsync(Id, await CallerAsync(), Access, CancellationToken.None));
+    }
 
     async Task CancelAsync()
     {
         _confirmCancel = false;
-        Show(await Runner.CancelAsync(Id, CancellationToken.None));
+        if (await EnsureJobAccessAsync())
+            Show(await Runner.CancelForAsync(Id, await CallerAsync(), Access, CancellationToken.None));
     }
 
     void Show(JobCommandResult result) => _commandProblem = result == JobCommandResult.Accepted ? null : result;

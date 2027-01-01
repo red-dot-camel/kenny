@@ -316,7 +316,7 @@ internal static class SyntheticArchive
                 Updated = s_time,
             },
             new Job { Id = FailedJob, User = OtherUser, Scanner = "Flur", Preset = "simplex", State = JobState.Failed, ScanProblem = ScanProblem.PaperJam, ProcessingProblem = ProcessingProblem.TesseractFailed, Pages = 1, Created = s_time, Updated = s_time },
-            new Job { Id = DiscardedJob, User = OtherUser, Scanner = "Flur", Preset = "simplex", State = JobState.Cancelled, Created = s_time, Updated = s_time });
+            new Job { Id = DiscardedJob, User = OtherUser, Scanner = "Flur", Preset = "simplex", State = JobState.Cancelled, HasDeletedDocument = true, Created = s_time, Updated = s_time });
         await db.SaveChangesAsync(Ct);
         foreach (var id in new[] { DoneJob, ReviewJob, FailedJob })
         {

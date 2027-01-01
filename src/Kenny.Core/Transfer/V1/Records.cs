@@ -205,6 +205,7 @@ internal sealed record JobRecord
     public required long CostMicroUsd { get; init; }
     public required DateTimeOffset Created { get; init; }
     public required DateTimeOffset Updated { get; init; }
+    public bool? HasDeletedDocument { get; init; }
 }
 
 internal sealed record DocumentRecord

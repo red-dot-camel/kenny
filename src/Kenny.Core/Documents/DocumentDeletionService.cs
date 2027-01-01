@@ -1,5 +1,6 @@
 using Kenny.Core.Access;
 using Kenny.Core.Data;
+using Kenny.Core.Jobs;
 using Kenny.Core.Research;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,8 +10,11 @@ namespace Kenny.Core.Documents;
 /// Moves owned documents and administrators' selected documents to the trash, and restores owned documents. Permanent
 /// removal is the administrator's garbage collection (<see cref="Maintenance.TrashCollector"/>).
 /// </summary>
-public sealed class DocumentDeletionService(IDbContextFactory<KennyDb> databases, TimeProvider time)
+public sealed class DocumentDeletionService(IDbContextFactory<KennyDb> databases, TimeProvider time, JobEvents jobEvents)
 {
+    public DocumentDeletionService(IDbContextFactory<KennyDb> databases, TimeProvider time)
+        : this(databases, time, new JobEvents()) { }
+
     const int MaximumSelection = 5_000;
 
     /// <summary>Returns only trashed documents owned by a current account.</summary>
@@ -62,6 +66,7 @@ public sealed class DocumentDeletionService(IDbContextFactory<KennyDb> databases
         workspace.Changed = now;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        jobEvents.RaiseAll();
         return new(DocumentDeletionStatus.Succeeded, documents.Count);
     }
 
@@ -88,6 +93,7 @@ public sealed class DocumentDeletionService(IDbContextFactory<KennyDb> databases
             document.TrashedAt = null;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        jobEvents.RaiseAll();
         return new(DocumentDeletionStatus.Succeeded, documents.Count);
     }
 

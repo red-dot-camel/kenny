@@ -100,6 +100,7 @@ internal static class RecordMapping
         CostMicroUsd = job.CostMicroUsd,
         Created = job.Created,
         Updated = job.Updated,
+        HasDeletedDocument = job.HasDeletedDocument ? true : null,
     };
 
     /// <summary>
@@ -146,6 +147,7 @@ internal static class RecordMapping
             CostMicroUsd = record.CostMicroUsd,
             Created = record.Created.ToUniversalTime(),
             Updated = record.Updated.ToUniversalTime(),
+            HasDeletedDocument = record.HasDeletedDocument == true,
         };
     }
 

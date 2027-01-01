@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Rules;
@@ -42,15 +43,18 @@ public sealed partial class ReviewDrafts(
 
     /// <summary>Loads a draft and exposes whether creating it for the first time could be saved.</summary>
     public Task<(ReviewDraft Draft, DraftSaveResult Save)> OpenAsync(string jobId, CancellationToken cancellationToken) =>
-        WithDraftGateAsync(jobId, async () =>
-        {
-            if (await GetAsync(jobId, cancellationToken).ConfigureAwait(false) is { } draft)
-                return (draft, new DraftSaveResult(DraftSaveStatus.Saved, draft));
-            var proposal = await processor.ProposalAsync(jobId, cancellationToken).ConfigureAwait(false);
-            draft = Create(proposal, contexts.Get());
-            var save = await SaveCoreAsync(jobId, draft, cancellationToken).ConfigureAwait(false);
-            return (draft, save);
-        }, cancellationToken);
+        WithDraftGateAsync(jobId, () => OpenWhileGateHeldAsync(jobId, cancellationToken), cancellationToken);
+
+    internal async Task<(ReviewDraft Draft, DraftSaveResult Save)> OpenWhileGateHeldAsync(
+        string jobId, CancellationToken cancellationToken)
+    {
+        if (await GetAsync(jobId, cancellationToken).ConfigureAwait(false) is { } draft)
+            return (draft, new DraftSaveResult(DraftSaveStatus.Saved, draft));
+        var proposal = await processor.ProposalAsync(jobId, cancellationToken).ConfigureAwait(false);
+        draft = Create(proposal, contexts.Get());
+        var save = await SaveCoreAsync(jobId, draft, cancellationToken).ConfigureAwait(false);
+        return (draft, save);
+    }
 
     /// <summary>
     /// Saves if the browser still has the stored revision. A conflict leaves the stored draft and the browser's edits unchanged.
@@ -59,6 +63,17 @@ public sealed partial class ReviewDrafts(
     {
         ArgumentNullException.ThrowIfNull(draft);
         return WithDraftGateAsync(jobId, () => SaveCoreAsync(jobId, draft, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Saves a browser draft only while its current account and associated documents remain accessible.</summary>
+    public Task<DraftSaveResult?> SaveForAsync(
+        string jobId, ReviewDraft draft, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(access);
+        return WithDraftGateAsync(jobId,
+            () => access.WithLockedAccessAsync(jobId, caller, () => SaveCoreAsync(jobId, draft, cancellationToken), cancellationToken),
+            cancellationToken);
     }
 
     /// <summary>Runs acceptance only while the expected revision is current and the complete draft is valid.</summary>

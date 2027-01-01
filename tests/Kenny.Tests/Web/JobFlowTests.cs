@@ -17,6 +17,7 @@ using Kenny.Web;
 using Kenny.Web.Access;
 using Kenny.Web.Components.Pages;
 using Kenny.Web.Components.Review;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -75,6 +76,319 @@ public sealed partial class JobFlowTests
     }
 
     [Fact]
+    public async Task Open_review_cannot_save_after_visibility_is_revoked()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Synthetic title", HouseholdVisible = true });
+        var documentId = Guid.NewGuid();
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            db.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = id,
+                HouseholdVisible = true,
+                Title = "Synthetic document",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        using var context = new BunitContext();
+        var page = RenderReviewPage(context, app, id);
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#job-visibility")));
+
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+            await db.Documents.Where(d => d.Id == documentId)
+                .ExecuteUpdateAsync(set => set.SetProperty(d => d.HouseholdVisible, false), Ct);
+        await page.Find("#job-visibility").ChangeAsync("false");
+
+        var draft = await app.Services.GetRequiredService<ReviewDrafts>().GetAsync(id, Ct);
+        Assert.True(draft?.HouseholdVisible);
+        page.WaitForAssertion(() => Assert.DoesNotContain("Synthetic title", page.Markup, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task Draft_save_waiting_for_access_revocation_rechecks_before_writing(bool visibilityChange, bool skip)
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Synthetic title", HouseholdVisible = true });
+        var documentId = Guid.NewGuid();
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var setup = await databases.CreateDbContextAsync(Ct))
+        {
+            setup.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            setup.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = id,
+                HouseholdVisible = true,
+                Title = "Synthetic document",
+            });
+            await setup.SaveChangesAsync(Ct);
+        }
+        var drafts = app.Services.GetRequiredService<ReviewDrafts>();
+        var draft = Assert.IsType<ReviewDraft>(await drafts.GetAsync(id, Ct));
+        draft.HouseholdVisible = false;
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var access = app.Services.GetRequiredService<JobAccess>();
+        await using var db = await databases.CreateDbContextAsync(Ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        if (visibilityChange)
+            await db.Documents.Where(d => d.Id == documentId)
+                .ExecuteUpdateAsync(set => set.SetProperty(d => d.HouseholdVisible, false), Ct);
+        else
+            await db.Accounts.Where(a => a.Id == caller.Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(a => a.SecurityStamp, "revoked"), Ct);
+
+        async Task<bool> AttemptAsync()
+        {
+            if (!skip)
+                return await drafts.SaveForAsync(id, draft, caller, access, Ct) is null;
+            var result = await app.Services.GetRequiredService<ReviewNavigator>().SkipForAsync(id, draft, caller, access, Ct);
+            return result is { Outcome: ReviewQueueOutcome.Refused, Command: JobCommandResult.NotFound };
+        }
+
+        var save = AttemptAsync();
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        await using var observer = await databases.CreateDbContextAsync(Ct);
+        while (!await observer.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    AND query LIKE '%FOR SHARE%'
+            ) AS "Value"
+            """).SingleAsync(Ct))
+        {
+            Assert.False(save.IsCompleted, "The save completed before the pending revocation was released.");
+            Assert.True(DateTime.UtcNow < deadline, "The save did not wait for the revocation.");
+            await Task.Delay(20, Ct);
+        }
+        await transaction.CommitAsync(Ct);
+
+        Assert.True(await save.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.True((await drafts.GetAsync(id, Ct))?.HouseholdVisible);
+    }
+
+    [Theory]
+    [InlineData("analysis")]
+    [InlineData("processing")]
+    [InlineData("scan")]
+    [InlineData("finish")]
+    [InlineData("tags")]
+    [InlineData("cancel")]
+    public async Task Job_command_waiting_for_visibility_revocation_keeps_files_and_state(string command)
+    {
+        using var mistral = new MistralMock();
+        using var key = new TempFolder();
+        var keyFile = Path.Combine(key.Path, "mistral_key");
+        await File.WriteAllTextAsync(keyFile, "synthetic", Ct);
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(Settings)
+        {
+            ["Kenny:Mistral:Url"] = mistral.Url,
+            ["Kenny:Mistral:KeyFile"] = keyFile,
+        });
+        var state = command switch
+        {
+            "analysis" or "tags" => JobState.Review,
+            "processing" or "cancel" => JobState.Failed,
+            _ => JobState.Scanning,
+        };
+        var id = await SeedJobAsync(app, state, new ReviewDraft { Title = "Synthetic title" });
+        var folders = app.Services.GetRequiredService<JobFolders>();
+        await folders.WriteTextAsync(id, JobFolders.AiReply, "synthetic", Ct);
+        await folders.WriteAsync(id, JobFolders.DocumentPdf, [1, 2, 3], Ct);
+        if (state != JobState.Review)
+            await folders.WriteTextAsync(id, JobFolders.ReviewDraft, "synthetic", Ct);
+        await folders.WritePageAsync(id, 1, [1, 2, 3], "image/jpeg", Ct);
+        var documentId = Guid.NewGuid();
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var setup = await databases.CreateDbContextAsync(Ct))
+        {
+            setup.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            setup.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = id,
+                HouseholdVisible = true,
+                Title = "Synthetic document",
+            });
+            await setup.SaveChangesAsync(Ct);
+        }
+        await using var db = await databases.CreateDbContextAsync(Ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Documents.Where(document => document.Id == documentId)
+            .ExecuteUpdateAsync(set => set.SetProperty(document => document.HouseholdVisible, false), Ct);
+        var runner = app.Services.GetRequiredService<JobRunner>();
+        var access = app.Services.GetRequiredService<JobAccess>();
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var restart = command switch
+        {
+            "analysis" => runner.AnalyseAgainForAsync(id, caller, access, Ct),
+            "processing" => runner.ProcessAgainForAsync(id, caller, access, Ct),
+            "scan" => runner.ScanForAsync(id, ScanAction.Next, caller, access, Ct),
+            "finish" => runner.FinishScanningForAsync(id, caller, access, Ct),
+            "tags" => runner.SuggestTagsAgainForAsync(id, caller, access, Ct),
+            "cancel" => runner.CancelForAsync(id, caller, access, Ct),
+            _ => throw new InvalidOperationException("Unknown test command."),
+        };
+        await using var observer = await databases.CreateDbContextAsync(Ct);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!await observer.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    AND query LIKE '%FOR SHARE%'
+            ) AS "Value"
+            """).SingleAsync(Ct))
+        {
+            Assert.False(restart.IsCompleted, "The restart completed before the pending revocation.");
+            Assert.True(DateTime.UtcNow < deadline, "The restart did not wait for the pending revocation.");
+            await Task.Delay(20, Ct);
+        }
+        await transaction.CommitAsync(Ct);
+
+        Assert.Equal(JobCommandResult.NotFound, await restart.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal(state, (await app.Services.GetRequiredService<JobStore>().GetAsync(id, Ct))?.State);
+        Assert.True(folders.Exists(id, JobFolders.AiReply));
+        Assert.True(folders.Exists(id, JobFolders.DocumentPdf));
+        Assert.True(folders.Exists(id, JobFolders.ReviewDraft));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Review_open_and_preload_refresh_recheck_visibility_before_reading(bool refresh)
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review);
+        var folders = app.Services.GetRequiredService<JobFolders>();
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var documentId = Guid.NewGuid();
+        await using (var setup = await databases.CreateDbContextAsync(Ct))
+        {
+            setup.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            setup.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = id,
+                HouseholdVisible = true,
+                Title = "Synthetic document",
+            });
+            await setup.SaveChangesAsync(Ct);
+        }
+        var queue = app.Services.GetRequiredService<ReviewNavigator>();
+        var access = app.Services.GetRequiredService<JobAccess>();
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var snapshot = refresh ? await queue.OpenForAsync(id, caller, access, Ct) : null;
+        if (refresh)
+            Assert.NotNull(snapshot);
+        await using var db = await databases.CreateDbContextAsync(Ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Documents.Where(document => document.Id == documentId)
+            .ExecuteUpdateAsync(set => set.SetProperty(document => document.HouseholdVisible, false), Ct);
+        var opened = snapshot is null
+            ? queue.OpenForAsync(id, caller, access, Ct)
+            : queue.RefreshForAsync(snapshot, caller, access, Ct);
+        await using var observer = await databases.CreateDbContextAsync(Ct);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!await observer.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    AND query LIKE '%FOR SHARE%'
+            ) AS "Value"
+            """).SingleAsync(Ct))
+        {
+            Assert.False(opened.IsCompleted, "The review opened before the pending revocation.");
+            Assert.True(DateTime.UtcNow < deadline, "The review did not wait for the pending revocation.");
+            await Task.Delay(20, Ct);
+        }
+        await transaction.CommitAsync(Ct);
+
+        Assert.Null(await opened.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        if (!refresh)
+            Assert.False(folders.Exists(id, JobFolders.ReviewDraft));
+    }
+
+    [Fact]
+    public async Task Skip_only_names_a_review_visible_to_the_caller()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Synthetic title" });
+        var privateId = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Synthetic private title" });
+        await using (var db = await app.Services.GetRequiredService<IDbContextFactory<KennyDb>>().CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            db.Documents.Add(new Document
+            {
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = privateId,
+                Title = "Synthetic document",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        var drafts = app.Services.GetRequiredService<ReviewDrafts>();
+        var draft = Assert.IsType<ReviewDraft>(await drafts.GetAsync(id, Ct));
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+
+        var result = await app.Services.GetRequiredService<ReviewNavigator>()
+            .SkipForAsync(id, draft, caller, app.Services.GetRequiredService<JobAccess>(), Ct);
+
+        Assert.Equal(ReviewQueueOutcome.Finished, result.Outcome);
+        Assert.Null(result.NextId);
+        Assert.Equal(draft.Revision, (await drafts.GetAsync(id, Ct))?.Revision);
+    }
+
+    [Fact]
     public async Task Review_actions_keep_their_confirmations_and_can_be_cancelled()
     {
         await using var app = new KennyWebFactory(Settings);
@@ -130,9 +444,7 @@ public sealed partial class JobFlowTests
             ["Kenny:Mistral:Url"] = mistral.Url,
             ["Kenny:Mistral:KeyFile"] = keyFile,
         });
-        // Without an account the job's owner has no tags to be offered.
-        await app.Services.GetRequiredService<AccountService>()
-            .CreateAsync(TestUser.Username, null, "Synthetic account passphrase", false, null, Ct);
+        await TestUser.EnsureAccountAsync(app, Ct);
         await app.Services.GetRequiredService<TagStore>().SaveAsync(new TagDraft(null, null,
             new TagDefinition("Familie Muster") { Subjects = [new TagSubject("Erika Muster", [])] }), Ct);
         var id = await SeedJobAsync(app, JobState.Review);
@@ -141,8 +453,18 @@ public sealed partial class JobFlowTests
         await folders.WriteTextAsync(id, JobFolders.TesseractText, "Rechnung an Erika Muster", Ct);
         var store = app.Services.GetRequiredService<JobStore>();
         await store.UpdateAsync(id, job => job.TagProblem = AnalysisProblem.DailyLimit, Ct);
-        var answer = MistralMock.ChatAnswer(
-            """{"tags":[{"name":"Familie Muster","tag":"Familie Muster","urteil":"ja","grund":"Empfängerin.","beleg":"Erika Muster"}]}""");
+        var candidates = TaggingPrompt.Candidates(await app.Services.GetRequiredService<TagStore>().CatalogForJobAsync(id, Ct));
+        var answer = MistralMock.ChatAnswer(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            tags = candidates.Select(candidate => new
+            {
+                name = candidate.Name,
+                tag = candidate.Name,
+                urteil = candidate.Name == "Familie Muster" ? "ja" : "nein",
+                grund = "Synthetic reason",
+                beleg = candidate.Name == "Familie Muster" ? "Erika Muster" : "",
+            }),
+        }));
         mistral.Chat((200, answer), (200, answer));
         var drafts = app.Services.GetRequiredService<ReviewDrafts>();
         var runner = app.Services.GetRequiredService<JobRunner>();
@@ -179,11 +501,13 @@ public sealed partial class JobFlowTests
         Assert.Equal(["Familie Muster"], draft.RejectedTags);
     }
 
-    static IRenderedComponent<JobPage> RenderReviewPage(BunitContext context, KennyWebFactory app, string id)
+    static IRenderedComponent<JobPage> RenderReviewPage(BunitContext context, KennyWebFactory app, string id, bool interactive = false)
     {
         context.Services.AddKennyLocalization();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.Services.AddSingleton(app.Services.GetRequiredService<JobStore>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobAccess>());
+        context.Services.AddSingleton(app.Services.GetRequiredService<JobInbox>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobRunner>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobFolders>());
         context.Services.AddSingleton(app.Services.GetRequiredService<JobEvents>());
@@ -198,6 +522,8 @@ public sealed partial class JobFlowTests
         context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentConsolidationService>());
         var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        if (interactive)
+            context.Renderer.SetRendererInfo(new RendererInfo("Server", true));
         return context.Render<JobPage>(p => p.Add(c => c.Id, id).AddCascadingValue(authentication));
     }
 
@@ -272,9 +598,466 @@ public sealed partial class JobFlowTests
         }
         var unavailable = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
 
-        Assert.Contains("The archived document is not available to you.", unavailable, StringComparison.Ordinal);
+        Assert.Contains("This job no longer exists.", unavailable, StringComparison.Ordinal);
         Assert.DoesNotContain(documentId.ToString(), unavailable, StringComparison.Ordinal);
         Assert.DoesNotContain("Synthetic filed scan", unavailable, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Job_files_and_history_follow_filed_document_visibility_even_if_job_update_was_lost()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = JobFolders.NewId();
+        var documentId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var store = app.Services.GetRequiredService<JobStore>();
+        await store.AddAsync(new Job
+        {
+            Id = id,
+            User = "other",
+            Scanner = "Synthetic scanner",
+            Preset = "page-by-page",
+            Source = JobSource.Pdf,
+            OriginalFileName = "synthetic-private-upload.pdf",
+            State = JobState.Review,
+            Pages = 1,
+            Created = now,
+            Updated = now,
+        }, Ct);
+        var folders = app.Services.GetRequiredService<JobFolders>();
+        folders.Create(id);
+        using var image = new MagickImage(MagickColors.White, 4, 4);
+        var jpeg = image.ToByteArray(MagickFormat.Jpeg);
+        await folders.WritePageAsync(id, 1, jpeg, "image/jpeg", Ct);
+        await folders.WriteAsync(id, JobFolders.EnhancedPage(1), jpeg, Ct);
+        await folders.WriteAsync(id, JobFolders.DocumentPdf, [1, 2, 3], Ct);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 42,
+                Username = TestUser.Username,
+                NormalizedUsername = "TESTER",
+                DisplayName = "Test User",
+                SecurityStamp = "test",
+            });
+            db.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var access = app.Services.GetRequiredService<JobAccess>();
+        var viewer = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var owner = new SignedInUser(43, "other", "Other", false, "other");
+        var paths = new[] { "pages/1", "thumbnails/1", "enhanced/1", "document.pdf" };
+        Assert.NotNull(await access.GetAsync(id, viewer, Ct));
+        Assert.Null(await access.GetAsync(id, null, Ct));
+        Assert.Null(await access.GetAsync(id, viewer with { SecurityStamp = "stale" }, Ct));
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+            await db.Accounts.Where(a => a.Id == viewer.Id).ExecuteUpdateAsync(set => set.SetProperty(a => a.Disabled, true), Ct);
+        Assert.Null(await access.GetAsync(id, viewer, Ct));
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+            await db.Accounts.Where(a => a.Id == viewer.Id).ExecuteUpdateAsync(set => set.SetProperty(a => a.Disabled, false), Ct);
+        foreach (var path in paths)
+        {
+            using var response = await client.GetAsync(new Uri($"/jobs/{id}/{path}", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = id,
+                Title = "Synthetic private document",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        Assert.NotNull(await access.GetAsync(id, owner, Ct));
+        Assert.Null(await access.GetAsync(id, viewer, Ct));
+        foreach (var path in paths)
+        {
+            using var response = await client.GetAsync(new Uri($"/jobs/{id}/{path}", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        await store.UpdateAsync(id, job => { job.State = JobState.Done; job.DocumentId = documentId; }, Ct);
+        var history = await client.GetStringAsync(new Uri("/inbox/history", UriKind.Relative), Ct);
+        Assert.DoesNotContain(id, history, StringComparison.Ordinal);
+        Assert.DoesNotContain("synthetic-private-upload.pdf", history, StringComparison.Ordinal);
+        var page = await client.GetStringAsync(new Uri($"/jobs/{id}", UriKind.Relative), Ct);
+        Assert.DoesNotContain("synthetic-private-upload.pdf", page, StringComparison.Ordinal);
+        Assert.DoesNotContain(documentId.ToString(), page, StringComparison.Ordinal);
+
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+            await db.Documents.Where(d => d.Id == documentId)
+                .ExecuteUpdateAsync(set => set.SetProperty(d => d.HouseholdVisible, true), Ct);
+        Assert.NotNull(await access.GetAsync(id, viewer, Ct));
+        Assert.Null(await access.GetAsync(id, viewer with { SecurityStamp = "stale" }, Ct));
+        foreach (var path in paths)
+        {
+            using var response = await client.GetAsync(new Uri($"/jobs/{id}/{path}", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+        history = await client.GetStringAsync(new Uri("/inbox/history", UriKind.Relative), Ct);
+        Assert.Contains(id, history, StringComparison.Ordinal);
+        Assert.Contains("synthetic-private-upload.pdf", history, StringComparison.Ordinal);
+
+        var secondId = Guid.NewGuid();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            var second = new Document
+            {
+                Id = secondId,
+                OwnerId = 43,
+                Source = "synthetic",
+                SourceItemId = "second",
+                Title = "Synthetic second document",
+            };
+            second.Jobs.Add(new DocumentJob { JobId = id });
+            db.Documents.Add(second);
+            await db.SaveChangesAsync(Ct);
+        }
+        Assert.Null(await access.GetAsync(id, viewer, Ct));
+        Assert.NotNull(await access.GetAsync(id, owner, Ct));
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+            await db.Documents.Where(d => d.Id == secondId).ExecuteDeleteAsync(Ct);
+
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+            await db.Documents.Where(d => d.Id == documentId)
+                .ExecuteUpdateAsync(set => set.SetProperty(d => d.TrashedAt, now), Ct);
+        Assert.Null(await access.GetAsync(id, owner, Ct));
+        foreach (var path in paths)
+        {
+            using var response = await client.GetAsync(new Uri($"/jobs/{id}/{path}", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+        history = await client.GetStringAsync(new Uri("/inbox/history", UriKind.Relative), Ct);
+        Assert.DoesNotContain(id, history, StringComparison.Ordinal);
+
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.DeletedDocumentSources.Add(new DeletedDocumentSource { Source = "scan", SourceItemId = id, SourcePart = 1, DeletedAt = now });
+            await db.Documents.Where(d => d.Id == documentId).ExecuteDeleteAsync(Ct);
+            await db.SaveChangesAsync(Ct);
+        }
+        Assert.Null(await access.GetAsync(id, owner, Ct));
+        foreach (var path in paths)
+        {
+            using var response = await client.GetAsync(new Uri($"/jobs/{id}/{path}", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("pages/1")]
+    [InlineData("thumbnails/1")]
+    [InlineData("enhanced/1")]
+    [InlineData("document.pdf")]
+    public async Task Opened_job_file_finishes_without_blocking_a_visibility_change(string path)
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review);
+        var folders = app.Services.GetRequiredService<JobFolders>();
+        using var image = new MagickImage(MagickColors.White, 4, 4);
+        var jpeg = image.ToByteArray(MagickFormat.Jpeg);
+        await folders.WritePageAsync(id, 1, jpeg, "image/jpeg", Ct);
+        await folders.WriteAsync(id, JobFolders.EnhancedPage(1), jpeg, Ct);
+        await folders.WriteAsync(id, JobFolders.DocumentPdf, [1, 2, 3], Ct);
+        var documentId = Guid.NewGuid();
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var setup = await databases.CreateDbContextAsync(Ct))
+        {
+            setup.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            setup.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = id,
+                HouseholdVisible = true,
+                Title = "Synthetic document",
+            });
+            await setup.SaveChangesAsync(Ct);
+        }
+
+        using var body = new PausedResponse();
+        var response = app.Server.SendAsync(context =>
+        {
+            context.Request.Method = "GET";
+            context.Request.Path = $"/jobs/{id}/{path}";
+            context.Response.Body = body;
+        }, Ct);
+        try
+        {
+            await body.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            await using var db = await databases.CreateDbContextAsync(Ct);
+            await db.Documents.Where(document => document.Id == documentId)
+                .ExecuteUpdateAsync(set => set.SetProperty(document => document.HouseholdVisible, false), Ct)
+                .WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            using var client = app.CreateClient();
+            using var denied = await client.GetAsync(new Uri($"/jobs/{id}/{path}", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        }
+        finally
+        {
+            body.Resume.TrySetResult();
+        }
+
+        Assert.Equal(200, (await response.WaitAsync(TimeSpan.FromSeconds(15), Ct)).Response.StatusCode);
+        Assert.NotEmpty(body.ToArray());
+    }
+
+    [Theory]
+    [InlineData("pages/1")]
+    [InlineData("thumbnails/1")]
+    [InlineData("enhanced/1")]
+    [InlineData("document.pdf")]
+    public async Task Job_file_waits_for_pending_revocation_before_opening(string path)
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review);
+        var folders = app.Services.GetRequiredService<JobFolders>();
+        using var image = new MagickImage(MagickColors.White, 4, 4);
+        var jpeg = image.ToByteArray(MagickFormat.Jpeg);
+        await folders.WritePageAsync(id, 1, jpeg, "image/jpeg", Ct);
+        await folders.WriteAsync(id, JobFolders.EnhancedPage(1), jpeg, Ct);
+        await folders.WriteAsync(id, JobFolders.DocumentPdf, [1, 2, 3], Ct);
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        var documentId = Guid.NewGuid();
+        await using (var setup = await databases.CreateDbContextAsync(Ct))
+        {
+            setup.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            setup.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = id,
+                HouseholdVisible = true,
+                Title = "Synthetic document",
+            });
+            await setup.SaveChangesAsync(Ct);
+        }
+        await using var db = await databases.CreateDbContextAsync(Ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Documents.Where(document => document.Id == documentId)
+            .ExecuteUpdateAsync(set => set.SetProperty(document => document.HouseholdVisible, false), Ct);
+        using var client = app.CreateClient();
+        var response = client.GetAsync(new Uri($"/jobs/{id}/{path}", UriKind.Relative), Ct);
+        await using var observer = await databases.CreateDbContextAsync(Ct);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!await observer.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    AND query LIKE '%FOR SHARE%'
+            ) AS "Value"
+            """).SingleAsync(Ct))
+        {
+            Assert.False(response.IsCompleted, "The file was delivered before the pending revocation.");
+            Assert.True(DateTime.UtcNow < deadline, "The file request did not wait for the pending revocation.");
+            await Task.Delay(20, Ct);
+        }
+        await transaction.CommitAsync(Ct);
+        using var denied = await response.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+    }
+
+    [Fact]
+    public async Task Concurrent_job_reads_share_locks_and_cancelled_reads_release_them()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review);
+        var access = app.Services.GetRequiredService<JobAccess>();
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var firstEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var first = access.ReadWhileVisibleAsync(id, caller, async () =>
+        {
+            firstEntered.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellation.Token);
+        }, cancellation.Token);
+        var second = access.ReadWhileVisibleAsync(id, caller, async () =>
+        {
+            secondEntered.TrySetResult();
+            await resume.Task.WaitAsync(Ct);
+        }, Ct);
+        try
+        {
+            await Task.WhenAll(firstEntered.Task, secondEntered.Task).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        }
+        finally
+        {
+            resume.TrySetResult();
+        }
+        Assert.True(await second.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+
+        await using var db = await app.Services.GetRequiredService<IDbContextFactory<KennyDb>>().CreateDbContextAsync(Ct);
+        Assert.Equal(1, await db.Jobs.Where(job => job.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(job => job.HasDeletedDocument, true), Ct)
+            .WaitAsync(TimeSpan.FromSeconds(15), Ct));
+        Assert.False(await access.ReadWhileVisibleAsync(id, caller, () => Task.CompletedTask, Ct));
+    }
+
+    [Fact]
+    public async Task Aborted_job_file_response_does_not_hold_access_locks()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review);
+        await app.Services.GetRequiredService<JobFolders>().WriteAsync(id, JobFolders.DocumentPdf, [1, 2, 3], Ct);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        using var body = new PausedResponse();
+        var response = app.Server.SendAsync(context =>
+        {
+            context.Request.Method = "GET";
+            context.Request.Path = $"/jobs/{id}/document.pdf";
+            context.RequestAborted = cancellation.Token;
+            context.Response.Body = body;
+        }, cancellation.Token);
+        try
+        {
+            await body.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => response.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+            Assert.Empty(body.ToArray());
+        }
+        finally
+        {
+            body.Resume.TrySetResult();
+        }
+
+        await using var db = await app.Services.GetRequiredService<IDbContextFactory<KennyDb>>().CreateDbContextAsync(Ct);
+        Assert.Equal(1, await db.Jobs.Where(job => job.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(job => job.HasDeletedDocument, true), Ct)
+            .WaitAsync(TimeSpan.FromSeconds(15), Ct));
+    }
+
+    [Fact]
+    public async Task Open_job_and_history_refresh_when_the_owner_changes_visibility()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = JobFolders.NewId();
+        var documentId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await app.Services.GetRequiredService<JobStore>().AddAsync(new Job
+        {
+            Id = id,
+            User = "other",
+            Scanner = "Synthetic scanner",
+            Preset = "page-by-page",
+            Source = JobSource.Pdf,
+            OriginalFileName = "synthetic-private-upload.pdf",
+            State = JobState.Done,
+            DocumentId = documentId,
+            Created = now,
+            Updated = now,
+        }, Ct);
+        await using (var db = await app.Services.GetRequiredService<IDbContextFactory<KennyDb>>().CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 42,
+                Username = TestUser.Username,
+                NormalizedUsername = "TESTER",
+                DisplayName = "Test User",
+                SecurityStamp = "test",
+            });
+            db.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "other",
+                NormalizedUsername = "OTHER",
+                DisplayName = "Other",
+                SecurityStamp = "other",
+            });
+            db.Documents.Add(new Document
+            {
+                Id = documentId,
+                OwnerId = 43,
+                Source = "scan",
+                SourceItemId = id,
+                HouseholdVisible = true,
+                Title = "Synthetic document",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        using var context = new BunitContext();
+        var page = RenderReviewPage(context, app, id, interactive: true);
+        var viewer = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(viewer)));
+        var history = context.Render<InboxPage>(p => p.Add(c => c.Section, "history").AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.Contains("synthetic-private-upload.pdf", page.Markup, StringComparison.Ordinal));
+        history.WaitForAssertion(() => Assert.Contains("synthetic-private-upload.pdf", history.Markup, StringComparison.Ordinal));
+
+        var owner = new SignedInUser(43, "other", "Other", false, "other");
+        var changed = await app.Services.GetRequiredService<DocumentVisibilityService>()
+            .SetAsync(documentId, 1, false, owner, Ct);
+
+        Assert.Equal(DocumentVisibilityStatus.Succeeded, changed.Status);
+        page.WaitForAssertion(() => Assert.DoesNotContain("synthetic-private-upload.pdf", page.Markup, StringComparison.Ordinal));
+        history.WaitForAssertion(() => Assert.DoesNotContain("synthetic-private-upload.pdf", history.Markup, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Open_review_and_inbox_refresh_when_the_account_is_disabled()
+    {
+        await using var app = new KennyWebFactory(Settings);
+        var id = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Synthetic title" });
+        await using (var db = await app.Services.GetRequiredService<IDbContextFactory<KennyDb>>().CreateDbContextAsync(Ct))
+        {
+            db.Accounts.Add(new Account
+            {
+                Id = 43,
+                Username = "admin",
+                NormalizedUsername = "ADMIN",
+                DisplayName = "Admin",
+                IsAdmin = true,
+                SecurityStamp = "admin",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        using var context = new BunitContext();
+        var page = RenderReviewPage(context, app, id, interactive: true);
+        var caller = new SignedInUser(42, TestUser.Username, "Test User", true, "test");
+        var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
+        var inbox = context.Render<InboxPage>(p => p.Add(c => c.Section, "ready").AddCascadingValue(authentication));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#title")));
+        inbox.WaitForAssertion(() => Assert.Contains(id, inbox.Markup, StringComparison.Ordinal));
+
+        var result = await app.Services.GetRequiredService<AccountService>().SetDisabledAsync(42, true, 43, Ct);
+
+        Assert.True(result.Succeeded);
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("#title")));
+        inbox.WaitForAssertion(() => Assert.DoesNotContain(id, inbox.Markup, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -282,6 +1065,7 @@ public sealed partial class JobFlowTests
     {
         await using var scanner = new FakeScannerFactory();
         await using var app = new KennyWebFactory(Settings, scanner);
+        await TestUser.EnsureAccountAsync(app, Ct);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
@@ -311,8 +1095,7 @@ public sealed partial class JobFlowTests
         await using var scanner = new FakeScannerFactory(new Dictionary<string, string?> { ["PageDelayMs"] = "60000", ["PagesInFeeder"] = "1" });
         await using var app = new KennyWebFactory(new Dictionary<string, string?>(Settings) { ["Kenny:Mistral:DailyLimitUsd"] = "0" }, scanner);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var accounts = app.Services.GetRequiredService<AccountService>();
-        Assert.True((await accounts.CreateAsync(TestUser.Username, null, "Synthetic account passphrase", true, null, Ct)).Succeeded);
+        await TestUser.EnsureAccountAsync(app, Ct);
         var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);
         Assert.Contains("Choose a scanner and preset", home, StringComparison.Ordinal);
         var path = await PostScanAsync(client, home);
@@ -350,6 +1133,7 @@ public sealed partial class JobFlowTests
     {
         await using var scanner = new FakeScannerFactory();
         await using var app = new KennyWebFactory(Settings, scanner);
+        await TestUser.EnsureAccountAsync(app, Ct);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var id = JobFolders.NewId();
         var folders = app.Services.GetRequiredService<JobFolders>();
@@ -426,6 +1210,18 @@ public sealed partial class JobFlowTests
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var done = await SeedJobAsync(app, JobState.Done);
         var waiting = await SeedJobAsync(app, JobState.Review, new ReviewDraft { Title = "Wartet", Date = "2024-03-01" });
+        var databases = app.Services.GetRequiredService<IDbContextFactory<KennyDb>>();
+        await using (var db = await databases.CreateDbContextAsync(Ct))
+        {
+            db.Documents.Add(new Document
+            {
+                OwnerId = 42,
+                Source = "scan",
+                SourceItemId = done,
+                Title = "Synthetic document",
+            });
+            await db.SaveChangesAsync(Ct);
+        }
 
         var html = await client.GetStringAsync(new Uri($"/jobs/{done}", UriKind.Relative), Ct);
 
@@ -485,6 +1281,7 @@ public sealed partial class JobFlowTests
 
     static async Task<string> SeedJobAsync(KennyWebFactory app, JobState state, ReviewDraft? draft = null)
     {
+        await TestUser.EnsureAccountAsync(app, Ct);
         var id = JobFolders.NewId();
         app.Services.GetRequiredService<JobFolders>().Create(id);
         await app.Services.GetRequiredService<JobStore>().AddAsync(new Job
@@ -508,6 +1305,7 @@ public sealed partial class JobFlowTests
     {
         await using var scanner = new FakeScannerFactory();
         await using var app = new KennyWebFactory(Settings, scanner);
+        await TestUser.EnsureAccountAsync(app, Ct);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var id = JobFolders.NewId();
         var folders = app.Services.GetRequiredService<JobFolders>();
@@ -590,6 +1388,26 @@ public sealed partial class JobFlowTests
         using var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    sealed class PausedResponse : MemoryStream
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Entered.TrySetResult();
+            await Resume.Task.WaitAsync(cancellationToken);
+            await base.WriteAsync(buffer, cancellationToken);
+        }
+
+        public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            Entered.TrySetResult();
+            await Resume.Task.WaitAsync(cancellationToken);
+            await base.WriteAsync(buffer.AsMemory(offset, count), cancellationToken);
+        }
     }
 
     static async Task<HttpResponseMessage> WaitForPageAsync(HttpClient client, string path)
