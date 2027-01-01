@@ -8,6 +8,7 @@ using Kenny.Core.Ocr;
 using Kenny.Core.Settings;
 using Kenny.FakeScanner;
 using Kenny.Tests.Ocr;
+using Microsoft.EntityFrameworkCore;
 using WireMock;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
@@ -148,6 +149,89 @@ public sealed class JobProcessingTests
         Assert.Equal(1, mistral.OcrRequests);
         Assert.Equal(AnalysisProblem.Disabled, job.AnalysisProblem);
         Assert.Empty(mistral.ChatRequests);
+    }
+
+    [Fact]
+    public async Task Cancelled_processing_remains_retryable_if_access_is_revoked_before_discard()
+    {
+        using var mistral = new MistralMock();
+        var receivedOcr = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseOcr = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellationToken = Ct;
+        mistral.Server.Given(Request.Create().WithPath("/v1/ocr").UsingPost())
+            .RespondWith(Response.Create().WithCallback(async _ =>
+            {
+                receivedOcr.TrySetResult();
+                await releaseOcr.Task.WaitAsync(cancellationToken);
+                var response = new ResponseMessage
+                {
+                    StatusCode = 200,
+                    BodyData = new BodyData { BodyAsString = MistralMock.Answer("Synthetic text"), DetectedBodyType = BodyType.String },
+                    BodyDestination = BodyDestinationFormat.String,
+                };
+                response.AddHeader("Content-Type", "application/json");
+                return response;
+            }));
+        await using var kenny = Compare(mistral);
+        await kenny.PrepareAsync();
+        var id = JobFolders.NewId();
+        kenny.Folders.Create(id);
+        await kenny.Folders.WritePageAsync(id, 1, FakePages.Jpeg(1, 150, "RGB24"), "image/jpeg", Ct);
+        await kenny.Folders.WriteAsync(id, JobFolders.PagesJson,
+            JsonSerializer.SerializeToUtf8Bytes(new[] { new EnhancedPage(1, 0, false, 0.02, false) }), Ct);
+        await kenny.Folders.WriteAsync(id, JobFolders.DocumentPdf, JobHarness.SyntheticPdf("remote-ocr"), Ct);
+        await kenny.Folders.WriteTextAsync(id, JobFolders.TesseractText, "Local synthetic text", Ct);
+        await kenny.Folders.WriteAsync(id, JobFolders.TesseractPagesJson, "[]"u8.ToArray(), Ct);
+        await kenny.Store.AddAsync(new Job
+        {
+            Id = id,
+            User = "tester",
+            Scanner = JobHarness.ScannerName,
+            Preset = JobHarness.PageByPage,
+            State = JobState.Processing,
+            Pages = 1,
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow,
+        }, Ct);
+        await kenny.StartAsync();
+        var releaseDraft = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            await receivedOcr.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var gate = kenny.Drafts.WithDraftGateAsync(id, async () =>
+            {
+                held.TrySetResult();
+                await releaseDraft.Task.WaitAsync(Ct);
+                return true;
+            }, Ct);
+            await held.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            var caller = await kenny.TestUserAsync();
+            var cancel = kenny.Runner.CancelForAsync(id, caller, kenny.GetRequired<JobAccess>(), Ct);
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            Job? stopped;
+            do
+            {
+                stopped = await kenny.Store.GetAsync(id, Ct);
+                if (stopped?.State == JobState.Processing)
+                    await Task.Delay(20, Ct);
+            } while (stopped?.State == JobState.Processing && DateTime.UtcNow < deadline);
+            Assert.Equal(JobState.Failed, stopped?.State);
+            Assert.Equal(ProcessingProblem.Interrupted, stopped?.ProcessingProblem);
+            await using (var db = kenny.Database())
+                await db.Accounts.Where(account => account.Id == caller.Id)
+                    .ExecuteUpdateAsync(set => set.SetProperty(account => account.SecurityStamp, "revoked"), Ct);
+            releaseDraft.TrySetResult();
+            await gate;
+            Assert.Equal(JobCommandResult.NotFound, await cancel.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+            Assert.True(kenny.Folders.Exists(id, JobFolders.DocumentPdf));
+            Assert.Equal(JobState.Failed, (await kenny.Store.GetAsync(id, Ct))?.State);
+        }
+        finally
+        {
+            releaseDraft.TrySetResult();
+            releaseOcr.TrySetResult();
+        }
     }
 
     [Fact]

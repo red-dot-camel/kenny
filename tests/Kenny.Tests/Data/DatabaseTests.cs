@@ -45,6 +45,28 @@ public sealed class DatabaseTests
     }
 
     [Fact]
+    public async Task Deleted_job_link_migration_preserves_existing_jobs_and_settings()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        await using var db = database.CreateDbContext();
+        var id = JobFolders.NewId();
+        db.Jobs.Add(new Job { Id = id, User = "tester", Scanner = "Fake", Preset = "page-by-page", Created = Noon, Updated = Noon });
+        db.Settings.Add(new SettingRow { Key = "general", Json = """{"dailyLimitUsd":2}""", ChangedBy = "tester", Changed = Noon });
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261229112611_AddDocumentChunks", Ct);
+
+        await migrator.MigrateAsync(cancellationToken: Ct);
+
+        var job = await db.Jobs.SingleAsync(j => j.Id == id, Ct);
+        Assert.False(job.HasDeletedDocument);
+        Assert.Equal("Fake", job.Scanner);
+        using var settings = System.Text.Json.JsonDocument.Parse((await db.Settings.SingleAsync(s => s.Key == "general", Ct)).Json);
+        Assert.Equal(2, settings.RootElement.GetProperty("dailyLimitUsd").GetInt32());
+    }
+
+    [Fact]
     public async Task Times_round_trip_in_utc()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();

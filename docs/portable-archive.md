@@ -141,7 +141,7 @@ content. The checksums find damage. **They do not prove who made an archive**: a
 | `correspondents`, `document-types` | `id`, `name`; correspondent records may additionally contain normalized identity, revision, merged identity, aliases, exclusions, consolidation/undo history and unresolved match decisions | |
 | `fields` | Custom fields with `kind`: `Text`, `Date`, `WholeNumber`, `Number`, `Boolean`, `Money` | |
 | `tags` | Tags with rule, reach, mode and ordered subjects | |
-| `jobs` | Scans and uploads. Files are in `files/jobs/<id>/` | `originalFile`, `documentId` |
+| `jobs` | Scans and uploads. Files are in `files/jobs/<id>/`. `hasDeletedDocument` retains the restriction on a job linked to a permanently removed document | `originalFile`, `documentId` |
 | `documents` | Documents with `fields`, `pages`, `assets`, `reviewEvidence` and `corrections` inside | `ownerId`, `correspondentId`, `typeId`, `tagIds`, `jobIds`, `assets[].file` |
 | `page-texts` | Text of one page by one engine. Legacy values are `Tesseract`, `Mistral` or `Embedded`; new readers accept additional keys from `engineKey` | `documentId`, `pageId` |
 | `deleted-sources` | Source keys that must not be filed again | |
@@ -154,6 +154,8 @@ content. The checksums find damage. **They do not prove who made an archive**: a
 An asset's `kind` is `Original`, `ArchivePdf` or `Preview`; `pages` maps document pages to pages in that file. A page's
 `number` is its place in the document, `sourceNumber` its place in the original. `documentId` in jobs, AI tasks and
 costs can name a document that was permanently deleted since.
+Exports containing this restriction require the `deleted-job-links` reader capability so an older reader cannot silently drop it.
+Archives made before this marker existed cannot recover a deleted association that was not retained elsewhere.
 
 ## Compatibility
 

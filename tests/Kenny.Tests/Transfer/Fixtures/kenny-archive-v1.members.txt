@@ -470,3 +470,4 @@ ValueGrade = HeldBack
 ValueGrade = Manual
 ValueGrade = Review
 ValueGrade = TextMatch
+JobRecord.hasDeletedDocument: Boolean

@@ -33,6 +33,8 @@ public sealed partial class AccessTests
     [InlineData("/settings/about")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef/pages/1")]
+    [InlineData("/jobs/0123456789abcdef0123456789abcdef/thumbnails/1")]
+    [InlineData("/jobs/0123456789abcdef0123456789abcdef/enhanced/1")]
     [InlineData("/jobs/0123456789abcdef0123456789abcdef/document.pdf")]
     public async Task Pages_and_images_need_a_signed_in_user(string path)
     {

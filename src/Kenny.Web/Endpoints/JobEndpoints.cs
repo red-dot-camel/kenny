@@ -1,4 +1,5 @@
 using Kenny.Core.Jobs;
+using Kenny.Web.Access;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Diagnostics;
 
@@ -32,47 +33,84 @@ public static class JobEndpoints
                 : Results.Redirect($"/home?problem={start.Result}");
         }).WithMetadata(new RequireAntiforgeryTokenAttribute());
 
-        app.MapGet("/continue", async (JobInbox inbox, CancellationToken cancellationToken) =>
+        app.MapGet("/continue", async (JobInbox inbox, JobAccess access, HttpContext context, CancellationToken cancellationToken) =>
         {
-            var snapshot = await inbox.GetAsync(cancellationToken).ConfigureAwait(false);
+            var snapshot = await access.FilterAsync(await inbox.GetAsync(cancellationToken).ConfigureAwait(false),
+                KennyClaims.SignedIn(context.User), cancellationToken).ConfigureAwait(false);
             return Results.Redirect(snapshot.Next is { } next
                 ? $"/jobs/{next.Id}"
                 : "/inbox/needs-you");
         });
 
-        app.MapGet("/jobs/{id}/pages/{number:int}", (string id, int number, JobFolders folders, HttpContext context) =>
-        {
-            if (!JobFolders.IsValidId(id) || folders.Page(id, number) is not { } file)
-                return Results.NotFound();
-            // Document images never go into a shared cache.
-            context.Response.Headers.CacheControl = "private, no-store";
-            return Results.File(file, ContentType(file));
-        });
+        app.MapGet("/jobs/{id}/pages/{number:int}", (string id, int number, JobFolders folders,
+            JobAccess access, HttpContext context, CancellationToken cancellationToken) =>
+            SendJobFileAsync(access, context, id,
+                () => OpenFile(folders.Page(id, number)), cancellationToken));
 
-        app.MapGet("/jobs/{id}/thumbnails/{number:int}", (string id, int number, CapturePreviews previews, HttpContext context) =>
-        {
-            if (!JobFolders.IsValidId(id) || previews.Thumbnail(id, number) is not { } image)
-                return Results.NotFound();
-            context.Response.Headers.CacheControl = "private, no-store";
-            return Results.File(image, "image/jpeg");
-        });
+        app.MapGet("/jobs/{id}/thumbnails/{number:int}", (string id, int number, CapturePreviews previews,
+            JobAccess access, HttpContext context, CancellationToken cancellationToken) =>
+            SendJobFileAsync(access, context, id,
+                () => previews.Thumbnail(id, number) is { } image
+                    ? (new MemoryStream(image, writable: false), "image/jpeg") : null, cancellationToken));
 
-        app.MapGet("/jobs/{id}/enhanced/{number:int}", (string id, int number, JobFolders folders, HttpContext context) =>
-            JobFile(folders, context, id, JobFolders.EnhancedPage(number)));
+        app.MapGet("/jobs/{id}/enhanced/{number:int}", (string id, int number, JobFolders folders, JobAccess access,
+            HttpContext context, CancellationToken cancellationToken) =>
+            JobFileAsync(folders, access, context, id, JobFolders.EnhancedPage(number), cancellationToken));
 
-        app.MapGet("/jobs/{id}/document.pdf", (string id, JobFolders folders, HttpContext context) =>
-            JobFile(folders, context, id, JobFolders.DocumentPdf));
+        app.MapGet("/jobs/{id}/document.pdf", (string id, JobFolders folders, JobAccess access,
+            HttpContext context, CancellationToken cancellationToken) =>
+            JobFileAsync(folders, access, context, id, JobFolders.DocumentPdf, cancellationToken));
 
         return app;
     }
 
-    static IResult JobFile(JobFolders folders, HttpContext context, string id, string name)
+    static Task JobFileAsync(JobFolders folders, JobAccess access, HttpContext context, string id, string name,
+        CancellationToken cancellationToken) =>
+        SendJobFileAsync(access, context, id, () => OpenFile(folders.File(id, name)), cancellationToken);
+
+    static async Task SendJobFileAsync(
+        JobAccess access, HttpContext context, string id, Func<(Stream Content, string MediaType)?> file, CancellationToken cancellationToken)
     {
-        if (!JobFolders.IsValidId(id) || !folders.Exists(id, name))
-            return Results.NotFound();
-        context.Response.Headers.CacheControl = "private, no-store";
-        var file = folders.File(id, name);
-        return Results.File(file, ContentType(file));
+        (Stream Content, string MediaType)? opened = null;
+        try
+        {
+            if (JobFolders.IsValidId(id) && await access.ReadWhileVisibleAsync(id, KennyClaims.SignedIn(context.User), () =>
+            {
+                opened = file();
+                return Task.CompletedTask;
+            }, cancellationToken).ConfigureAwait(false) && opened is { } result)
+            {
+                context.Response.Headers.CacheControl = "private, no-store";
+                await Results.Stream(result.Content, result.MediaType).ExecuteAsync(context).ConfigureAwait(false);
+                return;
+            }
+            await Results.NotFound().ExecuteAsync(context).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (opened is { } result)
+                await result.Content.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    static (Stream Content, string MediaType)? OpenFile(string? path)
+    {
+        if (path is null)
+            return null;
+        try
+        {
+            var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
+                64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            return (stream, ContentType(path));
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
     }
 
     static string ContentType(string file) => Path.GetExtension(file) switch

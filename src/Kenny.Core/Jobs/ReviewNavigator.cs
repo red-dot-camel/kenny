@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Kenny.Core.Access;
 using Kenny.Core.Ai;
 using Kenny.Core.Tags;
 using Microsoft.Extensions.Logging;
@@ -32,6 +33,16 @@ public sealed partial class ReviewNavigator(
         return new ReviewQueuePosition(index >= 0 ? index + 1 : null, ready.Count, NextAfter(ready, current, jobId), recovery.Count);
     }
 
+    /// <summary>Calculates a job's position using the caller's already-filtered inbox.</summary>
+    public static ReviewQueuePosition Position(Job current, JobInboxSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var ready = snapshot.Ready.ToList();
+        var index = ready.FindIndex(job => job.Id == current.Id);
+        return new(index >= 0 ? index + 1 : null, ready.Count, NextAfter(ready, current, current.Id), snapshot.Recovery.Count);
+    }
+
     /// <summary>
     /// The next eligible review after the job: the next ready one in queue order (oldest first), wrapping around to the
     /// start, so a skipped review comes back. The job itself is never its own next review.
@@ -44,7 +55,22 @@ public sealed partial class ReviewNavigator(
     }
 
     /// <summary>Reads everything the review screen shows for a job in review, or null when the job is not in review.</summary>
-    public async Task<ReviewSnapshot?> OpenAsync(string jobId, CancellationToken cancellationToken)
+    public Task<ReviewSnapshot?> OpenAsync(string jobId, CancellationToken cancellationToken) =>
+        OpenCoreAsync(jobId, draftGateHeld: false, cancellationToken);
+
+    /// <summary>Reads or creates a review only while the caller can access its job and associated documents.</summary>
+    public Task<ReviewSnapshot?> OpenForAsync(
+        string jobId, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        return drafts.WithDraftGateAsync(jobId, async () =>
+            (await access.WithLockedAccessAsync(jobId, caller,
+                async () => new GuardedSnapshot(await OpenCoreAsync(jobId, draftGateHeld: true, cancellationToken).ConfigureAwait(false)),
+                cancellationToken).ConfigureAwait(false))?.Snapshot,
+            cancellationToken);
+    }
+
+    async Task<ReviewSnapshot?> OpenCoreAsync(string jobId, bool draftGateHeld, CancellationToken cancellationToken)
     {
         var job = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
         if (job is not { State: JobState.Review })
@@ -54,9 +80,24 @@ public sealed partial class ReviewNavigator(
         var tesseract = await folders.ReadTextAsync(jobId, JobFolders.TesseractText, cancellationToken).ConfigureAwait(false);
         var mistral = await folders.ReadTextAsync(jobId, JobFolders.MistralText, cancellationToken).ConfigureAwait(false);
         var proposal = await processor.ProposalAsync(jobId, cancellationToken).ConfigureAwait(false);
-        var (draft, save) = await drafts.OpenAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var (draft, save) = draftGateHeld
+            ? await drafts.OpenWhileGateHeldAsync(jobId, cancellationToken).ConfigureAwait(false)
+            : await drafts.OpenAsync(jobId, cancellationToken).ConfigureAwait(false);
         var tagNames = await tags.NamesAsync(cancellationToken).ConfigureAwait(false);
         return new ReviewSnapshot(job, pages, embedded, tesseract, mistral, proposal, contexts.Get(), tagNames, draft, save.Status);
+    }
+
+    sealed record GuardedSnapshot(ReviewSnapshot? Snapshot);
+
+    /// <summary>Refreshes a preloaded review only while the caller can still access it.</summary>
+    public async Task<ReviewSnapshot?> RefreshForAsync(
+        ReviewSnapshot snapshot, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(access);
+        return (await access.WithLockedAccessAsync(snapshot.Job.Id, caller,
+            async () => new GuardedSnapshot(await RefreshAsync(snapshot, cancellationToken).ConfigureAwait(false)),
+            cancellationToken).ConfigureAwait(false))?.Snapshot;
     }
 
     /// <summary>
@@ -111,6 +152,28 @@ public sealed partial class ReviewNavigator(
         return await NextStepAsync(jobId, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Saves and skips a review only while the caller can access it, then selects a visible next job.</summary>
+    public async Task<ReviewQueueStep> SkipForAsync(
+        string jobId, ReviewDraft draft, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(access);
+        var save = await drafts.SaveForAsync(jobId, draft, caller, access, cancellationToken).ConfigureAwait(false);
+        if (save is null)
+            return Blocked(jobId, new ReviewQueueStep(ReviewQueueOutcome.Refused, Command: JobCommandResult.NotFound));
+        if (save.Status != DraftSaveStatus.Saved)
+            return Blocked(jobId, new ReviewQueueStep(save.Status == DraftSaveStatus.Conflict
+                ? ReviewQueueOutcome.Conflict : ReviewQueueOutcome.SaveFailed));
+        var ready = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+        var visible = await access.FilterAsync(new JobInboxSnapshot(ready, [], [], []), caller, cancellationToken).ConfigureAwait(false);
+        var current = visible.Ready.FirstOrDefault(job => job.Id == jobId);
+        if (current is null)
+            return Blocked(jobId, new ReviewQueueStep(ReviewQueueOutcome.Refused, Command: JobCommandResult.NotFound));
+        return NextAfter(visible.Ready.ToList(), current, jobId) is { } next
+            ? new ReviewQueueStep(ReviewQueueOutcome.Advanced, next)
+            : new ReviewQueueStep(ReviewQueueOutcome.Finished);
+    }
+
     /// <summary>
     /// Commits the browser's draft, checks it, accepts exactly that revision for the reviewer and names the next review.
     /// Any failure (save, stale revision, validation, a refused acceptance) leaves the job in review with the browser's edits.
@@ -128,6 +191,41 @@ public sealed partial class ReviewNavigator(
         return result switch
         {
             JobCommandResult.Accepted => await NextStepAsync(jobId, cancellationToken).ConfigureAwait(false),
+            JobCommandResult.StaleDraft => Blocked(jobId, new ReviewQueueStep(ReviewQueueOutcome.Conflict, Command: result)),
+            JobCommandResult.InvalidDraft => Blocked(jobId, new ReviewQueueStep(
+                ReviewQueueOutcome.Invalid, Problems: ReviewDrafts.Validate(draft, contexts.Get()), Command: result)),
+            _ => Blocked(jobId, new ReviewQueueStep(ReviewQueueOutcome.Refused, Command: result)),
+        };
+    }
+
+    /// <summary>Accepts a visible review as the current account and names only a visible next review.</summary>
+    public async Task<ReviewQueueStep> AcceptAndNextForAsync(
+        string jobId, ReviewDraft draft, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(access);
+        var save = await drafts.SaveForAsync(jobId, draft, caller, access, cancellationToken).ConfigureAwait(false);
+        if (save is null || caller is null)
+            return Blocked(jobId, new ReviewQueueStep(ReviewQueueOutcome.Refused, Command: JobCommandResult.NotFound));
+        if (save.Status != DraftSaveStatus.Saved)
+            return Blocked(jobId, new ReviewQueueStep(save.Status == DraftSaveStatus.Conflict
+                ? ReviewQueueOutcome.Conflict : ReviewQueueOutcome.SaveFailed));
+        var problems = ReviewDrafts.Validate(draft, contexts.Get());
+        if (problems.Count > 0)
+            return Blocked(jobId, new ReviewQueueStep(ReviewQueueOutcome.Invalid, Problems: problems));
+        var current = await store.GetAsync(jobId, cancellationToken).ConfigureAwait(false);
+        var result = await runner.AcceptForAsync(jobId, caller.Username, draft.Revision, caller, access, cancellationToken)
+            .ConfigureAwait(false);
+        if (result == JobCommandResult.Accepted)
+        {
+            var ready = await ReadyAsync(cancellationToken).ConfigureAwait(false);
+            var visible = await access.FilterAsync(new JobInboxSnapshot(ready, [], [], []), caller, cancellationToken).ConfigureAwait(false);
+            return NextAfter(visible.Ready.ToList(), current, jobId) is { } next
+                ? new ReviewQueueStep(ReviewQueueOutcome.Advanced, next)
+                : new ReviewQueueStep(ReviewQueueOutcome.Finished);
+        }
+        return result switch
+        {
             JobCommandResult.StaleDraft => Blocked(jobId, new ReviewQueueStep(ReviewQueueOutcome.Conflict, Command: result)),
             JobCommandResult.InvalidDraft => Blocked(jobId, new ReviewQueueStep(
                 ReviewQueueOutcome.Invalid, Problems: ReviewDrafts.Validate(draft, contexts.Get()), Command: result)),

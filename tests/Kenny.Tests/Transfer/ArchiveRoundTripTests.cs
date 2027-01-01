@@ -148,6 +148,30 @@ public sealed class ArchiveRoundTripTests
     }
 
     [Fact]
+    public async Task Deleted_document_link_remains_restricted_after_portable_restore()
+    {
+        await using var a = await TransferInstance.CreateAsync();
+        await SyntheticArchive.SeedAsync(a);
+        await using (var source = a.Open())
+        {
+            await source.Jobs.Where(job => job.Id == SyntheticArchive.DoneJob)
+                .ExecuteUpdateAsync(set => set.SetProperty(job => job.HasDeletedDocument, true), Ct);
+        }
+        var archive = await a.ExportAsync();
+        var file = await ArchiveFile.ReadAsync(archive);
+        var manifest = JsonNode.Parse(file.Text(ArchiveFormat.Manifest))!;
+        Assert.Contains(manifest["compatibility"]!["requiredCapabilities"]!.AsArray(),
+            value => value?.GetValue<string>() == ArchiveFormat.DeletedJobLinksCapability);
+        await using var b = await TransferInstance.CreateAsync();
+
+        await b.ImportAsync(archive);
+
+        await using var restored = b.Open();
+        Assert.True((await restored.Jobs.SingleAsync(job => job.Id == SyntheticArchive.DoneJob, Ct)).HasDeletedDocument);
+        Assert.Null(await b.Get<JobAccess>().GetAsync(SyntheticArchive.DoneJob, b.Admin, Ct));
+    }
+
+    [Fact]
     public async Task A_restored_document_keeps_visibility_and_its_visibility_audit()
     {
         await using var a = await TransferInstance.CreateAsync();
@@ -209,6 +233,10 @@ public sealed class ArchiveRoundTripTests
     {
         await using var a = await TransferInstance.CreateAsync();
         var archive = await a.ExportAsync();
+        var file = await ArchiveFile.ReadAsync(archive);
+        var manifest = JsonNode.Parse(file.Text(ArchiveFormat.Manifest))!;
+        Assert.DoesNotContain(manifest["compatibility"]!["requiredCapabilities"]!.AsArray(),
+            value => value?.GetValue<string>() == ArchiveFormat.DeletedJobLinksCapability);
         await using var b = await TransferInstance.CreateAsync(language: UiLanguage.German);
         await b.Get<TagStore>().ListAsync(Ct);
 

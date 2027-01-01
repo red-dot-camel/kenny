@@ -164,6 +164,14 @@ public sealed partial class TrashCollector(
         }
 
         await RemoveMaintenanceContentAsync(db, ids, now, cancellationToken).ConfigureAwait(false);
+        var links = db.Set<DocumentJob>();
+        await db.Jobs.Where(job =>
+            links.Any(link => link.JobId == job.Id && ids.Contains(link.DocumentId))
+            || (job.DocumentId != null && ids.Contains(job.DocumentId.Value))
+            || db.Documents.Any(document => ids.Contains(document.Id)
+                && document.Source == ScanSource && document.SourceItemId == job.Id))
+            .ExecuteUpdateAsync(set => set.SetProperty(job => job.HasDeletedDocument, true), cancellationToken)
+            .ConfigureAwait(false);
         var documents = await db.Documents.Where(d => d.TrashedAt != null)
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         var jobIds = jobs.Select(j => j.Id).ToArray();

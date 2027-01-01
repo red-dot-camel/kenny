@@ -1,6 +1,7 @@
 using System.Data;
 using Kenny.Core.Access;
 using Kenny.Core.Data;
+using Kenny.Core.Jobs;
 using Kenny.Core.Research;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -8,8 +9,11 @@ using Npgsql;
 namespace Kenny.Core.Documents;
 
 /// <summary>Changes one document or an exact owned Research selection, atomically and with audit history.</summary>
-public sealed class DocumentVisibilityService(IDbContextFactory<KennyDb> databases, TimeProvider time)
+public sealed class DocumentVisibilityService(IDbContextFactory<KennyDb> databases, TimeProvider time, JobEvents jobEvents)
 {
+    public DocumentVisibilityService(IDbContextFactory<KennyDb> databases, TimeProvider time)
+        : this(databases, time, new JobEvents()) { }
+
     const int MaximumSelection = 5_000;
 
     /// <summary>Changes an owned, accessible document at the revision shown by the caller.</summary>
@@ -40,6 +44,7 @@ public sealed class DocumentVisibilityService(IDbContextFactory<KennyDb> databas
         {
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            jobEvents.RaiseAll();
             return new(DocumentVisibilityStatus.Succeeded, 1);
         }
         catch (PostgresException exception) when (exception.SqlState is
@@ -93,6 +98,7 @@ public sealed class DocumentVisibilityService(IDbContextFactory<KennyDb> databas
         {
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            jobEvents.RaiseAll();
             return new(DocumentVisibilityStatus.Succeeded, changed);
         }
         catch (PostgresException exception) when (exception.SqlState is

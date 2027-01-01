@@ -62,6 +62,7 @@ internal sealed partial class InstanceExporter(
         var files = await FindBlobsAsync(db, cancellationToken).ConfigureAwait(false);
         var doneJobs = await db.Jobs.Where(j => j.State == JobState.Done).OrderBy(j => j.Id).Select(j => j.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var hasDeletedJobLinks = await db.Jobs.AnyAsync(job => job.HasDeletedDocument, cancellationToken).ConfigureAwait(false);
         var fileBytes = await MeasureAsync(db, files, doneJobs, work, cancellationToken).ConfigureAwait(false);
         var databaseBytes = await db.Database.SqlQueryRaw<long>("SELECT pg_database_size(current_database()) AS \"Value\"")
             .SingleAsync(cancellationToken).ConfigureAwait(false);
@@ -92,7 +93,9 @@ internal sealed partial class InstanceExporter(
             Compatibility = new ArchiveCompatibility
             {
                 MinimumReaderVersion = 1,
-                RequiredCapabilities = [ArchiveFormat.OcrEngineKeysCapability],
+                RequiredCapabilities = hasDeletedJobLinks
+                    ? [ArchiveFormat.OcrEngineKeysCapability, ArchiveFormat.DeletedJobLinksCapability]
+                    : [ArchiveFormat.OcrEngineKeysCapability],
             },
             Encrypted = false,
             Data = data,

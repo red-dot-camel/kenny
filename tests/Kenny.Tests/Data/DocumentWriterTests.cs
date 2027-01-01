@@ -3,6 +3,7 @@ using Kenny.Core.Access;
 using Kenny.Core.Archive;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
+using Kenny.Core.Jobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -100,6 +101,56 @@ public sealed class DocumentWriterTests
         Assert.Equal(read.Title == "Competing title" ? "Synthetic competing original"u8.ToArray() : Original.ToArray(), bytes);
         await using var db = database.CreateDbContext();
         Assert.Equal(1, await db.Documents.CountAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Filing_waits_for_a_lock_on_its_associated_job(bool scanSource)
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        using var folder = new TempFolder();
+        var owner = await AddOwnerAsync(database);
+        var jobId = JobFolders.NewId();
+        await using (var setup = database.CreateDbContext())
+        {
+            setup.Jobs.Add(new Job
+            {
+                Id = jobId,
+                User = "synthetic",
+                Scanner = "synthetic",
+                Preset = "synthetic",
+                Created = DateTimeOffset.UtcNow,
+                Updated = DateTimeOffset.UtcNow,
+            });
+            await setup.SaveChangesAsync(Ct);
+        }
+        await using var db = database.CreateDbContext();
+        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
+        await db.Jobs.FromSql($"SELECT * FROM jobs WHERE id = {jobId} FOR UPDATE").ToListAsync(Ct);
+        using var input = new MemoryStream(Original.ToArray());
+        var filing = Filing(owner.Id, input) with
+        {
+            Source = scanSource ? new("scan", jobId, 1) : new("synthetic-import", "item", 1),
+            JobIds = scanSource ? [] : [jobId],
+        };
+        var pending = new DocumentWriter(database, new ArchiveBlobStore(folder.Path), TimeProvider.System).FileAsync(filing, Ct);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        await using var observer = database.CreateDbContext();
+        while (!await observer.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    AND query LIKE '%FROM jobs%' AND query LIKE '%FOR UPDATE%'
+            ) AS "Value"
+            """).SingleAsync(Ct))
+        {
+            Assert.False(pending.IsCompleted, "Filing completed before the job lock was released.");
+            Assert.True(DateTime.UtcNow < deadline, "Filing did not wait for the job lock.");
+            await Task.Delay(20, Ct);
+        }
+        await transaction.CommitAsync(Ct);
+        Assert.NotEqual(Guid.Empty, await pending.WaitAsync(TimeSpan.FromSeconds(10), Ct));
     }
 
     [Fact]

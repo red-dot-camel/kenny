@@ -1,13 +1,17 @@
 using Kenny.Core.Archive;
 using Kenny.Core.Data;
+using Kenny.Core.Jobs;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace Kenny.Core.Documents;
 
 /// <summary>Files independent archive documents from trusted application workflows.</summary>
-public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, ArchiveBlobStore blobs, TimeProvider time)
+public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, ArchiveBlobStore blobs, TimeProvider time, JobEvents jobEvents)
 {
+    public DocumentWriter(IDbContextFactory<KennyDb> databases, ArchiveBlobStore blobs, TimeProvider time)
+        : this(databases, blobs, time, new JobEvents()) { }
+
     /// <summary>Returns the first committed document for a source key without opening any filing inputs.</summary>
     public async Task<Guid?> FindAsync(DocumentDetails.SourceLink source, CancellationToken cancellationToken)
     {
@@ -35,7 +39,20 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
     /// Returns the ID of the first committed filing for this source key without amending it on retry.
     /// After a failure, retry with the same key and fresh streams if the first attempt consumed them.
     /// </summary>
-    public async Task<Guid> FileAsync(DocumentFiling filing, CancellationToken cancellationToken)
+    public Task<Guid> FileAsync(DocumentFiling filing, CancellationToken cancellationToken) =>
+        FileCoreAsync(filing, lockedJobId: null, cancellationToken);
+
+    // The caller holds JobAccess's NO KEY UPDATE lock through this operation.
+    internal Task<Guid> FileWhileJobLockedAsync(DocumentFiling filing, string jobId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(filing);
+        if (filing.Source.Namespace != "scan" || filing.Source.ItemId != jobId
+            || filing.JobIds.Any(id => id != jobId))
+            throw new ArgumentException("The locked filing must refer only to the locked scan job.", nameof(filing));
+        return FileCoreAsync(filing, jobId, cancellationToken);
+    }
+
+    async Task<Guid> FileCoreAsync(DocumentFiling filing, string? lockedJobId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filing);
         var source = filing.Source;
@@ -118,12 +135,23 @@ public sealed class DocumentWriter(IDbContextFactory<KennyDb> databases, Archive
         {
             // Every referenced blob is already published. A rollback must not delete shared blobs.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            // Match JobAccess's job lock, including scan sources without an explicit job link.
+            var jobIds = (source.Namespace == "scan" ? filing.JobIds.Append(source.ItemId) : filing.JobIds)
+                .Where(id => id != lockedJobId)
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            if (jobIds.Length > 0)
+                await db.Jobs.FromSql($"SELECT * FROM jobs WHERE id = ANY ({jobIds}) ORDER BY id FOR UPDATE")
+                    .AsNoTracking().ToListAsync(cancellationToken);
             if (await IsDeletedAsync(db, source, cancellationToken).ConfigureAwait(false))
                 throw new DocumentSourcePermanentlyDeletedException();
             await AddVocabularyAsync(db, document, filing, cancellationToken);
             db.Documents.Add(document);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            foreach (var jobId in filing.JobIds)
+                jobEvents.Raise(jobId);
+            if (source.Namespace == "scan" && !filing.JobIds.Contains(source.ItemId))
+                jobEvents.Raise(source.ItemId);
             if (document.Assets.Where(a => a.Kind == DocumentAssetKind.Preview).OrderBy(a => a.Id).FirstOrDefault() is { } preview)
                 blobs.NotifyPreviewFiled(preview.Id, preview.Sha256);
             return document.Id;

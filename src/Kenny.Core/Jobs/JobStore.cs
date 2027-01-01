@@ -1,3 +1,4 @@
+using Kenny.Core.Access;
 using Kenny.Core.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -67,6 +68,15 @@ public sealed class JobStore(IDbContextFactory<KennyDb> databases, JobEvents eve
         return await db.Jobs.AsNoTracking().FirstOrDefaultAsync(j => j.Id == jobId, cancellationToken).ConfigureAwait(false);
     }
 
+    internal async Task<bool> IsProcessingUnderLockAsync(string jobId, CancellationToken cancellationToken)
+    {
+        await using var db = await databases.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        var job = await db.Jobs.FromSql($"SELECT * FROM jobs WHERE id = {jobId} FOR UPDATE")
+            .AsNoTracking().SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return job?.State == JobState.Processing;
+    }
+
     /// <summary>Jobs that are neither done nor cancelled, newest first.</summary>
     public async Task<IReadOnlyList<Job>> ListOpenAsync(CancellationToken cancellationToken)
     {
@@ -115,6 +125,27 @@ public sealed class JobStore(IDbContextFactory<KennyDb> databases, JobEvents eve
         events.Raise(jobId);
         return job;
     }
+
+    internal async Task<(bool Authorized, Job? Job)> UpdateIfForAsync(
+        string jobId, Func<Job, bool> change, SignedInUser? caller, JobAccess access, CancellationToken cancellationToken)
+    {
+        var result = await access.WithLockedAccessAsync(jobId, caller, async (db, job) =>
+        {
+            if (!change(job))
+                return new GuardedUpdate(null);
+            job.Updated = time.GetUtcNow();
+            db.Jobs.Update(job);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return new GuardedUpdate(job.Copy());
+        }, cancellationToken).ConfigureAwait(false);
+        if (result?.Job is { } updated)
+            events.Raise(jobId);
+        return (result is not null, result?.Job);
+    }
+
+    sealed record GuardedUpdate(Job? Job);
+
+    internal void NotifyChanged(string jobId) => events.Raise(jobId);
 
     /// <summary>Jobs matching <paramref name="filter"/>, for start-up recovery and retention.</summary>
     public async Task<IReadOnlyList<Job>> FindAsync(System.Linq.Expressions.Expression<Func<Job, bool>> filter, CancellationToken cancellationToken)

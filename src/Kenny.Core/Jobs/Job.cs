@@ -113,6 +113,9 @@ public sealed class Job
     /// <summary>The independent archive document filed by acceptance, or null until filing commits.</summary>
     public Guid? DocumentId { get; set; }
 
+    /// <summary>A linked document was permanently removed, so this job must not be shared again.</summary>
+    public bool HasDeletedDocument { get; set; }
+
     /// <summary>Estimated Mistral cost of this job in millionths of a US dollar.</summary>
     public long CostMicroUsd { get; set; }
     public DateTimeOffset Created { get; init; }

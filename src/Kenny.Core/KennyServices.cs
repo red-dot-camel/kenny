@@ -184,6 +184,7 @@ public static class KennyServices
         services.AddSingleton<JobEvents>();
         services.AddSingleton<JobAiProgressStore>();
         services.AddSingleton<JobStore>();
+        services.AddSingleton<JobAccess>();
         services.AddSingleton<DocumentReader>();
         services.AddSingleton<DocumentEditor>();
         services.AddSingleton<CorrespondentResolutionService>();

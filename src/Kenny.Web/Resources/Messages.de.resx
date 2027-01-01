@@ -1270,7 +1270,7 @@
   <data name="GarbageCollection.Refused" xml:space="preserve"><value>Das Leeren wurde abgelehnt. Prüfe deine Administratorrechte und die Bestätigung. Nichts wurde geändert.</value></data>
   <data name="GarbageCollection.Changed" xml:space="preserve"><value>Der Papierkorb hat sich seit der Anzeige geändert. Nichts wurde geändert. Prüfe die neuen Zahlen und versuche es erneut.</value></data>
   <data name="GarbageCollection.Failed" xml:space="preserve"><value>Das Leeren ist fehlgeschlagen. Prüfe die Serverprotokolle und starte es erneut; ein unterbrochener Lauf wird zuerst abgeschlossen.</value></data>
-  <data name="ProcessingProblem.Interrupted" xml:space="preserve"><value>Die Verarbeitung war noch nicht fertig, als dieses Archiv exportiert wurde. Verarbeite den Auftrag erneut; seine Seiten sind da.</value></data>
+  <data name="ProcessingProblem.Interrupted" xml:space="preserve"><value>Die Verarbeitung wurde unterbrochen. Verarbeite den Auftrag erneut; seine Seiten sind da.</value></data>
   <data name="Transfer.Title" xml:space="preserve"><value>Export &amp; Import</value></data>
   <data name="Transfer.Export" xml:space="preserve"><value>Export</value></data>
   <data name="Transfer.ExportIntro" xml:space="preserve"><value>Speichere alle Dokumente dieses Kenny mit allem, was dazugehört, in einer ZIP-Datei: Originale, erkannten Text, Tags, Korrekturen, offene Scans und Einstellungen. Du kannst sie in einem neuen Kenny wiederherstellen oder jahrelang aufbewahren. Kenny arbeitet während des Exports weiter.</value></data>

@@ -5,7 +5,7 @@ summary: Dokumente zur Prüfung finden, unerledigte Arbeit verfolgen und Aufträ
 keywords: posteingang, verlauf, aufmerksamkeit, fehlgeschlagen, unterbrochen, bereit zur prüfung, warteschlange, zähler
 ---
 
-Der *Posteingang* listet alles auf, was noch nicht abgelegt ist. Er wird von allen geteilt, die diesen Kenny nutzen. Die Zahl neben *Posteingang* im Menü zählt Dokumente, die zur Prüfung bereit sind, plus Aufträge, die Aufmerksamkeit brauchen; Dokumente in Verarbeitung zählen nicht.
+Der *Posteingang* listet unerledigte Arbeit auf. Aufträge ohne abgelegtes Dokument werden von allen geteilt, die diesen Kenny nutzen. Die Zahl neben *Posteingang* im Menü zählt Dokumente, die zur Prüfung bereit sind, plus Aufträge, die Aufmerksamkeit brauchen; Dokumente in Verarbeitung zählen nicht.
 
 ## Ansichten
 
@@ -25,7 +25,7 @@ Ist ein Scan früher abgebrochen, bleiben die bisher gescannten Seiten erhalten.
 
 ## Verlauf
 
-Öffne den *Ablageverlauf* im Posteingang oder über das Uhrsymbol neben *Recherche*. Er listet Dokumente, die du und andere bereits angenommen haben, das neueste zuerst, mit Link zum archivierten Dokument.
+Öffne den *Ablageverlauf* im Posteingang oder über das Uhrsymbol neben *Recherche*. Kenny filtert angenommene Aufträge nach der Sichtbarkeit ihrer Dokumente und zeigt die neuesten zuerst.
 
 ## Unfertige Aufträge verfallen
 

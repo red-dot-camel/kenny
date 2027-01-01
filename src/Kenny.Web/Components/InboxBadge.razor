@@ -1,18 +1,28 @@
 @rendermode InteractiveServer
 @inherits InboxObserver
 
-@if ((Snapshot?.NeedsYouCount ?? PrerenderedCount) is > 0 and var count)
+@if (Snapshot?.NeedsYouCount is > 0 and var count)
 {
     <span class="ml-1 rounded-full bg-coral-400 px-1.5 text-xs text-ink-950">@count</span>
 }
 
 @code {
     /// <summary>
-    /// The prerendered count, shown by the interactive badge until it has loaded its own, so the badge does not vanish
-    /// for a moment on every page; a reconnected circuit loads afresh.
+    /// The legacy prerendered count. It is not shown because a count cannot be rechecked against current visibility.
     /// </summary>
     [PersistentState(AllowUpdates = true, RestoreBehavior = RestoreBehavior.SkipLastSnapshot)]
     public int? PrerenderedCount { get; set; }
 
-    protected override void HandOver(JobInboxSnapshot snapshot) => PrerenderedCount = snapshot.NeedsYouCount;
+    /// <summary>The prerendered jobs, rechecked before the interactive badge displays their count.</summary>
+    [PersistentState(AllowUpdates = true, RestoreBehavior = RestoreBehavior.SkipLastSnapshot)]
+    public JobInboxSnapshot? PrerenderedSnapshot { get; set; }
+
+    protected override JobInboxSnapshot? TakePrerendered()
+    {
+        var snapshot = PrerenderedSnapshot;
+        PrerenderedSnapshot = null;
+        return snapshot;
+    }
+
+    protected override void HandOver(JobInboxSnapshot snapshot) => PrerenderedSnapshot = snapshot with { History = [] };
 }

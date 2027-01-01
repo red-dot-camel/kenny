@@ -6,4 +6,6 @@ public sealed class JobEvents
     public event EventHandler<string>? Changed;
 
     internal void Raise(string jobId) => Changed?.Invoke(this, jobId);
+
+    internal void RaiseAll() => Changed?.Invoke(this, "*");
 }

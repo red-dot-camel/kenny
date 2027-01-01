@@ -28,7 +28,7 @@ Ebenfalls Administratoren vorbehalten: [Export & Import](help:export-import), [P
 
 ## Wer sieht was
 
-Posteingang, Scanner, Tags und Einstellungen werden von allen geteilt. Neue abgelegte Dokumente sind standardmäßig *Im Haushalt sichtbar*, und der Besitzer kann *Privat* wählen. Nur der Besitzer kann die Sichtbarkeit ändern.
+Aufträge ohne zugeordnetes Dokument, Scanner, Tags und Einstellungen werden von allen geteilt. Neue abgelegte Dokumente sind standardmäßig *Im Haushalt sichtbar*, und der Besitzer kann *Privat* wählen. Nur der Besitzer kann die Sichtbarkeit ändern.
 
 ## Das einzige Administratorpasswort verloren?
 

@@ -1681,6 +1681,10 @@ namespace Kenny.Core.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("exact_duplicate");
 
+                    b.Property<bool>("HasDeletedDocument")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_deleted_document");
+
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasColumnType("text")
