@@ -56,7 +56,6 @@
             yield return new("PrivacyAi.Recognition", "scan-text", State.UsesRemoteOcr ? ZoneOf(State.OcrOperator) : Zone.Archive);
             yield return new("PrivacyAi.Enrichment", "sparkles", chat);
             yield return new("PrivacyAi.Embeddings", "brain-circuit", State.EmbeddingsEnabled ? ZoneOf(State.EmbeddingOperator) : Zone.Off);
-            yield return new("PrivacyAi.Ask", "message-circle", chat);
         }
     }
 

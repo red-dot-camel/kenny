@@ -108,7 +108,7 @@ columns and returned uploading, finishing or failed-upload jobs to `Review`.
 
 For PDF intake, acceptance files the retained `original.pdf` once, linking every source page to its position in that PDF, and keeps embedded page text alongside any OCR text. Rendered page images are previews, never substitutes for a missing original; restoring the original allows the same saved review to be accepted again.
 
-**Navigation.** The header opens *Home*, *Inbox* and *Research*, followed by a lilac *Ask Kenny* link when AI is enabled, then labeled icons for *Filing history* and *Trash*. The title link shows a Beta badge with the running release version. The account menu holds *My account*, *Settings*, *Help center* and *Sign out*. The separate contextual help button explains the current page. With AI enabled, *Research → Review archive suggestions* opens archive maintenance.
+**Navigation.** The header opens *Home*, *Inbox* and *Research*, then labeled icons for *Filing history* and *Trash*. The title link shows a Beta badge with the running release version. The account menu holds *My account*, *Settings*, *Help center* and *Sign out*. The separate contextual help button explains the current page. With AI enabled, *Research → Review archive suggestions* opens archive maintenance.
 
 **Job inbox.** The Inbox badge counts ready reviews and jobs needing attention, not processing. Inbox views group unfinished work, ready reviews, scanning and processing, and work needing attention; *Filing history* shows accepted jobs. The inbox offers *Review next document* when a review is ready, opening the oldest one so a second browser or device can resume without searching the list. Failed processing and interrupted scans stay in attention with their reason; cancelled jobs are not listed. Old inbox links remain usable. The inbox reads persisted job rows and filters known document associations for the current account, so it follows restarted work and does not depend on a browser session. Jobs with no known filed association remain shared.
 
@@ -243,7 +243,7 @@ All of this is derived data. PostgreSQL maintains it with every write, and
 
 R2 adds `/research` on top of the archive-only R1 query. One `research_workspaces` row per account stores the complete search request, grouping choice, grid/list preference and ordered selected document IDs as `jsonb` in PostgreSQL. Search and selection saves replace that account's state atomically, so signing in from another browser resumes the same filters, view and selection. The state is independent of cookies, browser storage and scan jobs; accounts and access still come from the current signed-in session.
 
-Results use the same current-account, enabled-account, security-stamp and owner/household predicate as `DocumentSearch` and D8. Research uses the immediate classic path, so opening or filtering the explorer never waits for a provider to embed the query; Ask Kenny still uses hybrid retrieval. Review jobs and unaccepted drafts are never queried, by default or by an optional flag. The compact explorer offers searchable correspondent and match-all tag controls, date presets or a custom inclusive range, removable filter chips and a sticky search toolbar. Typing searches without Enter: after a pause of 150 ms, at once when a word ends with a space, and on Enter, paste, choosing a suggestion or clearing the text. A single letter waits for more. Every change, a filter, the order, the view or the selection, saves the text typed so far together with it, and a new search replaces one that is still running, so its late reply is dropped and the last change wins. Results stay visible and controls stay usable while a search runs; only a search that takes longer than 300 ms dims the results and says *Searching…*. Invalid custom date ranges remain unsaved until corrected, and the dates in force stay while other filters change. Initial SSR streams the loading state before refreshing the saved workspace, including enhanced navigation back to the page. The prerendered result is handed to the interactive page (compressed and protected by Data Protection, at most 16 KB), so opening or returning to Research searches once; a larger result or a reconnected circuit searches again. The search box is focused when Research opens, except on touch screens, and text typed before the page is interactive is kept and searched. Grid cards and list rows show document metadata, tags and, for a text search, the matching passage with a link to its page. The result count covers all pages of results, and a notice marks [close matches](#classic-archive-search). Space previews a focused document, Escape closes the preview and Ctrl+K focuses search. Results default to no grouping; optional document type or document month groups can be collapsed. Older workspaces grouped by correspondent revert to no grouping. A selection may include documents from other result pages and remains present when filters change. IDs that are no longer visible are removed when the workspace is refreshed; export and download refuse to silently continue if the saved selection changes after that refresh.
+Results use the same current-account, enabled-account, security-stamp and owner/household predicate as `DocumentSearch` and D8. Research uses the immediate classic path, so opening or filtering the explorer never waits for a provider to embed the query. Review jobs and unaccepted drafts are never queried, by default or by an optional flag. The compact explorer offers searchable correspondent and match-all tag controls, date presets or a custom inclusive range, removable filter chips and a sticky search toolbar. Typing searches without Enter: after a pause of 150 ms, at once when a word ends with a space, and on Enter, paste, choosing a suggestion or clearing the text. A single letter waits for more. Every change, a filter, the order, the view or the selection, saves the text typed so far together with it, and a new search replaces one that is still running, so its late reply is dropped and the last change wins. Results stay visible and controls stay usable while a search runs; only a search that takes longer than 300 ms dims the results and says *Searching…*. Invalid custom date ranges remain unsaved until corrected, and the dates in force stay while other filters change. Initial SSR streams the loading state before refreshing the saved workspace, including enhanced navigation back to the page. The prerendered result is handed to the interactive page (compressed and protected by Data Protection, at most 16 KB), so opening or returning to Research searches once; a larger result or a reconnected circuit searches again. The search box is focused when Research opens, except on touch screens, and text typed before the page is interactive is kept and searched. Grid cards and list rows show document metadata, tags and, for a text search, the matching passage with a link to its page. The result count covers all pages of results, and a notice marks [close matches](#classic-archive-search). Space previews a focused document, Escape closes the preview and Ctrl+K focuses search. Results default to no grouping; optional document type or document month groups can be collapsed. Older workspaces grouped by correspondent revert to no grouping. A selection may include documents from other result pages and remains present when filters change. IDs that are no longer visible are removed when the workspace is refreshed; export and download refuse to silently continue if the saved selection changes after that refresh.
 
 Grid cards use lazily loaded JPEG thumbnails bounded by 240 × 320 pixels, not full-size previews. The selected preview remains the one with the lowest asset ID; documents without a preview show a placeholder. Each thumbnail request checks the current account and document access with an asset-only database query and responds `private, no-store`. A bounded background worker warms existing previews at startup and new previews after filing; a periodic sweep retries missed work. A request can generate a missing thumbnail without waiting for the sweep, and concurrent generation is limited. The full archive preview and original routes retain their existing content and cache policy.
 
@@ -260,7 +260,7 @@ Export and download add no permanent tags and change no document metadata. The g
 
 Decision 29. Deleting a document is two steps: its owner or an administrator moves it to a trash, and an administrator later removes the trash permanently.
 
-**Trash.** A document with `trashed_at` set is in the trash. `DocumentReader.VisibleTo` excludes it, so search, Research, the document page and its files, export, download, tags, maintenance and Ask Kenny all treat it as missing. Paths that query `documents` directly decide deliberately: the thumbnail warmer skips trashed documents; `TagStore` still counts them as using a tag, so an assigned tag cannot be removed while it is still used by a trashed document; source-key lookups still find them, so acceptance, backfill and import do not file them again.
+**Trash.** A document with `trashed_at` set is in the trash. `DocumentReader.VisibleTo` excludes it, so search, Research, the document page and its files, export, download, tags and maintenance all treat it as missing. Paths that query `documents` directly decide deliberately: the thumbnail warmer skips trashed documents; `TagStore` still counts them as using a tag, so an assigned tag cannot be removed while it is still used by a trashed document; source-key lookups still find them, so acceptance, backfill and import do not file them again.
 
 - Owners can trash their own documents, and administrators can trash any document in an exact persisted Research selection regardless of ownership. The normal read policy still determines which documents appear in Research; administrators receive no read override. Only the owner can restore a document. The Research dialog moves exactly the persisted selection in one transaction, checks each document's revision and the saved selection, and clears the selection; anything changed since it was shown refuses the whole request and changes nothing. A stale or disabled account changes nothing.
 - *Trash* in the header lists the signed-in account's own trashed documents and restores selected ones in the same all-or-nothing way, without changing their metadata revision. The list refreshes after a restore attempt, and the result remains visible even if the trash is empty. The page offers no permanent deletion and says that an administrator can remove the trash.
@@ -327,57 +327,10 @@ Embedding token usage and estimated cost use the same atomic daily spending ledg
 status or missing key releases the reservation; a timeout, lost connection or unreadable or invalid success response leaves
 it counted. Content is never stored in the task/cost record or logged.
 
-## Ask Kenny with cited evidence
+## Start page
 
-The signed-in start page at `/` offers Scan, Upload and Research and is also available at `/home`. The main navigation
-opens *Ask Kenny* at `/ask` to search the whole visible archive. Without AI, `/ask` opens Home instead.
-Ask Kenny refreshes the background indexing count while open,
-including after indexing completes and when new documents arrive. The count does not guarantee that the provider is
-available. Incomplete indexing reports an identified safe stop reason: daily AI budget, provider or credential
-unavailability, documents deferred after rejection, or maintenance pause. Every stopped-state message makes clear that
-classic archive search remains available. Unknown provider errors are not shown to users, only the category of failure.
-Answers appear in a compact thread with page-citation chips, a phase indicator while planning, searching and
-verifying, and a searched/used page footer. The thread and follow-ups remain in the current browser tab only. *Search
-instead* opens classic Research.
-
-`/research/ask` is part of the persisted R2 workspace. Ask Kenny reloads the current account's saved filters and ordered
-selection, normalises inaccessible IDs and keeps follow-up turns in the browser circuit. Q2 intersects the saved
-selection with the current filters, so a selected ID retained by R2 outside the current filter page is not silently
-reintroduced. With no selection, the current filtered R1 result page is the scope. The *Back to results* action returns to
-the same persisted workspace.
-
-On opening either route, the prerendered indexing status or visible scope summary is handed to the interactive page
-so the form does not flash back to a loading screen. Scoped questions wait for the account's workspace to be
-rechecked. The handoff does not include selected document IDs, questions or answers.
-
-`IResearchEvidenceRetriever` is the provider boundary. `HybridResearchEvidenceRetriever` calls Q1 `DocumentSearch`, so
-classic and vector rank fusion, access checks and the no-embedding fallback remain in one retrieval implementation. It
-chooses at most one page-text engine in the order Embedded, Mistral, Tesseract and refuses an over-large evidence set
-rather than silently omitting part of a selection. Missing embeddings therefore cannot make classic search unavailable.
-
-Before retrieval, the provider rewrites the question and up to 20 follow-up turns into a standalone, bounded query plan.
-The plan classifies the request as a lookup, aggregate or list and contains one to three searches. Explicit dates,
-correspondent, type, tag and amount constraints are resolved locally against archive vocabulary and combined with, not
-substituted for, the saved workspace filters. Vocabulary names are not sent to the provider as a catalog. Evidence from
-the distinct searches is deduplicated under the same page and character limits. If the first round is empty, exactly one
-broader refinement may run; there is no unbounded retrieval loop. Invalid planning output fails safely to classic search
-instead of using unplanned evidence.
-
-The provider receives only visible page evidence and the conversation messages. Its reply is an intermediate proposal:
-every claim needs one or more exact page quotations, and every citation must identify a supplied document and stable page
-ID. Kenny rejects a quotation outside that page, a model calculation and mixed currencies it cannot verify. For a
-calculation proposal, each decimal is parsed locally from an exact cited literal and Kenny computes `sum`, `difference`
-or `average`; the provider cannot supply the final total. The UI shows the local result and links each citation to the
-archive page.
-
-Ambiguous, missing or inaccessible evidence produces an explicit, localized plain-language message, never a guessed
-claim. The message explains why no answer is shown and points to a simpler question, a narrower scope or regular
-search as appropriate. Unavailable chat or an exhausted daily budget reports that regular search still works.
-D7 records the logical task, prompt/check versions, provider/model, request usage and safe citation/calculation
-decisions, but never the question,
-follow-up, prompt, evidence, quotation or answer. Ordinary research tests use synthetic documents
-and substitute both the embedding generator and chat client. [Paid live checks](testing/verification.md#paid-live-checks)
-are opt-in.
+The signed-in start page at `/` offers Scan, Upload and Research and is also available at `/home`.
+Whole-archive question answering (Ask Kenny) was removed by [decision 35](architecture/decisions/owner-decisions.md).
 
 ## Maintenance suggestions
 
@@ -546,7 +499,7 @@ changing providers does not redirect an existing task's retries or alter the cos
 chat request. OCR remains separately configured.
 `None` disables chat, embedding and AI-only product features without requiring an API key. Intake still runs its
 configured OCR pipeline and reaches review with a `Disabled` analysis state, no proposal and an empty manual draft.
-Ask Kenny, tag proposals and trials, similarity search, embedding maintenance, AI maintenance suggestions and
+Tag proposals and trials, similarity search, embedding maintenance, AI maintenance suggestions and
 usage/cost controls are hidden; classic full-text search continues to use the stored OCR text.
 `AiTaskChat` is the only application entry point: a task starts
 with a job, document or external source identity, sends one or more provider attempts, and completes with an outcome and non-content
@@ -557,7 +510,7 @@ An `ai_task_runs` row keeps the task name, source IDs, provider, model, prompt/c
 cost and times. `ai_task_checks` keeps only check name, target (a known metadata field/tag name), decision and reason. It never keeps a
 prompt, OCR text, proposed value, quotation, reply or reasoning. Chat cost rows link to this run;
 OCR costs identify the intake job or Paperless source item and part instead. Chat consumers include
-metadata, tagging, tag trials and [Ask Kenny](#ask-kenny-with-cited-evidence).
+metadata, tagging and tag trials.
 
 ## AI metadata
 
@@ -785,7 +738,7 @@ Drawings of Kenny show what he is doing (owner decision, 2026-12-23). They are W
 | --- | --- | --- |
 | `kenny-scan`, `kenny-upload`, `kenny-research` | The three things to do | The cards on Home, on a sage, coral and lilac panel |
 | `kenny-sleep` | Nothing to do | Inbox all caught up; a job waiting for another to finish processing |
-| `kenny-ai` | Reading with the AI | A job's Mistral OCR and analysis steps; *Ask Kenny* while it searches |
+| `kenny-ai` | Reading with the AI | A job's Mistral OCR and analysis steps |
 | `kenny-review` | Puzzled, or needs a person | *Decision needed* in the review; Research without matches; page not found |
 | `kenny-privacy` | Looking after your data | The header of the *Privacy & AI Center* |
 

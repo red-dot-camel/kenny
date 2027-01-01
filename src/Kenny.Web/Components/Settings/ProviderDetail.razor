@@ -13,7 +13,6 @@
             <ul class="fact-list">
                 @Feature(AiProvider.Enabled(Preview.Provider), "PrivacyAi.Enrichment")
                 @Feature(Preview.EmbeddingsEnabled, "PrivacyAi.Embeddings")
-                @Feature(AiProvider.Enabled(Preview.Provider), "PrivacyAi.Ask")
                 <li><Icon Name="scan-text" Class="mt-0.5 size-4 shrink-0 text-lagoon-600" />
                     @Text.Format("PrivacyAi.Configured", Text.For(Preview.UsesRemoteOcr ? Preview.ConfiguredOcr : OcrEngine.Tesseract))</li>
             </ul>

@@ -40,13 +40,11 @@ public sealed class HelpCatalogTests
 
     [Theory]
     [InlineData("/", "scan-and-upload")]
-    [InlineData("/ask", "ask-kenny")]
     [InlineData("/home", "scan-and-upload")]
     [InlineData("/inbox", "inbox-and-attention")]
     [InlineData("/inbox/history", "inbox-and-attention")]
     [InlineData("/archive/42", "edit-document-metadata")]
     [InlineData("/research", "search-and-research")]
-    [InlineData("/research/ask", "ask-kenny")]
     [InlineData("/settings/Tags/", "tags")]
     [InlineData("/maintenance?x=1", "maintenance")]
     public void Pages_resolve_to_their_topic(string path, string id) =>

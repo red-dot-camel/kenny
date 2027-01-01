@@ -198,4 +198,3 @@ footer ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: w
 
 .shots-main figure.shot img, .grid figure.shot img { aspect-ratio: 8 / 5; object-fit: cover; object-position: top; }
 
-.ask-shot { margin-top: 2rem; max-width: 56rem; }

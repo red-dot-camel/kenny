@@ -14,7 +14,7 @@ or turn [open choices][choices] into approvals.
 | --- | --- |
 | Ingest | I1–I7: [protected captures](design.md#job-lifecycle), continuous scanning, page identity, PDF intake and the [review queue](design.md#review-queue). Session grouping, richer pause/resume controls, reversible page edits, per-page OCR comparison and mixed-stack splitting remain open. |
 | Archive | D1–D8: immutable originals, [retry-safe filing](design.md#retry-safe-archive-filing), acceptance and backfill, PostgreSQL vocabulary, shared AI tasks, [viewer and correction history](design.md#archive-document-view-and-correction). |
-| Research | R1–R2, Q1–Q2: [classic search](design.md#classic-archive-search), saved selections, hybrid retrieval and [cited answers](design.md#ask-kenny-with-cited-evidence) with deterministic arithmetic. Comparison on a real archive remains open. |
+| Research | R1–R2, Q1–Q2: [classic search](design.md#classic-archive-search), saved selections, and hybrid retrieval. Question answering (Q2) was removed by [decision 35][decisions]. Comparison on a real archive remains open. |
 | Maintenance | M1–M3: deterministic suggestions, [resumable sessions](design.md#resumable-maintenance-sessions) and reuse of accepted corrections. |
 | Paperless migration | P1–P3 have [development import support](design.md#development-paperless) with synthetic coverage. P4 has a [local synthetic rehearsal](testing/verification.md#local-recovery-rehearsal). The real export and NAS restore rehearsals and P5 cutover decision remain open. |
 | Deployment | The owner confirmed [version 0.2.0 on the NAS through Doco-CD](operations/nas.md) on 2026-12-23. This is independent of the Paperless cutover. |
@@ -106,14 +106,14 @@ destination contracts rather than introduce another archive format.
 
 **Stage exit:** interrupt and repeat an import without increasing document counts. Reconcile files, metadata and exceptions; demonstrate search and export after restore. Keep Paperless available until production verification and owner sign-off. The import-only exception in [decision 30][decisions] does not remove human acceptance for scans or uploads.
 
-## 5. Research: ask about a visible selection
+## 5. Research: find by meaning
 
 | ID | Needs | Deliverable and acceptance check |
 | --- | --- | --- |
 | Q1 | R1, D7 | **Retrieve evidence.** Store embeddings in pgvector and combine similarity with classic search. Compare both on known synthetic questions. Respect the same access and scope, and keep classic search available if embeddings are missing. |
-| Q2 | Q1, R2 | **Ask Kenny.** Preserve filters, selection and follow-ups, show document/page citations, use structured queries and deterministic arithmetic, and flag ambiguous or insufficient evidence. Return to results without losing scope. |
+| Q2 | Q1, R2 | **Withdrawn.** Ask Kenny, with cited answers and arithmetic, was removed by [decision 35][decisions]: retrieval cannot show that an answer or total is complete. A guided search assistant needs a new decision. |
 
-**Stage exit:** reproduce a comparative total from the cited pages, exclude a subset and recalculate. Remove necessary evidence and verify that Kenny explains the gap rather than guessing. No production import is required for this demonstration.
+**Stage exit:** similarity and classic search agree on known synthetic questions, respect the same access and scope, and classic search keeps working without embeddings.
 
 ## 6. Maintenance: make a useful correction in minutes
 

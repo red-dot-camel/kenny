@@ -5,7 +5,7 @@ category: searching
 order: 1
 summary: Find documents by words, correspondent, type, tag and date, and act on a selection.
 keywords: search, find, typo, invoice number, customer number, IBAN, amount, phrase, exclude, filter, select, export, download originals, grid, list, group, sort, workspace
-related: ask-kenny, edit-document-metadata, delete-and-trash
+related: edit-document-metadata, delete-and-trash
 pages: /research
 ---
 
@@ -39,7 +39,6 @@ Tick documents, or use *Select this page*. Then choose an action:
 - **Download originals** downloads the original files of the selection as one ZIP file.
 - **Change visibility…** makes every selected document private or household visible. The entire selection must belong to you; if any document is not yours, or changed after the selection was loaded, nothing changes.
 - **Delete…** moves the selection to the [Trash](help:delete-and-trash). Nothing is erased.
-- **Ask Kenny** answers questions about the selection; see [Ask Kenny](help:ask-kenny).
 
 Exports and downloads change nothing in the archive and are not kept on the server.
 

@@ -6,7 +6,6 @@
         @Flow("PrivacyAi.Enrichment", ChatOperator, ChatOperator is null ? "PrivacyAi.Inactive" : "PrivacyAi.FlowChat")
         @Flow("PrivacyAi.Embeddings", State.EmbeddingsEnabled ? State.EmbeddingOperator : null,
             State.EmbeddingsEnabled ? "PrivacyAi.FlowEmbeddings" : "PrivacyAi.Inactive")
-        @Flow("PrivacyAi.Ask", ChatOperator, ChatOperator is null ? "PrivacyAi.Inactive" : "PrivacyAi.FlowAsk")
     </dl>
     <p class="mt-3">@Text["PrivacyAi.PrivacyEvidence"]</p>
     <p class="mt-3">@Text["PrivacyAi.Costs"]</p>

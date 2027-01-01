@@ -40,7 +40,7 @@ know what happened or what to do next.
 | Workspace | Why I opened Kenny | Optimise for |
 | --- | --- | --- |
 | **Ingest** | Get these documents into Kenny. | Throughput |
-| **Research** | Find something or answer a question. | Time to answer |
+| **Research** | Find something. | Time to answer |
 | **Maintenance** | Improve my archive. | Impact per minute |
 
 ```text
@@ -162,13 +162,13 @@ AI-first does not mean automatic filing.
 
 People want to locate an invoice, discover everything about a renovation,
 check a cancellation period, compare premiums, reconstruct a dispute or
-collect documents for a tax return. Give them one workspace with two
-complementary ways to work.
+collect documents for a tax return. Give them one workspace for finding and
+selecting documents.
 
 ```text
 Research
-[ Search documents or ask Kenny...                                ]
-[ Search ]   [ Ask Kenny ]                            [ + Filters ]
+[ Search documents...                                              ]
+[ Search ]                                              [ + Filters ]
 
 Recent research                                  Saved searches
 Recently opened
@@ -181,34 +181,24 @@ matches with correspondent, type, tag, date and custom field filters,
 including numerical ranges. Support sorting, grouping, saved searches,
 instant previews, highlighted passages, multi-selection and export.
 
-### Ask Kenny
+### Conversation was tried and withdrawn
 
-For example, ask "How much did I spend on heating over the last three years?"
-Show the answer, breakdown by year, calculation, links to documents and
-pages, and any missing or ambiguous evidence. Follow up with "Exclude
-maintenance costs", "Compare with the previous three years" or "Export
-those invoices" without starting over.
-
-Every factual answer should be traceable to evidence. Use structured queries
-and deterministic arithmetic for totals. Say when the evidence is insufficient.
-
-### Move freely between search and conversation
-
-Filter conventionally, select documents and **Ask Kenny about these documents**.
-Keep the scope visible. Refine the selection and return to search without
-losing context. Conversely, turn a request into inspectable filters wherever
-possible:
+Kenny once answered questions across the archive with cited evidence. It was
+removed in decision 35: retrieval cannot prove that an answer or total covers
+every matching document. A guided search assistant that turns a request into
+inspectable filters may return, provided it never presents incomplete
+evidence as an answer:
 
 ```text
 Find all electricity invoices from last year.
 
 [ Type: Invoice x ] [ Topic: Electricity x ] [ Year: 2025 x ]
 12 matching documents
-[ View documents ]    [ Ask a follow-up ]    [ Save search ]
+[ View documents ]    [ Save search ]
 ```
 
-A research job can keep the question, filters, selected documents, conversation,
-citations, notes, intermediate results and exports together. A temporary
+A research job can keep the question, filters, selected documents,
+notes, intermediate results and exports together. A temporary
 collection should not require permanent tags. Quick searches need no setup;
 pin or name work worth returning to and resume it on another device.
 
