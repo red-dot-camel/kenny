@@ -30,6 +30,7 @@ using WireMock.Server;
 
 namespace Kenny.Tests.Web;
 
+[Trait("Area", "ui-copy")]
 public sealed class AiSettingsTests
 {
     const string Key = "synthetic-mistral-key";
@@ -101,7 +102,7 @@ public sealed class AiSettingsTests
         Choose(page, AiProvider.None);
         await page.Find("#ai-apply").ClickAsync();
         Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
-        Assert.Equal("No AI connection: Disabled", page.Find("#ai-connection-status").TextContent.Trim());
+        Assert.Equal("No AI connection: AI assistance is off", page.Find("#ai-connection-status").TextContent.Trim());
         Assert.Empty(page.FindAll("#ai-check-connection"));
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await chat.GetResponseAsync(messages, cancellationToken: Ct));
         Assert.Empty(await embeddings.GenerateAsync(["Synthetic text"], cancellationToken: Ct));
@@ -135,11 +136,15 @@ public sealed class AiSettingsTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.OK, false, "Connected. The chat model replied.")]
-    [InlineData(HttpStatusCode.Unauthorized, false, "The provider rejected the key or denied access.")]
-    [InlineData(HttpStatusCode.OK, true, "The request would exceed the daily AI spending limit.")]
+    [InlineData(HttpStatusCode.OK, false, false, false, "Connection check successful. The AI service replied.")]
+    [InlineData(HttpStatusCode.Unauthorized, false, false, false, "The AI service denied access. Check the API key and whether your account can use this model.")]
+    [InlineData(HttpStatusCode.NotFound, false, false, false, "The AI service could not find the model or requested address. Check the model ID and server address.")]
+    [InlineData(HttpStatusCode.InternalServerError, false, false, false, "The test request failed. Check the provider settings and try again.")]
+    [InlineData(HttpStatusCode.OK, false, true, false, "The AI service replied, but Kenny could not use the response. Check that the selected model supports chat.")]
+    [InlineData(HttpStatusCode.OK, false, false, true, "Kenny could not reach the AI service or did not receive a reply in time. Check the connection and try again.")]
+    [InlineData(HttpStatusCode.OK, true, false, false, "The estimated cost of this test would exceed your daily spending limit. No test was sent.")]
     public async Task Connection_status_checks_the_saved_key_with_a_single_synthetic_request(
-        HttpStatusCode response, bool atLimit, string status)
+        HttpStatusCode response, bool atLimit, bool invalidReply, bool unreachable, string status)
     {
         await using var app = new KennyWebFactory(new Dictionary<string, string?>
         {
@@ -156,7 +161,12 @@ public sealed class AiSettingsTests
                     using var body = JsonDocument.Parse(await content.ReadAsStringAsync(cancellationToken));
                     var message = Assert.Single(body.RootElement.GetProperty("messages").EnumerateArray());
                     Assert.Equal("Reply with OK only.", message.GetProperty("content").GetString());
-                    return new HttpResponseMessage(response) { Content = new StringContent(MistralMock.ChatAnswer("OK")) };
+                    if (unreachable)
+                        throw new HttpRequestException("Synthetic connection failure");
+                    return new HttpResponseMessage(response)
+                    {
+                        Content = new StringContent(invalidReply ? "{}" : MistralMock.ChatAnswer("OK")),
+                    };
                 }))));
         var services = host.Services;
         var admin = await AccountAsync(services, true);
@@ -193,19 +203,46 @@ public sealed class AiSettingsTests
         var testedOverview = context.Render<PrivacyAiPage>();
         testedOverview.WaitForAssertion(() => Assert.Equal(status, testedOverview.Find("#privacy-ai-last-check").TextContent.Trim()));
         testedOverview.WaitForElement("#usage-title");
-        Assert.Equal(atLimit, testedOverview.Markup.Contains("no remaining estimated budget", StringComparison.Ordinal));
+        Assert.Equal(atLimit, testedOverview.Markup.Contains("Today's spending limit has been reached", StringComparison.Ordinal));
         Assert.DoesNotContain(Key, page.Markup, StringComparison.Ordinal);
         await page.Find($"input[name='ai-provider'][value='{AiProvider.Local}']").ChangeAsync(AiProvider.Local);
         page.WaitForAssertion(() => Assert.True(page.Find("#ai-check-connection").HasAttribute("disabled")));
         await services.GetRequiredService<SettingsStore>().ReloadAfterResetAsync(Ct);
-        testedOverview.WaitForAssertion(() => Assert.Contains("no longer applies", testedOverview.Find("#privacy-ai-last-check").TextContent, StringComparison.Ordinal));
+        testedOverview.WaitForAssertion(() => Assert.Contains("Settings have changed since the last check", testedOverview.Find("#privacy-ai-last-check").TextContent, StringComparison.Ordinal));
         Assert.Equal(2, read.Invocations.Count);
         var staleOverview = context.Render<PrivacyAiPage>();
-        staleOverview.WaitForAssertion(() => Assert.Contains("no longer applies", staleOverview.Find("#privacy-ai-last-check").TextContent, StringComparison.Ordinal));
+        staleOverview.WaitForAssertion(() => Assert.Contains("Settings have changed since the last check", staleOverview.Find("#privacy-ai-last-check").TextContent, StringComparison.Ordinal));
         if (atLimit)
             Assert.Empty(requests);
         else
             Assert.Equal(("/v1/chat/completions", Key), Assert.Single(requests));
+    }
+
+    [Fact]
+    public async Task Connection_check_reports_disabled_missing_key_stale_settings_and_missing_admin_without_requests()
+    {
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>
+        {
+            ["Kenny:Ai:Provider"] = AiProvider.Mistral,
+            ["Kenny:Ai:KeyFile"] = "",
+        });
+        var requests = new ConcurrentQueue<(string Path, string? Key)>();
+        await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient<MistralChatClient>().ConfigurePrimaryHttpMessageHandler(() => new RecordingHandler(requests))));
+        var services = host.Services;
+        var admin = await AccountAsync(services, true);
+        var member = await AccountAsync(services, false);
+        var settings = services.GetRequiredService<AiSettings>();
+        var check = services.GetRequiredService<AiConnectionCheck>();
+        var initial = Assert.IsType<AiSettingsState>(await settings.ReadAsync(admin, Ct));
+
+        Assert.Equal(AiConnectionStatus.AdminRequired, await check.CheckAsync(member, initial, Ct));
+        Assert.Equal(AiConnectionStatus.NoKey, await check.CheckAsync(admin, initial, Ct));
+        Assert.True((await settings.SaveAsync(admin, AiProvider.None, null, null, Ct)).Saved);
+        Assert.Equal(AiConnectionStatus.SettingsChanged, await check.CheckAsync(admin, initial, Ct));
+        var disabled = Assert.IsType<AiSettingsState>(await settings.ReadAsync(admin, Ct));
+        Assert.Equal(AiConnectionStatus.Disabled, await check.CheckAsync(admin, disabled, Ct));
+        Assert.Empty(requests);
     }
 
     [Fact]
@@ -228,7 +265,7 @@ public sealed class AiSettingsTests
         options.Ai.Provider = AiProvider.None;
         var disabled = context.Render<PrivacyAiDisclosure>(p => p.Add(c => c.State, AiCapabilities.From(options)));
 
-        Assert.Contains("blocks the configured remote OCR path", disabled.Markup, StringComparison.Ordinal);
+        Assert.Contains("External text recognition is configured but switched off", disabled.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("not verified", disabled.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Mistral", disabled.Markup, StringComparison.Ordinal);
     }
@@ -245,18 +282,18 @@ public sealed class AiSettingsTests
 
         var remote = context.Render<DataFlowMap>(p => p.Add(c => c.State, AiCapabilities.From(options)));
 
-        Assert.Contains("Metadata and tag suggestions", remote.Find(".flow-zone-external").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Suggestions for document details and tags", remote.Find(".flow-zone-external").TextContent, StringComparison.Ordinal);
         Assert.Contains("Text recognition", remote.Find(".flow-zone-unverified").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Nothing is sent here.", remote.Find(".flow-zone-self").TextContent, StringComparison.Ordinal);
+        Assert.Contains("No feature shown here uses this service.", remote.Find(".flow-zone-self").TextContent, StringComparison.Ordinal);
 
         options.Ai.Provider = AiProvider.None;
         var disabled = context.Render<DataFlowMap>(p => p.Add(c => c.State, AiCapabilities.From(options)));
 
         Assert.Empty(disabled.FindAll(".flow-zone-unverified"));
-        Assert.Contains("Nothing is sent here.", disabled.Find(".flow-zone-external").TextContent, StringComparison.Ordinal);
+        Assert.Contains("No feature shown here uses this service.", disabled.Find(".flow-zone-external").TextContent, StringComparison.Ordinal);
         Assert.Contains("Text recognition", disabled.Find(".flow-zone:not(.flow-zone-self):not(.flow-zone-external)").TextContent,
             StringComparison.Ordinal);
-        Assert.Contains("Off in this mode: Metadata and tag suggestions", disabled.Markup, StringComparison.Ordinal);
+        Assert.Contains("Off in this mode: Suggestions for document details and tags", disabled.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -361,9 +398,9 @@ public sealed class AiSettingsTests
 
         page.WaitForElement($"input[name='ai-provider'][value='{AiProvider.Mistral}']", TimeSpan.FromSeconds(15)).Change(AiProvider.Mistral);
 
-        page.WaitForAssertion(() => Assert.Contains("A Mistral API key.", page.Find("[aria-labelledby='provider-detail-title']").TextContent,
+        page.WaitForAssertion(() => Assert.Contains("A Mistral API key that lets Kenny use your Mistral account.", page.Find("[aria-labelledby='provider-detail-title']").TextContent,
             StringComparison.Ordinal));
-        Assert.Contains("Metadata and tag suggestions", page.Find(".flow-zone-external").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Suggestions for document details and tags", page.Find(".flow-zone-external").TextContent, StringComparison.Ordinal);
         Assert.Equal(AiProvider.None, monitor.CurrentValue.Ai.Provider);
         Assert.False(editor.HasSavedChoice);
         Assert.Empty(requests);

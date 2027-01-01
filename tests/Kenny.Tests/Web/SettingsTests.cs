@@ -123,7 +123,7 @@ public sealed class SettingsTests
         Assert.Contains(BuildInformation.Current.Commit ?? "Unavailable", html, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Fact, Trait("Area", "ui-copy")]
     public async Task Settings_usage_shows_the_current_daily_limit()
     {
         await using var app = new KennyWebFactory(Settings);
@@ -135,7 +135,7 @@ public sealed class SettingsTests
         var html = await client.GetStringAsync(new Uri("/privacy-ai/usage", UriKind.Relative), Ct);
 
         Assert.Contains("id=\"daily-limit\"", html, StringComparison.Ordinal);
-        Assert.Contains("daily limit of $3.50", html, StringComparison.Ordinal);
+        Assert.Contains("daily spending limit of $3.50", html, StringComparison.Ordinal);
     }
 
     [Fact]
