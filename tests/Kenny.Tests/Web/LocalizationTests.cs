@@ -6,6 +6,7 @@ using Kenny.Core.Access;
 using Kenny.Core.Configuration;
 using Kenny.Core.Escl;
 using Kenny.Core.Research;
+using Kenny.Core.Settings;
 using Kenny.Tests.Escl;
 using Kenny.Web;
 using Microsoft.Extensions.DependencyInjection;
@@ -160,6 +161,41 @@ public sealed class LocalizationTests
 
             Assert.Equal("Startseite", messages["Navigation.Home"]);
             Assert.Equal("Bereit, Einzug leer", messages.For(new ScannerStatus(ScannerState.Idle, AdfState.Empty)));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData(AiConnectionStatus.Connected, "Connection check successful", "Verbindung erfolgreich geprüft")]
+    [InlineData(AiConnectionStatus.Disabled, "AI assistance is off", "KI-Unterstützung ist ausgeschaltet")]
+    [InlineData(AiConnectionStatus.AdminRequired, "administrator access", "Administratorrechte")]
+    [InlineData(AiConnectionStatus.SettingsChanged, "settings changed", "Einstellungen haben sich geändert")]
+    [InlineData(AiConnectionStatus.NoKey, "could not find an API key", "keinen API-Schlüssel gefunden")]
+    [InlineData(AiConnectionStatus.RejectedKey, "denied access", "Zugriff verweigert")]
+    [InlineData(AiConnectionStatus.ModelNotFound, "could not find the model", "Modell oder die angeforderte Adresse nicht gefunden")]
+    [InlineData(AiConnectionStatus.DailyLimit, "No test was sent", "keine Testanfrage gesendet")]
+    [InlineData(AiConnectionStatus.Unreachable, "could not reach", "nicht erreichen")]
+    [InlineData(AiConnectionStatus.InvalidReply, "could not use the response", "Antwort nicht verwenden")]
+    [InlineData(AiConnectionStatus.Failed, "test request failed", "Testanfrage ist fehlgeschlagen")]
+    public void Provider_connection_status_is_explained_in_both_languages(
+        AiConnectionStatus status, string english, string german)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization(options => options.ResourcesPath = "Resources");
+        services.AddSingleton<Messages>();
+        using var provider = services.BuildServiceProvider();
+        var messages = provider.GetRequiredService<Messages>();
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(UiLanguage.English);
+            Assert.Contains(english, messages.For(status), StringComparison.Ordinal);
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(UiLanguage.German);
+            Assert.Contains(german, messages.For(status), StringComparison.Ordinal);
         }
         finally
         {
