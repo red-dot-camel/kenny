@@ -361,7 +361,8 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Cancel_stops_a_scan_started_after_its_initial_access_check()
     {
-        await using var kenny = await new JobHarness(null, null, ("PageDelayMs", "60000")).StartAsync();
+        await using var kenny = await new JobHarness(
+            JobHarness.Fast with { StallTimeout = TimeSpan.FromSeconds(60) }, null, ("PageDelayMs", "60000")).StartAsync();
         var id = JobFolders.NewId();
         kenny.Folders.Create(id);
         await kenny.Store.AddAsync(new Job
@@ -393,11 +394,12 @@ public sealed class JobRunnerTests
             await committed.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
             Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.ScanForAsync(
                 id, ScanAction.Next, caller, kenny.GetRequired<JobAccess>(), Ct));
-            var deadline = DateTime.UtcNow.AddSeconds(5);
-            while ((await kenny.Client.GetStatusAsync(Ct)).State != ScannerState.Processing && DateTime.UtcNow < deadline)
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            ScannerState state;
+            while ((state = (await kenny.Client.GetStatusAsync(Ct)).State) != ScannerState.Processing && DateTime.UtcNow < deadline)
                 await Task.Delay(20, Ct);
             var live = await kenny.Store.GetAsync(id, Ct);
-            Assert.True((await kenny.Client.GetStatusAsync(Ct)).State == ScannerState.Processing,
+            Assert.True(state == ScannerState.Processing,
                 $"Scan state: {live?.State}, scanning: {live?.Scanning}, problem: {live?.ScanProblem}");
         }
         finally

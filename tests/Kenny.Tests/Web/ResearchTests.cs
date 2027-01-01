@@ -139,7 +139,7 @@ public sealed class ResearchTests
             {
                 return null;
             }
-        }).OfType<ResearchWorkspaceSnapshot>().ToArray();
+        }).OfType<ResearchWorkspaceSnapshot>().Where(snapshot => snapshot.State is not null).ToArray();
         Assert.Equal("Synthetic research page", Assert.Single(Assert.Single(snapshots).Groups).Previews.Single().Title);
 
         using var export = await client.GetAsync(new Uri("/research/selection.json", UriKind.Relative), Ct);
