@@ -16,6 +16,13 @@ public sealed class ArchiveRestoreTests
 {
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    [Fact]
+    public void Unsupported_directory_flush_is_reported()
+    {
+        Assert.SkipWhen(!OperatingSystem.IsLinux() || !Directory.Exists("/proc/self"), "Linux procfs is required.");
+        Assert.Throws<IOException>(() => DirectoryFlush.FlushDurably("/proc"));
+    }
+
     [Theory]
     [InlineData(TransferPhase.RestoringFiles)]
     [InlineData(TransferPhase.RestoringRecords)]
@@ -75,6 +82,27 @@ public sealed class ArchiveRestoreTests
         b.Space.FreeSpace = free;
         Assert.Equal(TransferCommandResult.Accepted, await b.Transfer.RestoreAsync(b.Admin, status.Summary!.Fingerprint, Ct));
         Assert.Equal(4, (await b.FinishAsync()).Restored?.Documents);
+    }
+
+    [Fact]
+    public async Task Directory_flush_failure_does_not_commit_a_restore_and_cleanup_allows_retry()
+    {
+        using var folder = new TempFolder();
+        var archive = await ExportedAsync(folder);
+        await using var b = await TransferInstance.CreateAsync();
+        var summary = (await b.UploadAsync(archive)).Summary!;
+        var restorer = b.Get<InstanceRestorer>();
+        restorer.FlushDirectory = _ => throw new IOException("Synthetic directory flush failure.");
+
+        await Assert.ThrowsAsync<IOException>(() => restorer.RestoreAsync(
+            b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint, TransferInstance.AdminName, _ => { }, Ct));
+        await restorer.CleanUpAsync(Ct);
+        await AssertFreshAsync(b);
+
+        restorer.FlushDirectory = DirectoryFlush.FlushDurably;
+        var restored = await restorer.RestoreAsync(
+            b.Get<ArchiveUpload>().ArchivePath, summary.Fingerprint, TransferInstance.AdminName, _ => { }, Ct);
+        Assert.Equal(4, restored.Documents);
     }
 
     [Fact]

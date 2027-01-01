@@ -11,21 +11,17 @@ internal static class DirectoryFlush
 {
     const int ReadOnly = 0;
 
-    // Some network file systems cannot flush a folder; they write names at once.
-    const int InvalidArgument = 22;
-    const int NotSupported = 95;
-
-    public static void Flush(string folder)
+    internal static void FlushDurably(string folder)
     {
         if (OperatingSystem.IsWindows())
-            return;
+            throw new PlatformNotSupportedException("Durable directory flushing is not supported on Windows.");
         var handle = open(Encoding.UTF8.GetBytes(folder + '\0'), ReadOnly);
         if (handle < 0)
             throw new IOException("A folder could not be opened to flush it.", Marshal.GetLastPInvokeError());
         try
         {
-            if (fsync(handle) != 0 && Marshal.GetLastPInvokeError() is var error and not (InvalidArgument or NotSupported))
-                throw new IOException("A folder could not be flushed.", error);
+            if (fsync(handle) != 0)
+                throw new IOException("A folder could not be flushed.", Marshal.GetLastPInvokeError());
         }
         finally
         {

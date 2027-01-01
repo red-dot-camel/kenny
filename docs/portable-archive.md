@@ -69,6 +69,9 @@ Kenny checks this first and always leaves 1 GiB free.
 | Scanner capabilities | Found again when the scanner is checked |
 | Spending floor after a reset, pending file removals, work folders of a running Paperless import, logs | State of one installation |
 
+A pending scanned-page publication is completed before job files are exported. Its temporary record and staged
+copy are not archive members; the recovered page is exported under its normal name.
+
 Scans and uploads that were running during the export come back stopped, with their pages. Continue them in the inbox.
 A running Paperless import comes back paused.
 
@@ -218,9 +221,11 @@ was checked.
    refers to these files yet, so nobody sees them. This holds for stored documents and for job files alike: the inbox and
    every document list read rows, and the rows of the restore appear only with its commit. Until then a job file is an
    unreferenced file in a private folder, and a failed or interrupted restore removes it.
-2. Insert all rows in one transaction. Rebuild the vector index once at its end. People can sign in and look around
+2. Flush the restored files, their directories and parent entries before inserting rows. A failed or unsupported
+   directory flush fails the restore instead of committing it.
+3. Insert all rows in one transaction. Rebuild the vector index once at its end. People can sign in and look around
    meanwhile; only the tag settings wait.
-3. For the last seconds, exclude all other work: compare the row counts with the archive, restore settings and saved views,
+4. For the last seconds, exclude all other work: compare the row counts with the archive, restore settings and saved views,
    forget the pending removals and commit. The whole collection appears at once.
 
 A restore starts no OCR, no AI request and no Paperless access. While it builds the vector index, search finds words only,

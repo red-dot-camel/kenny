@@ -1,5 +1,6 @@
 using Kenny.Core.Documents;
 using Kenny.Core.Jobs;
+using Kenny.Core.Transfer;
 
 namespace Kenny.Tests.Jobs;
 
@@ -98,6 +99,29 @@ public sealed class PdfIntakeTests
         Assert.Null(bad.JobId);
         Assert.NotNull(good.JobId);
         Assert.Equal(JobState.Review, (await kenny.WaitForProcessingAsync(good.JobId!)).State);
+    }
+
+    [Fact]
+    public async Task Preview_directory_flush_failure_does_not_queue_the_upload_and_can_be_retried()
+    {
+        Tools.SkipUnlessPdfToolsAreInstalled();
+        await using var kenny = await Harness().StartAsync();
+        kenny.Folders.FlushDirectory = directory =>
+        {
+            if (Path.GetFileName(directory) == JobFolders.EnhancedFolder)
+                throw new IOException("Synthetic directory flush failure.");
+            DirectoryFlush.FlushDurably(directory);
+        };
+        var bytes = SyntheticPdf.Text("Synthetic PDF with enough text to prepare a preview.");
+
+        var failed = await IntakeAsync(kenny, "test.pdf", bytes);
+
+        Assert.Equal(PdfIntakeProblem.Error, failed.Problem);
+        Assert.Null(failed.JobId);
+        Assert.Empty(await kenny.Store.ListOpenAsync(Ct));
+        kenny.Folders.FlushDirectory = DirectoryFlush.FlushDurably;
+        var retried = await IntakeAsync(kenny, "test.pdf", bytes);
+        Assert.NotNull(retried.JobId);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using Kenny.Core.Documents;
 using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Maintenance;
+using Kenny.Core.Transfer;
 using Kenny.FakeScanner;
 using Kenny.Tests.Ocr;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +47,23 @@ public sealed class JobRunnerTests
         Assert.Equal(2, job.Pages);
         Assert.Equal(["page-001.jpg", "page-002.jpg"], kenny.Folders.Pages(id).Select(Path.GetFileName));
         Assert.True(File.GetLastWriteTimeUtc(kenny.Folders.Page(id, 2)!) >= second); // Rescan rewrote page 2.
+    }
+
+    [Fact]
+    public async Task Page_flush_failure_ends_the_scan_with_an_error_and_leaves_it_recoverable()
+    {
+        await using var kenny = await new JobHarness().StartAsync();
+        kenny.Folders.FlushDirectory = _ => throw new IOException("Synthetic directory flush failure.");
+
+        var id = await kenny.StartJobAsync();
+        var job = await kenny.WaitForScanAsync(id);
+
+        Assert.Equal(JobState.Scanning, job.State);
+        Assert.Equal(ScanProblem.Error, job.ScanProblem);
+        Assert.Equal(0, job.Pages);
+        Assert.Throws<IOException>(() => kenny.Folders.Pages(id));
+        kenny.Folders.FlushDirectory = DirectoryFlush.FlushDurably;
+        Assert.Single(kenny.Folders.Pages(id));
     }
 
     [Fact]
