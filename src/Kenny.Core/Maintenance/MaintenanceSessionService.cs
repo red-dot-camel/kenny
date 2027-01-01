@@ -59,10 +59,10 @@ public sealed class MaintenanceSessionService(
         }
         db.MaintenanceSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return Snapshot(session);
+        return await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Returns one session without bypassing the owner's current account and security stamp.</summary>
+    /// <summary>Returns a current-visibility projection without bypassing the owner's account and security stamp.</summary>
     public async Task<MaintenanceSessionSnapshot?> GetAsync(
         Guid id, SignedInUser? caller, CancellationToken cancellationToken)
     {
@@ -72,7 +72,7 @@ public sealed class MaintenanceSessionService(
         var session = await Owned(db, caller).AsNoTracking()
             .Include(s => s.Items.OrderBy(i => i.Rank)).ThenInclude(i => i.Changes.OrderBy(c => c.DocumentId))
             .SingleOrDefaultAsync(s => s.Id == id, cancellationToken).ConfigureAwait(false);
-        return session is null ? null : Snapshot(session);
+        return session is null ? null : await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Returns the caller's newest maintenance session, including completed history.</summary>
@@ -110,6 +110,8 @@ public sealed class MaintenanceSessionService(
     public async Task<MaintenanceSessionSnapshot?> StopAsync(
         Guid id, SignedInUser? caller, CancellationToken cancellationToken)
     {
+        if (caller is null)
+            return null;
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
         var session = await LoadAsync(db, id, caller, cancellationToken).ConfigureAwait(false);
         if (session is null)
@@ -120,26 +122,71 @@ public sealed class MaintenanceSessionService(
             session.Updated = time.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
-        return Snapshot(session);
+        return await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Skips pending suggestions whose fixed scope is no longer visible to the caller.</summary>
+    public async Task<MaintenanceSessionCommandResult> SkipUnavailableAsync(
+        Guid id, SignedInUser? caller, CancellationToken cancellationToken)
+    {
+        if (caller is null)
+            return new(MaintenanceSessionCommandStatus.NotFound, null, []);
+        await using var db = await databases.CreateDbContextAsync(cancellationToken);
+        var session = await LoadAsync(db, id, caller, cancellationToken).ConfigureAwait(false);
+        if (session is null)
+            return new(MaintenanceSessionCommandStatus.NotFound, null, []);
+        if (session.State == MaintenanceSessionState.Completed)
+            return new(MaintenanceSessionCommandStatus.Completed,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
+
+        var pending = session.Items.Where(item =>
+            item.Decision is null && item.State == MaintenanceSessionItemState.Pending).ToArray();
+        var ids = pending.SelectMany(DocumentIds).Distinct().ToArray();
+        var visibleIds = await VisibleDocumentIdsAsync(db, caller, ids, cancellationToken).ConfigureAwait(false);
+        var skipped = false;
+        foreach (var item in pending.Where(item => DocumentIds(item).Any(documentId => !visibleIds.Contains(documentId))))
+        {
+            item.Decision = MaintenanceSessionDecision.Skip;
+            item.State = MaintenanceSessionItemState.Decided;
+            item.Decided = time.GetUtcNow();
+            skipped = true;
+        }
+        if (!skipped)
+            return new(MaintenanceSessionCommandStatus.Conflict,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
+
+        session.Updated = time.GetUtcNow();
+        CompleteIfFinished(session);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new(MaintenanceSessionCommandStatus.Saved,
+            await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
     }
 
     /// <summary>Resumes a stopped session and reconciles or continues an already-confirmed item without another decision.</summary>
     public async Task<MaintenanceSessionCommandResult> ResumeAsync(
         Guid id, SignedInUser? caller, CancellationToken cancellationToken)
     {
+        if (caller is null)
+            return new(MaintenanceSessionCommandStatus.NotFound, null, []);
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
         var session = await LoadAsync(db, id, caller, cancellationToken).ConfigureAwait(false);
         if (session is null)
             return new(MaintenanceSessionCommandStatus.NotFound, null, []);
         if (session.State == MaintenanceSessionState.Completed)
-            return new(MaintenanceSessionCommandStatus.Completed, Snapshot(session), []);
+            return new(MaintenanceSessionCommandStatus.Completed,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
+        var applying = session.Items.FirstOrDefault(i => i.State == MaintenanceSessionItemState.Applying);
+        if (applying is not null
+            && !await IsItemVisibleAsync(db, applying, caller, cancellationToken).ConfigureAwait(false))
+            return new(MaintenanceSessionCommandStatus.NotFound,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
         session.State = MaintenanceSessionState.Active;
         session.Updated = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        var applying = session.Items.FirstOrDefault(i => i.State == MaintenanceSessionItemState.Applying);
         if (applying is not null)
             return await ApplyAsync(session.Id, applying.Id, caller, cancellationToken).ConfigureAwait(false);
-        return new(MaintenanceSessionCommandStatus.Saved, Snapshot(session), []);
+        return new(MaintenanceSessionCommandStatus.Saved,
+            await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
     }
 
     /// <summary>
@@ -164,9 +211,15 @@ public sealed class MaintenanceSessionService(
         if (session is null || item is null)
             return new(MaintenanceSessionCommandStatus.NotFound, null, []);
         if (item.Decision is not null || item.State != MaintenanceSessionItemState.Pending)
-            return new(MaintenanceSessionCommandStatus.Invalid, Snapshot(session), []);
+            return new(MaintenanceSessionCommandStatus.Invalid,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
         if (session.State is MaintenanceSessionState.Completed or MaintenanceSessionState.Stopped)
-            return new(MaintenanceSessionCommandStatus.Stopped, Snapshot(session), []);
+            return new(MaintenanceSessionCommandStatus.Stopped,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
+        if (decision != MaintenanceSessionDecision.Skip
+            && !await IsItemVisibleAsync(db, item, caller, cancellationToken).ConfigureAwait(false))
+            return new(MaintenanceSessionCommandStatus.NotFound,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
 
         if (decision == MaintenanceSessionDecision.Confirm)
         {
@@ -186,7 +239,8 @@ public sealed class MaintenanceSessionService(
         if (stopAfter && session.State != MaintenanceSessionState.Completed)
             session.State = MaintenanceSessionState.Stopped;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new(MaintenanceSessionCommandStatus.Saved, Snapshot(session), []);
+        return new(MaintenanceSessionCommandStatus.Saved,
+            await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
     }
 
     async Task<MaintenanceSessionCommandResult> ConfirmAsync(
@@ -201,7 +255,8 @@ public sealed class MaintenanceSessionService(
         if (drafts.Count != item.DocumentIds.Length
             || drafts.Select(d => d.DocumentId).Distinct().Count() != item.DocumentIds.Length
             || drafts.Any(d => !item.DocumentIds.Contains(d.DocumentId)))
-            return new(MaintenanceSessionCommandStatus.Invalid, Snapshot(session), []);
+            return new(MaintenanceSessionCommandStatus.Invalid,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
 
         var checks = new List<MaintenanceSessionCheck>(drafts.Count);
         foreach (var input in drafts)
@@ -210,6 +265,11 @@ public sealed class MaintenanceSessionService(
                 .ConfigureAwait(false);
             checks.Add(new(input.DocumentId, result.Status, result.Problems));
         }
+        var visibleIds = await VisibleDocumentIdsAsync(
+            db, caller, checks.Select(check => check.DocumentId), cancellationToken).ConfigureAwait(false);
+        if (checks.Any(check => !visibleIds.Contains(check.DocumentId)))
+            return new(MaintenanceSessionCommandStatus.NotFound,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
         if (checks.Any(check => check.Status is not (DocumentCorrectionStatus.Unchanged)))
         {
             var status = checks.Any(c => c.Status == DocumentCorrectionStatus.NotFound)
@@ -217,7 +277,8 @@ public sealed class MaintenanceSessionService(
                 : checks.Any(c => c.Status == DocumentCorrectionStatus.Conflict)
                     ? MaintenanceSessionCommandStatus.Conflict
                     : MaintenanceSessionCommandStatus.Invalid;
-            return new(status, Snapshot(session), checks);
+            return new(status, await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false),
+                status == MaintenanceSessionCommandStatus.NotFound ? [] : checks);
         }
 
         item.Decision = MaintenanceSessionDecision.Confirm;
@@ -237,17 +298,24 @@ public sealed class MaintenanceSessionService(
         }
         session.Updated = item.Decided.Value;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new(MaintenanceSessionCommandStatus.Saved, Snapshot(session), checks);
+        return new(MaintenanceSessionCommandStatus.Saved,
+            await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), checks);
     }
 
     async Task<MaintenanceSessionCommandResult> ApplyAsync(
         Guid sessionId, Guid itemId, SignedInUser? caller, CancellationToken cancellationToken)
     {
+        if (caller is null)
+            return new(MaintenanceSessionCommandStatus.NotFound, null, []);
         await using var db = await databases.CreateDbContextAsync(cancellationToken);
         var session = await LoadAsync(db, sessionId, caller, cancellationToken).ConfigureAwait(false);
         var item = session?.Items.SingleOrDefault(i => i.Id == itemId);
         if (session is null || item is null || item.Decision != MaintenanceSessionDecision.Confirm)
-            return new(MaintenanceSessionCommandStatus.NotFound, session is null ? null : Snapshot(session), []);
+            return new(MaintenanceSessionCommandStatus.NotFound,
+                session is null ? null : await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
+        if (!await IsItemVisibleAsync(db, item, caller, cancellationToken).ConfigureAwait(false))
+            return new(MaintenanceSessionCommandStatus.NotFound,
+                await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false), []);
 
         foreach (var change in item.Changes.OrderBy(c => c.DocumentId))
         {
@@ -271,7 +339,7 @@ public sealed class MaintenanceSessionService(
                     await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                     continue;
                 }
-                return await FailAsync(session, item, "conflict", db, cancellationToken).ConfigureAwait(false);
+                return await FailAsync(session, item, "conflict", db, caller, cancellationToken).ConfigureAwait(false);
             }
 
             change.State = MaintenanceSessionChangeState.Attempting;
@@ -282,7 +350,7 @@ public sealed class MaintenanceSessionService(
             {
                 var problem = result.Status == DocumentCorrectionStatus.Conflict ? "conflict"
                     : result.Status == DocumentCorrectionStatus.NotFound ? "not-found" : "invalid";
-                return await FailAsync(session, item, problem, db, cancellationToken, result).ConfigureAwait(false);
+                return await FailAsync(session, item, problem, db, caller, cancellationToken, result).ConfigureAwait(false);
             }
             var corrected = await reader.GetAsync(change.DocumentId, caller, cancellationToken).ConfigureAwait(false);
             change.State = result.Status == DocumentCorrectionStatus.Saved
@@ -301,7 +369,8 @@ public sealed class MaintenanceSessionService(
         if (item.StopAfter && session.State != MaintenanceSessionState.Completed)
             session.State = MaintenanceSessionState.Stopped;
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new(MaintenanceSessionCommandStatus.Saved, Snapshot(session),
+        return new(MaintenanceSessionCommandStatus.Saved,
+            await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false),
             item.StopAfter ? [] : []);
     }
 
@@ -310,6 +379,7 @@ public sealed class MaintenanceSessionService(
         MaintenanceSessionItem item,
         string problem,
         KennyDb db,
+        SignedInUser caller,
         CancellationToken cancellationToken,
         DocumentCorrectionResult? result = null)
     {
@@ -318,13 +388,20 @@ public sealed class MaintenanceSessionService(
         session.State = MaintenanceSessionState.Stopped;
         session.Updated = time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var exposeChecks = result is not null
+            && result.Status != DocumentCorrectionStatus.NotFound
+            && await IsItemVisibleAsync(db, item, caller, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<MaintenanceSessionCheck> checks = [];
+        if (exposeChecks && result is { } correction)
+            checks = item.Changes.Where(change => change.State == MaintenanceSessionChangeState.Attempting)
+                .Select(change => new MaintenanceSessionCheck(change.DocumentId, correction.Status, correction.Problems))
+                .ToArray();
         return new(result?.Status == DocumentCorrectionStatus.Conflict
                 || problem == "conflict" ? MaintenanceSessionCommandStatus.Conflict
                 : result?.Status == DocumentCorrectionStatus.Invalid ? MaintenanceSessionCommandStatus.Invalid
                     : MaintenanceSessionCommandStatus.NotFound,
-            Snapshot(session),
-            result is null ? [] : item.Changes.Where(c => c.State == MaintenanceSessionChangeState.Attempting)
-                .Select(c => new MaintenanceSessionCheck(c.DocumentId, result.Status, result.Problems)).ToArray());
+            await SnapshotAsync(db, session, caller, cancellationToken).ConfigureAwait(false),
+            checks);
     }
 
     static IQueryable<MaintenanceSession> Owned(KennyDb db, SignedInUser caller) =>
@@ -350,15 +427,63 @@ public sealed class MaintenanceSessionService(
             session.State = MaintenanceSessionState.Completed;
     }
 
-    static MaintenanceSessionSnapshot Snapshot(MaintenanceSession session) =>
-        new(session.Id, session.State, session.VisibleDocumentCount, session.Created, session.Updated,
-            session.Items.OrderBy(i => i.Rank).Select(i => new MaintenanceSessionItemSnapshot(
-                i.Id, i.SuggestionId, i.Kind, i.Impact, i.ImpactScore, i.Rank, i.DocumentIds,
-                DecodeEvidence(i.EvidenceJson),
-                i.Decision, i.State, i.StopAfter, i.Problem,
-                i.Changes.OrderBy(c => c.DocumentId).Select(c =>
-                    new MaintenanceSessionSnapshot.Change(c.DocumentId, c.State, c.CorrectionRevision, c.Completed))
-                    .ToArray())).ToArray());
+    static async Task<MaintenanceSessionSnapshot> SnapshotAsync(
+        KennyDb db, MaintenanceSession session, SignedInUser caller, CancellationToken cancellationToken)
+    {
+        var documentIds = session.Items.SelectMany(DocumentIds).Distinct().ToArray();
+        var visibleIds = await VisibleDocumentIdsAsync(db, caller, documentIds, cancellationToken).ConfigureAwait(false);
+        var unavailableItems = session.Items.Where(item =>
+            DocumentIds(item).Any(id => !visibleIds.Contains(id))).ToArray();
+        var visibleItems = session.Items.Where(item =>
+                DocumentIds(item).All(visibleIds.Contains))
+            .OrderBy(item => item.Rank)
+            .Select((item, index) => new MaintenanceSessionItemSnapshot(
+                item.Id, item.SuggestionId, item.Kind, item.Impact, item.ImpactScore, index + 1, item.DocumentIds,
+                DecodeEvidence(item.EvidenceJson),
+                item.Decision, item.State, item.StopAfter, item.Problem,
+                item.Changes.OrderBy(change => change.DocumentId).Select(change =>
+                    new MaintenanceSessionSnapshot.Change(
+                        change.DocumentId, change.State, change.CorrectionRevision, change.Completed))
+                    .ToArray()))
+            .ToArray();
+        var currentlyVisibleCount = await DocumentReader.VisibleTo(db, caller)
+            .CountAsync(cancellationToken).ConfigureAwait(false);
+
+        return new(
+            session.Id,
+            session.State,
+            currentlyVisibleCount,
+            session.Created,
+            session.Updated,
+            visibleItems,
+            unavailableItems.Length > 0,
+            unavailableItems.Any(item =>
+                item.Decision is null && item.State == MaintenanceSessionItemState.Pending));
+    }
+
+    static async Task<bool> IsItemVisibleAsync(
+        KennyDb db, MaintenanceSessionItem item, SignedInUser caller, CancellationToken cancellationToken)
+    {
+        var ids = DocumentIds(item);
+        var visibleIds = await VisibleDocumentIdsAsync(db, caller, ids, cancellationToken).ConfigureAwait(false);
+        return ids.All(visibleIds.Contains);
+    }
+
+    static async Task<HashSet<Guid>> VisibleDocumentIdsAsync(
+        KennyDb db, SignedInUser caller, IEnumerable<Guid> documentIds, CancellationToken cancellationToken)
+    {
+        var ids = documentIds.Distinct().ToArray();
+        if (ids.Length == 0)
+            return [];
+        return await DocumentReader.VisibleTo(db, caller)
+            .Where(document => ids.Contains(document.Id))
+            .Select(document => document.Id)
+            .ToHashSetAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    static Guid[] DocumentIds(MaintenanceSessionItem item) =>
+        item.DocumentIds.Concat(item.Changes.Select(change => change.DocumentId)).Distinct().ToArray();
 
     static void Copy(ReviewDraft source, ReviewDraft target)
     {

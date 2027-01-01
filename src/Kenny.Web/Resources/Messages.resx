@@ -993,7 +993,10 @@
   <data name="Maintenance.StartHint" xml:space="preserve"><value>Kenny will preview only documents currently visible to your account. It will not change anything until you confirm corrections.</value></data>
   <data name="Maintenance.PreviewSuggestions" xml:space="preserve"><value>Preview suggestions</value></data>
   <data name="Maintenance.SessionProgress" xml:space="preserve"><value>Session progress</value></data>
-  <data name="Maintenance.VisibleDocuments" xml:space="preserve"><value>Visible documents</value></data>
+  <data name="Maintenance.VisibleDocuments" xml:space="preserve"><value>Currently visible documents</value></data>
+  <data name="Maintenance.ScopeUnavailable" xml:space="preserve"><value>Some saved suggestions include documents that are no longer available. Their details and scope are hidden.</value></data>
+  <data name="Maintenance.SkipUnavailable" xml:space="preserve"><value>Skip unavailable suggestions</value></data>
+  <data name="Maintenance.UnavailableHeading" xml:space="preserve"><value>Saved suggestion unavailable</value></data>
   <data name="Maintenance.Decisions" xml:space="preserve"><value>Decisions</value></data>
   <data name="Maintenance.Status" xml:space="preserve"><value>Status</value></data>
   <data name="Maintenance.NoSuggestions" xml:space="preserve"><value>No suggestions right now</value></data>

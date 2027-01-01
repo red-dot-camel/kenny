@@ -16,7 +16,7 @@ namespace Kenny.Tests.Web;
 public sealed class MaintenancePageTests
 {
     [Fact]
-    public async Task A_pending_suggestion_for_a_trashed_document_can_only_be_skipped()
+    public async Task A_saved_suggestion_for_a_trashed_document_shows_only_a_generic_skip()
     {
         var ct = Xunit.TestContext.Current.CancellationToken;
         using var database = PostgresFixture.Instance.CreateDatabase();
@@ -73,18 +73,26 @@ public sealed class MaintenancePageTests
         context.Services.AddSingleton(app.Services.GetRequiredService<CorrespondentConsolidationService>());
         var authentication = Task.FromResult(new AuthenticationState(KennyClaims.Principal(caller)));
         var page = context.Render<MaintenancePage>(p => p.AddCascadingValue(authentication));
-        const string unavailable = "One or more previewed documents are no longer available. No correction was applied.";
-        page.WaitForAssertion(() => Assert.Single(page.FindAll("p, h2"), e => e.TextContent == unavailable));
+        const string unavailable = "Some saved suggestions include documents that are no longer available. Their details and scope are hidden.";
+        page.WaitForAssertion(() => Assert.Contains(unavailable, page.Find("[data-unavailable-maintenance]").TextContent));
+        Assert.DoesNotContain(document.Id.ToString(), page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain(document.Title, page.Markup, StringComparison.Ordinal);
 
-        var decision = page.Find("section[aria-labelledby='decision']");
-        var skip = Assert.Single(decision.QuerySelectorAll("button"));
-        Assert.Equal("Skip", skip.TextContent.Trim());
+        var notice = page.Find("[data-unavailable-maintenance]");
+        var skip = Assert.Single(notice.QuerySelectorAll("button"));
+        Assert.Equal("Skip unavailable suggestions", skip.TextContent.Trim());
         await skip.ClickAsync();
 
-        Assert.Equal("Session complete", page.Find("#decision").TextContent.Trim());
-        Assert.DoesNotContain(unavailable, page.Markup, StringComparison.Ordinal);
+        Assert.Contains("Session complete", page.Find("[data-unavailable-maintenance]").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain(page.FindAll("[data-unavailable-maintenance] button"),
+            button => button.TextContent.Trim() == "Skip unavailable suggestions");
         var saved = Assert.IsType<MaintenanceSessionSnapshot>(await sessions.GetAsync(session.Id, caller, ct));
         Assert.Equal(MaintenanceSessionState.Completed, saved.State);
-        Assert.Equal(MaintenanceSessionDecision.Skip, Assert.Single(saved.Items).Decision);
+        Assert.True(saved.HasUnavailableItems);
+        Assert.False(saved.HasSkippableUnavailableItems);
+        Assert.Empty(saved.Items);
+        await using var savedDb = await factory.CreateDbContextAsync(ct);
+        var savedItem = await savedDb.Set<MaintenanceSessionItem>().SingleAsync(item => item.SessionId == session.Id, ct);
+        Assert.Equal(MaintenanceSessionDecision.Skip, savedItem.Decision);
     }
 }

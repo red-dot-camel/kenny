@@ -34,5 +34,5 @@ Im manuellen Bereich nach Namen oder Alias suchen, beliebige Identitäten auswä
 ## Gut zu wissen
 
 - Nur Dokumente im angesehenen Umfang können geändert werden. Hat sich ein Dokument nach der Vorschau geändert, bittet Kenny dich, es neu zu laden, bevor du weitermachst.
-- Ein Vorschlag, der ein Dokument im Papierkorb nennt, kann nur übersprungen werden.
+- Enthält ein gespeicherter Vorschlag ein Dokument, das du nicht mehr sehen darfst oder das im Papierkorb liegt, blendet Kenny Details und Umfang aus. Nicht verfügbare, noch offene Vorschläge können nur mit *Nicht verfügbare Vorschläge überspringen* übersprungen werden. Wurde eine bereits bestätigte Änderung unterbrochen, als der Zugriff verloren ging, setzt Kenny diese Sitzung nicht fort.
 - Änderungen werden wie eine normale Korrektur geschrieben und erscheinen im Korrekturverlauf des Dokuments.

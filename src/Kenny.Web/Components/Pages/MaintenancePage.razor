@@ -44,9 +44,30 @@ else if (_session is null)
 }
 else
 {
+    @if (_session.HasUnavailableItems)
+    {
+        <div class="alert alert-problem mt-6" data-unavailable-maintenance>
+            <p>@Text["Maintenance.ScopeUnavailable"]</p>
+            @if (_session.HasSkippableUnavailableItems)
+            {
+                <button class="btn mt-3" disabled="@_busy" @onclick="SkipUnavailableAsync">
+                    @Text["Maintenance.SkipUnavailable"]
+                </button>
+            }
+            @if (_session.State == MaintenanceSessionState.Completed && _session.Items.Count == 0)
+            {
+                <p class="mt-3 font-semibold">@Text["Maintenance.SessionComplete"]</p>
+                <button class="btn mt-3" disabled="@_busy" @onclick="StartAsync">@Text["Maintenance.StartAnother"]</button>
+            }
+        </div>
+    }
+
     <section class="mt-7 grid gap-4 sm:grid-cols-3" aria-label="@Text["Maintenance.SessionProgress"]">
-        <div class="card"><p class="muted text-sm">@Text["Maintenance.VisibleDocuments"]</p><p class="mt-1 text-2xl font-bold">@_session.VisibleDocumentCount</p></div>
-        <div class="card"><p class="muted text-sm">@Text["Maintenance.Decisions"]</p><p class="mt-1 text-2xl font-bold">@_session.Items.Count(i => i.Decision is not null) / @_session.Items.Count</p></div>
+        <div class="card"><p class="muted text-sm">@Text["Maintenance.VisibleDocuments"]</p><p class="mt-1 text-2xl font-bold">@_session.CurrentVisibleDocumentCount</p></div>
+        @if (!_session.HasUnavailableItems)
+        {
+            <div class="card"><p class="muted text-sm">@Text["Maintenance.Decisions"]</p><p class="mt-1 text-2xl font-bold">@_session.Items.Count(i => i.Decision is not null) / @_session.Items.Count</p></div>
+        }
         <div class="card"><p class="muted text-sm">@Text["Maintenance.Status"]</p><p class="mt-1 text-lg font-bold">@SessionState(_session.State)</p></div>
     </section>
 
@@ -57,10 +78,13 @@ else
 
     @if (_session.Items.Count == 0)
     {
-        <section class="card mt-6">
-            <h2>@Text["Maintenance.NoSuggestions"]</h2>
-            <p class="muted mt-2">@Text["Maintenance.NoSuggestionsHint"]</p>
-        </section>
+        @if (!_session.HasUnavailableItems)
+        {
+            <section class="card mt-6">
+                <h2>@Text["Maintenance.NoSuggestions"]</h2>
+                <p class="muted mt-2">@Text["Maintenance.NoSuggestionsHint"]</p>
+            </section>
+        }
     }
     else
     {
@@ -107,7 +131,10 @@ else
                         <h2 id="decision">@(_session.State == MaintenanceSessionState.Stopped ? Text["Maintenance.SessionStopped"] : Text["Maintenance.Interrupted"])</h2>
                         <p class="muted mt-2">@Text["Maintenance.ResumeHint"]</p>
                         <button class="btn btn-primary mt-5" disabled="@_busy" @onclick="ResumeAsync">@Text["Maintenance.ResumeSession"]</button>
-                        @ChangeReport()
+                        @if (!_session.HasUnavailableItems)
+                        {
+                            @ChangeReport()
+                        }
                     </div>
                 }
                 else if (_session.State == MaintenanceSessionState.Completed)
@@ -115,7 +142,10 @@ else
                     <div class="card">
                         <h2 id="decision">@Text["Maintenance.SessionComplete"]</h2>
                         <p class="muted mt-2">@Text["Maintenance.ReportHint"]</p>
-                        @ChangeReport()
+                        @if (!_session.HasUnavailableItems)
+                        {
+                            @ChangeReport()
+                        }
                         <button class="btn mt-5" disabled="@_busy" @onclick="StartAsync">@Text["Maintenance.StartAnother"]</button>
                     </div>
                 }
@@ -184,11 +214,11 @@ else
                     </div>
                 }
                 else if (_previewUnavailable && _session.State == MaintenanceSessionState.Active
-                    && Current is { State: MaintenanceSessionItemState.Pending } unavailable)
+                    && Current is { State: MaintenanceSessionItemState.Pending })
                 {
                     <div class="card">
-                        <h2 id="decision">@SuggestionName(unavailable.Kind)</h2>
-                        <p class="alert alert-problem mt-3" role="alert">@Text["Maintenance.PreviewUnavailable"]</p>
+                        <h2 id="decision">@Text["Maintenance.UnavailableHeading"]</h2>
+                        <p class="alert alert-problem mt-3" role="alert">@Text["Maintenance.ScopeUnavailable"]</p>
                         <button class="btn mt-5" disabled="@_busy" @onclick="SkipAsync">@Text["Maintenance.Skip"]</button>
                     </div>
                 }
@@ -198,7 +228,10 @@ else
                         <h2 id="decision">@Text["Inbox.Attention"]</h2>
                         <p class="alert alert-problem mt-3">@currentFailed.Problem</p>
                         <p class="muted mt-2">@Text["Maintenance.PartialReportHint"]</p>
-                        @ChangeReport()
+                        @if (!_session.HasUnavailableItems)
+                        {
+                            @ChangeReport()
+                        }
                     </div>
                 }
             </section>
@@ -297,7 +330,8 @@ else
         _previews = await Sessions.PreviewAsync(_session.Id, current.Id, await CallerAsync(), CancellationToken.None);
         if (_previews is null)
         {
-            _previewUnavailable = true;
+            _session = await Sessions.GetAsync(_session.Id, await CallerAsync(), CancellationToken.None);
+            _previewUnavailable = _session?.Items.Any(item => item.Id == current.Id) == true;
             return;
         }
         foreach (var preview in _previews)
@@ -327,6 +361,23 @@ else
                 : [];
             var result = await Sessions.DecideAsync(
                 _session.Id, current.Id, decision, drafts, _stopAfter, await CallerAsync(), CancellationToken.None);
+            ApplyResult(result);
+            await LoadCurrentAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    async Task SkipUnavailableAsync()
+    {
+        if (_session is null)
+            return;
+        _busy = true;
+        try
+        {
+            var result = await Sessions.SkipUnavailableAsync(_session.Id, await CallerAsync(), CancellationToken.None);
             ApplyResult(result);
             await LoadCurrentAsync();
         }
