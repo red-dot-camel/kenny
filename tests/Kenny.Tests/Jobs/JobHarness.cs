@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Kenny.Core;
 using Kenny.Core.Access;
 using Kenny.Core.Configuration;
@@ -74,7 +75,7 @@ public sealed class JobHarness : IAsyncDisposable
         File.WriteAllText(System.IO.Path.Combine(_data.Path, "paperless_token"), FakePaperless.Token);
         services.AddSingleton(_database.Connection);
         services.AddKennyCore();
-        services.AddHttpClient(EsclClientFactory.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Scanner.Server.CreateHandler());
+        services.AddHttpClient(EsclClientFactory.HttpClientName).ConfigurePrimaryHttpMessageHandler(Scanner.CreateHandler);
         services.AddHttpClient<PaperlessClient>().ConfigurePrimaryHttpMessageHandler(() => Paperless);
         _provider = services.BuildServiceProvider();
     }
@@ -156,18 +157,8 @@ public sealed class JobHarness : IAsyncDisposable
     public void RemoveMistralKey() => File.Delete(System.IO.Path.Combine(_data.Path, "mistral_key"));
 
     /// <summary>Waits until the job leaves <see cref="JobState.Processing"/> and returns it.</summary>
-    public async Task<Job> WaitForProcessingAsync(string jobId)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(120);
-        while (DateTime.UtcNow < deadline)
-        {
-            var job = await Store.GetAsync(jobId, Ct);
-            if (job is { State: not JobState.Processing })
-                return job;
-            await Task.Delay(50, Ct);
-        }
-        throw new TimeoutException("Processing did not end.");
-    }
+    public Task<Job> WaitForProcessingAsync(string jobId) =>
+        WaitForJobAsync(jobId, job => job.State != JobState.Processing, TimeSpan.FromSeconds(120));
 
     /// <summary>Scans with the given preset, finishes manual capture and waits for processing.</summary>
     public async Task<Job> ScanAndProcessAsync(string preset = PageByPage)
@@ -179,17 +170,42 @@ public sealed class JobHarness : IAsyncDisposable
     }
 
     /// <summary>Waits until no scan of the job is running and returns it.</summary>
-    public async Task<Job> WaitForScanAsync(string jobId)
+    public Task<Job> WaitForScanAsync(string jobId) =>
+        WaitForJobAsync(jobId, job => !job.Scanning, TimeSpan.FromSeconds(15));
+
+    /// <summary>Waits for a persisted job condition, reading the authoritative row on each change.</summary>
+    public async Task<Job> WaitForJobAsync(string jobId, Func<Job, bool> matches, TimeSpan timeout)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (DateTime.UtcNow < deadline)
+        var events = GetRequired<JobEvents>();
+        // Subscribe before the first read. One pending signal suffices because each read sees the latest row.
+        var changed = Channel.CreateBounded<bool>(1);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(timeout);
+        events.Changed += OnChanged;
+        try
         {
-            var job = await Store.GetAsync(jobId, Ct);
-            if (job is { Scanning: false })
-                return job;
-            await Task.Delay(20, Ct);
+            while (true)
+            {
+                var job = await Store.GetAsync(jobId, deadline.Token);
+                if (job is not null && matches(job))
+                    return job;
+                await changed.Reader.ReadAsync(deadline.Token);
+            }
         }
-        throw new TimeoutException("The scan did not end.");
+        catch (OperationCanceledException) when (!Ct.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Job {jobId} did not reach the expected state within {timeout}.");
+        }
+        finally
+        {
+            events.Changed -= OnChanged;
+        }
+
+        void OnChanged(object? sender, string changedId)
+        {
+            if (changedId == jobId || changedId == "*")
+                changed.Writer.TryWrite(true);
+        }
     }
 
     /// <summary>A job waiting in review with a synthetic PDF and the given draft, without scanning or processing.</summary>

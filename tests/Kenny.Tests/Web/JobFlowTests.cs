@@ -8,6 +8,7 @@ using Kenny.Core.Ai;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
+using Kenny.Core.Escl;
 using Kenny.Core.Jobs;
 using Kenny.Core.Tags;
 using Kenny.Tests.Escl;
@@ -1094,7 +1095,15 @@ public sealed partial class JobFlowTests
     public async Task Duplex_shows_saved_pages_and_a_repeat_action_and_remembers_the_selection()
     {
         await using var scanner = new FakeScannerFactory(new Dictionary<string, string?> { ["PageDelayMs"] = "60000", ["PagesInFeeder"] = "1" });
-        await using var app = new KennyWebFactory(new Dictionary<string, string?>(Settings) { ["Kenny:Mistral:DailyLimitUsd"] = "0" }, scanner);
+        await using var app = new KennyWebFactory(new Dictionary<string, string?>(Settings)
+        {
+            ["Kenny:Mistral:DailyLimitUsd"] = "0",
+            ["Kenny:Presets:1:Resolution"] = "100",
+        }, scanner, scanTimings: new ScanTimings
+        {
+            PagePollInitial = JobHarness.Fast.PagePollInitial,
+            PagePollMax = JobHarness.Fast.PagePollMax,
+        });
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         await TestUser.EnsureAccountAsync(app, Ct);
         var home = await client.GetStringAsync(new Uri("/home", UriKind.Relative), Ct);

@@ -16,7 +16,15 @@ namespace Kenny.Tests.Jobs;
 
 public sealed class JobRunnerTests
 {
+    const int CaptureTestResolution = 100;
+
     static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    static void UseSmallCapturePages(KennyOptions options)
+    {
+        foreach (var preset in options.Presets)
+            preset.Resolution = CaptureTestResolution;
+    }
 
     [Fact]
     public async Task Stop_after_explicit_disposal_is_safe()
@@ -69,7 +77,7 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Duplex_job_stores_both_sides_of_every_sheet()
     {
-        await using var kenny = await new JobHarness(null, null, ("PagesInFeeder", "2")).StartAsync();
+        await using var kenny = await new JobHarness(null, UseSmallCapturePages, ("PagesInFeeder", "2")).StartAsync();
 
         var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Duplex));
 
@@ -81,7 +89,7 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Simplex_job_stores_one_page_per_sheet_and_moves_to_processing()
     {
-        await using var kenny = await new JobHarness(null, null, ("Duplex", "false"), ("PagesInFeeder", "2")).StartAsync();
+        await using var kenny = await new JobHarness(null, UseSmallCapturePages, ("Duplex", "false"), ("PagesInFeeder", "2")).StartAsync();
 
         var job = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Simplex));
 
@@ -126,7 +134,7 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Simplex_job_detects_jpeg_pages_labelled_as_generic_binary_data()
     {
-        await using var kenny = await new JobHarness(null, null,
+        await using var kenny = await new JobHarness(null, UseSmallCapturePages,
             ("Duplex", "false"),
             ("PagesInFeeder", "2"),
             ("PageContentType", "application/octet-stream")).StartAsync();
@@ -153,10 +161,10 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Simplex_retry_appends_remaining_sheets_to_a_partial_capture()
     {
-        await using var kenny = await new JobHarness(null, null, ("Duplex", "false"), ("PagesInFeeder", "2")).StartAsync();
+        await using var kenny = await new JobHarness(null, UseSmallCapturePages, ("Duplex", "false"), ("PagesInFeeder", "2")).StartAsync();
         var job = await Seed(kenny, scanning: false, updated: DateTimeOffset.UtcNow, pages: 1,
             preset: JobHarness.Simplex, mode: ScanMode.Simplex);
-        var firstPage = FakePages.Jpeg(1, 300, "RGB24");
+        var firstPage = FakePages.Jpeg(1, CaptureTestResolution, "RGB24");
         await kenny.Folders.WritePageAsync(job.Id, 1, firstPage, "image/jpeg", Ct);
 
         Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.ScanAsync(job.Id, ScanAction.Next, Ct));
@@ -220,21 +228,14 @@ public sealed class JobRunnerTests
     [Fact]
     public async Task Delayed_duplex_publishes_its_first_page_and_keeps_it_when_capture_is_interrupted()
     {
-        await using var kenny = await new JobHarness(null, null, ("PageDelayMs", "60000")).StartAsync();
+        await using var kenny = await new JobHarness(null, UseSmallCapturePages, ("PageDelayMs", "60000")).StartAsync();
         Assert.Equal(ScannerState.Idle, (await kenny.Client.GetStatusAsync(Ct)).State);
         var id = await kenny.StartJobAsync(JobHarness.Duplex);
         await kenny.Scanner.ReleasePageAsync(Ct);
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        Job? live;
-        do
-        {
-            live = await kenny.Store.GetAsync(id, Ct);
-            if (live?.Pages != 1)
-                await Task.Delay(20, Ct);
-        } while (live?.Pages != 1 && DateTime.UtcNow < deadline);
+        var live = await kenny.WaitForJobAsync(id, job => job.Pages == 1, TimeSpan.FromSeconds(10));
 
-        Assert.True(live?.Scanning);
-        Assert.Equal(1, live?.Pages);
+        Assert.True(live.Scanning);
+        Assert.Equal(1, live.Pages);
         Assert.Single(kenny.Folders.CapturedPages(id));
 
         var other = await kenny.WaitForScanAsync(await kenny.StartJobAsync());
@@ -412,13 +413,8 @@ public sealed class JobRunnerTests
             await committed.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
             Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.ScanForAsync(
                 id, ScanAction.Next, caller, kenny.GetRequired<JobAccess>(), Ct));
-            var deadline = DateTime.UtcNow.AddSeconds(30);
-            ScannerState state;
-            while ((state = (await kenny.Client.GetStatusAsync(Ct)).State) != ScannerState.Processing && DateTime.UtcNow < deadline)
-                await Task.Delay(20, Ct);
-            var live = await kenny.Store.GetAsync(id, Ct);
-            Assert.True(state == ScannerState.Processing,
-                $"Scan state: {live?.State}, scanning: {live?.Scanning}, problem: {live?.ScanProblem}");
+            await kenny.Scanner.WaitForFirstPageRequestAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.Equal(ScannerState.Processing, (await kenny.Client.GetStatusAsync(Ct)).State);
         }
         finally
         {

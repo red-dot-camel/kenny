@@ -6,8 +6,11 @@ using Kenny.Core.Jobs;
 using Kenny.Core.Ocr;
 using Kenny.FakeScanner;
 using Kenny.Tests.Ocr;
+using WireMock;
 using WireMock.RequestBuilders;
 using WireMock.ResponseBuilders;
+using WireMock.Types;
+using WireMock.Util;
 
 namespace Kenny.Tests.Jobs;
 
@@ -23,7 +26,7 @@ public sealed class JobProcessingFeederTests
     public async Task Feeder_job_becomes_one_pdf_of_all_scanned_sides(string preset, int expectedPages)
     {
         Tools.SkipUnlessOcrToolsAreInstalled();
-        await using var kenny = await new JobHarness(null, null, ("PagesInFeeder", "2")).StartAsync();
+        await using var kenny = await new JobHarness(null, JobProcessingTests.UseSmallerOcrPages, ("PagesInFeeder", "2")).StartAsync();
 
         var job = await kenny.ScanAndProcessAsync(preset);
 
@@ -38,27 +41,44 @@ public sealed class JobProcessingFeederTests
     {
         Tools.SkipUnlessOcrToolsAreInstalled();
         using var mistral = new MistralMock().Ocr(200, MistralMock.Answer("Synthetic OCR"));
+        var analysing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseAnalysis = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancellationToken = Ct;
         mistral.Server.Given(Request.Create().WithPath("/v1/chat/completions").UsingPost())
-            .RespondWith(Response.Create().WithDelay(TimeSpan.FromSeconds(20)).WithStatusCode(200)
-                .WithBody(MistralMock.ChatAnswer(MistralMock.ValidReply)));
+            .RespondWith(Response.Create().WithCallback(async _ =>
+            {
+                analysing.TrySetResult();
+                await releaseAnalysis.Task.WaitAsync(cancellationToken);
+                var response = new ResponseMessage
+                {
+                    StatusCode = 200,
+                    BodyData = new BodyData
+                    {
+                        BodyAsString = MistralMock.ChatAnswer(MistralMock.ValidReply),
+                        DetectedBodyType = BodyType.String,
+                    },
+                    BodyDestination = BodyDestinationFormat.String,
+                };
+                response.AddHeader("Content-Type", "application/json");
+                return response;
+            }));
         await using var kenny = await JobProcessingTests.Compare(mistral, scanner: [("PagesInFeeder", "1")]).StartAsync();
         var first = await kenny.StartJobAsync(JobHarness.Duplex);
-        var deadline = DateTime.UtcNow.AddSeconds(90); // real OCR of the first job is slow while other classes run in parallel
-        Job? analysing;
-        do
+        try
         {
-            analysing = await kenny.Store.GetAsync(first, Ct);
-            if (analysing?.Step != ProcessingStep.Analysing)
-                await Task.Delay(50, Ct);
-        } while (analysing?.Step != ProcessingStep.Analysing && DateTime.UtcNow < deadline);
-        Assert.Equal(ProcessingStep.Analysing, analysing?.Step);
+            await analysing.Task.WaitAsync(TimeSpan.FromSeconds(90), Ct);
+            Assert.Equal(ProcessingStep.Analysing, (await kenny.Store.GetAsync(first, Ct))?.Step);
 
-        var next = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Duplex));
-
-        Assert.Equal(2, kenny.Folders.Pages(next.Id).Count);
-        Assert.Equal(JobState.Processing, next.State);
-        Assert.Equal(ProcessingStep.Waiting, next.Step);
-        Assert.Equal(JobState.Processing, (await kenny.Store.GetAsync(first, Ct))?.State);
+            var next = await kenny.WaitForScanAsync(await kenny.StartJobAsync(JobHarness.Duplex));
+            Assert.Equal(2, kenny.Folders.Pages(next.Id).Count);
+            Assert.Equal(JobState.Processing, next.State);
+            Assert.Equal(ProcessingStep.Waiting, next.Step);
+            Assert.Equal(JobState.Processing, (await kenny.Store.GetAsync(first, Ct))?.State);
+        }
+        finally
+        {
+            releaseAnalysis.TrySetResult();
+        }
     }
 
     [Fact]

@@ -49,6 +49,21 @@ benchmarks, and the explicit reference-archive writer), so adding one needs a de
 - `Run=Manual` marks only live-provider exercises and the reference-archive **writer**, not the archive compatibility tests.
   Skips, including missing prerequisites, are failures in both profiles.
 
+### Background job test performance
+
+Aim for Essential under **2 minutes** (under **3 minutes** including build) and Full under **5 minutes** on the
+development and build hosts. These are measurement targets, not test timeouts or a reason to exclude coverage.
+Compare the same profile and class selections before and after a change. Time `dotnet build` separately from
+`tools/test.sh essential --no-build` or `tools/test.sh full --no-build`, and record the build state, host load,
+test counts and failures. Use `--report-xunit-xml` to inspect case timings. The first database test also pays
+for container startup and migration; class times from isolated runs do not add up to the parallel profile time.
+
+Keep the real worker, scanner protocol and real OCR in representative tests. Wait for committed job changes,
+not repeated database reads, and use the fake scanner or provider response to coordinate races. Use smaller
+synthetic pages when a case does not assert the scanner's production resolution. For a case that starts at a
+processing checkpoint, seed the same files and job state the previous stage would leave. Keep each database
+and job directory isolated.
+
 ## Choose a check
 
 Test the [guarantees](../engineering/trust-contract.md) a change could break, in proportion to the risk. Prefer one test that
