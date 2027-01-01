@@ -38,5 +38,5 @@ In the manual section, search by a current name or alias, select any identities,
 ## Good to know
 
 - Only documents in the previewed scope can be changed. If a document changed after the preview, Kenny asks you to reload it before continuing.
-- A suggestion that names a document in the Trash can only be skipped.
+- If a saved suggestion includes a document you can no longer see or that is in the Trash, Kenny hides its details and scope. Pending unavailable suggestions can only be skipped with *Skip unavailable suggestions*. If an already-confirmed change was interrupted when access was lost, Kenny will not resume that session.
 - Changes are written like a normal correction, so they appear in the document's correction history.

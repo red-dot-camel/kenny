@@ -2,14 +2,16 @@ using Kenny.Core.Documents;
 
 namespace Kenny.Core.Maintenance;
 
-/// <summary>A detached maintenance session with immutable scope, durable decisions and exact change results.</summary>
+/// <summary>A privacy-filtered view of a maintenance session with its currently visible items and change results.</summary>
 public sealed record MaintenanceSessionSnapshot(
     Guid Id,
     MaintenanceSessionState State,
-    int VisibleDocumentCount,
+    int CurrentVisibleDocumentCount,
     DateTimeOffset Created,
     DateTimeOffset Updated,
-    IReadOnlyList<MaintenanceSessionItemSnapshot> Items)
+    IReadOnlyList<MaintenanceSessionItemSnapshot> Items,
+    bool HasUnavailableItems = false,
+    bool HasSkippableUnavailableItems = false)
 {
     /// <summary>The persisted outcome of one document in a confirmed change.</summary>
     public sealed record Change(

@@ -141,6 +141,71 @@ public sealed class MaintenanceSessionServiceTests
     }
 
     [Fact]
+    public async Task Resume_does_not_continue_an_applying_item_after_its_scope_becomes_unavailable()
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var owner = Account("resume-scope-owner");
+        var reader = Account("resume-scope-reader");
+        var (firstId, secondId) = await AddInconsistentDocumentsAsync(database, owner);
+        await using (var db = database.CreateDbContext())
+        {
+            db.Accounts.Add(reader);
+            await db.SaveChangesAsync(Ct);
+            await db.Documents.ExecuteUpdateAsync(
+                set => set.SetProperty(document => document.HouseholdVisible, true), Ct);
+        }
+        var caller = Session(reader);
+        var time = new FixedTime(new DateTimeOffset(2026, 12, 20, 12, 30, 0, TimeSpan.Zero));
+        var services = Services(database, time);
+        var started = Assert.IsType<MaintenanceSessionSnapshot>(await services.Session.StartAsync(caller, Ct));
+        var item = Assert.Single(started.Items);
+        var previews = Assert.IsAssignableFrom<IReadOnlyList<DocumentEditorSnapshot>>(
+            await services.Session.PreviewAsync(started.Id, item.Id, caller, Ct));
+        var drafts = previews.ToDictionary(
+            preview => preview.Document.Id,
+            preview => DocumentEditor.Draft(preview.Document));
+
+        await using (var db = database.CreateDbContext())
+        {
+            var storedItem = await db.Set<MaintenanceSessionItem>().Include(value => value.Changes)
+                .SingleAsync(value => value.Id == item.Id, Ct);
+            var session = await db.MaintenanceSessions.SingleAsync(value => value.Id == started.Id, Ct);
+            storedItem.Decision = MaintenanceSessionDecision.Confirm;
+            storedItem.State = MaintenanceSessionItemState.Applying;
+            storedItem.Decided = time.GetUtcNow();
+            session.State = MaintenanceSessionState.Stopped;
+            session.Updated = time.GetUtcNow();
+            foreach (var pair in drafts.OrderBy(pair => pair.Key))
+            {
+                db.Add(new MaintenanceSessionChange
+                {
+                    ItemId = storedItem.Id,
+                    DocumentId = pair.Key,
+                    Revision = pair.Value.Revision,
+                    DraftJson = JsonSerializer.Serialize(pair.Value.Metadata, Json),
+                    State = MaintenanceSessionChangeState.Pending,
+                });
+            }
+            await db.SaveChangesAsync(Ct);
+            await db.Documents.Where(document => document.Id == firstId)
+                .ExecuteUpdateAsync(set => set.SetProperty(document => document.HouseholdVisible, false), Ct);
+        }
+
+        var resumed = await services.Session.ResumeAsync(started.Id, caller, Ct);
+
+        Assert.Equal(MaintenanceSessionCommandStatus.NotFound, resumed.Status);
+        Assert.True(resumed.Session!.HasUnavailableItems);
+        Assert.Empty(resumed.Session.Items);
+        Assert.DoesNotContain(firstId.ToString(), JsonSerializer.Serialize(resumed), StringComparison.Ordinal);
+        await using var verify = database.CreateDbContext();
+        var unchanged = Assert.IsType<DocumentDetails>(
+            await services.Reader.GetAsync(secondId, caller, Ct));
+        Assert.Empty(unchanged.Corrections);
+        var stored = await verify.Set<MaintenanceSessionItem>().SingleAsync(value => value.Id == item.Id, Ct);
+        Assert.Equal(MaintenanceSessionItemState.Applying, stored.State);
+    }
+
+    [Fact]
     public async Task Null_or_stale_session_cannot_preview_or_resolve_scope()
     {
         using var database = PostgresFixture.Instance.CreateDatabase();
@@ -154,6 +219,90 @@ public sealed class MaintenanceSessionServiceTests
             started.Id, Session(owner) with { SecurityStamp = "stale" }, Ct));
         Assert.Null(await services.Session.PreviewAsync(
             started.Id, started.Items[0].Id, Session(owner) with { SecurityStamp = "stale" }, Ct));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_saved_scope_hides_documents_after_visibility_is_revoked(bool trashed)
+    {
+        using var database = PostgresFixture.Instance.CreateDatabase();
+        var owner = Account("scope-owner");
+        var reader = Account("scope-reader");
+        var (firstId, secondId) = await AddInconsistentDocumentsAsync(database, owner, duplicate: true);
+        await using (var db = database.CreateDbContext())
+        {
+            db.Accounts.Add(reader);
+            await db.SaveChangesAsync(Ct);
+            await db.Documents.Where(document => document.Id == firstId || document.Id == secondId)
+                .ExecuteUpdateAsync(set => set.SetProperty(document => document.HouseholdVisible, true), Ct);
+        }
+        var services = Services(database, TimeProvider.System);
+        var caller = Session(reader);
+        var started = Assert.IsType<MaintenanceSessionSnapshot>(await services.Session.StartAsync(caller, Ct));
+        var affected = started.Items.Where(item => item.DocumentIds.Contains(firstId)).ToArray();
+        Assert.NotEmpty(affected);
+        var visibleItemId = Guid.NewGuid();
+        await using (var db = database.CreateDbContext())
+        {
+            db.Set<MaintenanceSessionItem>().Add(new MaintenanceSessionItem
+            {
+                Id = visibleItemId,
+                SessionId = started.Id,
+                SuggestionId = "visible-synthetic-suggestion",
+                Kind = MaintenanceSuggestionKind.PoorOcr,
+                Impact = MaintenanceImpact.Low,
+                Rank = started.Items.Max(item => item.Rank) + 1,
+                DocumentIds = [secondId],
+                EvidenceJson = "[]",
+                State = MaintenanceSessionItemState.Pending,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using (var db = database.CreateDbContext())
+        {
+            var document = db.Documents.Where(document => document.Id == firstId);
+            if (trashed)
+                await document.ExecuteUpdateAsync(
+                    set => set.SetProperty(value => value.TrashedAt, DateTimeOffset.UtcNow), Ct);
+            else
+                await document.ExecuteUpdateAsync(
+                    set => set.SetProperty(value => value.HouseholdVisible, false), Ct);
+        }
+
+        var reopened = Assert.IsType<MaintenanceSessionSnapshot>(
+            await services.Session.GetAsync(started.Id, caller, Ct));
+        Assert.True(reopened.HasUnavailableItems);
+        Assert.True(reopened.HasSkippableUnavailableItems);
+        Assert.Equal(1, reopened.CurrentVisibleDocumentCount);
+        Assert.DoesNotContain(firstId, reopened.Items.SelectMany(item => item.DocumentIds));
+        var visibleItem = Assert.Single(reopened.Items, item => item.Id == visibleItemId);
+        Assert.DoesNotContain(firstId.ToString(), JsonSerializer.Serialize(reopened), StringComparison.Ordinal);
+        Assert.Null(await services.Session.PreviewAsync(started.Id, affected[0].Id, caller, Ct));
+        Assert.NotNull(await services.Session.PreviewAsync(started.Id, visibleItem.Id, caller, Ct));
+
+        var refused = await services.Session.DecideAsync(
+            started.Id, affected[0].Id, MaintenanceSessionDecision.Confirm, [], false, caller, Ct);
+        Assert.Equal(MaintenanceSessionCommandStatus.NotFound, refused.Status);
+        Assert.Empty(refused.Checks);
+        Assert.DoesNotContain(firstId.ToString(), JsonSerializer.Serialize(refused.Session), StringComparison.Ordinal);
+
+        var skipped = await services.Session.SkipUnavailableAsync(started.Id, caller, Ct);
+        Assert.Equal(MaintenanceSessionCommandStatus.Saved, skipped.Status);
+        Assert.True(skipped.Session!.HasUnavailableItems);
+        Assert.False(skipped.Session.HasSkippableUnavailableItems);
+        Assert.Contains(skipped.Session.Items, item => item.Id == visibleItemId);
+        Assert.DoesNotContain(firstId.ToString(), JsonSerializer.Serialize(skipped.Session), StringComparison.Ordinal);
+        await using (var db = database.CreateDbContext())
+        {
+            var skippedItems = await db.Set<MaintenanceSessionItem>()
+                .Where(item => item.SessionId == started.Id)
+                .ToListAsync(Ct);
+            Assert.Contains(skippedItems, item => item.DocumentIds.Contains(firstId));
+            Assert.All(skippedItems.Where(item => item.DocumentIds.Contains(firstId)),
+                item => Assert.Equal(MaintenanceSessionDecision.Skip, item.Decision));
+        }
     }
 
     static Bundle Services(TestDatabase database, TimeProvider time)
