@@ -100,7 +100,7 @@ else
         @if (_confirmCancel && _job.State is JobState.Scanning or JobState.Processing or JobState.Failed)
         {
             <div class="alert alert-warn flex flex-wrap items-center gap-2">
-                <span>@(_job.Pages > 0 ? Text.Format(_job.Pages == 1 ? "Job.DiscardJobPagesOne" : "Job.DiscardJobPagesMany", _job.Pages) : Text["Job.DiscardJob"])</span>
+                <span>@(_job.Source == JobSource.Pdf ? Text["Job.DiscardUploadConfirm"] : _job.Pages > 0 ? Text.Format(_job.Pages == 1 ? "Job.DiscardJobPagesOne" : "Job.DiscardJobPagesMany", _job.Pages) : Text["Job.DiscardJob"])</span>
                 <button class="btn btn-danger min-h-11" @onclick="CancelAsync">@Text["Common.Discard"]</button>
                 <button class="btn min-h-11" @onclick="() => _confirmCancel = false">@Text["Common.Keep"]</button>
             </div>
@@ -314,7 +314,7 @@ else
                 @if (_confirmCancel)
                 {
                     <span class="col-span-full flex flex-wrap items-center gap-2 rounded-xl bg-brick-100 px-3 py-1.5 text-brick-700">
-                        @Text["Job.DiscardScanConfirm"]
+                        @Text[_job.Source == JobSource.Pdf ? "Job.DiscardUploadConfirm" : "Job.DiscardScanConfirm"]
                         <button class="btn btn-small btn-danger" @onclick="CancelAsync">@Text["Common.Discard"]</button>
                         <button class="btn btn-small" @onclick="() => _confirmCancel = false">@Text["Common.Keep"]</button>
                     </span>

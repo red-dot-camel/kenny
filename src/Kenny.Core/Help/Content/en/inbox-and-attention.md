@@ -23,7 +23,7 @@ The *Inbox* lists unfinished work. Jobs without a filed document are shared by e
 A job needs attention when processing failed, for example because a file could not be read, or when it was interrupted. Open it and choose:
 
 - *Process again* to try once more, or
-- *Discard job* to remove it. This cannot be undone.
+- *Discard job* to remove it. This cannot be undone. An uploaded PDF is deleted too, unless a filed document or another job uses the same file.
 
 If a scan stopped early, the pages scanned so far are kept. You can add the missing sheets or discard the job.
 

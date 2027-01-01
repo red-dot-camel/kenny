@@ -86,6 +86,31 @@ public sealed class PdfIntakeTests
     }
 
     [Fact]
+    public async Task Discarding_an_upload_deletes_its_original_unless_another_job_still_uses_it()
+    {
+        Tools.SkipUnlessPdfToolsAreInstalled();
+        await using var kenny = await Harness().StartAsync();
+        var unique = await IntakeAsync(kenny, "unique.pdf", SyntheticPdf.Text("Einmaliges synthetisches Dokument mit genug Text."));
+        var sharedBytes = SyntheticPdf.Text("Geteiltes synthetisches Dokument mit genug Text.");
+        var first = await IntakeAsync(kenny, "first.pdf", sharedBytes);
+        var second = await IntakeAsync(kenny, "second.pdf", sharedBytes);
+        foreach (var id in new[] { unique.JobId!, first.JobId!, second.JobId! })
+            await kenny.WaitForProcessingAsync(id);
+        var uniqueDigest = (await kenny.Store.GetAsync(unique.JobId!, Ct))!.OriginalSha256!;
+        var sharedDigest = (await kenny.Store.GetAsync(first.JobId!, Ct))!.OriginalSha256!;
+
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.CancelAsync(unique.JobId!, Ct));
+        Assert.Equal(JobCommandResult.Accepted, await kenny.Runner.CancelAsync(first.JobId!, Ct));
+
+        Assert.Null((await kenny.Store.GetAsync(unique.JobId!, Ct))!.OriginalSha256);
+        var uniqueFile = Path.Combine(kenny.ArchiveRoot, "originals", uniqueDigest);
+        for (var attempt = 0; attempt < 100 && File.Exists(uniqueFile); attempt++)
+            await Task.Delay(50, Ct);
+        Assert.False(File.Exists(uniqueFile));
+        Assert.True(File.Exists(Path.Combine(kenny.ArchiveRoot, "originals", sharedDigest)));
+    }
+
+    [Fact]
     public async Task Bad_pdf_does_not_block_a_valid_sibling()
     {
         Tools.SkipUnlessPdfToolsAreInstalled();

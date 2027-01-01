@@ -32,6 +32,7 @@ public sealed partial class JobRunner(
     OperationGate operationGate,
     ArchiveContextStore archiveContext,
     ScannerSettingsGate scannerSettingsGate,
+    TrashCollector trash,
     TimeProvider time,
     ILogger<JobRunner> logger) : IHostedService, IDisposable
 {
@@ -539,7 +540,7 @@ public sealed partial class JobRunner(
         }
     }
 
-    /// <summary>Discards a job: stops its scan (the eSCL job is cancelled too) and deletes its folder.</summary>
+    /// <summary>Discards a job: stops its scan (the eSCL job is cancelled too), deletes its folder and queues removal of an uploaded original.</summary>
     public async Task<JobCommandResult> CancelAsync(string jobId, CancellationToken cancellationToken)
     {
         LogCancellationRequested(jobId);
@@ -560,17 +561,21 @@ public sealed partial class JobRunner(
         }
         return await drafts.WithDraftGateAsync(jobId, async () =>
         {
+            string? original = null;
             var cancelled = await store.UpdateIfAsync(jobId, j =>
             {
                 if (j.State is JobState.Done or JobState.Cancelled)
                     return false;
                 j.State = JobState.Cancelled;
                 j.Scanning = false;
+                original = j.OriginalSha256;
+                j.OriginalSha256 = null;
                 return true;
             }, cancellationToken).ConfigureAwait(false);
             if (cancelled is null)
                 return JobCommandResult.WrongState;
             folders.Delete(jobId);
+            await RemoveDiscardedOriginalAsync(original, cancellationToken).ConfigureAwait(false);
             LogCancelled(jobId, cancelled.Pages);
             return JobCommandResult.Accepted;
         }, cancellationToken).ConfigureAwait(false);
@@ -612,6 +617,7 @@ public sealed partial class JobRunner(
             var retry = false;
             var result = await drafts.WithDraftGateAsync(jobId, async () =>
             {
+                string? original = null;
                 var (authorized, cancelled) = await store.UpdateIfForAsync(jobId, job =>
                 {
                     if (job.State is JobState.Done or JobState.Cancelled)
@@ -623,6 +629,8 @@ public sealed partial class JobRunner(
                     }
                     job.State = JobState.Cancelled;
                     job.Scanning = false;
+                    original = job.OriginalSha256;
+                    job.OriginalSha256 = null;
                     return true;
                 }, caller, access, cancellationToken).ConfigureAwait(false);
                 if (!authorized)
@@ -630,11 +638,40 @@ public sealed partial class JobRunner(
                 if (cancelled is null)
                     return JobCommandResult.WrongState;
                 folders.Delete(jobId);
+                await RemoveDiscardedOriginalAsync(original, cancellationToken).ConfigureAwait(false);
                 LogCancelled(jobId, cancelled.Pages);
                 return JobCommandResult.Accepted;
             }, cancellationToken).ConfigureAwait(false);
             if (!retry)
                 return result;
+        }
+    }
+
+    /// <summary>
+    /// Records an uploaded original of a discarded job and tries to delete it once the request is done. What cannot be
+    /// deleted yet stays recorded for the next attempt, the next garbage collection or a restore.
+    /// </summary>
+    async Task RemoveDiscardedOriginalAsync(string? sha256, CancellationToken cancellationToken)
+    {
+        if (sha256 is null)
+            return;
+        await store.RecordOriginalRemovalAsync(sha256, cancellationToken).ConfigureAwait(false);
+        _ = RemoveRecordedOriginalsAsync(_stopping.Token);
+    }
+
+    async Task RemoveRecordedOriginalsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await trash.RemoveLeftoversAsync(TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // kenny is stopping.
+        }
+        catch (Exception ex)
+        {
+            LogOriginalRemovalFailed(ex.GetType().Name);
         }
     }
 
@@ -808,7 +845,10 @@ public sealed partial class JobRunner(
         try
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
                 await CleanUpAsync(startup: false, cancellationToken).ConfigureAwait(false);
+                await RemoveRecordedOriginalsAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -935,6 +975,9 @@ public sealed partial class JobRunner(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Empty job {JobId} deleted after the retention period")]
     partial void LogExpired(string jobId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not remove recorded originals: {ErrorType}")]
+    partial void LogOriginalRemovalFailed(string errorType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not clean job {JobId}: {ErrorType}")]
     partial void LogCleanupFailed(string jobId, string errorType);

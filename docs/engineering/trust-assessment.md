@@ -63,7 +63,7 @@ The probes were not committed. Each belongs in the fix as a regression test.
 | Interrupted filing loses nothing | Verified | Interruption, concurrent attempts, lost job update ([JobRunnerTests](../../tests/Kenny.Tests/Jobs/JobRunnerTests.cs)). Process interruption only |
 | Confirmed capture survives a power failure | **Gap** | R3. The restore already flushes files and folders ([DirectoryFlush](../../src/Kenny.Core/Transfer/DirectoryFlush.cs)); capture and filing do not. The loss itself was not reproduced. Accepted jobs keep a second copy |
 | Filed documents are recoverable after deletion | Verified | Trash, typed confirmation, recorded removals ([TrashCollectorTests](../../tests/Kenny.Tests/Maintenance/TrashCollectorTests.cs)) |
-| Discarding an unfiled job is clearly final | Partially verified | It asks first, but does not say that this is permanent. A scan is then gone; the original of a discarded *upload* stays in the store, which the dialog does not say (H6) |
+| Discarding an unfiled job is clearly final | Partially verified | It asks first, but does not say that this is permanent. A scan is then gone; the original of a discarded *upload* is now deleted with it unless a document or another job uses the same file, and the dialog says so (H6, #428) |
 
 ### T2. Archive integrity
 
@@ -194,7 +194,7 @@ Safeguards that are missing or unproven, without a known violation. They do not 
 | **H3** (T4) | A few failure tests | Disk full during capture, filing and migration; PostgreSQL lost during capture and filing; lost confirmation in PDF intake. Tracked in #425 |
 | **H4** (T6) | Hostile documents | Synthetic documents with embedded instructions cannot change values, scope or citations. The research prompts declare evidence as data. Tracked in #426 |
 | **H5** (T5) | Access matrix | One table-driven test covers every way to reach a document for owner, household member and administrator, so that a new path cannot be forgotten. Tracked in #427 |
-| **H6** (T1, T8) | Originals of discarded uploads | The owner decides whether to keep or remove them, and the dialog says what happens. Tracked in #428 |
+| **H6** (T1, T8) | Originals of discarded uploads | Decided: they are deleted with the job, and the dialog says so. Tracked in #428 |
 
 R5 is technically first, because nothing can be released until `dev` is green. Decide R4 and, if possible, complete O1 before that
 release. Among the hardening work, H1 and H5 give the most lasting protection.

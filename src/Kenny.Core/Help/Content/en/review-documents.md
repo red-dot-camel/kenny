@@ -30,6 +30,6 @@ When the job is *Ready for review*, the pages are on the left and the details on
 - **Accept & next** files the document in the archive and opens the next review. Shortcut: `Ctrl+Enter` (Mac: `⌘+Enter`).
 - **Skip** saves your draft and leaves the job in the queue.
 - **Analyse again** asks the AI service once more. It may cost money, asks for confirmation and replaces your changes.
-- **Discard** removes the job and its scan. Discarding cannot be undone.
+- **Discard** removes the job and its scan. For an uploaded PDF it also permanently deletes the uploaded file; a copy stays only while a filed document or another job uses the same file. Discarding cannot be undone.
 
 After you accept, the document is in the archive and can be found with [Research](help:search-and-research). Corrections later are made on the document page; see [Editing document details](help:edit-document-metadata).

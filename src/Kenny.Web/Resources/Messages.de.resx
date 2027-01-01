@@ -707,6 +707,7 @@
   <data name="Job.TagsNone" xml:space="preserve"><value>Keine Tag-Regel trifft zu.</value></data>
   <data name="Job.SuggestTags" xml:space="preserve"><value>Tags neu vorschlagen</value></data>
   <data name="Job.DiscardScanConfirm" xml:space="preserve"><value>Diesen Auftrag und den Scan verwerfen?</value></data>
+  <data name="Job.DiscardUploadConfirm" xml:space="preserve"><value>Diesen Auftrag verwerfen und die hochgeladene PDF-Datei samt Seiten endgültig löschen? Eine Kopie bleibt nur bestehen, solange ein abgelegtes Dokument oder ein anderer Auftrag dieselbe Datei verwendet.</value></data>
   <data name="Job.DoneHeading" xml:space="preserve"><value>Geholt und abgelegt. Guter Junge!</value></data>
   <data name="Job.Accepted" xml:space="preserve"><value>Angenommen.</value></data>
   <data name="Job.AcceptedBy" xml:space="preserve"><value>Angenommen von {0}.</value></data>

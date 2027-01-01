@@ -30,6 +30,7 @@ public sealed class JobHarness : IAsyncDisposable
 
     readonly TempFolder _data = new();
     readonly TestDatabase _database;
+    DatabaseLease? _lease;
     readonly ServiceProvider _provider;
     bool _started;
 
@@ -108,6 +109,8 @@ public sealed class JobHarness : IAsyncDisposable
     public async Task<JobHarness> StartAsync()
     {
         await EnsureTestAccountAsync();
+        _lease = await DatabaseLease.AcquireAsync(_database.Connection, Ct);
+        _provider.GetRequiredService<DatabaseLeaseAccessor>().Set(_lease);
         await ((IHostedService)Runner).StartAsync(Ct);
         _started = true;
         return this;
@@ -266,6 +269,8 @@ public sealed class JobHarness : IAsyncDisposable
     {
         if (_started)
             await ((IHostedService)Runner).StopAsync(CancellationToken.None);
+        if (_lease is not null)
+            await _lease.DisposeAsync();
         await _provider.DisposeAsync();
         _database.Dispose();
         await Scanner.DisposeAsync();

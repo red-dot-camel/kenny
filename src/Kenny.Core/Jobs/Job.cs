@@ -43,7 +43,7 @@ public sealed class Job
     public string? OriginalFileName { get; init; }
 
     /// <summary>SHA-256 of exact uploaded source bytes in the private archive original store.</summary>
-    public string? OriginalSha256 { get; init; }
+    public string? OriginalSha256 { get; set; }
 
     /// <summary>Another intake job already has exactly these original bytes; records remain independent.</summary>
     public bool ExactDuplicate { get; set; }

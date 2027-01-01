@@ -26,6 +26,6 @@ Ist der Auftrag *Bereit zur Prüfung*, stehen links die Seiten und rechts die An
 - **Annehmen & weiter** legt das Dokument im Archiv ab und öffnet die nächste Prüfung. Tastenkürzel: `Strg+Enter` (Mac: `⌘+Enter`).
 - **Überspringen** speichert deinen Entwurf und lässt den Auftrag in der Warteschlange.
 - **Erneut analysieren** fragt den KI-Dienst noch einmal. Das kann Geld kosten, wird vorher bestätigt und ersetzt deine Änderungen.
-- **Verwerfen** entfernt den Auftrag samt Scan. Das lässt sich nicht rückgängig machen.
+- **Verwerfen** entfernt den Auftrag samt Scan. Eine hochgeladene PDF-Datei wird ebenfalls endgültig gelöscht; eine Kopie bleibt nur, solange ein abgelegtes Dokument oder ein anderer Auftrag dieselbe Datei verwendet. Das lässt sich nicht rückgängig machen.
 
 Nach dem Annehmen ist das Dokument im Archiv und mit der [Recherche](help:search-and-research) auffindbar. Spätere Korrekturen machst du auf der Dokumentseite; siehe [Dokumentangaben bearbeiten](help:edit-document-metadata).
