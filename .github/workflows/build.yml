@@ -1,7 +1,9 @@
 # Builds and tests Kenny and its production image on the self-hosted omnombuild runner. Publishes nothing to GHCR.
-# - workflow_call from release.yml on push to main: the release-eligible build, whose tested image artifact release.yml publishes.
-# - push to dev: the full test suite on every merged change, never release-eligible.
-# - workflow_dispatch from dev: a manual validation, never release-eligible.
+# Test profiles (docs/testing/verification.md#test-profiles) are run by tools/test.sh.
+# - workflow_call from release.yml on main: the release-eligible build. It always runs the Full profile on the exact release commit,
+#   and its tested image artifact is what release.yml publishes.
+# - push to dev: the Essential profile, because the pull request already validated the change. Never release-eligible.
+# - workflow_dispatch from dev: a manual validation, the Full profile unless the Essential one is chosen. Never release-eligible.
 # - workflow_call from ci.yml: validates a same-repository pull request, never release-eligible.
 name: Build and test
 
@@ -9,10 +11,16 @@ on:
   push:
     branches: [dev]
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Test profile to run (Full is the comprehensive validation).
+        type: choice
+        options: [full, essential]
+        default: full
   workflow_call:
     inputs:
       scope:
-        description: PR validation scope (display, help, ui-copy, solution or full).
+        description: PR validation scope (display, help, ui-copy, solution or full). A solution scope runs Essential plus the extended tests of the touched areas.
         type: string
         default: full
       ref:
@@ -58,6 +66,8 @@ jobs:
       KENNY_LIVE_MISTRAL: "0" # no paid requests
       KENNY_LIVE_OPENAI_COMPATIBLE: "0"
       SCOPE: ${{ github.event_name == 'pull_request' && inputs.scope || 'full' }}
+      RELEASE: ${{ inputs.release }}
+      DISPATCH_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || '' }}
     steps:
       - name: Prepare the runner
         id: timing
@@ -116,22 +126,33 @@ jobs:
       - name: Run the solution tests
         run: |
           export TMPDIR="$KENNY_TEST_TMP"
+          # A release, a pull request that needs everything and a manual run test the Full profile; a merge to dev, whose pull request passed, the Essential one.
+          profile=full
+          if [[ "$RELEASE" != true && "$GITHUB_EVENT_NAME" == push ]]; then profile=essential; fi
+          if [[ "$RELEASE" != true && -n "$DISPATCH_PROFILE" ]]; then profile="$DISPATCH_PROFILE"; fi
+          also=()
+          legacy=()
           case "$SCOPE" in
-            display|help) filter=(--filter-trait "Area=$SCOPE") ;;
-            ui-copy) filter=(--filter-trait Area=ui-copy Area=display Area=help) ;;
+            display|help) legacy=(--filter-trait "Area=$SCOPE") ;;
+            ui-copy) legacy=(--filter-trait Area=ui-copy Area=display Area=help) ;;
             solution)
-              # Pull requests run the areas they touch; the merge to dev runs everything.
+              # Pull requests run Essential plus the extended tests of the areas they touch; unmapped shared code runs everything.
               read -ra areas <<< "$(python3 tools/ci_scope.py --namespaces)"
               if ((${#areas[@]})); then
-                echo "Targeted namespaces: ${areas[*]}"
-                filter=(--filter-namespace "${areas[@]}" --filter-not-trait Run=Manual)
-              else
-                filter=(--filter-not-trait Run=Manual)
+                echo "Essential plus extended areas: ${areas[*]}"
+                profile=essential
+                also=(--also "${areas[@]}")
               fi ;;
-            full) filter=(--filter-not-trait Run=Manual) ;;
+            full) ;;
             *) echo "::error::Unknown validation scope"; exit 1 ;;
           esac
-          dotnet test --no-build --minimum-expected-tests 1 --fail-skips on "${filter[@]}"
+          if ((${#legacy[@]})); then
+            echo "TEST_PROFILE=targeted tests of the $SCOPE scope (not a test profile)" >> "$GITHUB_ENV"
+            dotnet test --no-build --minimum-expected-tests 1 --fail-skips on "${legacy[@]}"
+          else
+            echo "TEST_PROFILE=$profile${also[*]:+ plus extended ${also[*]:1}}" >> "$GITHUB_ENV"
+            tools/test.sh "$profile" --no-build "${also[@]}"
+          fi
       - name: Record the result
         id: result
         run: echo "passed=true" >> "$GITHUB_OUTPUT"
@@ -155,6 +176,7 @@ jobs:
             echo '### Solution and tests'
             echo
             echo "- Result: ${{ job.status }}"
+            printf -- '- Test profile: %s\n' "${TEST_PROFILE:-not reached}"
             if [[ -n "$STARTED" ]]; then
               printf -- '- Elapsed: %ss\n' "$(($(date +%s) - STARTED))"
             fi
