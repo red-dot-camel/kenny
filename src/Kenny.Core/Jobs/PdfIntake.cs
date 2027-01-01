@@ -76,6 +76,7 @@ public sealed partial class PdfIntake(
             await PreparePagesAsync(id, original, pages, cancellationToken).ConfigureAwait(false);
             if (embedded)
                 await PrepareEmbeddedAsync(id, original, text, cancellationToken).ConfigureAwait(false);
+            folders.FlushIntakeFiles(id, cancellationToken);
 
             string digest;
             await using (var stream = File.OpenRead(original))

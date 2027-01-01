@@ -53,6 +53,8 @@ internal sealed partial class InstanceRestorer(
     static readonly TimeSpan s_cleanUpPatience = TimeSpan.FromMinutes(10);
     static readonly TimeSpan s_exclusivePatience = TimeSpan.FromMinutes(1);
 
+    internal Action<string> FlushDirectory { get; set; } = DirectoryFlush.FlushDurably;
+
     /// <summary>Reads the whole archive and describes it. Changes nothing.</summary>
     public async Task<ArchiveSummary> CheckAsync(string path, string username, Action<TransferProgress> report, CancellationToken cancellationToken)
     {
@@ -291,8 +293,6 @@ internal sealed partial class InstanceRestorer(
         var files = reader.Files.Where(f => IsRestored(f, contents))
             .DistinctBy(f => ArchiveFormat.TryBlob(f, out var original, out var sha256) ? $"{original} {sha256}" : f, StringComparer.Ordinal).ToList();
         var recorded = await RecordAsync(files, started, cancellationToken).ConfigureAwait(false);
-        // What is there already needs no flush above it.
-        string[] existing = [Existing(folders.Root), Existing(blobs.Root)];
         folders.EnsureRoot();
         var total = files.Sum(reader.Length);
         long done = 0;
@@ -316,21 +316,13 @@ internal sealed partial class InstanceRestorer(
                 : throw new InvalidOperationException("Only stored files are restored.");
             using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.ReadWrite);
             RandomAccess.FlushToDisk(handle);
-            for (var folder = Path.GetDirectoryName(path); folder is not null && written.Add(folder) && !existing.Contains(folder); folder = Path.GetDirectoryName(folder))
+            for (var folder = Path.GetDirectoryName(path); folder is not null && written.Add(folder); folder = Path.GetDirectoryName(folder))
             {
             }
         }
-        foreach (var folder in written)
-            DirectoryFlush.Flush(folder);
+        foreach (var folder in written.OrderByDescending(path => path.Length))
+            FlushDirectory(folder);
         return (files.Count, recorded);
-    }
-
-    static string Existing(string folder)
-    {
-        folder = Path.TrimEndingDirectorySeparator(folder);
-        while (!Directory.Exists(folder) && Path.GetDirectoryName(folder) is { } parent)
-            folder = parent;
-        return folder;
     }
 
     static DocumentAssetKind Kind(bool original) => original ? DocumentAssetKind.Original : DocumentAssetKind.ArchivePdf;

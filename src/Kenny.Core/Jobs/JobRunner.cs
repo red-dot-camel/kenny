@@ -665,16 +665,30 @@ public sealed partial class JobRunner(
         var released = false;
         try
         {
-            var pages = folders.Pages(job.Id).Count;
+            int? pages;
+            try
+            {
+                pages = folders.Pages(job.Id).Count;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            {
+                LogScanError(job.Id, ex.GetType().Name);
+                problem = ScanProblem.Error;
+                pages = null;
+            }
             // A clean feeder batch is a whole document. A partial batch stays open for recovery.
-            var complete = job.Mode is ScanMode.Simplex or ScanMode.Duplex && problem is null && outcome.Pages > 0;
+            var complete = pages is not null && (job.Mode is ScanMode.Simplex or ScanMode.Duplex)
+                && problem is null && outcome.Pages > 0;
             var updated = await store.UpdateIfAsync(job.Id, j =>
             {
                 j.Scanning = false;
                 j.ScanProblem = problem;
-                j.Pages = pages;
-                if (complete)
-                    QueueCapturedJob(j, pages);
+                if (pages is int count)
+                {
+                    j.Pages = count;
+                    if (complete)
+                        QueueCapturedJob(j, count);
+                }
                 return true;
             }, () =>
             {
@@ -686,8 +700,8 @@ public sealed partial class JobRunner(
                 }
             }, CancellationToken.None).ConfigureAwait(false);
             queued = updated is { State: JobState.Processing };
-            if (queued)
-                LogFinished(job.Id, pages);
+            if (queued && pages is int count)
+                LogFinished(job.Id, count);
         }
         catch (Exception ex)
         {

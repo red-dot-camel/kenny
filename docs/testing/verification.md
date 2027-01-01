@@ -75,6 +75,26 @@ It migrates a template once. Each test or harness gets its own copy or an explic
 the workstation database is not used. Docker unavailability at fixture setup causes a skip.
 Tests requiring missing Tesseract, OCRmyPDF or Poppler tools also report skips.
 
+## Capture durability benchmark
+
+For optional performance measurements, with the owner's approval, the owner can run the following against a
+**separate, empty, writable test directory** on the same filesystem as Kenny's data; do not point it at the
+archive or jobs directory. Python 3 and POSIX
+directory `fsync` are required. The benchmark writes only random synthetic bytes in uniquely named temporary
+subdirectories and removes those subdirectories when it exits normally.
+
+```bash
+python3 tools/capture-flush-benchmark.py /path/to/empty-test-directory --pages 5 --page-mib 1 --runs 3
+```
+
+It alternates per-page and batch order, forces each page's contents and directory entries, and reports the
+median and range of elapsed time per batch. A batch can be confirmed only after the whole batch is flushed;
+the measurement does not establish that an earlier page survives interruption. Record the page size, count,
+run count, filesystem, hardware and concurrent workload with the timings. Repeat with representative page
+sizes and workload for performance comparisons; correctness must not depend on these timings. This microbenchmark
+does not test Kenny's full capture path, device cache behavior or actual power-loss recovery. Errors, including
+unsupported directory flushes, fail the run.
+
 ## Test boundaries
 
 - **Capture and processing:** the [fake scanner](../development.md#scanners) runs in process or

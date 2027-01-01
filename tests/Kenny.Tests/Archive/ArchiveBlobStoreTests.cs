@@ -29,6 +29,32 @@ public sealed class ArchiveBlobStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Directory_flush_failure_fails_publication_and_retry_flushes_the_existing_blob()
+    {
+        var flushed = new List<string>();
+        var store = new ArchiveBlobStore(Root)
+        {
+            FlushDirectory = directory =>
+            {
+                flushed.Add(directory);
+                throw new IOException("Synthetic directory flush failure.");
+            },
+        };
+
+        await Assert.ThrowsAsync<IOException>(() => StoreAbcAsync(store));
+        Assert.Equal(Originals, Assert.Single(flushed));
+        Assert.True(File.Exists(OriginalPath));
+
+        flushed.Clear();
+        var restarted = new ArchiveBlobStore(Root) { FlushDirectory = flushed.Add };
+        Assert.Equal(AbcSha256, await StoreAbcAsync(restarted));
+        Assert.Equal(Originals, flushed[0]);
+        Assert.Equal(Root, flushed[1]);
+        Assert.Equal(Path.GetPathRoot(Root), flushed[^1]);
+        await AssertBytesAsync(await restarted.OpenOriginalAsync(AbcSha256, Ct), "abc"u8.ToArray());
+    }
+
+    [Fact]
     public async Task Overlapping_writers_reuse_the_published_blob_without_replacing_it()
     {
         var firstStore = new ArchiveBlobStore(Root);

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Kenny.Core.Configuration;
 using Kenny.Core.Data;
+using Kenny.Core.Transfer;
 using Microsoft.Extensions.Options;
 
 namespace Kenny.Core.Jobs;
@@ -12,8 +13,12 @@ namespace Kenny.Core.Jobs;
 public sealed partial class JobFolders(IOptions<KennyOptions> options)
 {
     const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+    const string PendingPage = ".page-pending";
+    static readonly Lock s_pageWrites = new();
 
     public string Root => Path.GetFullPath(options.Value.Jobs.Folder);
+
+    internal Action<string> FlushDirectory { get; set; } = DirectoryFlush.FlushDurably;
 
     public void EnsureRoot() => CreatePrivate(Root);
 
@@ -27,17 +32,53 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
         var folder = PathOf(jobId);
         var target = Path.Combine(folder, $"page-{number:000}{Extension(contentType)}");
         var temp = Path.Combine(folder, $".tmp-{Guid.NewGuid():N}");
-        await System.IO.File.WriteAllBytesAsync(temp, data, cancellationToken).ConfigureAwait(false);
-        foreach (var old in PageFiles(folder).Where(f => PageNumber(f) == number && f != target))
-            System.IO.File.Delete(old);
-        System.IO.File.Move(temp, target, overwrite: true);
+        var journaled = false;
+        try
+        {
+            await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+            {
+                await output.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                output.Flush(flushToDisk: true);
+            }
+            lock (s_pageWrites)
+            {
+                RecoverPendingPage(folder);
+                cancellationToken.ThrowIfCancellationRequested();
+                var journalTemp = Path.Combine(folder, $".tmp-{Guid.NewGuid():N}");
+                try
+                {
+                    System.IO.File.WriteAllText(journalTemp, $"{Path.GetFileName(target)}\n{Path.GetFileName(temp)}");
+                    using (var handle = System.IO.File.OpenHandle(journalTemp, FileMode.Open, FileAccess.ReadWrite))
+                        RandomAccess.FlushToDisk(handle);
+                    System.IO.File.Move(journalTemp, Path.Combine(folder, PendingPage));
+                    journaled = true;
+                    RecoverPendingPage(folder);
+                }
+                finally
+                {
+                    System.IO.File.Delete(journalTemp);
+                }
+            }
+        }
+        finally
+        {
+            if (!journaled)
+                System.IO.File.Delete(temp);
+        }
     }
 
     /// <summary>The page files of a job in page order.</summary>
     public IReadOnlyList<string> Pages(string jobId)
     {
         var folder = PathOf(jobId);
-        return Directory.Exists(folder) ? PageFiles(folder).OrderBy(PageNumber).ToList() : [];
+        lock (s_pageWrites)
+        {
+            if (!Directory.Exists(folder))
+                return [];
+            RecoverPendingPage(folder);
+            return PageFiles(folder).OrderBy(PageNumber).ToList();
+        }
     }
 
     /// <summary>The file of page <paramref name="number"/>, or null.</summary>
@@ -55,8 +96,7 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     {
         try
         {
-            return Directory.EnumerateFiles(PathOf(jobId)).Any(file =>
-                PageNumber(file) > 0 || Path.GetFileName(file) == ReviewDraft);
+            return Pages(jobId).Count > 0 || System.IO.File.Exists(File(jobId, ReviewDraft));
         }
         catch (DirectoryNotFoundException)
         {
@@ -83,13 +123,13 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
 
     /// <summary>Writes a job file from a stream by temporary file and rename.</summary>
     public Task WriteStreamAsync(string jobId, string name, Stream source, CancellationToken cancellationToken) =>
-        WriteToAsync(File(jobId, name), source, cancellationToken);
+        WriteToAsync(File(jobId, name), source, name == OriginalPdf, cancellationToken);
 
     /// <summary>Writes any file for which <see cref="IsJobFile"/> holds, including a scanned page.</summary>
     internal Task RestoreAsync(string jobId, string name, Stream source, CancellationToken cancellationToken) =>
-        WriteToAsync(PathOf(jobId, name), source, cancellationToken);
+        WriteToAsync(PathOf(jobId, name), source, durable: false, cancellationToken);
 
-    static async Task WriteToAsync(string target, Stream source, CancellationToken cancellationToken)
+    async Task WriteToAsync(string target, Stream source, bool durable, CancellationToken cancellationToken)
     {
         var folder = Path.GetDirectoryName(target) ?? throw new ArgumentException("A job file is inside a folder.", nameof(target));
         CreatePrivate(folder);
@@ -99,8 +139,15 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
             await using var output = System.IO.File.Create(temp);
             await source.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
             await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+            if (durable)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                output.Flush(flushToDisk: true);
+            }
             output.Close();
             System.IO.File.Move(temp, target, overwrite: true);
+            if (durable)
+                FlushAncestors(folder);
         }
         finally
         {
@@ -224,14 +271,39 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     internal IReadOnlyList<string> Files(string jobId)
     {
         var folder = PathOf(jobId);
-        if (!Directory.Exists(folder))
-            return [];
-        StoragePathSafety.CheckDirectoryTree(folder);
-        var enhanced = Path.Combine(folder, EnhancedFolder);
-        return Directory.EnumerateFiles(folder).Select(file => Path.GetFileName(file))
-            .Concat(Directory.Exists(enhanced)
-                ? Directory.EnumerateFiles(enhanced).Select(file => $"{EnhancedFolder}/{Path.GetFileName(file)}") : [])
-            .Where(IsJobFile).Order(StringComparer.Ordinal).ToList();
+        lock (s_pageWrites)
+        {
+            if (!Directory.Exists(folder))
+                return [];
+            StoragePathSafety.CheckDirectoryTree(folder);
+            RecoverPendingPage(folder);
+            var enhanced = Path.Combine(folder, EnhancedFolder);
+            return Directory.EnumerateFiles(folder).Select(file => Path.GetFileName(file))
+                .Concat(Directory.Exists(enhanced)
+                    ? Directory.EnumerateFiles(enhanced).Select(file => $"{EnhancedFolder}/{Path.GetFileName(file)}") : [])
+                .Where(IsJobFile).Order(StringComparer.Ordinal).ToList();
+        }
+    }
+
+    internal void FlushIntakeFiles(string jobId, CancellationToken cancellationToken)
+    {
+        var directories = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in Files(jobId))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var path = PathOf(jobId, name);
+            using var handle = System.IO.File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            RandomAccess.FlushToDisk(handle);
+            for (var directory = Path.GetDirectoryName(path); directory is not null && directories.Add(directory);
+                directory = Path.GetDirectoryName(directory))
+            {
+            }
+        }
+        foreach (var directory in directories.OrderByDescending(path => path.Length))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            FlushDirectory(directory);
+        }
     }
 
     /// <summary>Whether <paramref name="name"/> is a scanned page or another file Kenny keeps with a job.</summary>
@@ -245,10 +317,55 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
     public void RemoveTemporaryFiles(string jobId)
     {
         var folder = PathOf(jobId);
-        if (!Directory.Exists(folder))
+        lock (s_pageWrites)
+        {
+            if (!Directory.Exists(folder))
+                return;
+            RecoverPendingPage(folder);
+            foreach (var temp in Directory.EnumerateFiles(folder, ".tmp-*", SearchOption.AllDirectories))
+                System.IO.File.Delete(temp);
+        }
+    }
+
+    void RecoverPendingPage(string folder)
+    {
+        var journal = Path.Combine(folder, PendingPage);
+        if (!System.IO.File.Exists(journal))
             return;
-        foreach (var temp in Directory.EnumerateFiles(folder, ".tmp-*", SearchOption.AllDirectories))
-            System.IO.File.Delete(temp);
+        if (new FileInfo(journal).Length > 256)
+            throw new InvalidDataException("A pending page record is invalid.");
+        var names = System.IO.File.ReadAllLines(journal);
+        if (names.Length != 2 || !PageName().IsMatch(names[0]) || !TemporaryName().IsMatch(names[1]))
+            throw new InvalidDataException("A pending page record is invalid.");
+        var target = Path.Combine(folder, names[0]);
+        var staged = Path.Combine(folder, names[1]);
+        var publication = Path.Combine(folder, $".tmp-{Guid.NewGuid():N}");
+        try
+        {
+            // Keep the staged bytes until the journal's removal is durable, so recovery can repeat publication.
+            FlushAncestors(folder);
+            System.IO.File.Copy(staged, publication);
+            using (var handle = System.IO.File.OpenHandle(publication, FileMode.Open, FileAccess.ReadWrite))
+                RandomAccess.FlushToDisk(handle);
+            System.IO.File.Move(publication, target, overwrite: true);
+            FlushDirectory(folder);
+            foreach (var old in PageFiles(folder).Where(file => PageNumber(file) == PageNumber(target) && file != target))
+                System.IO.File.Delete(old);
+            FlushDirectory(folder);
+            System.IO.File.Delete(journal);
+            FlushDirectory(folder);
+            System.IO.File.Delete(staged);
+        }
+        finally
+        {
+            System.IO.File.Delete(publication);
+        }
+    }
+
+    void FlushAncestors(string folder)
+    {
+        for (string? directory = folder; directory is not null; directory = Path.GetDirectoryName(directory))
+            FlushDirectory(directory);
     }
 
     /// <summary>A new job ID.</summary>
@@ -297,4 +414,7 @@ public sealed partial class JobFolders(IOptions<KennyOptions> options)
 
     [GeneratedRegex(@"^page-(\d{3,})\.(jpg|png|pdf|bin)\z")]
     private static partial Regex PageName();
+
+    [GeneratedRegex(@"^\.tmp-[0-9a-f]{32}\z")]
+    private static partial Regex TemporaryName();
 }

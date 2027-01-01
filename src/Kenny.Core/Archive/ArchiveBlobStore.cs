@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Threading.Channels;
 using Kenny.Core.Data;
 using Kenny.Core.Documents;
+using Kenny.Core.Transfer;
 
 namespace Kenny.Core.Archive;
 
@@ -17,6 +18,8 @@ public sealed class ArchiveBlobStore(string root)
     static readonly Lock s_publish = new();
 
     internal string Root => _root;
+
+    internal Action<string> FlushDirectory { get; init; } = DirectoryFlush.FlushDurably;
 
     readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
     readonly Channel<PendingThumbnail> _pendingThumbnails = Channel.CreateBounded<PendingThumbnail>(
@@ -175,7 +178,12 @@ public sealed class ArchiveBlobStore(string root)
                 await using var staged = ReadFile(temp);
                 await using var existing = ReadFile(target);
                 await RequireIdenticalAsync(staged, existing, cancellationToken).ConfigureAwait(false);
+                if (expected is null)
+                    RandomAccess.FlushToDisk(existing.SafeFileHandle);
             }
+            if (expected is null)
+                for (string? directory = folder; directory is not null; directory = Path.GetDirectoryName(directory))
+                    FlushDirectory(directory);
             return sha256;
         }
         finally
