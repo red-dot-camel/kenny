@@ -1,0 +1,728 @@
+{
+  "version": "2.28",
+  "children": [
+    {
+      "type": "page",
+      "id": "page",
+      "name": "Page 1",
+      "children": [
+        {
+          "type": "frame",
+          "id": "jWqX5",
+          "x": 0,
+          "y": 0,
+          "name": "Kenny component library",
+          "context": "Keep this library small. Colors follow the Kenny application theme; Inter and Nunito stand in for system sans and rounded display. Research-specific rows, panels and document art belong in the Research canvas.",
+          "width": 760,
+          "height": 454,
+          "fill": "$paper",
+          "cornerRadius": 16,
+          "layout": "vertical",
+          "gap": 23,
+          "padding": 28,
+          "children": [
+            {
+              "type": "text",
+              "id": "oJZE5",
+              "name": "Kenny component library",
+              "fill": "$deep",
+              "fontFamily": "$display",
+              "fontSize": 34,
+              "fontWeight": "800",
+              "letterSpacing": -0.5,
+              "lineHeight": 1.26,
+              "content": "Kenny component library"
+            },
+            {
+              "type": "text",
+              "id": "ziTy9",
+              "name": "Shared brand, search and filter primitives",
+              "fill": "$muted",
+              "fontFamily": "$body",
+              "fontSize": 15,
+              "fontWeight": "500",
+              "lineHeight": 1.26,
+              "content": "Shared brand, search and filter primitives"
+            },
+            {
+              "type": "frame",
+              "id": "aVWCn",
+              "name": "Core tokens",
+              "width": "fill_container",
+              "gap": 9,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "gPFe3",
+                  "name": "Paper",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 5,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "yihBI",
+                      "name": "Paper swatch",
+                      "width": "fill_container",
+                      "height": 44,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$paper",
+                      "cornerRadius": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "G2Bww1",
+                      "name": "Paper",
+                      "fill": "$ink",
+                      "fontFamily": "$body",
+                      "fontSize": 12,
+                      "fontWeight": "700",
+                      "lineHeight": 1.26,
+                      "content": "Paper"
+                    },
+                    {
+                      "type": "text",
+                      "id": "MkMd0",
+                      "name": "#FBF6EF",
+                      "fill": "$muted",
+                      "fontFamily": "$body",
+                      "fontSize": 10,
+                      "fontWeight": "550",
+                      "lineHeight": 1.26,
+                      "content": "#FBF6EF"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "n7214",
+                  "name": "Surface",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 5,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "ABnEQ",
+                      "name": "Surface swatch",
+                      "width": "fill_container",
+                      "height": 44,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$surface",
+                      "cornerRadius": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "q4t7N",
+                      "name": "Surface",
+                      "fill": "$ink",
+                      "fontFamily": "$body",
+                      "fontSize": 12,
+                      "fontWeight": "700",
+                      "lineHeight": 1.26,
+                      "content": "Surface"
+                    },
+                    {
+                      "type": "text",
+                      "id": "vugvz",
+                      "name": "#FFFCF8",
+                      "fill": "$muted",
+                      "fontFamily": "$body",
+                      "fontSize": 10,
+                      "fontWeight": "550",
+                      "lineHeight": 1.26,
+                      "content": "#FFFCF8"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Pnokd",
+                  "name": "Ink",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 5,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "i9rty",
+                      "name": "Ink swatch",
+                      "width": "fill_container",
+                      "height": 44,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$ink",
+                      "cornerRadius": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "H95IG",
+                      "name": "Ink",
+                      "fill": "$ink",
+                      "fontFamily": "$body",
+                      "fontSize": 12,
+                      "fontWeight": "700",
+                      "lineHeight": 1.26,
+                      "content": "Ink"
+                    },
+                    {
+                      "type": "text",
+                      "id": "fSg7A",
+                      "name": "#1E2A36",
+                      "fill": "$muted",
+                      "fontFamily": "$body",
+                      "fontSize": 10,
+                      "fontWeight": "550",
+                      "lineHeight": 1.26,
+                      "content": "#1E2A36"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "jpwWj",
+                  "name": "Muted",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 5,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "j3gS5",
+                      "name": "Muted swatch",
+                      "width": "fill_container",
+                      "height": 44,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$muted",
+                      "cornerRadius": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "kKLIG",
+                      "name": "Muted",
+                      "fill": "$ink",
+                      "fontFamily": "$body",
+                      "fontSize": 12,
+                      "fontWeight": "700",
+                      "lineHeight": 1.26,
+                      "content": "Muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "NLoL4",
+                      "name": "#5B6672",
+                      "fill": "$muted",
+                      "fontFamily": "$body",
+                      "fontSize": 10,
+                      "fontWeight": "550",
+                      "lineHeight": 1.26,
+                      "content": "#5B6672"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "G0Nqe",
+                  "name": "Lagoon",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 5,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "HrKEL",
+                      "name": "Lagoon swatch",
+                      "width": "fill_container",
+                      "height": 44,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$primary",
+                      "cornerRadius": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "VVJpd",
+                      "name": "Lagoon",
+                      "fill": "$ink",
+                      "fontFamily": "$body",
+                      "fontSize": 12,
+                      "fontWeight": "700",
+                      "lineHeight": 1.26,
+                      "content": "Lagoon"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Gg4Qo",
+                      "name": "#226D6C",
+                      "fill": "$muted",
+                      "fontFamily": "$body",
+                      "fontSize": 10,
+                      "fontWeight": "550",
+                      "lineHeight": 1.26,
+                      "content": "#226D6C"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "R0SB1",
+                  "name": "Selected",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 5,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "mthbv",
+                      "name": "Selected swatch",
+                      "width": "fill_container",
+                      "height": 44,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$tint",
+                      "cornerRadius": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "nulfD",
+                      "name": "Selected",
+                      "fill": "$ink",
+                      "fontFamily": "$body",
+                      "fontSize": 12,
+                      "fontWeight": "700",
+                      "lineHeight": 1.26,
+                      "content": "Selected"
+                    },
+                    {
+                      "type": "text",
+                      "id": "kE5CO",
+                      "name": "#D5EEEC",
+                      "fill": "$muted",
+                      "fontFamily": "$body",
+                      "fontSize": 10,
+                      "fontWeight": "550",
+                      "lineHeight": 1.26,
+                      "content": "#D5EEEC"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "DVBhj",
+                  "name": "Match",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 5,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "pbCoJ",
+                      "name": "Match swatch",
+                      "width": "fill_container",
+                      "height": 44,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$honey",
+                      "cornerRadius": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "XpSRk",
+                      "name": "Match",
+                      "fill": "$ink",
+                      "fontFamily": "$body",
+                      "fontSize": 12,
+                      "fontWeight": "700",
+                      "lineHeight": 1.26,
+                      "content": "Match"
+                    },
+                    {
+                      "type": "text",
+                      "id": "pL8U3",
+                      "name": "#FFF4D6",
+                      "fill": "$muted",
+                      "fontFamily": "$body",
+                      "fontSize": 10,
+                      "fontWeight": "550",
+                      "lineHeight": 1.26,
+                      "content": "#FFF4D6"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "xhpHq",
+                  "name": "Danger",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 5,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "TI54N",
+                      "name": "Danger swatch",
+                      "width": "fill_container",
+                      "height": 44,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "strokeAlignment": "inner",
+                      "fill": "$danger",
+                      "cornerRadius": 8
+                    },
+                    {
+                      "type": "text",
+                      "id": "aj3sq",
+                      "name": "Danger",
+                      "fill": "$ink",
+                      "fontFamily": "$body",
+                      "fontSize": 12,
+                      "fontWeight": "700",
+                      "lineHeight": 1.26,
+                      "content": "Danger"
+                    },
+                    {
+                      "type": "text",
+                      "id": "toJy1",
+                      "name": "#B42318",
+                      "fill": "$muted",
+                      "fontFamily": "$body",
+                      "fontSize": 10,
+                      "fontWeight": "550",
+                      "lineHeight": 1.26,
+                      "content": "#B42318"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "wL6rT",
+              "name": "Divider",
+              "width": "fill_container",
+              "height": 1,
+              "fill": "$line"
+            },
+            {
+              "type": "frame",
+              "id": "ewTJI",
+              "name": "Brand, button and chip examples",
+              "width": "fill_container",
+              "height": 52,
+              "gap": 30,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "GulQn",
+                  "name": "Brand / Kenny",
+                  "height": 48,
+                  "reusable": true,
+                  "gap": 5,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "w6xZx",
+                      "name": "Kenny portrait",
+                      "width": 44,
+                      "height": 44,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "../src/Kenny.Web/wwwroot/img/kenny-128.webp",
+                        "mode": "contain"
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "R0iHp7",
+                      "name": "Kenny",
+                      "fill": "$deep",
+                      "fontFamily": "$display",
+                      "fontSize": 25,
+                      "fontWeight": "800",
+                      "letterSpacing": -0.5,
+                      "lineHeight": 1.26,
+                      "content": "Kenny"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "BwNML",
+                  "name": "Control / Button",
+                  "context": "Neutral by default. Override text and optional leading/trailing icons. Keep 44 px targets on touch; use Lagoon with white text for the primary action.",
+                  "height": 44,
+                  "effect": {
+                    "type": "shadow",
+                    "shadowType": "outer",
+                    "color": "#513C2410",
+                    "offset": {
+                      "x": 0,
+                      "y": 2
+                    },
+                    "blur": 5
+                  },
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "strokeAlignment": "inner",
+                  "fill": "$surface",
+                  "cornerRadius": "$controlRadius",
+                  "reusable": true,
+                  "gap": 8,
+                  "padding": [
+                    0,
+                    13
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "KHbjR",
+                      "name": "calendar-days",
+                      "width": 18,
+                      "height": 18,
+                      "library": "lucide",
+                      "icon": "calendar-days",
+                      "fill": "$ink"
+                    },
+                    {
+                      "type": "text",
+                      "id": "V3J5Y",
+                      "name": "Zeitraum",
+                      "fill": "$ink",
+                      "fontFamily": "$body",
+                      "fontSize": 14,
+                      "fontWeight": "650",
+                      "lineHeight": 1.26,
+                      "content": "Zeitraum"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "sKKRu",
+                      "name": "chevron-down",
+                      "width": 14,
+                      "height": 14,
+                      "library": "lucide",
+                      "icon": "chevron-down",
+                      "fill": "$ink"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "HKWh9",
+                  "name": "Control / Chip",
+                  "context": "Removable filter. Disable the x and use the lighter wash for a read-only tag.",
+                  "height": 32,
+                  "fill": "$tint",
+                  "cornerRadius": 100,
+                  "reusable": true,
+                  "gap": 6,
+                  "padding": [
+                    0,
+                    11
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "qE1hk",
+                      "name": "2026",
+                      "fill": "$deep",
+                      "fontFamily": "$body",
+                      "fontSize": 13,
+                      "fontWeight": "700",
+                      "lineHeight": 1.26,
+                      "content": "2026"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "psPWv",
+                      "name": "x",
+                      "width": 15,
+                      "height": 15,
+                      "library": "lucide",
+                      "icon": "x",
+                      "fill": "$deep"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "f8YEGi",
+              "name": "Control / Search",
+              "context": "Desktop active treatment. Hide the shortcut on touch and hide Clear when the query is empty.",
+              "width": 640,
+              "height": 56,
+              "stroke": "$primary",
+              "strokeWidth": 2,
+              "strokeAlignment": "inner",
+              "fill": "$white",
+              "cornerRadius": 13,
+              "reusable": true,
+              "gap": 12,
+              "padding": [
+                0,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "FeYJS",
+                  "name": "search",
+                  "width": 22,
+                  "height": 22,
+                  "library": "lucide",
+                  "icon": "search",
+                  "fill": "$deep"
+                },
+                {
+                  "type": "text",
+                  "id": "MJMB1",
+                  "name": "Titel, Absender oder Wörter im Dokument",
+                  "fill": "$muted",
+                  "fontFamily": "$body",
+                  "fontSize": 16,
+                  "fontWeight": "500",
+                  "lineHeight": 1.26,
+                  "content": "Titel, Absender oder Wörter im Dokument"
+                },
+                {
+                  "type": "frame",
+                  "id": "hdd1O",
+                  "name": "Flexible space",
+                  "width": "fill_container",
+                  "height": 1,
+                  "alignItems": "center"
+                },
+                {
+                  "type": "icon",
+                  "id": "bCRPW",
+                  "name": "x",
+                  "width": 20,
+                  "height": 20,
+                  "library": "lucide",
+                  "icon": "x",
+                  "fill": "$muted"
+                },
+                {
+                  "type": "frame",
+                  "id": "F7uRQ",
+                  "name": "Keyboard shortcut",
+                  "height": 26,
+                  "fill": "$paper",
+                  "cornerRadius": 6,
+                  "padding": [
+                    0,
+                    8
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "OnMdd",
+                      "name": "Strg + K",
+                      "fill": "$muted",
+                      "fontFamily": "$body",
+                      "fontSize": 12,
+                      "fontWeight": "650",
+                      "lineHeight": 1.26,
+                      "content": "Strg + K"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variables": {
+    "paper": {
+      "type": "color",
+      "value": "#FBF6EF"
+    },
+    "surface": {
+      "type": "color",
+      "value": "#FFFCF8"
+    },
+    "white": {
+      "type": "color",
+      "value": "#FFFFFF"
+    },
+    "line": {
+      "type": "color",
+      "value": "#E9D9C3"
+    },
+    "strongLine": {
+      "type": "color",
+      "value": "#958774"
+    },
+    "ink": {
+      "type": "color",
+      "value": "#1E2A36"
+    },
+    "muted": {
+      "type": "color",
+      "value": "#5B6672"
+    },
+    "primary": {
+      "type": "color",
+      "value": "#226D6C"
+    },
+    "deep": {
+      "type": "color",
+      "value": "#1D5858"
+    },
+    "tint": {
+      "type": "color",
+      "value": "#D5EEEC"
+    },
+    "wash": {
+      "type": "color",
+      "value": "#EEF8F7"
+    },
+    "lilac": {
+      "type": "color",
+      "value": "#ECE8FB"
+    },
+    "danger": {
+      "type": "color",
+      "value": "#B42318"
+    },
+    "honey": {
+      "type": "color",
+      "value": "#FFF4D6"
+    },
+    "body": {
+      "type": "string",
+      "value": "Inter"
+    },
+    "display": {
+      "type": "string",
+      "value": "Nunito"
+    },
+    "controlRadius": {
+      "type": "number",
+      "value": 10
+    }
+  },
+  "fileToken": "f0204098-00fd-40bf-8e81-70935eb30531"
+}
