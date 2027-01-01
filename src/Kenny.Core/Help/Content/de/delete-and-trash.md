@@ -9,7 +9,7 @@ Löschen geschieht in zwei Schritten, damit ein Versehen kein Unglück ist.
 
 ## In den Papierkorb legen
 
-Wähle in der [Recherche](help:search-and-research) Dokumente aus und dann *Löschen…* und *In den Papierkorb*. Die Dokumente verschwinden aus Suche, Recherche und Frag Kenny, aber noch wird nichts gelöscht.
+Wähle in der [Recherche](help:search-and-research) Dokumente aus und dann *Löschen…* und *In den Papierkorb*. Die Dokumente verschwinden aus Suche und Recherche, aber noch wird nichts gelöscht.
 
 Nur der Besitzer eines Dokuments kann es in den Papierkorb legen oder wiederherstellen. Enthält deine Auswahl ein Dokument einer anderen Person, wird nichts verschoben.
 

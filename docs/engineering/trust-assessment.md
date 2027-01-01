@@ -7,6 +7,10 @@ checked on the NAS, a real scanner or a live provider. The [classes](trust-contr
 This assessment is published under the owner-approved [Trust Contract](trust-contract.md).
 This is a dated record: replace it with the next assessment instead of editing single results.
 
+**Update 2027-01-01 (decision 35, #436).** Ask Kenny was removed, so R2 (#420) no longer applies and is closed, and
+the T6 row *Incomplete evidence is stated* has nothing left to check. The hostile-document check H4 (#426) narrows to
+metadata and tags. The findings below are left as assessed.
+
 ## Result
 
 Kenny's core is in good shape: immutable originals, retry-safe filing, a portable export with careful failure handling, and

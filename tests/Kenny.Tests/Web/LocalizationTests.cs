@@ -38,7 +38,6 @@ public sealed class LocalizationTests
 
         Assert.Contains("<html lang=\"de\">", home, StringComparison.Ordinal);
         Assert.Contains("Wie kann Kenny helfen?", home, StringComparison.Ordinal);
-        Assert.Contains("href=\"ask\" aria-label=\"Frag Kenny\"", home, StringComparison.Ordinal);
         Assert.Contains("Abmelden", home, StringComparison.Ordinal);
     }
 
@@ -196,38 +195,6 @@ public sealed class LocalizationTests
             Assert.Contains(english, messages.For(status), StringComparison.Ordinal);
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(UiLanguage.German);
             Assert.Contains(german, messages.For(status), StringComparison.Ordinal);
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previous;
-        }
-    }
-
-    [Theory]
-    [InlineData("en", "Kenny found possible matches")]
-    [InlineData("de", "Kenny hat mögliche Fundstellen gefunden")]
-    public void Ask_Kenny_failures_are_explained_in_the_UI_language(string culture, string expected)
-    {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddLocalization(options => options.ResourcesPath = "Resources");
-        services.AddSingleton<Messages>();
-        using var provider = services.BuildServiceProvider();
-        var previous = CultureInfo.CurrentUICulture;
-        try
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
-            var answer = new ResearchAnswer(
-                ResearchAnswerStatus.InsufficientEvidence,
-                [],
-                null,
-                "Technical English explanation",
-                Problem: ResearchAnswerProblem.InvalidEvidence);
-
-            var actual = provider.GetRequiredService<Messages>().For(answer);
-
-            Assert.StartsWith(expected, actual, StringComparison.Ordinal);
-            Assert.DoesNotContain("Technical English explanation", actual, StringComparison.Ordinal);
         }
         finally
         {

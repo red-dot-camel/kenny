@@ -80,7 +80,7 @@ public sealed class LiveMistralTests
     }
 
     [Fact]
-    public async Task Mistral_embeddings_feed_hybrid_search_and_ask_kenny_on_synthetic_documents()
+    public async Task Mistral_embeddings_feed_hybrid_search_on_synthetic_documents()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("KENNY_LIVE_MISTRAL") == "1", "Paid; set KENNY_LIVE_MISTRAL=1 to run.");
         Assert.SkipUnless(File.Exists(HomePath.Expand(KeyFile)), $"No key file at {KeyFile}.");
@@ -134,12 +134,6 @@ public sealed class LiveMistralTests
         Assert.DoesNotContain(classic, hit => hit.DocumentId == energy.Id);
         Assert.Equal(energy.Id, hybrid[0].DocumentId);
 
-        var answer = await provider.GetRequiredService<AskKenny>().AskAsync(
-            new(Guid.NewGuid(), question, new(), []), caller, Ct);
-        output?.WriteLine($"Ask Kenny: {answer.Status}, {answer.Claims.Count} claims, {answer.Claims.Sum(c => c.Citations.Count)} citations");
-        Assert.Equal(ResearchAnswerStatus.Answered, answer.Status);
-        Assert.All(answer.Claims.SelectMany(c => c.Citations), c => Assert.Equal(energy.Id, c.DocumentId));
-        Assert.NotEmpty(answer.Claims);
         var cost = await db.Costs.SumAsync(c => c.MicroUsd, Ct);
         output?.WriteLine($"Cost {cost / 1_000_000m} USD");
     }

@@ -147,12 +147,8 @@ window behaviour.
   repeat restores, fill the disk and add data meanwhile. The version 1 archive and member list in `Fixtures` are
   [permanent](../portable-archive.md#changing-the-format): never regenerate them.
 - **Filing and research:** PostgreSQL and private temporary files exercise retry-safe filing,
-  tampering, metadata history, scoped search, saved selections, citations, local arithmetic and
+  tampering, metadata history, scoped search, saved selections and
   maintenance checkpoints. Include interruption or concurrency cases when the change affects them.
-  [AskKennyEvaluationTests](../../tests/Kenny.Tests/Research/AskKennyEvaluationTests.cs) adds 30 labelled
-  synthetic lookup, aggregate, negative and follow-up cases. It compares page and chunk retrieval at
-  recall@5 and recall@10, checks verified answer correctness, and keeps access, trash, no-embedding
-  fallback and citation-rejection regressions on the same fixture without contacting a provider.
 
 ### Parity fixtures
 
@@ -192,7 +188,7 @@ Build the image locally only on request.
 Only on request, with [development Mistral setup](../development.md#mistral), synthetic data and
 the [owner's allowance](../../AGENTS.md#protect-the-archive). CI disables these checks.
 [LiveMistralTests](../../tests/Kenny.Tests/Live/LiveMistralTests.cs) exercises the OCR/chat pipeline,
-default tags on English and German letters, and embeddings, hybrid retrieval and a cited answer.
+default tags on English and German letters, and embeddings with hybrid retrieval.
 Select just the relevant case when possible. The whole class is opt-in:
 
 ```bash

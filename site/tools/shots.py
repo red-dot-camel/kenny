@@ -20,7 +20,6 @@ if SHOTS_LANG == "de":
     )
     LEAVE_IN_INBOX = {"K001.pdf", "K006.pdf", "K016.pdf", "K040.pdf", "K070.pdf"}
     REVIEW_DOC, QUERY, LOCALE = "K016.pdf", "Versicherung", "de-DE"
-    ASK = "Wie hoch war der Jahresbeitrag bei der Wiesenblick Versicherung?"
     UI = {"add": "Zum Posteingang hinzufügen", "accept": "Annehmen & weiter", "ready": "Bereit zur Prüfung"}
 else:
     CORPUS = os.path.join(ROOT, "docs/assets/samples/en")
@@ -40,7 +39,6 @@ else:
         "049_medical_2026-01-04.pdf",
     }
     REVIEW_DOC, QUERY, LOCALE = "041_insurance_2025-07-07.pdf", "invoice", "de-DE"
-    ASK = "What was the total amount of the water bill?"
     UI = {"add": "Add to inbox", "accept": "Accept & next", "ready": "Ready for review"}
 NAME_RE = r"K\d{3}\.pdf" if SHOTS_LANG == "de" else r"\d{3}_[A-Za-z_0-9-]+\.pdf"
 LAST_UPLOAD = os.path.basename(UPLOAD[-1])
@@ -163,22 +161,5 @@ def shoot():
         b.close()
 
 
-def ask():
-    """The Ask Kenny home with one answered question; the answer comes from the mock AI."""
-    os.makedirs(OUT, exist_ok=True)
-    with sync_playwright() as p:
-        b = launch(p)
-        ctx = b.new_context(viewport={"width": 1440, "height": 640}, device_scale_factor=2, color_scheme="light", locale=LOCALE)
-        page = ctx.new_page()
-        sign_in(page)
-        page.goto(WEB + "/")
-        settle(page, 3)
-        page.fill("#ask-question", ASK)
-        page.click("button.btn-primary[type=submit]")
-        page.locator("ol a[href^='archive/']").first.wait_for(timeout=60_000)
-        settle(page, 2)
-        save(page, "ask")
-        b.close()
 
-
-{"seed": seed, "shoot": shoot, "ask": ask}[sys.argv[1]]()
+{"seed": seed, "shoot": shoot}[sys.argv[1]]()

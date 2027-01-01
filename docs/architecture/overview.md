@@ -59,8 +59,7 @@ separately. One process writes an archive root. The database and files must be r
 [Classic search](../design.md#classic-archive-search) uses PostgreSQL full text, a derived word list for German and
 English inflections, compounds and typos (`pg_trgm`), and structured filters. Background indexing adds `pgvector` similarity when available; missing
 vectors do not block classic search. Retrieval applies [document access](../security/access-and-data.md#archive-access)
-before ranking. *Ask Kenny* scopes evidence to the saved workspace, checks page citations and computes
-arithmetic locally. Maintenance ranks suggestions and applies confirmed corrections through the same
+before ranking. Maintenance ranks suggestions and applies confirmed corrections through the same
 revision checks as the document editor, without rewriting originals.
 
 A [portable export](../portable-archive.md) is the third form of this state, next to the database and the files: explicit,

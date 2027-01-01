@@ -13,7 +13,7 @@ Deleting is a two-step process, so a slip is not a disaster.
 
 ## Move to the Trash
 
-In [Research](help:search-and-research), select documents and choose *Delete…*, then *Move to trash*. The documents disappear from search, Research and Ask Kenny, but nothing is erased yet.
+In [Research](help:search-and-research), select documents and choose *Delete…*, then *Move to trash*. The documents disappear from search and Research, but nothing is erased yet.
 
 Only the owner of a document can move it to the Trash or restore it. If your selection contains a document of someone else, nothing is moved.
 

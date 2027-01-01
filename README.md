@@ -37,7 +37,7 @@ becoming archivists: insurance letters, tax papers, school notices, warranties, 
 - **Tag:** decides tags by rules the household writes on *Settings → Tags*. Each tag is filled in, only suggested or left to people. Rules can be tried before saving, and a rule that is often wrong is demoted to suggestions.
 - **Review:** drafts are saved, so a review can continue on another device.
 - **Archive:** *Accept* files the document in Kenny's own archive, with a viewer and a correction history.
-- **Search fast:** typing searches without Enter, with filters (correspondent, type, tags, dates, amounts), typo tolerance and ranked results with the matching passage. The search data is derived inside PostgreSQL, kept current automatically and can be rebuilt with one command ([details](docs/deployment.md#search-data)). *Ask Kenny* answers questions about selected documents, cites document and page, does the arithmetic locally and says when evidence is missing.
+- **Search fast:** typing searches without Enter, with filters (correspondent, type, tags, dates, amounts), typo tolerance and ranked results with the matching passage. The search data is derived inside PostgreSQL, kept current automatically and can be rebuilt with one command ([details](docs/deployment.md#search-data)).
 - **Private or shared:** each document is visible to the household by default, or private to its owner. Deleting moves a document to a trash first; only an administrator can remove it for good.
 - **Maintenance:** ranked suggestions for improving the archive, in sessions that can be interrupted and resumed.
 - **One-file backup and move:** exports everything (documents, metadata, history) into one documented ZIP file and restores it into a new Kenny, also years later ([export and import](docs/portable-archive.md)). Keep a copy of that file somewhere safe.
@@ -151,7 +151,7 @@ A real development-export rehearsal and an owner-run NAS restore are still neede
 
 AI is optional. Administrators can choose **Mistral**, **Local model**, or **No AI** and set a Mistral API key under
 [*Privacy & AI Center*](docs/design.md#settings). Until a mode is saved there, chat tasks
-(metadata proposals, tagging, *Ask Kenny*) use `Kenny:Ai:Provider` (environment variable
+(metadata proposals and tagging) use `Kenny:Ai:Provider` (environment variable
 `Kenny__Ai__Provider`, [configuration](docs/design.md#configuration)):
 
 | Provider | What it is |

@@ -250,7 +250,7 @@
   <data name="AiSettings.NoneHint" xml:space="preserve"><value>Kenny verwendet vorhandenen PDF-Text oder erkennt den Text lokal. Dokumentangaben und Tags trägst du selbst ein. Die Volltextsuche bleibt verfügbar.</value></data>
   <data name="AiSettings.MistralHint" xml:space="preserve"><value>Mistral kann Dokumenttexte und weitere Angaben erhalten, um Vorschläge zu machen und Fragen zu beantworten. Ist die Suche nach Bedeutung aktiviert, können auch im Hintergrund Texte übertragen werden. Die externe Texterkennung wird getrennt eingerichtet.</value></data>
   <data name="AiSettings.Local" xml:space="preserve"><value>Eigener KI-Server</value></data>
-  <data name="AiSettings.LocalHint" xml:space="preserve"><value>Für Dokumentvorschläge und „Frag Kenny“ nutzt Kenny deinen eigenen KI-Server. Die Suche nach Bedeutung ist ausgeschaltet. Die externe Texterkennung bleibt eingeschaltet, wenn sie bereits aktiviert war.</value></data>
+  <data name="AiSettings.LocalHint" xml:space="preserve"><value>Für Dokumentvorschläge nutzt Kenny deinen eigenen KI-Server. Die Suche nach Bedeutung ist ausgeschaltet. Die externe Texterkennung bleibt eingeschaltet, wenn sie bereits aktiviert war.</value></data>
   <data name="AiSettings.LocalEndpoint" xml:space="preserve"><value>Adresse des KI-Servers</value></data>
   <data name="AiSettings.LocalEndpointHint" xml:space="preserve"><value>Gib die Adresse ein, unter der Kenny deinen KI-Server erreicht, zum Beispiel http://192.168.1.20:11434/v1/. Verwende HTTP oder HTTPS und eine private oder Loopback-IP-Adresse, keinen Servernamen. Die Adresse muss vom Kenny-Server aus erreichbar sein, nicht nur von deinem Browser.</value></data>
   <data name="AiSettings.LocalModel" xml:space="preserve"><value>Modell-ID</value></data>
@@ -285,7 +285,6 @@
   <data name="PrivacyAi.FlowOcr" xml:space="preserve"><value>Für die externe Texterkennung sendet Kenny ein aufbereitetes PDF direkt an den Erkennungsdienst. Dieser erhält das Dokument selbst, nicht nur seinen Text. Kenny lädt es nicht zusätzlich zu Mistral Files hoch.</value></data>
   <data name="PrivacyAi.FlowChat" xml:space="preserve"><value>Für Vorschläge zu Dokumentangaben und Tags kann Kenny Dokumenttexte, vorhandene Angaben, passende Archivregeln und Beispiele an den KI-Dienst senden. Beim Testen einer Tag-Regel können auch Texte aus Beispieldokumenten übertragen werden.</value></data>
   <data name="PrivacyAi.FlowEmbeddings" xml:space="preserve"><value>Für die Suche nach Bedeutung kann Kenny im Hintergrund Dokumenttitel, Datumsangaben, Zusammenfassungen und Seitentexte an den Suchdienst senden. Das kann schon vor der ersten Suche geschehen. Bei einer Suche können auch deine Suchbegriffe an diesen Dienst übermittelt werden.</value></data>
-  <data name="PrivacyAi.FlowAsk" xml:space="preserve"><value>Um deine Frage zu beantworten, kann „Frag Kenny“ sie zusammen mit relevanten Teilen des Gesprächs und passenden Textstellen aus deinen Dokumenten an den KI-Dienst senden. Dazu können Dokumenttitel, Datumsangaben, Dokument- und Seiten-IDs sowie Seitenzahlen gehören.</value></data>
   <data name="PrivacyAi.PrivacyEvidence" xml:space="preserve"><value>Wie lange ein Dienst deine Daten speichert und ob er sie zum Training von KI-Modellen nutzt, sind verschiedene Fragen. Prüfe die Bedingungen und Einstellungen für dein Konto, deine Region und dein Modell. Kenny kann sie nicht überprüfen. Auch dein eigener KI-Server kann je nach Konfiguration Anfragen weiterleiten. Manche Anbieter bieten „Zero Data Retention“ (ZDR) an. Prüfe, für welche Dienste und Anfragen die Vereinbarung gilt. ZDR für den Chat gilt nicht automatisch auch für Texterkennung oder Suche.</value></data>
   <data name="PrivacyAi.Costs" xml:space="preserve"><value>Tempo und Qualität hängen von Modell und Hardware ab. Ein eigener Server muss laufen und gewartet werden. Tatsächliche Anbieterpreise und Betriebskosten sind hier nicht bekannt.</value></data>
   <data name="PrivacyAi.IndexOn" xml:space="preserve"><value>Die Suche nach Bedeutung ist aktiv.</value></data>
@@ -297,7 +296,6 @@
   <data name="PrivacyAi.CompareOcr" xml:space="preserve"><value>Kenny erkennt den Text lokal und kann das PDF zusätzlich an einen separaten Erkennungsdienst senden. Liegen beide Ergebnisse vor, bewahrt Kenny sie zum Vergleich auf. Für die externe Erkennung können Kosten entstehen.</value></data>
   <data name="PrivacyAi.Enrichment" xml:space="preserve"><value>Vorschläge für Dokumentangaben und Tags</value></data>
   <data name="PrivacyAi.Embeddings" xml:space="preserve"><value>Suche nach Bedeutung</value></data>
-  <data name="PrivacyAi.Ask" xml:space="preserve"><value>Frag Kenny</value></data>
   <data name="PrivacyAi.Inactive" xml:space="preserve"><value>Ausgeschaltet. Kenny sendet dafür keine neuen Anfragen.</value></data>
   <data name="PrivacyAi.Destination" xml:space="preserve"><value>Kenny sendet diese Daten direkt an: {0}.</value></data>
   <data name="AiOperator.Mistral" xml:space="preserve"><value>Mistral</value></data>
@@ -362,7 +360,7 @@
   <data name="PrivacyAi.OcrCompareEffect" xml:space="preserve"><value>Liegen beide Ergebnisse vor, bewahrt Kenny sie zum Vergleich auf. Für die externe Erkennung können Kosten entstehen.</value></data>
   <data name="PrivacyAi.InUse" xml:space="preserve"><value>Aktiv</value></data>
   <data name="PrivacyAi.OcrPaused" xml:space="preserve"><value>Durch „Ohne KI“ ausgeschaltet</value></data>
-  <data name="PrivacyAi.NoAiNote" xml:space="preserve"><value>Mit „Ohne KI“ verwendet Kenny vorhandenen PDF-Text oder erkennt den Text lokal. KI-Vorschläge, die Suche nach Bedeutung und „Frag Kenny“ sind ausgeschaltet. Die Volltextsuche funktioniert weiterhin.</value></data>
+  <data name="PrivacyAi.NoAiNote" xml:space="preserve"><value>Mit „Ohne KI“ verwendet Kenny vorhandenen PDF-Text oder erkennt den Text lokal. KI-Vorschläge und die Suche nach Bedeutung sind ausgeschaltet. Die Volltextsuche funktioniert weiterhin.</value></data>
   <data name="PrivacyAi.OcrDetails" xml:space="preserve"><value>Details</value></data>
   <data name="PrivacyAi.OcrDeployment" xml:space="preserve"><value>Die Texterkennung wird auf dem Kenny-Server eingerichtet. Hier kannst du die Einstellungen ansehen, aber nicht ändern.</value></data>
   <data name="PrivacyAi.UsedToday" xml:space="preserve"><value>Geschätzte Kosten heute</value></data>
@@ -398,11 +396,11 @@
   <data name="PrivacyAi.Path.Local" xml:space="preserve"><value>Dein Server</value></data>
   <data name="PrivacyAi.Path.Mistral" xml:space="preserve"><value>Externer Dienst</value></data>
   <data name="PrivacyAi.None.Where" xml:space="preserve"><value>Kenny verwendet vorhandenen PDF-Text oder erkennt den Text auf diesem Server. Es werden keine neuen Anfragen an KI-Dienste oder externe Texterkennungsdienste gesendet.</value></data>
-  <data name="PrivacyAi.None.Limits" xml:space="preserve"><value>Dokumentangaben und Tags trägst du selbst ein. Die Volltextsuche bleibt verfügbar. KI-Vorschläge, die Suche nach Bedeutung und „Frag Kenny“ sind ausgeschaltet.</value></data>
+  <data name="PrivacyAi.None.Limits" xml:space="preserve"><value>Dokumentangaben und Tags trägst du selbst ein. Die Volltextsuche bleibt verfügbar. KI-Vorschläge und die Suche nach Bedeutung sind ausgeschaltet.</value></data>
   <data name="PrivacyAi.None.Privacy" xml:space="preserve"><value>Kenny sendet keine neuen KI-Anfragen mehr. Bereits gesendete Anfragen können noch abgeschlossen werden. Das Ausschalten der KI löscht keine bereits gespeicherten oder übermittelten Daten.</value></data>
   <data name="PrivacyAi.None.Costs" xml:space="preserve"><value>Keine Kosten für neue KI-Anfragen von Kenny.</value></data>
   <data name="PrivacyAi.None.Needs" xml:space="preserve"><value>Du brauchst weder ein KI-Konto noch einen API-Schlüssel oder einen KI-Server.</value></data>
-  <data name="PrivacyAi.Local.Where" xml:space="preserve"><value>Für Dokumentvorschläge und „Frag Kenny“ sendet Kenny Anfragen an deinen eigenen KI-Server. Die externe Texterkennung wird getrennt eingerichtet und kann weiterhin aktiv sein.</value></data>
+  <data name="PrivacyAi.Local.Where" xml:space="preserve"><value>Für Dokumentvorschläge sendet Kenny Anfragen an deinen eigenen KI-Server. Die externe Texterkennung wird getrennt eingerichtet und kann weiterhin aktiv sein.</value></data>
   <data name="PrivacyAi.Local.Limits" xml:space="preserve"><value>Geschwindigkeit und Ergebnisse hängen vom KI-Modell und deiner Hardware ab. Dein Server braucht genügend Arbeitsspeicher für das Modell. Du bist für Betrieb und Aktualisierung verantwortlich.</value></data>
   <data name="PrivacyAi.Local.Privacy" xml:space="preserve"><value>Daten gehen an deinen Server. Ob sie dort bleiben, hängt von deiner Einrichtung ab; Kenny kann das nicht prüfen.</value></data>
   <data name="PrivacyAi.Local.Costs" xml:space="preserve"><value>Anfragen an deinen eigenen KI-Server zählen in Kenny nicht zum täglichen Ausgabenlimit. Die Betriebskosten des Servers trägst du selbst. Für externe Texterkennung können weiterhin Kosten entstehen.</value></data>
@@ -879,60 +877,6 @@
   <data name="DevSupport.Status.Interrupted" xml:space="preserve"><value>Der Import wurde beim Herunterfahren gestoppt; starte ihn erneut, um fortzufahren.</value></data>
   <data name="DevSupport.Status.Failed" xml:space="preserve"><value>Der Import ist fehlgeschlagen. Prüfe Export und Serverprotokolle, bevor du es erneut versuchst.</value></data>
   <data name="DevSupport.Status.Unavailable" xml:space="preserve"><value>Importstatus ist nicht verfügbar.</value></data>
-  <data name="AskKenny.Title" xml:space="preserve"><value>Frag Kenny</value></data>
-  <data name="AskKenny.Intro" xml:space="preserve"><value>Fragen bleiben im sichtbaren Suchumfang, und jede Tatsachenaussage muss eine Dokumentseite zitieren.</value></data>
-  <data name="AskKenny.BackToResults" xml:space="preserve"><value>Zurück zu den Ergebnissen</value></data>
-  <data name="AskKenny.ScopeLabel" xml:space="preserve"><value>Suchumfang</value></data>
-  <data name="AskKenny.SelectedDocuments" xml:space="preserve"><value>{0} ausgewählte Dokumente</value></data>
-  <data name="AskKenny.FilteredPage" xml:space="preserve"><value>Aktuelle gefilterte Ergebnisseite</value></data>
-  <data name="AskKenny.ScopeHint" xml:space="preserve"><value>Nachfragen behalten diesen Umfang und dieses Gespräch. Kenny speichert Fragen und Antworten nicht im Archiv.</value></data>
-  <data name="AskKenny.Conversation" xml:space="preserve"><value>Gespräch</value></data>
-  <data name="AskKenny.You" xml:space="preserve"><value>Du</value></data>
-  <data name="AskKenny.CalculatedOne" xml:space="preserve"><value>Von Kenny aus {0} genau belegten Betrag berechnet.</value></data>
-  <data name="AskKenny.CalculatedMany" xml:space="preserve"><value>Von Kenny aus {0} genau belegten Beträgen berechnet.</value></data>
-  <data name="AskKenny.DocumentPage" xml:space="preserve"><value>Dokument {0}, Seite {1} ({2})</value></data>
-  <data name="AskKenny.Question" xml:space="preserve"><value>Frage</value></data>
-  <data name="AskKenny.FollowUp" xml:space="preserve"><value>Nachfrage</value></data>
-  <data name="AskKenny.QuestionPlaceholder" xml:space="preserve"><value>Zum Beispiel: Wie hoch ist die Summe auf den ausgewählten belegten Seiten?</value></data>
-  <data name="AskKenny.Checking" xml:space="preserve"><value>Belege werden geprüft…</value></data>
-  <data name="AskKenny.Searching" xml:space="preserve"><value>Zitate werden gesucht und geprüft</value></data>
-  <data name="AskKenny.CitationDocumentPage" xml:space="preserve"><value>Dokument {0} · Seite {1} ({2})</value></data>
-  <data name="AskKenny.Sum" xml:space="preserve"><value>Summe</value></data>
-  <data name="AskKenny.Difference" xml:space="preserve"><value>Differenz</value></data>
-  <data name="AskKenny.Average" xml:space="preserve"><value>Durchschnitt</value></data>
-  <data name="AskKenny.Result" xml:space="preserve"><value>Ergebnis</value></data>
-  <data name="AskKenny.Filter.Text" xml:space="preserve"><value>Text „{0}“</value></data>
-  <data name="AskKenny.Filter.Correspondent" xml:space="preserve"><value>Korrespondent {0}</value></data>
-  <data name="AskKenny.Filter.Type" xml:space="preserve"><value>Typ {0}</value></data>
-  <data name="AskKenny.Filter.Tags" xml:space="preserve"><value>{0} Tags</value></data>
-  <data name="AskKenny.Filter.From" xml:space="preserve"><value>ab {0}</value></data>
-  <data name="AskKenny.Filter.Through" xml:space="preserve"><value>bis {0}</value></data>
-  <data name="AskKenny.Filter.Numeric" xml:space="preserve"><value>{0} Zahlenfilter</value></data>
-  <data name="AskKenny.AllVisible" xml:space="preserve"><value>alle sichtbaren Archivdokumente</value></data>
-  <data name="AskKenny.HomeHeading" xml:space="preserve"><value>Frag etwas zu deinem Archiv</value></data>
-  <data name="AskKenny.HomeIntro" xml:space="preserve"><value>Antworten bleiben auf Dokumente beschränkt, die du sehen darfst, und belegen jede Tatsachenaussage mit einer Seite.</value></data>
-  <data name="AskKenny.HomePlaceholder" xml:space="preserve"><value>Zum Beispiel: Wie viel habe ich letztes Jahr für Energie ausgegeben?</value></data>
-  <data name="AskKenny.Ask" xml:space="preserve"><value>Fragen</value></data>
-  <data name="AskKenny.BrowserOnly" xml:space="preserve"><value>Dieses Gespräch bleibt nur in diesem Tab.</value></data>
-  <data name="AskKenny.SearchInstead" xml:space="preserve"><value>Stattdessen suchen</value></data>
-  <data name="AskKenny.Indexing" xml:space="preserve"><value>Suchausschnitte werden vorbereitet: {0} von {1} Dokumenten indiziert.</value></data>
-  <data name="AskKenny.IndexingDailyLimit" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist pausiert, weil das heutige KI-Ausgabenlimit erreicht ist. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
-  <data name="AskKenny.IndexingUnavailable" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist derzeit nicht verfügbar. KI-Anbieter und Zugangsdaten prüfen; die klassische Archivrecherche funktioniert weiterhin.</value></data>
-  <data name="AskKenny.IndexingDeferred" xml:space="preserve"><value>{0} Dokumente konnten noch nicht indiziert werden und werden automatisch erneut versucht. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
-  <data name="AskKenny.IndexingPaused" xml:space="preserve"><value>Die Indizierung der Suchausschnitte ist wegen Wartungsarbeiten vorübergehend pausiert. Die klassische Archivrecherche funktioniert weiterhin.</value></data>
-  <data name="AskKenny.CitationChip" xml:space="preserve"><value>Dokument {0} · Seite {1}</value></data>
-  <data name="AskKenny.EvidenceFooter" xml:space="preserve"><value>{0} Seiten geprüft · {1} für die Antwort verwendet.</value></data>
-  <data name="AskKenny.Planning" xml:space="preserve"><value>Archivsuche wird geplant…</value></data>
-  <data name="AskKenny.Verifying" xml:space="preserve"><value>Zitate werden geprüft…</value></data>
-  <data name="ResearchAnswerProblem.ScopeUnavailable" xml:space="preserve"><value>Kenny konnte die ausgewählten Dokumente nicht öffnen. Melde dich erneut an und stelle deine Frage noch einmal.</value></data>
-  <data name="ResearchAnswerProblem.AiDisabled" xml:space="preserve"><value>„Frag Kenny“ ist derzeit ausgeschaltet. Du kannst deine Dokumente weiterhin mit der normalen Suche finden.</value></data>
-  <data name="ResearchAnswerProblem.DailyLimit" xml:space="preserve"><value>Kenny hat das heutige KI-Ausgabenlimit erreicht. Du kannst deine Dokumente weiterhin mit der normalen Suche finden.</value></data>
-  <data name="ResearchAnswerProblem.PlanningFailed" xml:space="preserve"><value>Kenny konnte nicht erkennen, in welchen Dokumenten es für diese Frage suchen soll. Versuche eine kürzere Frage oder nutze die normale Suche.</value></data>
-  <data name="ResearchAnswerProblem.ScopeTooLarge" xml:space="preserve"><value>Es sind zu viele Dokumente, um sie auf einmal zu prüfen. Wähle weniger Dokumente aus oder schränke die Filter ein und versuche es erneut.</value></data>
-  <data name="ResearchAnswerProblem.NoEvidence" xml:space="preserve"><value>Kenny hat in den ausgewählten Dokumenten keine Seite gefunden, die zu dieser Frage passt. Versuche andere Wörter oder erweitere die Suche.</value></data>
-  <data name="ResearchAnswerProblem.ProviderUnavailable" xml:space="preserve"><value>Kenny kann seine KI-Hilfe gerade nicht verwenden. Du kannst deine Dokumente weiterhin mit der normalen Suche finden.</value></data>
-  <data name="ResearchAnswerProblem.InvalidEvidence" xml:space="preserve"><value>Kenny hat mögliche Fundstellen gefunden, konnte die Antwort aber nicht in den Dokumenten bestätigen. Damit keine Vermutung angezeigt wird, bleibt die Antwort leer. Versuche eine einfachere Frage oder nutze die normale Suche.</value></data>
-  <data name="ResearchAnswerProblem.InsufficientEvidence" xml:space="preserve"><value>Die ausgewählten Dokumente enthalten nicht genug Informationen für eine verlässliche Antwort. Versuche eine andere Frage oder erweitere die Suche.</value></data>
   <data name="Research.Opening" xml:space="preserve"><value>Der Recherchearbeitsbereich wird geöffnet…</value></data>
   <data name="Research.Unavailable" xml:space="preserve"><value>Dieser Recherchearbeitsbereich ist für das angemeldete Konto nicht verfügbar.</value></data>
   <data name="Research.SearchDocuments" xml:space="preserve"><value>Dokumente durchsuchen</value></data>
@@ -1010,7 +954,7 @@
   <data name="Deletion.Open" xml:space="preserve"><value>Löschen…</value></data>
   <data name="Deletion.Title" xml:space="preserve"><value>Ausgewählte Dokumente löschen</value></data>
   <data name="Deletion.SelectedCount" xml:space="preserve"><value>Ausgewählte Dokumente: {0}</value></data>
-  <data name="Deletion.TrashHint" xml:space="preserve"><value>Sie kommen in den Papierkorb und verschwinden aus Suche, Recherche und Frag Kenny. Ihre Eigentümerinnen und Eigentümer können sie dort jederzeit wiederherstellen, bis eine Administratorin oder ein Administrator den Papierkorb leert.</value></data>
+  <data name="Deletion.TrashHint" xml:space="preserve"><value>Sie kommen in den Papierkorb und verschwinden aus Suche und Recherche. Ihre Eigentümerinnen und Eigentümer können sie dort jederzeit wiederherstellen, bis eine Administratorin oder ein Administrator den Papierkorb leert.</value></data>
   <data name="Deletion.MoveToTrash" xml:space="preserve"><value>In den Papierkorb</value></data>
   <data name="Deletion.OwnerOnly" xml:space="preserve"><value>Nur die Eigentümerin oder der Eigentümer kann ein Dokument wiederherstellen, und die Auswahl enthält ein Dokument einer anderen Person. Nichts wurde geändert.</value></data>
   <data name="Deletion.AdminOrOwnerOnly" xml:space="preserve"><value>Nur eine Administratorin oder ein Administrator beziehungsweise die Eigentümerin oder der Eigentümer kann ein Dokument in den Papierkorb verschieben, und die Auswahl enthält ein Dokument einer anderen Person. Nichts wurde geändert.</value></data>
