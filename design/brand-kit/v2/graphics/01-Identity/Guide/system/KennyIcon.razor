@@ -1,0 +1,7 @@
+@using Microsoft.AspNetCore.Components
+<svg class="k-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <use href="@($"kenny/system/kenny-icons.svg#{Name}")" />
+</svg>
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+}

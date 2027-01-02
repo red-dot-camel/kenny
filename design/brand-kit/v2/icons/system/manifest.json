@@ -1,0 +1,2522 @@
+[
+  {
+    "id": "kenny-flatbed",
+    "de": "Flachbettscanner",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-feeder",
+    "de": "Dokumenteneinzug ADF",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-duplex",
+    "de": "Beidseitig scannen",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-single-side",
+    "de": "Einseitig scannen",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-ocr",
+    "de": "Texterkennung OCR",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-deskew",
+    "de": "Schräglage korrigieren",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-blank-skip",
+    "de": "Leerseiten überspringen",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-page-split",
+    "de": "Seiten trennen",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-page-join",
+    "de": "Seiten verbinden",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-duplicate-check",
+    "de": "Dubletten prüfen",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-contact-merge",
+    "de": "Kontakte zusammenführen",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-review-tray",
+    "de": "Zur Prüfung",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-auto-tag",
+    "de": "Automatische Schlagwörter KI",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-local-model",
+    "de": "Lokales KI Modell",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-nas",
+    "de": "Netzwerkspeicher NAS",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "kenny-archive-search",
+    "de": "Archiv durchsuchen",
+    "group": "Kenny | Eigene Symbole",
+    "source": "Kenny",
+    "legacy": false
+  },
+  {
+    "id": "inbox",
+    "de": "Posteingang",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "house",
+    "de": "Startseite",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "search",
+    "de": "Recherche",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "contact",
+    "de": "Kontakte",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "history",
+    "de": "Verlauf",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "settings",
+    "de": "Einstellungen",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "menu",
+    "de": "Menü",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "panel-left",
+    "de": "Seitenleiste",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "panel-right",
+    "de": "Detailbereich",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "panel-left-close",
+    "de": "Einklappen",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "panel-left-open",
+    "de": "Ausklappen",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "layout-dashboard",
+    "de": "Übersicht",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "layout-grid",
+    "de": "Raster",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "list",
+    "de": "Liste",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "rows3",
+    "de": "Zeilen",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "columns2",
+    "de": "Spalten",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "table2",
+    "de": "Tabelle",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "ellipsis",
+    "de": "Mehr",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "ellipsis-vertical",
+    "de": "Optionen",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "help-circle",
+    "de": "Hilfe",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "bell",
+    "de": "Benachrichtigungen",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "sun",
+    "de": "Hell",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "moon",
+    "de": "Dunkel",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "log-out",
+    "de": "Abmelden",
+    "group": "Navigation | Navigation",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "scan-line",
+    "de": "Scannen",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "scan",
+    "de": "Scanbereich",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "scan-text",
+    "de": "Texterkennung",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "scan-search",
+    "de": "Erkennen",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "scan-eye",
+    "de": "Sichtprüfung",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "scan-barcode",
+    "de": "Strichcode",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "scan-qr-code",
+    "de": "QR Code",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "camera",
+    "de": "Kamera",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "camera-off",
+    "de": "Kamerazugriff",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "smartphone",
+    "de": "Smartphone",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "upload",
+    "de": "Hochladen",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "cloud-upload",
+    "de": "Cloud Upload",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-up",
+    "de": "Datei Upload",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-up",
+    "de": "Ordner Upload",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "paperclip",
+    "de": "Anhang",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "image",
+    "de": "Bild",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "images",
+    "de": "Bilder",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "image-plus",
+    "de": "Bildimport",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "printer",
+    "de": "Drucken",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "printer-check",
+    "de": "Druckbereit",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "mail",
+    "de": "E Mail",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "mail-open",
+    "de": "Geöffnet",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "mail-plus",
+    "de": "Postfach",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "send",
+    "de": "Senden",
+    "group": "Capture | Erfassung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file",
+    "de": "Datei",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "files",
+    "de": "Dateien",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "file-text",
+    "de": "Dokument",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "file-stack",
+    "de": "Stapel",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-plus",
+    "de": "Hinzufügen",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "file-minus",
+    "de": "Entfernen",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-x",
+    "de": "Verwerfen",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "file-check",
+    "de": "Geprüft",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "file-warning",
+    "de": "Dateifehler",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "file-clock",
+    "de": "Ausstehend",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "file-question",
+    "de": "Unbekannt",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-search",
+    "de": "Dokumentsuche",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "file-scan",
+    "de": "Texterfassung",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-down",
+    "de": "Herunterladen",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-input",
+    "de": "Import",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-output",
+    "de": "Export",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-diff",
+    "de": "Unterschiede",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-cog",
+    "de": "Dateieinstellungen",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-sliders",
+    "de": "Eigenschaften",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-pen",
+    "de": "Bearbeiten",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-signature",
+    "de": "Unterschrift",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-lock",
+    "de": "Gesperrt",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-key",
+    "de": "Verschlüsselt",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-user",
+    "de": "Eigentümer",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-badge",
+    "de": "Bescheinigung",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-archive",
+    "de": "Archivdatei",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-image",
+    "de": "Bilddatei",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-spreadsheet",
+    "de": "Tabellenblatt",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-chart-column",
+    "de": "Bericht",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "file-type",
+    "de": "Dateityp",
+    "group": "Documents | Dokumente",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "archive",
+    "de": "Archiv",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "archive-restore",
+    "de": "Wiederherstellen",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "archive-x",
+    "de": "Aussondern",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder",
+    "de": "Ordner",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "folders",
+    "de": "Ordnerliste",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-open",
+    "de": "Öffnen",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "folder-plus",
+    "de": "Anlegen",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "folder-minus",
+    "de": "Entfernen",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-check",
+    "de": "Abgelegt",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-clock",
+    "de": "Wiedervorlage",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-cog",
+    "de": "Ordnereinstellungen",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-down",
+    "de": "Ordner Download",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-input",
+    "de": "Einordnen",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-output",
+    "de": "Auslagern",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-lock",
+    "de": "Privat",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-pen",
+    "de": "Umbenennen",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-search",
+    "de": "Ordnersuche",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-sync",
+    "de": "Synchronisieren",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-tree",
+    "de": "Ordnerstruktur",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "folder-x",
+    "de": "Löschen",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "library",
+    "de": "Bibliothek",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "boxes",
+    "de": "Bestand",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "package",
+    "de": "Paket",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "layers",
+    "de": "Ebenen",
+    "group": "Archive | Ablage",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "text-search",
+    "de": "Volltextsuche",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "search-check",
+    "de": "Treffer",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "search-x",
+    "de": "Ergebnislos",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "sliders-horizontal",
+    "de": "Suchoptionen",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "list-filter",
+    "de": "Filter",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "funnel-x",
+    "de": "Zurücksetzen",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "list-ordered",
+    "de": "Reihenfolge",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-up-down",
+    "de": "Sortierung",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "arrow-down-a-z",
+    "de": "Alphabetisch",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-down-z-a",
+    "de": "Rückwärts",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-down-wide-narrow",
+    "de": "Absteigend",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-up-narrow-wide",
+    "de": "Aufsteigend",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "calendar-days",
+    "de": "Datum",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "calendar-range",
+    "de": "Zeitraum",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "calendar-clock",
+    "de": "Termin",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "calendar-check",
+    "de": "Erledigt",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "calendar-plus",
+    "de": "Eintragen",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "calendar-x",
+    "de": "Absagen",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "bookmark",
+    "de": "Lesezeichen",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "bookmark-check",
+    "de": "Gespeichert",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "star",
+    "de": "Favorit",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "pin",
+    "de": "Anheften",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "pin-off",
+    "de": "Lösen",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "regex",
+    "de": "Suchmuster",
+    "group": "Find | Suche",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "tag",
+    "de": "Schlagwort",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "tags",
+    "de": "Schlagwörter",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "book-open",
+    "de": "Inhalt",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "heading",
+    "de": "Titel",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "align-left",
+    "de": "Zusammenfassung",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "letter-text",
+    "de": "Text",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "languages",
+    "de": "Sprachen",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "globe",
+    "de": "Sprache",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "hash",
+    "de": "Nummer",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "list-tree",
+    "de": "Gliederung",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "notepad-text",
+    "de": "Notiz",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "clipboard-list",
+    "de": "Angaben",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "sparkles",
+    "de": "KI",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "brain-circuit",
+    "de": "Analyse",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "bot",
+    "de": "Assistent",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "wand-sparkles",
+    "de": "Anreichern",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "lightbulb",
+    "de": "Vorschlag",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "network",
+    "de": "Beziehungen",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "workflow",
+    "de": "Ablauf",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "split",
+    "de": "Aufteilen",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "merge",
+    "de": "Zusammenführen",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "git-compare",
+    "de": "Vergleichen",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "fingerprint",
+    "de": "Identität",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "stamp",
+    "de": "Stempel",
+    "group": "Metadata | Metadaten",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "user-round",
+    "de": "Person",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "users-round",
+    "de": "Gruppe",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "user-round-plus",
+    "de": "Hinzufügen",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "user-round-minus",
+    "de": "Entfernen",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "user-round-check",
+    "de": "Bestätigt",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "user-round-x",
+    "de": "Deaktiviert",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "user-round-search",
+    "de": "Personensuche",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "book-user",
+    "de": "Adressbuch",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "contact-round",
+    "de": "Absender",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "id-card",
+    "de": "Ausweis",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "building",
+    "de": "Unternehmen",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "building2",
+    "de": "Organisation",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "landmark",
+    "de": "Behörde",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "map-pin",
+    "de": "Standort",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "map",
+    "de": "Adresse",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "phone",
+    "de": "Telefon",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "at-sign",
+    "de": "Mailadresse",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "briefcase-business",
+    "de": "Arbeitgeber",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "heart",
+    "de": "Familie",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "handshake",
+    "de": "Partner",
+    "group": "People | Personen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "check",
+    "de": "Bestätigen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "check-check",
+    "de": "Alle bestätigen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "x",
+    "de": "Schließen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "plus",
+    "de": "Hinzufügen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "minus",
+    "de": "Entfernen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "pencil",
+    "de": "Bearbeiten",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "save",
+    "de": "Speichern",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "copy",
+    "de": "Kopieren",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "clipboard",
+    "de": "Zwischenablage",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "clipboard-paste",
+    "de": "Einfügen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "scissors",
+    "de": "Ausschneiden",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "trash2",
+    "de": "Löschen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "trash",
+    "de": "Papierkorb",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "undo2",
+    "de": "Rückgängig",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "redo2",
+    "de": "Wiederholen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "download",
+    "de": "Herunterladen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "share2",
+    "de": "Teilen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "external-link",
+    "de": "Extern",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "link",
+    "de": "Verknüpfen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "unlink",
+    "de": "Trennen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "refresh-cw",
+    "de": "Aktualisieren",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "repeat",
+    "de": "Wiederholen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "replace",
+    "de": "Ersetzen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "grip-vertical",
+    "de": "Ziehen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "move",
+    "de": "Verschieben",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "square",
+    "de": "Auswählen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "square-check",
+    "de": "Ausgewählt",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "square-minus",
+    "de": "Teilauswahl",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "list-checks",
+    "de": "Mehrfachprüfung",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "list-plus",
+    "de": "Ergänzen",
+    "group": "Actions | Aktionen",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "eye",
+    "de": "Anzeigen",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "eye-off",
+    "de": "Ausblenden",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "zoom-in",
+    "de": "Vergrößern",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "zoom-out",
+    "de": "Verkleinern",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "maximize",
+    "de": "Vollbild",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "minimize",
+    "de": "Verkleinern",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "expand",
+    "de": "Erweitern",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "shrink",
+    "de": "Verengen",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "rotate-cw",
+    "de": "Rechtsdrehung",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "rotate-ccw",
+    "de": "Linksdrehung",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "crop",
+    "de": "Zuschneiden",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "flip-horizontal",
+    "de": "Spiegeln",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "flip-vertical",
+    "de": "Wenden",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "sun-medium",
+    "de": "Helligkeit",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "contrast",
+    "de": "Kontrast",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "palette",
+    "de": "Farbe",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "highlighter",
+    "de": "Markieren",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "eraser",
+    "de": "Radieren",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "pen-tool",
+    "de": "Zeichnen",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "signature",
+    "de": "Signatur",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "ruler",
+    "de": "Maßstab",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "move-horizontal",
+    "de": "Breite",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "move-vertical",
+    "de": "Höhe",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "mouse-pointer2",
+    "de": "Zeiger",
+    "group": "Viewer | Vorschau",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-left",
+    "de": "Zurück",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "arrow-right",
+    "de": "Weiter",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "arrow-up",
+    "de": "Aufwärts",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-down",
+    "de": "Abwärts",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-up-right",
+    "de": "Verweis",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-down-left",
+    "de": "Eingang",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "chevron-down",
+    "de": "Aufklappen",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "chevron-up",
+    "de": "Zuklappen",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "chevron-left",
+    "de": "Vorherige",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "chevron-right",
+    "de": "Nächste",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "chevrons-left",
+    "de": "Anfang",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "chevrons-right",
+    "de": "Ende",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "chevrons-up",
+    "de": "Ganz oben",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "chevrons-down",
+    "de": "Ganz unten",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-left-right",
+    "de": "Tauschen",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "corner-down-left",
+    "de": "Eingabe",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "corner-up-left",
+    "de": "Antwort",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "step-back",
+    "de": "Vorheriger Schritt",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "step-forward",
+    "de": "Nächster Schritt",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "arrow-right-left",
+    "de": "Transfer",
+    "group": "Arrows | Pfeile",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "clock",
+    "de": "Wartet",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "timer",
+    "de": "Dauer",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "hourglass",
+    "de": "Wartezeit",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "loader-circle",
+    "de": "Lädt",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "circle-alert",
+    "de": "Achtung",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "circle-check",
+    "de": "Erfolgreich",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "circle-x",
+    "de": "Fehlgeschlagen",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "circle-pause",
+    "de": "Pausiert",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "circle-play",
+    "de": "Starten",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "circle-stop",
+    "de": "Stoppen",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "message-circle-question",
+    "de": "Rückfrage",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "info",
+    "de": "Hinweis",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "triangle-alert",
+    "de": "Warnung",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "octagon-alert",
+    "de": "Kritisch",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "ban",
+    "de": "Blockiert",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "wifi-off",
+    "de": "Offline",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "wifi",
+    "de": "Verbunden",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "refresh-ccw",
+    "de": "Erneut versuchen",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "activity",
+    "de": "Aktivität",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "gauge",
+    "de": "Leistung",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "list-restart",
+    "de": "Neustart",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "bug",
+    "de": "Fehler",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "bell-off",
+    "de": "Stumm",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "bell-ring",
+    "de": "Erinnerung",
+    "group": "Status | Verarbeitung",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "shield",
+    "de": "Schutz",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "shield-check",
+    "de": "Sicherheit",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "shield-alert",
+    "de": "Sicherheitswarnung",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "shield-off",
+    "de": "Ungeschützt",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "shield-user",
+    "de": "Zugriffsrechte",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "lock-keyhole",
+    "de": "Passwort",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "lock-keyhole-open",
+    "de": "Entsperren",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "key-round",
+    "de": "Schlüssel",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "log-in",
+    "de": "Anmelden",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "scan-face",
+    "de": "Gesicht",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "qr-code",
+    "de": "Anmeldung",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "user-cog",
+    "de": "Konto",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "user-lock",
+    "de": "Kontosperre",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "badge-check",
+    "de": "Verifiziert",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "badge-alert",
+    "de": "Prüfen",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "cookie",
+    "de": "Cookies",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "vault",
+    "de": "Tresor",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "door-open",
+    "de": "Sitzung",
+    "group": "Privacy | Datenschutz",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "database",
+    "de": "Datenbank",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "database-backup",
+    "de": "Sicherung",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "database-zap",
+    "de": "Datenverarbeitung",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "server",
+    "de": "Server",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "server-cog",
+    "de": "Servereinstellungen",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "hard-drive",
+    "de": "Festplatte",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "hard-drive-download",
+    "de": "Einlesen",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "hard-drive-upload",
+    "de": "Ausgeben",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "cloud",
+    "de": "Cloud",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "cloud-off",
+    "de": "Lokal",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "cloud-download",
+    "de": "Cloud Download",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "monitor",
+    "de": "Bildschirm",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": true
+  },
+  {
+    "id": "laptop",
+    "de": "Laptop",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "tablet",
+    "de": "Tablet",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "cpu",
+    "de": "Prozessor",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "memory-stick",
+    "de": "Arbeitsspeicher",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "cable",
+    "de": "Kabel",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "plug",
+    "de": "Anschluss",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "unplug",
+    "de": "Getrennt",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "ethernet-port",
+    "de": "Netzwerk",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "router",
+    "de": "Router",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "usb",
+    "de": "USB",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "terminal",
+    "de": "Konsole",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "code-xml",
+    "de": "Quellcode",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "wrench",
+    "de": "Wartung",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "power",
+    "de": "Einschalten",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "toggle-left",
+    "de": "Aus",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "toggle-right",
+    "de": "Ein",
+    "group": "Server | System",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "receipt",
+    "de": "Rechnung",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "receipt-text",
+    "de": "Kassenbon",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "wallet",
+    "de": "Geldbörse",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "banknote",
+    "de": "Zahlung",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "credit-card",
+    "de": "Kreditkarte",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "euro",
+    "de": "Euro",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "piggy-bank",
+    "de": "Sparen",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "calculator",
+    "de": "Berechnung",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "chart-line",
+    "de": "Verbrauch",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "chart-pie",
+    "de": "Verteilung",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "shopping-cart",
+    "de": "Einkauf",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "car",
+    "de": "Auto",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "bike",
+    "de": "Fahrrad",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "fuel",
+    "de": "Kraftstoff",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "zap",
+    "de": "Strom",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "flame",
+    "de": "Heizung",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "droplets",
+    "de": "Wasser",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "leaf",
+    "de": "Umwelt",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "stethoscope",
+    "de": "Gesundheit",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "pill",
+    "de": "Medikamente",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "graduation-cap",
+    "de": "Ausbildung",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "scale",
+    "de": "Recht",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "umbrella",
+    "de": "Versicherung",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "plane",
+    "de": "Reise",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "bus",
+    "de": "Nahverkehr",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "dog",
+    "de": "Hund",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "paw-print",
+    "de": "Haustier",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "gift",
+    "de": "Geschenk",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "package-check",
+    "de": "Lieferung",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  },
+  {
+    "id": "washing-machine",
+    "de": "Haushaltsgeräte",
+    "group": "Household | Haushalt",
+    "source": "Lucide",
+    "legacy": false
+  }
+]

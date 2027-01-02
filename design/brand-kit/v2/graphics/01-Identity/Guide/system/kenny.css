@@ -1,0 +1,18 @@
+@font-face{font-family:Fraunces;src:url(../fonts/Fraunces_700Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:'DM Sans';src:url(../fonts/DMSans_400Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:'DM Sans';src:url(../fonts/DMSans_700Bold.ttf);font-weight:700;font-display:swap}
+:root{
+ --k-ink:#103E40;--k-paper:#FCF7EF;--k-mint:#DCEBE5;--k-rule:#B5CCC5;--k-muted:#496665;
+ --k-title:700 clamp(2rem,4vw,3.5rem)/1.08 Fraunces,Georgia,serif;
+ --k-body:400 1rem/1.5 "DM Sans",Arial,sans-serif;
+ --k-unit:4px;--k-radius:8px;
+}
+.kenny{color:var(--k-ink);background:var(--k-paper);font:var(--k-body)}
+.kenny :is(h1,h2){font:var(--k-title);letter-spacing:-.035em}
+.kenny h2{font-size:2rem}
+.kenny :focus-visible{outline:3px solid var(--k-ink);outline-offset:4px}
+.kenny .k-icon{width:1.25rem;height:1.25rem;vertical-align:middle;flex:none}
+.kenny .k-action{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;background:var(--k-ink);color:var(--k-paper);padding:10px 20px;font:inherit;font-weight:700;border:1px solid var(--k-ink);border-radius:var(--k-radius);cursor:pointer}
+.kenny .k-action:hover{background:#20575A}
+.kenny .k-secondary{background:transparent;color:var(--k-ink)}
+.kenny .k-secondary:hover{background:var(--k-mint)}
